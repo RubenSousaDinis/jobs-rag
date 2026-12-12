@@ -327,6 +327,10 @@ query ─┬─ Haiku: filters + keywords ──┐
 - Salary floor: passes when `salary_max_eur ≥ floor`. Jobs with no published salary (57% **(M)**)
   are excluded when a floor is set, with a chip toggle "include jobs with no salary".
 - Country/region: passes when any country or region tag matches. `Worldwide` matches every region.
+  **A region filter also matches its member countries** (CTO, 2026-12-12, from PR 2a's real sample):
+  `regions` holds only what a location string literally says, so a job in "Barcelona" has country
+  `ES` and no `EU` tag. The filter for EU is "tag `EU` or any EU member country", expanded at
+  query time from a static table.
 - Workplace `remote` does not match `null`; a toggle includes unknowns.
 
 ## 8. LLM step 1: query → filters
@@ -644,6 +648,10 @@ None checked for trademarks or domain availability.
 
 - **Q1.** Company display names: the `jobUrl` segment gives "Rothys" and "fira-health". Good
   enough, or a one-off hand-fixed list for the top 200 boards?
+  **Partly decided (CTO, 2026-12-12):** 18 of 21 sampled boards give the lowercase slug **(M)**.
+  The stored name is the segment through a deterministic prettifier ("fira-health" → "Fira Health"),
+  fixed before the corpus is embedded, because `Company — Title` is in every chunk hash. A
+  hand-fixed list, if it ever comes, changes only what the UI shows.
 - **Q2.** Non-English ads (~6%): index with the `english` text config and accept weak keyword
   matching, or skip them in the MVP?
 - **Q3.** Vercel's definition of commercial use on Hobby. If in doubt, Pro is $20/month.

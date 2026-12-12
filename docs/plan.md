@@ -26,11 +26,11 @@ Updated 2026-12-12.
 | PR | Owner | State |
 |---|---|---|
 | 1 Scaffold and schema | backend-engineer | **Merged** 2026-12-12 (GitHub #2) |
-| Design 07: search UI mocks (feeds PR 7) | designer | In review (GitHub #5): screenshots being trimmed; the pick of a direction is with Rúben, CTO recommends A |
-| 2a Ashby client and normalisation | backend-engineer | In progress |
+| Design 07: search UI mocks (feeds PR 7) | designer | **Merged** 2026-12-12 (GitHub #5). The pick of a direction is with Rúben (CTO recommends A plus B's per-card rank readout); the handoff follows the pick |
+| 2a Ashby client and normalisation | backend-engineer | **Merged** 2026-12-12 (GitHub #7) |
 | 4a Chunking | ai-engineer | **Merged** 2026-12-12 (GitHub #4), tag `lesson-02` |
-| 2b Synthetic fixture corpus | ai-engineer | Next, after 2a merges |
-| 3 Crawl, diff, delete | backend-engineer | Next, after 2a merges |
+| 2b Synthetic fixture corpus | ai-engineer | In progress |
+| 3 Crawl, diff, delete | backend-engineer | In progress |
 | 4b Embed | ai-engineer | After PR 3 and 2b. Needs a Voyage key from Rúben |
 | 1b Hosting | CTO, with Rúben for account steps | Before PR 7; the database target waits for the storage decision (spec §0) |
 
@@ -44,6 +44,12 @@ Changes to the plan as first written, and why:
 - **PR 2 is split in two.** 2a is the client and the normalisers (backend engineer). 2b is the
   ~200-ad synthetic corpus, moved to the AI engineer: its awkward cases exist for retrieval and the
   fixture eval, and it validates against the zod schema 2a exports.
+- **PR 3 writes chunks too, and PR 4b shrinks.** The description text lives only in `chunks`, and an
+  unchanged board answers `304` with no body, so a crawl that stored jobs without chunks would force
+  a full refetch later. PR 3 plans and writes chunks (4a's planner is merged) with the embedder as an
+  injected dependency: with none, chunks are stored with a null vector and text search works. PR 4b
+  wires the real Voyage client, adds the backfill, `term_stats`, the fixture embeddings and
+  `pnpm dev:setup`. The pilot's text-side sizes arrive with PR 3, a PR earlier than planned.
 - **The designer starts now**, in parallel, so the mocks are chosen before PR 7 starts.
 
 ## Milestones
@@ -199,7 +205,8 @@ regression test); the rule that no real ad text enters git.
   - `pnpm crawl --limit 200` fills `jobs` for 200 boards; an immediate second run reports ~all `not_modified` and writes 0 rows.
   - Tests against a real Postgres: a job missing from a `200` response is deleted; one 404 deletes
     nothing, three do; a run that would delete > 20% aborts with nothing deleted; a job changing
-    only its location updates the row and plans 0 embeddings.
+    only a field outside the facts chunk (department) updates the row and plans 0 embeddings; a
+    location change plans exactly 1 (the facts chunk, PR 4a).
   - At most 2 requests in flight, ≥ 250 ms apart (asserted with a fake clock).
   - `--dry-run` prints the plan and writes nothing.
 - **Verify:** tests; two real runs with the `crawl_runs` rows pasted into the PR; `--dry-run` output.

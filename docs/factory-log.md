@@ -70,3 +70,32 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
 - **Sent back once:** 92 screenshots, 16 MB, in a repo meant to be cloned by learners. Asked for
   ~30 files and ~6 MB; the HTML and the script regenerate the rest.
 - **The pick:** put to Rúben with the CTO's recommendation (A, plus B's per-card rank readout).
+
+## 2026-12-12: Design 07, search UI mocks (GitHub #5), round 2: merged
+
+- The designer cut the committed screenshots to 19 files and 4.4 MB and made the full set a
+  `--all` flag writing to an ignored folder. ~6 more minutes (12 tool calls, ~97k tokens).
+- **Lesson for the CTO's briefs:** the brief asked for screenshots of every state at two widths and
+  two themes and set no size budget. The 16 MB was the brief's fault, not the designer's.
+
+## 2026-12-12: PR 2a, Ashby client and normalisation (GitHub #7)
+
+- **Agent:** backend-engineer. **Review rounds:** 1, merged on the first.
+- **Why it passed:** the CTO re-ran the 429 tests, typecheck and lint, re-ran the coverage script on
+  the 24 real boards (504 jobs) and got the PR's numbers, then hand-checked a deterministic sample:
+  56 title → function/seniority rows (about 53 defensible) and 43 location rows.
+- **What went wrong on the way (from the PR):** matching the bare word "manager" tagged 50 of 502
+  jobs as people managers, most of them Product or Account Managers; the rule now needs a managing
+  title (20 of 504). `isRemote: true` shows up on hybrid jobs, so `isRemote: false` is not read as
+  on-site. The 25th and last allowed live request hit an empty board, so the probe evidence came
+  from a saved response.
+- **Real sample vs spec §13:** numeric salary 58% (spec 43%), workplace null 11% (spec 39%),
+  seniority null 63% (spec 62%), not English 7% (spec ~6%). The sample is 24 boards and three big
+  ones publish salaries, so the spec's 50-board numbers are not replaced.
+- **Design consequence found in review:** `regions` only holds what a string says, so a region
+  filter must expand to member countries at query time (now in spec §7).
+- **Decided before any embedding:** the company name in chunk headings comes from a deterministic
+  prettifier, never a hand-edited list (spec Q1), because it is part of every chunk hash.
+- **Requests to Ashby:** 27 (25 boards, 1 unknown slug, 1 conditional), sequential, no 429.
+- **Escalations:** none. **Spend:** $0 API, 0 Voyage tokens.
+- **Wall clock:** ~25 min for the agent (130 tool calls, ~265k tokens), ~12 min of review.
