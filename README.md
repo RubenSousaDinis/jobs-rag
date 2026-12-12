@@ -32,8 +32,13 @@ pnpm crawl --fixtures fixtures/synthetic   # crawl three synthetic boards from f
 pnpm dev                  # http://localhost:3000 (a placeholder page for now)
 ```
 
-Today this gives you the full schema and a few synthetic jobs and chunks (no vectors yet). Loading the synthetic job corpus and
-its committed embeddings (`pnpm dev:setup`) arrives with PR 4.
+Today this gives you the full schema and a few synthetic jobs and chunks (no vectors yet).
+
+To load the synthetic job corpus (199 jobs, 20 invented companies) into a fresh database instead,
+run `pnpm dev:setup`: it migrates, crawls `fixtures/corpus/` from files, loads the committed
+vectors from `fixtures/embeddings/` when they exist, and rebuilds the keyword statistics. The
+vectors themselves land with PR 4c; until then it ends with text search working and says what is
+missing. `pnpm embed --dry-run` shows what embedding the rest would cost, without calling Voyage.
 
 Port 55432, not 5432, so it doesn't collide with a Postgres already installed on your machine. To
 use another database, set `DATABASE_URL` (see `.env.example`).

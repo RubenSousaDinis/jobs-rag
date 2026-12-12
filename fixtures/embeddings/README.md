@@ -1,0 +1,19 @@
+# fixtures/embeddings
+
+Voyage vectors for the fixture corpus' chunks (`fixtures/corpus/`), so `pnpm dev:setup` gives
+vector search with no API key (spec §20.3, level 0). The real files land with PR 4c, once a key
+exists. Nothing here was ever filled with fake vectors.
+
+Two files per model label (`voyage-4@512` today), written by `pnpm embed --export-fixtures`:
+
+| File | Content |
+|---|---|
+| `chunks.<model>.f16` | `count × dimensions` float16 values, little-endian, rows in the manifest's hash order. No header. |
+| `chunks.<model>.json` | `format`, `model`, `dimensions`, `dtype`, `count`, `sha256` of the `.f16` file, and the chunk `hashes`, sorted |
+
+A vector is keyed by chunk hash (sha256 of the exact embedded input) and model label, never by a
+row id, so it fits any database that crawled the same corpus. float16 is what the database stores
+(`halfvec`), so export → load → export gives the same bytes. Sizes at 1,402 vectors × 512
+dimensions: 1,435,648 bytes of vectors plus a ~98 KB manifest. The loader refuses a file of
+another model, another dimension, or one whose bytes don't match the manifest's sha256. Code:
+`src/lib/rag/fixture-vectors.ts`.

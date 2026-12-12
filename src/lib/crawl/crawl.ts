@@ -16,12 +16,21 @@
 // Embedding is passed in (`embed`). With it, vectors are fetched before the board's transaction
 // opens, and an embedder failure leaves that board untouched. Without it (no key), chunks are
 // written with `embedding = null` and counted as pending; PR 4b's backfill fills them.
+//
+// PR 4b: with an embedder, `maxEmbedTokens` caps what the run may spend. A board whose estimated
+// tokens no longer fit is written with null vectors (pending for `pnpm embed`) instead of being
+// embedded, and so is every board after it: the run never passes the cap by more than one
+// estimate's error. At the end of every run that wrote, term_stats is rebuilt (spec §7).
 
 import type { Sql } from "postgres";
 import { fetchBoard, type Clock, type FetchBoardResult } from "../ashby/client";
-import { EMBEDDING_MODEL_LABEL } from "../embedding-config";
+import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL_LABEL } from "../embedding-config";
 import { boardCompanyName, prettifyCompanyName } from "../normalise/company-name";
 import { normaliseJob } from "../normalise/job";
+import { checkVectors } from "../rag/backfill";
+import { charsOf, TokenBudget, TokenEstimator } from "../rag/embed-budget";
+import { EmbedError } from "../rag/embedder";
+import { rebuildTermStats, type TermStatsResult } from "../rag/term-stats";
 import {
   decideOutcome,
   deletionGuard,
@@ -79,6 +88,13 @@ export interface CrawlOptions {
   /** Spacing between request starts. Fixture runs pass 0: there is no server to be polite to. */
   minGapMs?: number;
   model?: string;
+  /**
+   * With an embedder: the most Voyage tokens this run may spend. Boards that don't fit are written
+   * pending. Null means no cap (tests); scripts/crawl.ts always passes one.
+   */
+  maxEmbedTokens?: number | null;
+  /** Rebuild term_stats after a run that wrote (default true). */
+  termStats?: boolean;
 }
 
 export type BoardAction = "not_modified" | "ok" | "not_found" | "error" | "embed_failed" | "write_failed" | "blocked";
@@ -105,8 +121,11 @@ export interface CrawlSummary {
   status: "ok" | "failed" | "aborted";
   error: string | null;
   counters: RunCounters;
-  /** Chunks written with no vector this run (no embedder, nothing to reuse). */
+  /** Chunks written with no vector this run (no embedder, budget reached, nothing to reuse). */
   chunksPending: number;
+  /** True when the embed budget stopped embedding partway through the run. */
+  embedBudgetReached: boolean;
+  termStats: TermStatsResult | null;
   /** HTTP requests made, retries included. */
   requests: number;
   totalJobsAtStart: number;
@@ -175,6 +194,8 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
     error: null,
     counters,
     chunksPending: 0,
+    embedBudgetReached: false,
+    termStats: null,
     requests: 0,
     totalJobsAtStart: 0,
     deletionsPlanned: 0,
@@ -196,6 +217,10 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
       summary.runId = await startRun(sql);
     }
     await crawlBody();
+    if (summary.runId !== null && options.termStats !== false) {
+      summary.termStats = await rebuildTermStats(sql);
+      log(`term_stats rebuilt: ${summary.termStats.terms} terms over ${summary.termStats.chunkCount} chunks (${summary.termStats.ms} ms)`);
+    }
   } catch (err) {
     summary.status = "failed";
     summary.error = message(err);
@@ -270,6 +295,9 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
       for (const id of ids) deleteIds.add(id);
       if (ids.length > 0) affectedSlugs.add(slug);
     };
+
+    const budget = deps.embed && options.maxEmbedTokens != null ? new TokenBudget(options.maxEmbedTokens) : null;
+    const estimator = new TokenEstimator();
 
     const pacer = createPacer(clock, options.minGapMs ?? MIN_GAP_MS);
     const fetchFn = pacedFetch(deps.fetch, pacer);
@@ -359,21 +387,41 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
         // was (ETag included) and the next run tries again (spec §5.3, §5.5).
         const vectors = new Map<string, number[]>();
         let tokens = 0;
-        if (deps.embed && chunkPlan.toEmbed.length > 0) {
+        const inputs = chunkPlan.toEmbed.map((c) => c.input);
+        const estimate = estimator.estimate(charsOf(inputs));
+        if (budget && inputs.length > 0 && !summary.embedBudgetReached && !budget.fits(estimate)) {
+          // Once one board doesn't fit, none after it is embedded either (a smaller board might
+          // still fit, but a run that stops spending at one clear point is easier to reason
+          // about). The budgeted backfill, `pnpm embed`, picks up the rest.
+          summary.embedBudgetReached = true;
+          log(`embed budget reached (${budget.spent} of ${budget.max} tokens): this and later boards are written pending`);
+        }
+        if (deps.embed && inputs.length > 0 && !summary.embedBudgetReached) {
+          // Two boards embed at once (two workers): reserve the estimate before awaiting, so both
+          // can't pass the check on the same remaining budget. Settled to the real count after.
+          let charged = 0;
+          if (budget) budget.spent += estimate;
           try {
-            const out = await deps.embed(chunkPlan.toEmbed.map((c) => c.input));
-            if (out.embeddings.length !== chunkPlan.toEmbed.length) {
-              throw new Error(`embedder returned ${out.embeddings.length} vectors for ${chunkPlan.toEmbed.length} inputs`);
-            }
+            const out = await deps.embed(inputs);
+            charged = out.tokens;
+            const invalid = checkVectors(out.embeddings, inputs.length, EMBEDDING_DIMENSIONS);
+            if (invalid) throw new Error(`${invalid}; board not written`);
             chunkPlan.toEmbed.forEach((c, i) => vectors.set(c.hash, out.embeddings[i] as number[]));
             tokens = out.tokens;
+            estimator.observe(charsOf(inputs), out.tokens);
           } catch (err) {
+            // Tokens already charged (earlier batches of a failed call, or a call whose vectors
+            // were rejected) are spent all the same.
+            if (err instanceof EmbedError) charged = err.tokens;
+            counters.embedTokens += charged;
             // Not a skip for the 10-in-a-row limit: with Voyage down, 304 boards and deletions
             // must still go through (spec §5.5).
             counters.failed++;
             report.action = "embed_failed";
             report.error = message(err);
             return;
+          } finally {
+            if (budget) budget.spent += charged - estimate;
           }
         }
 
