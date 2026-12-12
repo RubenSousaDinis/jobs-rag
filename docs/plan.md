@@ -25,10 +25,13 @@ Updated 2026-12-12.
 
 | PR | Owner | State |
 |---|---|---|
-| 1 Scaffold and schema | backend-engineer | In progress |
+| 1 Scaffold and schema | backend-engineer | **Merged** 2026-12-12 (GitHub #2) |
 | Design 07: search UI mocks (feeds PR 7) | designer | In progress |
-| 2 Ashby client and normalisation | backend-engineer | Next, after PR 1 merges |
-| 4a Chunking | ai-engineer | Next, after PR 1 merges (parallel with PR 2) |
+| 2a Ashby client and normalisation | backend-engineer | In progress |
+| 4a Chunking | ai-engineer | In progress |
+| 2b Synthetic fixture corpus | ai-engineer | Next, after 2a and 4a merge |
+| 3 Crawl, diff, delete | backend-engineer | Next, after 2a merges |
+| 4b Embed | ai-engineer | After PR 3 and 2b. Needs a Voyage key from Rúben |
 | 1b Hosting | CTO, with Rúben for account steps | Before PR 7; the database target waits for the storage decision (spec §0) |
 
 Changes to the plan as first written, and why:
@@ -38,6 +41,9 @@ Changes to the plan as first written, and why:
   created until the pilot's sizes are measured. PRs 1–6 run on the local Docker Postgres.
 - **PR 4 is split in two** so the AI engineer can start while the backend engineer builds PRs 2–3.
   4a is pure code (no database rows, no spend); 4b needs the pilot data and the fixture corpus.
+- **PR 2 is split in two.** 2a is the client and the normalisers (backend engineer). 2b is the
+  ~200-ad synthetic corpus, moved to the AI engineer: its awkward cases exist for retrieval and the
+  fixture eval, and it validates against the zod schema 2a exports.
 - **The designer starts now**, in parallel, so the mocks are chosen before PR 7 starts.
 
 ## Milestones
@@ -86,7 +92,8 @@ Risk levels follow `~/.claude/CLAUDE.md`: 🔴 read line by line, 🟡 read the 
 |---|---|---|---|---|---|---|
 | 1 | Scaffold and schema | Next.js 16, TypeScript, drizzle, vitest, pnpm, eslint, CI; migration 0001 with every table and index of §4; **README skeleton, `LICENSE` (MIT), `LICENSE-docs` (CC BY 4.0), `NOTICE`, Docker Postgres, the lesson template, the git-ignored `fixtures/real/` with its CI check** | 🟡 | 1 | — | — |
 | 1b | Hosting | Protected Vercel deploy of the placeholder; the production database target per the storage decision of spec §0 (Neon Free, or the self-hosted fallback with its details kept out of the repo) | 🟡 | 0.25 | A8 | — |
-| 2 | Ashby client and normalisation | Typed, zod-validated board fetch (ETag, gzip, backoff); pure normalisers for salary, location, workplace, seniority, function; content hash; **the synthetic fixture corpus (~200 ads, ~20 invented companies)** | 🟡 | 2 | — | 01 (part) |
+| 2a | Ashby client and normalisation | Typed, zod-validated board fetch (ETag, gzip, backoff); pure normalisers for salary, location, workplace, seniority, function; content hash | 🟡 | 1 | — | 01 (part) |
+| 2b | Synthetic fixture corpus | **~200 ads, ~20 invented companies**, in the exact API shape, validated by 2a's schema, with the awkward cases of spec §20.3 | 🟢 | 1 | — | — |
 | 3 | Crawl, diff, delete | `pnpm tenants:sync`, `pnpm crawl`; insert/update/delete per board; `crawl_runs`; the 404 streak and the 20% delete guard | 🔴 | 1.5 | A1 (partly) | 01 |
 | 4a | Chunking | HTML → markdown; vagas chunker, planner and Voyage client ported (Voyage behind a fake in tests); facts chunk; heading prefix | 🟡 | 0.5 | — | 02 |
 | 4b | Embed | The crawl's embed step: embed only new hashes; vector reuse; `term_stats`; the pilot embedded; **committed fixture embeddings and `pnpm dev:setup`**; measured table and index sizes for the storage decision | 🟡 | 0.75 | A2 | 03 |

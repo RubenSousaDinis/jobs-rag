@@ -22,3 +22,21 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
 - Found on the way: the machine has no `VOYAGE_API_KEY` or `ANTHROPIC_API_KEY` in its environment.
   Nothing needs them before PR 4b. Asked Rúben.
 - Spend: $0 API, 0 Voyage tokens.
+
+## 2026-12-12: PR 1, scaffold and schema (GitHub #2)
+
+- **Agent:** backend-engineer. **Review rounds:** 1, merged on the first.
+- **Why it passed:** the CTO re-ran migrate, the 32 tests, typecheck, lint, the schema drift check and
+  the `fixtures/real/` check on the PR's commit, and ticked every table and index against spec §4.
+- **What went wrong on the way (from the PR):** vitest 4 pulls Vite 8, whose native binding needs
+  Node 22.12; on this machine's Node 22.11 pnpm skipped it silently and vitest crashed at startup.
+  The fix was older versions (vitest 3, eslint 9, TypeScript 5.9). drizzle-kit exits 0 even when it
+  crashes, so the drift check reads its output instead of its exit code. The floating `pg17` image
+  tag now ships pgvector 1.0.0, so the image is pinned to 0.8.7.
+- **Carried forward:** `chunks` has no `employment_type` or `company_slug` for two of spec §8's
+  filters (PR 5 decides: join or migration); production's pgvector version is unknown until PR 1b;
+  the lesson template's tag links are unproven until lesson 01 renders.
+- **Escalations:** none. **Spend:** $0 API, 0 Voyage tokens.
+- **Wall clock:** ~21 min for the agent (98 tool calls, ~200k tokens), ~10 min of review.
+- **Plan change after it:** PR 2 split into 2a (client, normalisers: backend) and 2b (synthetic
+  corpus: AI engineer). One shared dev Postgres runs for all agents; tests make their own databases.
