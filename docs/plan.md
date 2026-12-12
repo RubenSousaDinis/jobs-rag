@@ -32,11 +32,12 @@ Updated 2026-12-12.
 | 2b Synthetic fixture corpus | ai-engineer | **Merged** 2026-12-12 (GitHub #10) |
 | 3 Crawl, diff, delete | backend-engineer | **Merged** 2026-12-12 (GitHub #9), tag `lesson-01`. Pilot of 200 boards crawled into the local database |
 | 4b Embed, the code | ai-engineer | **Merged** 2026-12-12 (GitHub #14) |
-| 4c First embedding run | ai-engineer | After 4b. **Blocked on a Voyage key from Rúben.** Pilot and fixtures embedded, fixture vectors committed, lesson 03 |
-| 8 Limits and budget | backend-engineer | In review (GitHub #13), round 2 |
+| 4c First embedding run | ai-engineer | **Blocked on a Voyage key from Rúben.** Free tier (spec §0, decision 7): the run first measures the real rate limit, then takes ~10 hours for the pilot. Fixture vectors committed, lesson 03 |
+| 8 Limits and budget | backend-engineer | **Merged** 2026-12-12 (GitHub #13), tag `lesson-09`, two review rounds |
 | 5 Retrieval | ai-engineer | In progress. Text mode on the pilot and the fixtures; vector and hybrid with synthetic vectors until 4c |
 | Design 07, round 3 | designer | In progress: three directions at the level of today's best sites, at Rúben's request |
-| 1b Hosting | CTO, with Rúben for account steps | Before PR 7. The database is self-hosted (spec §0); where the app runs is with Rúben |
+| 5b Search service | backend-engineer | After PR 5 (it wraps `search()` and reuses its schemas) |
+| 1b Hosting | CTO and backend-engineer, with Rúben for account steps and his machine | After 5b, before M3. App on Vercel, corpus database self-hosted behind the search service, app database on Neon Free (spec §14) |
 
 Changes to the plan as first written, and why:
 
@@ -69,6 +70,17 @@ Changes to the plan as first written, and why:
   page says 2,000 requests and 8M tokens a minute, and that the free tokens still apply. Adding a
   card is Rúben's call. PR 11's daily crawl also spends from the one-time allowance and needs a
   measured daily cap.
+- **Rúben's decisions of 2026-12-12 (spec §0, decisions 7 and 8):** Voyage stays on the free tier
+  with no card, and the app runs on Vercel. With the corpus database self-hosted, that adds a
+  piece nobody planned: a search service next to the database (new **PR 5b**), a second, tiny
+  database for limits and usage that Vercel can reach, and a crawl that no longer runs on GitHub
+  Actions. PR 1b grows from 0.25 to 0.75 days and 5b adds 1: ~1.5 days, taken from the 4.5 spare
+  weekdays before launch.
+- **The embedding calendar now drives the order.** ~7 days of continuous running for the full
+  corpus means PR 11's run starts by **Mon 2027-01-04** to be done for M6 (01-13). Before it
+  starts: the production database is up (PR 1b), and every rule that changes a chunk hash is
+  frozen (PR 6 decides sibling packing and the bold-line rule on the eval). There is no second
+  pass: neither the calendar nor the token allowance has room for one.
 - **Voyage budget (E):** the pilot is 23.8 M characters of embedding input for 200 boards, so the
   full corpus is about 100 M tokens, half of the 200 M free allowance. One full pass fits; a second
   does not. Anything that changes chunk hashes (chunk rules, the heading, the company-name
@@ -82,10 +94,11 @@ Changes to the plan as first written, and why:
 | Fri 2026-12-18 | **M1: pilot data.** 200 boards crawled; synthetic fixture corpus; a fresh clone sets up with no keys | 1–3 | 01 |
 | Wed 2026-12-30 | **M2: retrieval measured.** Pilot embedded; committed fixture embeddings; snapshot and fixture gold sets; first eval rows | 4–6 | 02–07 |
 | 12-24 → 12-27, 12-31 → 01-01 | Off | | |
+| Mon 2027-01-04 | The full crawl and the ~7-day embedding run start on the production database | 11 (first half) | |
 | Tue 2027-01-05 | **M3: private search UI** with the "under the hood" panel | 7 | 08 draft |
 | Thu 2027-01-07 | **M4: plain-words search.** Limits and budget in place, query → filters live | 8–9 | 09–10 drafts |
 | Mon 2027-01-11 | **M5: CV match** on the private URL | 10 | 11 draft |
-| Wed 2027-01-13 | **M6: full corpus.** All boards, daily cron, eval and about pages | 11–12 | 12 draft |
+| Wed 2027-01-13 | **M6: full corpus.** All boards, daily schedule, eval and about pages | 11–12 | 12 draft |
 | Fri 2027-01-15 | **M7: public launch.** App public, **repository public**, README final | 13 | 01–07 final |
 | 01-16 → 01-25 | **Buffer**: slips first; then the edit pass on lessons 08–12; then the CV match panel | 15b | 08–12 final |
 | Tue 2027-01-26 | Ashby reapplication window opens | | |
@@ -97,7 +110,7 @@ All estimated, in working days.
 
 | | Before goal 3 | With goal 3 |
 |---|---|---|
-| Work before launch (PRs 1–13) | ~13 | **~16.5** (15.5 in the PR table + ~1 for Rúben's edit pass on lessons 01–07) |
+| Work before launch (PRs 1–13) | ~13 | **~18** (17 in the PR table, with 5b and the larger 1b of 2026-12-12, + ~1 for Rúben's edit pass on lessons 01–07) |
 | Weekdays available, 12-14 → 01-15 (holidays out) | 21 | 21 |
 | Work placed in the buffer | 0 (buffer was slack + cuttables) | ~1.25 |
 | Work after 01-26 | 0 | ~1 + PR 14 |
@@ -119,19 +132,20 @@ Risk levels follow `~/.claude/CLAUDE.md`: 🔴 read line by line, 🟡 read the 
 | # | PR | Delivers | Risk | Days | Proves | Lesson |
 |---|---|---|---|---|---|---|
 | 1 | Scaffold and schema | Next.js 16, TypeScript, drizzle, vitest, pnpm, eslint, CI; migration 0001 with every table and index of §4; **README skeleton, `LICENSE` (MIT), `LICENSE-docs` (CC BY 4.0), `NOTICE`, Docker Postgres, the lesson template, the git-ignored `fixtures/real/` with its CI check** | 🟡 | 1 | — | — |
-| 1b | Hosting | Protected Vercel deploy of the placeholder; the production database target per the storage decision of spec §0 (Neon Free, or the self-hosted fallback with its details kept out of the repo) | 🟡 | 0.25 | A8 | — |
+| 1b | Hosting | Protected Vercel deploy; the app database on Neon Free; the corpus database and the search service running on the self-hosted machine, reached through a tunnel; one real search end to end. No detail of that machine in the repo | 🔴 | 0.75 | A8, A4 (the hop) | — |
 | 2a | Ashby client and normalisation | Typed, zod-validated board fetch (ETag, gzip, backoff); pure normalisers for salary, location, workplace, seniority, function; content hash | 🟡 | 1 | — | 01 (part) |
 | 2b | Synthetic fixture corpus | **~200 ads, ~20 invented companies**, in the exact API shape, validated by 2a's schema, with the awkward cases of spec §20.3 | 🟢 | 1 | — | — |
 | 3 | Crawl, diff, delete | `pnpm tenants:sync`, `pnpm crawl`; insert/update/delete per board; `crawl_runs`; the 404 streak and the 20% delete guard | 🔴 | 1.5 | A1 (partly) | 01 |
 | 4a | Chunking | HTML → markdown; vagas chunker, planner and Voyage client ported (Voyage behind a fake in tests); facts chunk; heading prefix | 🟡 | 0.5 | — | 02 |
 | 4b | Embed | The crawl's embed step: embed only new hashes; vector reuse; `term_stats`; the pilot embedded; **committed fixture embeddings and `pnpm dev:setup`**; measured table and index sizes for the storage decision | 🟡 | 0.75 | A2 | 03 |
 | 5 | Retrieval | Filters + vector + text + RRF + group by job; `pnpm search` CLI; strict iterative scan; exact-scan path for small candidate sets | 🟡 | 1 | A4 (pilot) | 04, 05, 06 |
+| 5b | Search service | A small authenticated HTTP service around `search()`, the app-side client with an in-process fallback, a Dockerfile and a compose file with variable names only | 🔴 | 1 | — | — |
 | 6 | Eval | Frozen snapshot in schema `eval` + its manifest; ~30 gold queries; `pnpm eval --save`; first rows; **fixture gold set (~15 queries) running in CI with no keys** | 🟡 | 1.75 | A2 | 07 |
 | 7 | Search UI, no LLM | Home, results, manual chips, job cards with excerpts and Ashby links, collapse of multi-location copies, degraded states; **"under the hood" panel for search** | 🟡 | 1.5 | — | 08 |
 | 8 | Limits and budget | `rate_limits`, `llm_usage`, per-IP and global windows, daily and monthly budget stop, one wrapper every LLM call must go through | 🔴 | 0.5 | — | 09 |
 | 9 | Query → filters | Haiku 5.5 structured output, cache, fallback to unfiltered, chips prefilled from the model, filter eval; **replay fixtures** | 🟡 | 1.25 | A5 | 10 |
 | 10 | CV match | `/match`: redaction, profile, multi-query retrieval, Opus 5.5 answer with `search_result` citations and server-side fallbacks, per-job sections, failure path; nothing stored; **one recorded match for replay** | 🔴 | 1.75 | A6 | 11 |
-| 11 | Full crawl and daily cron | GitHub Actions schedule; first full crawl and index; storage, crawl time and query latency measured at full size | 🔴 | 0.5 | A1, A3, A4, A7 | 12 |
+| 11 | Full crawl and daily schedule | First full crawl and the ~7-day embedding run on the self-hosted database (starts by 01-04); the daily schedule next to it with a token cap; a health check that alarms through GitHub; storage, crawl time and query latency measured at full size | 🔴 | 0.5 | A1, A3, A4, A7 | 12 |
 | 12 | Eval and about pages | `/eval` from `eval/results.json`, both series, each metric explained with a worked example; `/about` with data source, non-affiliation, privacy, takedown contact | 🟢 | 0.5 | — | — |
 | 13 | Launch | Domain, protection off, `noindex` on results, footer disclaimer, **repository made public, README final**, launch checklist run | 🟡 | 0.75 | — | — |
 | 14 | Citation-support eval ✂ | 20 synthetic CVs, deterministic checks, Haiku judge, 30 hand labels, Opus vs Sonnet row on `/eval` | 🟡 | 1 | — | 13 |
@@ -154,7 +168,8 @@ the tag `lesson-NN` on its merge commit.
 3. PR 15b (CV match panel).
 4. The edit pass on lessons 08–12: they stay in the repo as drafts, marked as such.
 5. Replay mode for lessons 10–11: those lessons then need an Anthropic key (~$0.01 with Haiku).
-6. PR 11's scale: launch on ~1,000 boards (fits Neon's free 1 GB) and grow after launch.
+6. PR 11's scale: launch on the boards embedded by then (the run resumes where it stopped) and
+   grow after launch.
 7. The edit pass on lessons 02–07 (drafts ship).
 8. PR 9: launch with manual chips only. This drops "plain words", so it is the last resort.
 
@@ -192,17 +207,39 @@ regression test); the rule that no real ad text enters git.
 - **Risk note:** migrations are 🔴 in the risk map when they rewrite data. This one creates tables
   in an empty database, so the PR is 🟡. Every later migration that alters `chunks` is 🔴.
 
-### PR 1b — Hosting 🟡
+### PR 1b — Hosting 🔴
+
+🔴 because it sets secrets, opens the only path from the internet to the self-hosted machine and
+decides which header the rate limits trust. Design: spec §14.
 
 - **Acceptance**
-  - A placeholder page is reachable on the Vercel URL only with Vercel Authentication. To check
-    first: on Hobby, which URLs the protection covers (the production `*.vercel.app` alias may stay
-    public; if so, nothing is promoted to production before launch).
-  - The production database exists at the target chosen in spec §0 and `pnpm db:migrate` ran on it.
-    If it is the self-hosted fallback, nothing that locates it is committed.
+  - The app is on Vercel behind Vercel Authentication. To check first: on Hobby, which URLs the
+    protection covers (the production `*.vercel.app` alias may stay public; if so, nothing is
+    promoted to production before launch).
+  - The app database is a Neon Free project; `pnpm db:migrate` ran on it. `APP_DATABASE_URL` is
+    read for `rate_limits` and `llm_usage` and falls back to `DATABASE_URL` (tested). The limiter's
+    and the budget's concurrency tests pass against Neon's pooled connection, or the PR says which
+    connection string they need.
+  - On the self-hosted machine: Postgres 17 with pgvector, migrated; the search service of PR 5b
+    running; reachable only through the tunnel. Without the bearer secret the public hostname
+    answers 401; the database port is not reachable from outside.
+  - One search typed into the deployed app returns jobs from the self-hosted database (the pilot,
+    restored from a dump, is enough).
+  - The client IP: a request sent with a forged forwarding header is counted against the real
+    address (shown with two requests).
+  - Measured: the hop's added latency (20 searches), the first limit check after 10 idle minutes
+    (5 samples), the service's idle memory.
   - A8 checked: Vercel's Hobby terms read against this project (no ads, no payments).
-- **Verify:** an anonymous `curl` of the URL returns 401; the migration output.
-- **Needs Rúben:** any step that creates or links an account.
+  - `git grep` for the machine's host name, address and tunnel name finds nothing. Secrets exist
+    only in Vercel's environment settings and in an untracked `.env` on the machine.
+- **Verify:** an anonymous `curl` of the app URL returns 401; `curl` of the service hostname with
+  and without the secret; the migration output; the measurements table.
+- **Needs Rúben:** linking the Vercel project and creating the Neon project (accounts); on his
+  machine, starting the compose file, adding the tunnel route and setting the secrets. Agents have
+  no access to that machine: every step there is a command he runs, written out for him. First,
+  his confirmation that the machine can spare ~3–4 GB of memory and ~10 GB of disk.
+- **Stop and say so if:** the machine can't spare that (fallback: a third of the boards, spec §0);
+  Hobby can't protect the URL; the hop adds more than 300 ms.
 
 ### PR 2 — Ashby client and normalisation 🟡
 
@@ -279,6 +316,33 @@ regression test); the rule that no real ad text enters git.
   tags `lesson-04` to `lesson-06`. Each exercise runs on the fixtures with no keys, e.g. for 05:
   set `MAX_DF` to 1 and watch which gold query drops.
 
+### PR 5b — Search service 🔴
+
+🔴 because it is an authenticated endpoint on the public internet in front of hardware Rúben owns,
+and a contract between two deploys. Design: spec §14.
+
+- **Acceptance**
+  - `pnpm service` starts a Node HTTP server with `POST /v1/search` (PR 5's request and result,
+    validated with its zod schemas) and `GET /v1/health` (database reachable, last crawl run's
+    status and age; no secret needed, no detail beyond that). Everything else is 404.
+  - Auth: `Authorization: Bearer <SEARCH_SERVICE_SECRET>`, compared in constant time. A secret
+    shorter than 32 characters, or none, and the process refuses to start. Tests: no header, wrong
+    scheme, wrong secret, right secret.
+  - Bounds: request body ≤ 16 KB, a per-request time limit that also cancels the SQL, a cap on
+    requests in flight. Each has a test.
+  - Logs hold no query text and no body: a test searches the log output for a marker string.
+  - App side: `searchRemote()` has `search()`'s signature. `SEARCH_SERVICE_URL` unset → in-process
+    `search()`; set → HTTPS with a 5 s timeout. A timeout, a 5xx, a 401 and a body that fails the
+    result schema each become the typed `unavailable` result (four tests). No retry.
+  - A Dockerfile for the service (which also runs `pnpm crawl` and `pnpm embed`), and a compose
+    file with Postgres + pgvector (a `shm_size` large enough for a parallel index build) and the
+    service, holding variable names only.
+- **Verify:** tests against a real server on a random port and the test database; `curl` for 401
+  and 200; the image builds; image size and idle memory reported.
+- **Not in this PR:** the deploy (1b), the daily schedule (11), endpoints for the CV match (10)
+  and `/about` (12).
+- **Decision to record:** no web framework unless the engineer shows what `node:http` costs here.
+
 ### PR 6 — Eval 🟡
 
 - **Ported from vagas:** `eval.ts` scoring (`matches` becomes a job-id match), the `scripts/eval.ts`
@@ -350,18 +414,33 @@ regression test); the rule that no real ad text enters git.
 - **Replay:** one recorded match on a synthetic CV over the fixture corpus. **Lesson 11** draft,
   tag `lesson-11`.
 
-### PR 11 — Full crawl and daily cron 🔴
+### PR 11 — Full crawl and daily schedule 🔴
 
+Runs on the self-hosted machine, next to the corpus database (spec §5.3, §14). Every command there
+is run by Rúben from written steps. **Starts by Mon 2027-01-04**: the embedding run takes ~7 days
+at the free tier's rate limit.
+
+- **Before it starts:** PR 1b done; chunk rules frozen by PR 6; `--max-tokens` for the run approved
+  by the CTO with the estimate (~100 M of the 200 M free tokens).
 - **Acceptance**
-  - `.github/workflows/crawl.yml` runs `pnpm crawl` daily and fails loudly on an aborted run.
-  - First full crawl and index complete. Measured and written into spec §13–14 replacing the
-    estimates: boards, jobs, chunks, embed tokens, database size, crawl minutes, 304 share on day 2.
-  - Search p95 on the full corpus for the 30 gold queries, filtered and unfiltered.
-  - Cold start: first query after 10 idle minutes, 5 samples.
-- **Verify:** the `crawl_runs` rows for three consecutive days; the measurements table.
+  - First full crawl, then `pnpm embed` to the end. The run survives a restart of the machine: it
+    resumes from the stored vectors, and the tokens of every part are in `crawl_runs`.
+  - The pilot's vectors are carried over by chunk hash, not embedded twice.
+  - A daily schedule next to the database runs `pnpm crawl` with a daily token cap set from the
+    measured churn (A7), so the crawl can't drain what is left of the allowance.
+  - The alarm: a GitHub Actions schedule calls the service's health endpoint (its URL is a CI
+    secret, never printed) and fails when the last crawl is older than 36 hours or `aborted`, or
+    nothing answers. GitHub e-mails the owner.
+  - Measured and written into spec §13–14 replacing the estimates: boards, jobs, chunks, embed
+    tokens, database size, crawl minutes, 304 share on day 2.
+  - Search p95 on the full corpus for the 30 gold queries, filtered and unfiltered, at the
+    service and from Vercel.
+- **Verify:** the `crawl_runs` rows for three consecutive days; the measurements table; one forced
+  failure of the health check.
 - **Lesson 12** draft (what changed at full size: the estimates of spec §13–14 beside the measured values), tag `lesson-12`.
-- **Stop and say so if:** Ashby returns 429s (A1); the database passes 3 GB (A3); p95 > 1 s (A4);
-  cold first search > 3 s (§14 switch trigger).
+- **Stop and say so if:** Ashby returns 429s (A1); the database passes 4 GB (A3, raised from 3 GB
+  by the pilot's sizes); p95 > 1 s (A4); the run won't finish by 01-13 (then launch on the boards
+  embedded so far); the running Voyage total nears 150 M tokens.
 
 ### PR 12 — Eval and about pages 🟢
 

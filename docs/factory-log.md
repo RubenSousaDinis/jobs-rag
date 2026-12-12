@@ -218,3 +218,42 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
   limit was hit and all three agents stopped mid-task. Nothing was lost (work is saved per agent
   and each was resumed), but about an hour was. From here: at most two agents at a time.
 
+## 2026-12-12: PR 8, limits and budget, merged in round 2 (GitHub #13)
+
+- **Agent:** backend-engineer. Round 1 ~18 min (83 tool calls, ~283k tokens); round 2 was a short
+  resume of the same agent. **Review rounds:** 2.
+- **What it is:** fixed-window rate limits taken atomically (every window of a request in one
+  transaction, all or nothing), the daily-rotating IP hash with no fallback secret, and
+  `callClaude`: reserve the worst-case cost, send, settle. $2 a day and $40 a month, in UTC. An
+  eslint rule keeps the Anthropic SDK behind that one function.
+- **What round 2 fixed:** tests for both key orders, so the CTO's mutation from round 1 (a refused
+  request keeps the windows it already took) now fails two tests; the claim that failed HTTP
+  calls are never billed is written as an assumption for PR 9 to check; a dated model ID is
+  priced as its base model instead of silently at worst case.
+- **Why it passed:** 798 tests on the merged tree, the mutation re-run, prices checked a second
+  time against the official page.
+- **What went wrong:** two agents wrote their PR descriptions to the same scratch file name, and
+  PR 8's description on GitHub was for a moment PR 4b's. The engineer noticed and restored it;
+  the CTO checked both. Agents now get unique scratch file names in their briefs.
+- **Left for PR 9:** the billing assumption, the SDK's types against `callClaude`, and the console
+  spend limit on the dedicated key (the outer stop).
+- **Spend:** $0 API.
+
+## 2026-12-12: three answers from Rúben, and what they change
+
+- **Asked:** a Voyage key and whether to add a card to that account; where the app runs now that
+  the corpus database is self-hosted; an Anthropic key in its own workspace with a spend limit.
+- **Answered:** "We will keep the free tier", "In vercel", "I will add it tomorrow".
+- **Free tier:** the rate limit, not the allowance, is now the constraint: ~10 hours for the
+  pilot, ~7 days for the full corpus. The full run has to start by 2027-01-04, and the chunk
+  rules have to be final before it. The key itself is still missing, so 4c stays blocked.
+- **Vercel:** the CTO had recommended running the app next to the database. With the app on
+  Vercel instead, something has to stand between it and a database that has no public port: a
+  small authenticated search service (new PR 5b), plus a tiny second database on Neon Free for
+  limits and usage, so a flood is refused before it reaches Rúben's hardware. The crawl leaves
+  GitHub Actions. ~1.5 days of work nobody had planned. Spec §14 has the design; Rúben has not
+  reviewed it, only the decision that led to it.
+- **Told to the AI engineer mid-PR:** the search request and result must be plain JSON with
+  exported schemas, because they will cross a network.
+- **A limit of the factory:** no agent can reach the self-hosted machine. Every step there is a
+  command written for Rúben to run.

@@ -21,6 +21,13 @@ vendor's docs on 2026-12-12.
    may run as a self-hosted Postgres on hardware Rúben owns, instead of a paid plan. Where it runs and
    how to reach it never enters this repository: connection details live only in environment variables
    and CI secrets.
+7. **Voyage stays on the free tier, with no payment method on the account (2026-12-12).** That
+   tier's rate limit sets the pace of every embedding run: about 3 requests and 10,000 tokens a
+   minute (vagas' measurement; Voyage's page gives no figure for this tier, so PR 4c measures it
+   first). At that pace the pilot takes ~10 hours and the full corpus ~7 days of continuous
+   running **(E)**.
+8. **The app runs on Vercel (2026-12-12).** With decision 6 the app and the corpus database are in
+   different places. §14 has the design that connects them; that design is the CTO's.
 
 ### Open conflict, for the CTO to resolve at the PR 4 review: storage vs "free" + "every job"
 
@@ -33,7 +40,7 @@ Neon Free is **1 GB per project (D, neon.com/pricing, 2026-12-08)**, and going o
 Pick by measured recall and size, and record the decision in this section.
 
 **Decided (CTO, 2026-12-12): the full corpus goes to the self-hosted fallback of decision 6.
-How the public app reaches that database is with Rúben (it changes §14).**
+The app stays on Vercel (decision 8) and reaches that database through a search service (§14).**
 
 - **Measured on the pilot (M)**, 200 boards, after PR 3: 4,191 jobs at 179 boards, 33,625 chunks.
   Chunks per job: mean 8.0, median 8, p90 11, max 22 (the first sizing below assumed about 4.3).
@@ -273,9 +280,11 @@ with an empty body; gzip cuts the `ashby` board from 2.88 MB to 0.83 MB; unknown
 
 ### 5.3 Schedule, diffing, deletions
 
-- **Daily**, 03:17 UTC, from a GitHub Actions scheduled workflow running `pnpm crawl` against the
-  production database. Not a Vercel cron: the crawl takes ~30 min **(E)** and Vercel functions stop
-  at 300 s **(D)**.
+- **Daily**, 03:17 UTC, from a scheduled job that runs `pnpm crawl` next to the corpus database
+  (§14). Not GitHub Actions: its runners can't reach a database with no public port, and a
+  self-hosted runner on a repository about to go public would let a pull request run code on that
+  machine. Not a Vercel cron: the crawl takes ~30 min **(E)** and Vercel functions stop at 300 s
+  **(D)**.
 - Per board: `304` → touch `last_crawled_at`, done. `200` → for each job with `isListed: true`:
   - new id → insert, chunk, embed;
   - known id, same `content_hash` → touch `last_seen_at`;
@@ -306,7 +315,7 @@ with an empty body; gzip cuts the `ashby` board from 2.88 MB to 0.83 MB; unknown
 |---|---|
 | `404` on a known board | `consecutive_failures += 1`. After 3 daily runs → `dead`, jobs deleted. Never on the first 404. |
 | `429` / `5xx` | Honour `Retry-After`, else back off 2 s → 8 s → 30 s, then skip the board. 10 skips in a row abort the run. |
-| A run would delete > 20% of all jobs | Abort before deleting, mark the run `aborted`, fail the workflow (GitHub e-mails the owner). |
+| A run would delete > 20% of all jobs | Abort before deleting, mark the run `aborted`, exit non-zero. The alarm is a GitHub Actions check of the search service's health endpoint (PR 11), so GitHub still e-mails the owner. |
 | `200` with zero jobs | Legitimate (6 of 50 boards **(M)**). Deletes that board's jobs, inside the 20% guard. |
 | Voyage down | Boards with new text are skipped; `304` boards and deletions still proceed. |
 | Crashed run | The next run is a full, idempotent pass. No resume state. |
@@ -513,6 +522,8 @@ The answer model is an env var; `llm_usage` records which model actually answere
 - CV text is sent to Anthropic (profile, answer) and derived queries to Voyage. The form says so
   before submit. Each provider's retention terms get linked from `/about` (open question Q4).
 - E-mail addresses, phone numbers and URLs are stripped before any external call.
+- The search service (§14) receives search queries and the three queries derived from a CV. It
+  never receives the CV text, the profile or an IP address, and it logs no request body.
 - No analytics cookies; no third-party scripts in the MVP.
 
 ## 12. Legal and terms findings
@@ -609,15 +620,52 @@ the sample's jobs), so treat these as ±40%.
 
 **First recommendation (before the pilot): Vercel Hobby + Neon, crawl on GitHub Actions.** The
 pilot's sizes (§0) overturned the database half of it: the full corpus is ~3.1 GB and Neon Free
-holds 1 GB. The database for the full corpus is self-hosted (decision 6). Where the app itself runs,
-and how it reaches that database, is open with Rúben and settled in PR 1b. No address, host name,
-port or service name of the self-hosted machine is ever written in this repository.
+holds 1 GB.
 
-- Keep it portable: plain Postgres, the vagas Dockerfile kept working, no Vercel-only APIs.
-- **Switch trigger:** if a cold first search takes > 3 s at p95, or Neon costs > $15/month, move to
-  the VPS column. That is the ported `deploy.sh`, about a day.
+**Decided (2026-12-12).** Rúben: the app runs on Vercel (decision 8) and the corpus database is
+self-hosted (decision 6). The design that connects them is the CTO's:
+
+```
+browser ─ Vercel: pages, rate limits, both LLM steps
+             ├─ app database (Neon Free): rate_limits, llm_usage
+             └─ HTTPS + bearer secret ─ search service ─ corpus database (self-hosted Postgres)
+                                        crawl and embedding, on a schedule ─┘
+```
+
+- **On Vercel:** the pages, the limit checks and every Anthropic call (through `callClaude`). It
+  holds the Anthropic key and the app database's URL. It never holds the corpus database's URL.
+- **App database (Neon Free):** only `rate_limits` and `llm_usage`, a few MB. They are not on the
+  self-hosted machine for two reasons: limits are checked before a request may travel there, so a
+  flood is refused on managed infrastructure; and the budget keeps counting when that machine is
+  down. Both databases get the same migrations (the tables one side doesn't use stay empty), so
+  there is still one schema. `APP_DATABASE_URL` falls back to `DATABASE_URL`: locally, in CI and
+  in a one-box deploy they are the same database.
+- **Search service:** a small Node HTTP server from this repository, running next to the corpus
+  database. It wraps `search()` (§7), so query embedding and the query cache happen there and it
+  holds the Voyage key. Later PRs add what they need (a job's chunks for the CV match, corpus
+  counts for `/about`). It is reached over HTTPS through a tunnel, so the machine opens no inbound
+  port. Every request carries a bearer secret of at least 32 characters, compared in constant
+  time; with no secret configured the service refuses to start. Bodies and run time are capped.
+- **One code path:** with `SEARCH_SERVICE_URL` unset the app calls `search()` in-process. That is
+  local development, CI and a fully self-hosted deploy. With it set, the same request and result
+  (plain JSON, validated by zod on both sides) travel over HTTPS.
+- **Crawl and embedding** run on a schedule next to the corpus database (§5.3).
+- **When the service is down or slow** (5 s timeout): a typed `unavailable` result, and the page
+  says search is temporarily down. The limit slot already taken is not given back.
+- **Client IP for the limits:** read from the header Vercel sets itself. PR 1b proves a visitor
+  can't forge it.
+- **To measure in PR 1b:** what the hop Vercel → tunnel → service adds to a search (E: 30–100 ms),
+  and what Neon's wake-up after 5 idle minutes adds to the first limit check (E: 0.5–1 s).
+- No address, host name, port, region or service name of the self-hosted machine is ever written
+  in this repository. The compose file holds variable names only.
+
+- Keep it portable: plain Postgres, a Dockerfile that works, no Vercel-only APIs.
+- **Switch trigger:** if a cold first search takes > 3 s at p95, or the self-hosted machine is
+  unreachable for more than an hour in a week, move the service and the corpus database to the
+  VPS column (the same compose file, about a day). The app stays on Vercel.
 - Caveats: Vercel's Hobby plan is for non-commercial use; this has no ads or payments, but the
-  exact definition wasn't verified (Q3). Hobby's 4 active-CPU-hours a month (D) is the limit to watch.
+  exact definition wasn't verified (Q3). Hobby's 4 active-CPU-hours a month (D) is the limit to
+  watch; time spent waiting for the search service is not active CPU **(D, to confirm in PR 1b)**.
 
 **Storage (E, the first estimate; §0 has the measured numbers, about double)**
 
@@ -635,13 +683,13 @@ port or service name of the self-hosted machine is ever written in this reposito
 | CV answer, Opus 5.5 (default) | $30 | E |
 | CV answer, Sonnet 5.5 instead | $15 | E |
 | Voyage embeddings | $0 for ~3–5 months, then ~$2 | E |
-| Neon | $3–8 | E |
+| Neon (app database only, Free) | $0 | D |
 | Vercel, GitHub Actions | $0 | D |
 | Domain | ~$1 | E |
 | **Total, Opus** | **~$35–40** | E |
 | **Total, Sonnet** | **~$20–25** | E |
 
-- Hard ceiling: $40/month Anthropic + Neon's bill.
+- Hard ceiling: $40/month Anthropic. Everything else is on a free tier that cannot bill.
 - vagas' notes say Rúben's Max plan includes $100/month of API credits; if that still holds, the
   Anthropic line is covered.
 - One-off: the first index costs $0 (free tier); the eval's LLM runs cost under $2 **(E)**.
@@ -662,7 +710,9 @@ None checked for trademarks or domain availability.
 | Location filter is wrong ("Remote" that means US-only) | High | Bad results on the most common query type | Region tags only where the string says so; unknowns shown, not hidden; filter-heavy gold queries measure it |
 | `function` rules misfile jobs | Medium | Filtered-out good jobs | Rules tested on the sample; `other` is never filtered out by default; Haiku classification as a cuttable PR |
 | Filtered HNSW is slow at 285k chunks | Medium | Search > 1 s | Denormalised columns, exact scan under 5k candidates, measured on the pilot before the full crawl |
-| Neon cold start on the first click | Medium | Slow first impression | Measure; switch trigger in §14 |
+| Neon cold start on the first click (now only the limit check) | Medium | Slow first impression | Measure in PR 1b |
+| The self-hosted machine or its connection is down | Medium | Search and CV match are off; pages still load | Typed `unavailable` state; a health check that e-mails the owner; switch trigger in §14 |
+| The free embedding tier's rate limit (decision 7) | High | The full index takes ~7 days; a late change to the chunk rules can't be re-embedded before launch | Chunk rules frozen at PR 6; the run starts by 2027-01-04 and resumes where it stopped; launch on the boards embedded by then |
 | The time budget (holidays, January contract) | High | Launch slips past 01-15 | Cuttable PRs marked in the plan; 11 days of buffer before 01-26 |
 | Someone burns the daily budget | Medium | CV match off until tomorrow | Per-IP limits, global caps, clear message; search keeps working |
 | Gold set too easy (as in vagas, hit@5 = 100%) | Medium | The eval can't show differences | Exact-term and filter-heavy queries; labelled before tuning |
@@ -677,11 +727,14 @@ None checked for trademarks or domain availability.
 - **A1.** Ashby's API tolerates ~3,600 requests a day from one client, 2 at a time. Only 50 at 1/s were tested.
 - **A2.** `voyage-4` accepts `output_dimension: 512`, and on the pilot gold set 512-dim `halfvec`
   loses ≤ 2 points of recall@10 against 1,024. Otherwise: 1,024-dim `halfvec` (~1.4 GB of vectors + index).
-- **A3.** The corpus is ≤ 70,000 jobs and ≤ 300,000 chunks; the database stays ≤ 2 GB.
-- **A4.** Filtered hybrid search answers in < 300 ms p95 on Neon at 0.25–1 CU.
+- **A3.** The full corpus stays ≤ 4 GB. (First written as ≤ 300,000 chunks and ≤ 2 GB; the pilot
+  overturned that: ~600,000 chunks and ~3.1 GB, §0.)
+- **A4.** Filtered hybrid search answers in < 300 ms p95, measured at the search service on the
+  self-hosted database; the hop from Vercel adds < 150 ms.
 - **A5.** `claude-haiku-5-5` supports structured outputs and answers the filter step in < 1.5 s p95 at low effort.
 - **A6.** An Opus 5.5 CV match costs ≤ $0.12 and takes ≤ 20 s for 8 jobs.
-- **A7.** About 1% of jobs change per day; a daily crawl embeds < 1.5 M tokens.
+- **A7.** About 1% of jobs change per day; a daily crawl embeds < 1.5 M tokens (~2.5 hours at the
+  free tier's rate limit).
 - **A8.** Vercel Hobby's terms allow this project.
 
 ## 19. Open questions (not blocking)
@@ -699,8 +752,8 @@ None checked for trademarks or domain availability.
 - **Q5.** Is Voyage's 200 M free allowance per model or shared across the `voyage-4` family? The
   pricing page lists 200 M beside each model.
 - **Q6.** Resolved by goal 3: the repository goes public at launch (01-15) with its full history,
-  so no commit may ever contain a real ad's text. Until then it is private; the crawl uses ~900
-  GitHub Actions minutes a month there **(E)**.
+  so no commit may ever contain a real ad's text. Until then it is private. The crawl no longer
+  runs on GitHub Actions (§5.3).
 - **Q8.** May embeddings produced by Voyage be committed to a public repository? They are vectors
   of this project's own synthetic text. Not verified in Voyage's terms. Fallback in §20.3.
 - **Q9.** May the lessons quote the vagas findings (a private repo)? They are Rúben's own
