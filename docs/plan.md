@@ -26,7 +26,7 @@ Updated 2026-12-12.
 | PR | Owner | State |
 |---|---|---|
 | 1 Scaffold and schema | backend-engineer | **Merged** 2026-12-12 (GitHub #2) |
-| Design 07: search UI mocks (feeds PR 7) | designer | **Merged** 2026-12-12 (GitHub #5). The pick of a direction is with Rúben (CTO recommends A plus B's per-card rank readout); the handoff follows the pick |
+| Design 07: search UI mocks (feeds PR 7) | designer | **Merged** 2026-12-12 (GitHub #5). Superseded by round 3 below; kept for comparison |
 | 2a Ashby client and normalisation | backend-engineer | **Merged** 2026-12-12 (GitHub #7) |
 | 4a Chunking | ai-engineer | **Merged** 2026-12-12 (GitHub #4), tag `lesson-02` |
 | 2b Synthetic fixture corpus | ai-engineer | **Merged** 2026-12-12 (GitHub #10) |
@@ -35,10 +35,11 @@ Updated 2026-12-12.
 | 4c First embedding run | ai-engineer | **Blocked on a Voyage key from Rúben.** Free tier (spec §0, decision 7): the run first measures the real rate limit, then takes ~10 hours for the pilot. Fixture vectors committed, lesson 03 |
 | 8 Limits and budget | backend-engineer | **Merged** 2026-12-12 (GitHub #13), tag `lesson-09`, two review rounds |
 | 5 Retrieval | ai-engineer | **Merged** 2026-12-12 (GitHub #17), two review rounds. Text mode measured on the pilot; the vector side only on stand-in vectors, so lessons 04–06 are drafts and untagged until 4c and the eval |
-| Design 07, round 3 | designer | In progress: three directions at the level of today's best sites, at Rúben's request |
-| 5b Search service | backend-engineer | In progress |
-| 2c Normaliser fix | backend-engineer | After 5b, before the full crawl. "Jersey City, NJ" is tagged with the country Jersey and so passes a Europe filter (found in PR 5) |
-| 1b Hosting | CTO and backend-engineer, with Rúben for account steps and his machine | After 5b, before M3. App on Vercel, corpus database self-hosted behind the search service, app database on Neon Free (spec §14) |
+| Design 07, round 3 | designer | **Merged** 2026-12-12 (GitHub #20): Margin, Trace, Braid. **The pick is with Rúben** (CTO and designer recommend Margin, with Trace's wrapping search box). The handoff follows the pick |
+| 5b Search service | backend-engineer | **Merged** 2026-12-12 (GitHub #19), two review rounds |
+| 5c Matched passages in the result | ai-engineer | In progress. Every round-3 direction opens a result to all of its matched passages; `search()` returned only the best one |
+| 2c Normaliser fix and `pnpm renormalise` | backend-engineer | In progress. "Jersey City, NJ" is tagged with the country Jersey (found in PR 5). Also the gap behind it: an unchanged board answers 304, so a normaliser fix never reaches stored rows without a command that recomputes them |
+| 1b Hosting | CTO and backend-engineer, with Rúben for account steps and his machine | Next for the backend engineer, before M3. Blocked on Rúben: whether the machine can spare ~3–4 GB of memory and ~10 GB of disk. App on Vercel, corpus database self-hosted behind the search service, app database on Neon Free (spec §14) |
 
 Changes to the plan as first written, and why:
 
@@ -91,6 +92,10 @@ Changes to the plan as first written, and why:
   board's per-country posts filled 18 of 20 cards. PR 6 measures two fixes on the gold set and
   picks: a key without the description text, or a cap on cards per company when no company
   filter is set.
+- **Two small PRs nobody planned, 5c and 2c (after PR 5 and design round 3).** 5c adds each job's
+  matched passages to the search result, which all three new designs need and the result lacked.
+  2c fixes a location bug and adds `pnpm renormalise`: without it, every normaliser fix after the
+  full crawl would need a full refetch. About half a day each.
 - **Voyage budget (E):** the pilot is 23.8 M characters of embedding input for 200 boards, so the
   full corpus is about 100 M tokens, half of the 200 M free allowance. One full pass fits; a second
   does not. Anything that changes chunk hashes (chunk rules, the heading, the company-name

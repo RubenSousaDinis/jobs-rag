@@ -286,3 +286,41 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
   only after the agent has handed back.
 - **Spend:** $0 API, 0 Voyage tokens. 910 tests.
 
+## 2026-12-12: PR 5b, the search service, merged in round 2 (GitHub #19)
+
+- **Agent:** backend-engineer (a fresh one, not the PR 8 agent: its context was 300k tokens of
+  another PR). Round 1 ~24 min (89 tool calls, ~239k tokens); round 2 ~12 min (47 tool calls).
+  **Review rounds:** 2.
+- **What it is:** `search()` behind HTTP on `node:http` with no framework: a bearer secret compared
+  in constant time, a 16 KB body cap, a 4 s deadline that Postgres also enforces, a cap on
+  requests in flight, logs with no query text. The app-side client has one return type whether
+  search runs in-process or over HTTPS. A Dockerfile and a compose file that hold variable names
+  only. Image 425 MB, 66–73 MiB idle (the engineer's numbers, on a throwaway stack).
+- **What the review found:** all fifteen of the CTO's mutations were caught. Sent back for a hole
+  the tests could not show because it was by design: the health endpoint needs no secret and took
+  a slot from the same cap as search, so sixteen concurrent health calls from anyone would have
+  answered 503 to every real search. Also: the app parsed results with strict objects, so the
+  first new field would break search in either deploy order; the embedding provider's raw error
+  text reached the browser; in-process mode turned every bug into "unavailable" with no log.
+- **Lesson for briefs:** the CTO's brief asked for a health endpoint with no secret and a cap on
+  requests in flight, and did not say the two must not share. The engineer built what was asked.
+- **Not proven:** a real tunnel and TLS, the cap under load, the image on the real machine (PR 1b).
+- **Spend:** $0. 1,019 tests.
+
+## 2026-12-12: Design 07 round 3 merged (GitHub #20); the pick goes to Rúben
+
+- **Agent:** designer, with two copies of itself for two of the three directions. ~89 min of wall
+  clock including the usage-limit stop (82 tool calls, ~252k tokens, plus the two copies).
+- **What it is:** research on thirteen sites (ten more refused an automated visit), then three
+  working directions: Margin (a reading column with the explanation in the margin), Trace (dense
+  rows and an inspector), Braid (the two rankings drawn as strands). Eleven screens each, phone
+  and desktop, light and dark, with a measurement script: first job title at 304, 325 and 400 px
+  on a phone against 605 px for round 2's best.
+- **Review:** the CTO looked at the screenshots, not at the script's numbers. This is the first
+  round that meets the bar Rúben asked for; rounds 1 and 2 were never briefed to.
+- **Recommendation to Rúben:** Margin, with Trace's wrapping search box. The designer built Margin
+  by hand and the other two through copies, and says so; the CTO agrees but calls Trace close.
+- **What the designs cost elsewhere:** every direction opens a result to all its matched passages.
+  The search result carried only the best one. New PR 5c.
+- **Shown to Rúben** in the same review page as round 2, with all five mocks live.
+
