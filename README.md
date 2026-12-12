@@ -53,9 +53,9 @@ it. None is written yet; links and tags appear as the PRs land.
 | 01 | [Getting the data: a public API, politely (ETag, diff by hash, safe deletes)](docs/lessons/01-getting-the-data.md) | 2a–3 | Yes | Draft · tag `lesson-01` |
 | 02 | [Chunking: size, overlap, headings](docs/lessons/02-chunking.md) | 4a | Yes | Draft · tag `lesson-02` |
 | 03 | Embeddings in Postgres: document vs query, dimensions, `halfvec`, HNSW | 4 | Yes | Not written |
-| 04 | Vector search with filters, and the query that returns 0 rows | 5 | Yes | Not written |
-| 05 | Keyword search and hybrid: RRF, and why Postgres needs help without IDF | 5 | Yes | Not written |
-| 06 | The unit of the answer is not the unit of retrieval: grouping by job | 5 | Yes | Not written |
+| 04 | [Vector search with filters, and the query that returns 0 rows](docs/lessons/04-vector-search-with-filters.md) | 5 | Yes (stand-in vectors until 4c) | Draft · tag after real vectors |
+| 05 | [Keyword search and hybrid: RRF, and why Postgres needs help without IDF](docs/lessons/05-keyword-search-and-hybrid.md) | 5 | Yes | Draft · tag after real vectors |
+| 06 | [The unit of the answer is not the unit of retrieval: grouping by job](docs/lessons/06-grouping-by-job.md) | 5 | Yes | Draft · tag after real vectors |
 | 07 | Measuring retrieval: gold set, recall@k, MRR, a frozen corpus, pooling bias | 6 | Yes | Not written |
 | 08 | Looking at retrieval before an LLM hides it: the search page and its panel | 7 | Yes | Not written |
 | 09 | [A public LLM endpoint: rate limits, budgets, what to do when the money runs out](docs/lessons/09-limits-and-budget.md) | 8 | Yes | Draft · tag `lesson-09` |

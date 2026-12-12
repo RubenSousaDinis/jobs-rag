@@ -371,7 +371,11 @@ query ─┬─ Haiku: filters + keywords ──┐
 
 - Salary floor: passes when `salary_max_eur ≥ floor`. Jobs with no published salary (57% **(M)**)
   are excluded when a floor is set, with a chip toggle "include jobs with no salary".
-- Country/region: passes when any country or region tag matches. `Worldwide` matches every region.
+- Country/region: passes when any country or region tag matches. `Worldwide` matches every region,
+  and a job tagged `Worldwide` passes every location filter. **A country filter also matches the
+  region tags that contain it** (CTO, 2026-12-12, PR 5 review): a job tagged `EU`, `Europe` or `EMEA`
+  passes a filter for PT; `Americas` passes US; `UK`, `Europe` and `EMEA` pass GB; CH passes `Europe`
+  but not `EU`. Both directions read one table, `src/lib/normalise/regions.ts`.
   **A region filter also matches its member countries** (CTO, 2026-12-12, from PR 2a's real sample):
   `regions` holds only what a location string literally says, so a job in "Barcelona" has country
   `ES` and no `EU` tag. The filter for EU is "tag `EU` or any EU member country", expanded at

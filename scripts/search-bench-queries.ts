@@ -1,0 +1,61 @@
+// 50 queries in a job seeker's words, for latency only (`pnpm search:bench`). PR 5.
+// Written for this repo from scratch, not taken from any ad. They are not a gold set: nobody judged
+// which jobs are right for them, so they measure speed, never quality (that is PR 6).
+
+import type { SearchRequestInput } from "../src/lib/rag/filters";
+
+type Filters = NonNullable<SearchRequestInput["filters"]>;
+const q = (query: string, filters: Filters = {}): { query: string; filters: Filters } => ({ query, filters });
+
+export const BENCH_QUERIES = [
+  q("senior backend engineer go kubernetes"),
+  q("staff backend engineer payments", { workplace: ["remote"], regions: ["EU"], salaryMinEur: 120_000 }),
+  q("frontend developer react typescript", { workplace: ["remote"] }),
+  q("machine learning engineer recommendation systems"),
+  q("data engineer airflow dbt snowflake", { regions: ["Europe"] }),
+  q("product designer for a fintech app", { functions: ["design"] }),
+  q("engineering manager platform team", { seniority: ["manager"] }),
+  q("devops sre on call terraform"),
+  q("ios developer swift"),
+  q("android kotlin jetpack compose", { countries: ["DE"] }),
+  q("security engineer cloud incident response"),
+  q("account executive enterprise saas", { functions: ["sales"], countries: ["US"] }),
+  q("customer success manager b2b", { workplace: ["remote"], regions: ["UK"] }),
+  q("technical writer api documentation"),
+  q("junior software engineer graduate", { seniority: ["junior", "intern"] }),
+  q("internship summer 2027", { seniority: ["intern"] }),
+  q("rust systems programming"),
+  q("llm evaluation and fine tuning"),
+  q("research scientist nlp", { functions: ["data"] }),
+  q("head of marketing growth", { seniority: ["director", "executive", "lead"] }),
+  q("recruiter technical hiring", { functions: ["people"] }),
+  q("finance manager fp&a", { functions: ["finance"] }),
+  q("legal counsel privacy gdpr", { regions: ["EU"] }),
+  q("nurse telehealth", { functions: ["healthcare"] }),
+  q("operations manager logistics warehouse"),
+  q("solutions engineer pre-sales", { workplace: ["remote", "hybrid"] }),
+  q("full stack engineer node postgres", { postedWithinDays: 30 }),
+  q("python django backend", { workplace: ["remote"], regions: ["Europe"] }),
+  q("data analyst sql dashboards", { countries: ["PT", "ES"] }),
+  q("site reliability engineer observability", { salaryMinEur: 100_000 }),
+  q("blockchain smart contracts solidity"),
+  q("embedded firmware c++ robotics", { workplace: ["onsite"] }),
+  q("computer vision deep learning pytorch"),
+  q("people partner hr business partner"),
+  q("community manager discord"),
+  q("support engineer troubleshooting customers", { workplace: ["remote"], includeUnknownWorkplace: true }),
+  q("principal engineer architecture distributed systems", { seniority: ["principal", "staff"] }),
+  q("quantitative researcher trading"),
+  q("game developer unity c#"),
+  q("salesforce administrator crm"),
+  q("brand designer illustration", { workplace: ["remote"], regions: ["Worldwide"] }),
+  q("chief of staff to the ceo"),
+  q("compliance analyst aml kyc", { regions: ["UK", "EU"] }),
+  q("platform engineer internal developer tools", { employmentTypes: ["FullTime"] }),
+  q("contract react developer six months", { employmentTypes: ["Contract"] }),
+  q("part time bookkeeper", { employmentTypes: ["PartTime"] }),
+  q("open source maintainer developer relations"),
+  q("healthcare data hl7 fhir integration"),
+  q("remote first company four day week", { workplace: ["remote"] }),
+  q("lisbon or porto tech jobs", { countries: ["PT"], postedWithinDays: 90 }),
+] as const;

@@ -9,14 +9,11 @@
 //   - cv: every answer mentions what the profile is built around.
 
 import type { JobRow } from "../../src/lib/normalise/job";
+import { isEuCountry } from "../../src/lib/normalise/regions";
 
 // spec §7 (CTO, 2026-12-12): a region filter also matches its member countries, so "EU" means the
-// `EU` tag or any EU member country. The search's own table doesn't exist yet (PR 7); this copy
-// only decides the needle's answers.
-const EU_MEMBERS = new Set(
-  "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" "),
-);
-const inEu = (r: JobRow) => r.regions.includes("EU") || r.countries.some((c) => EU_MEMBERS.has(c));
+// `EU` tag or any EU member country, from the same table the search's SQL filter expands (PR 5).
+const inEu = (r: JobRow) => r.regions.includes("EU") || r.countries.some(isEuCountry);
 
 export type NeedleGroup = "meaning" | "exact-term" | "filter" | "cv";
 

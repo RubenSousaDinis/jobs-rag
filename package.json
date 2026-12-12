@@ -23,6 +23,8 @@
     "crawl": "tsx scripts/crawl.ts",
     "embed": "tsx scripts/embed.ts",
     "term-stats": "tsx scripts/term-stats.ts",
+    "search": "tsx scripts/search.ts",
+    "search:bench": "tsx scripts/search-bench.ts",
     "dev:setup": "tsx scripts/dev-setup.ts",
     "measure:chunks": "tsx scripts/measure-chunks.ts",
     "storage:report": "tsx scripts/storage-report.ts"

@@ -1,0 +1,389 @@
+// Search: one query and its filters in, up to 20 job cards out, with everything the "under the
+// hood" panel shows (spec §20.5). PR 5; lessons 04, 05, 06. PR 7's page and PR 10's CV match call
+// `search`; there is no HTTP route here.
+//
+//   query ─┬─ embed (query cache, then Voyage) ─→ vector side: top 200 chunks by cosine ─┐
+//          └─ terms minus the very common ones ─→ text side:   top 200 chunks by ts_rank ─┤
+//                                                                                          ▼
+//               RRF (k = 60) → group by job (best chunk) → collapse dedupe_key → top 20 cards
+//
+// Ported from the earlier project (vagas, src/lib/rag/search.ts): the vector, text and hybrid
+// sides, `strict_order` iterative HNSW scans, the OR-of-terms text query and the MAX_DF rule.
+// Changed: document frequencies come from `term_stats` (precomputed after each crawl) instead of
+// `ts_stat` per query; vagas' `kind` filter became the filter set of spec §7 (filters.ts); results
+// are grouped by job after fusion (group.ts); `rerankSearch` was not ported (rerank lost there:
+// 88% against hybrid's 92% recall@5).
+//
+// Degrades, never fails, when the embedder is missing or fails: the search runs on the text side
+// alone and the result says so (spec §11: past the embedding limit, search is text-only).
+
+import type { Sql } from "postgres";
+import { andFilters, hasFilters, parseSearchRequest, type Filters } from "./filters";
+import { collapseCopies, fuseChunks, groupByJob, sectionOf, type ChunkHit } from "./group";
+import { embedQuery, vectorLiteral, type QueryEmbedder } from "./query-cache";
+import type { JobCard, SearchResult } from "./search-schema";
+
+/**
+ * Chunks each side returns before fusion. Deep enough that a job whose best chunk is 150th on one
+ * side and 3rd on the other gets credit for both. Not deep enough for every case: on the fixtures,
+ * 14 copies of one ad took text ranks 1–112 (lesson 06), so ~25 copies of a long ad would fill a
+ * side alone. vagas used 50 at 583 chunks; not tuned here yet (PR 6).
+ */
+export const SEARCH_DEPTH = 200;
+
+/**
+ * A query term found in more than this share of chunks is dropped from the text query. Postgres
+ * full text has no IDF: "experience" would rank like "kubernetes". vagas measured text recall@5
+ * 62% → 73% and hybrid 81% → 92% with this rule (lesson 05). Not re-tuned here.
+ */
+export const MAX_DF = 0.1;
+
+/**
+ * Below this many candidate chunks the vector side scans them exactly instead of walking the HNSW
+ * graph. An exact scan is always right, and cheap at this size: 5.6 ms p50 for 311 candidates and
+ * 19 ms for 8,866 at the pilot's size (stand-in vectors, PR 5), where HNSW on the 311 needed 95 ms
+ * to find all 200 rows. Spec §7's figure, not tuned: on stand-in vectors the exact scan was still
+ * as fast as HNSW at 8,866 candidates, so real vectors may justify a higher threshold.
+ */
+export const EXACT_SCAN_MAX_CANDIDATES = 5_000;
+
+export interface SearchDeps {
+  sql: Sql;
+  /** Query embedder. Null or absent: text-only, and the result says why. */
+  embedder?: QueryEmbedder | null;
+  /** Clock for "posted within N days". Tests pin it to the fixture corpus' date. */
+  now?: () => Date;
+}
+
+export type ModeUsed = SearchResult["mode"]["used"];
+export type { JobCard, SearchResult, TermInfo } from "./search-schema";
+
+/** Gives `p` a rejection handler now, so it can't reject unobserved; awaiting it later still throws. */
+function observed<T>(p: Promise<T>): Promise<T> {
+  p.catch(() => {});
+  return p;
+}
+
+const elapsed = (start: number) => Math.round((performance.now() - start) * 10) / 10;
+
+interface ChunkRow {
+  id: string;
+  job_id: string;
+  heading: string;
+  text: string;
+}
+const toHit = (r: ChunkRow): ChunkHit => ({ id: Number(r.id), jobId: r.job_id, heading: r.heading, text: r.text });
+
+/** The query's stemmed terms with their document frequency, split by MAX_DF. */
+export async function queryTerms(sql: Sql, query: string): Promise<SearchResult["terms"]> {
+  // The same stemming as `chunks.tsv` ('english'), so the words match term_stats' lexemes.
+  const rows = await sql<{ word: string; ndoc: number | null; chunk_count: number }[]>`
+    select t.word, ts.ndoc, cs.chunk_count
+    from unnest(tsvector_to_array(to_tsvector('english', ${query}))) as t(word)
+    left join term_stats ts on ts.word = t.word
+    cross join corpus_stats cs
+    order by t.word`;
+  const terms = rows.map((r) => ({
+    word: r.word,
+    df: r.ndoc === null || r.chunk_count === 0 ? null : r.ndoc / r.chunk_count,
+  }));
+  const kept = terms.filter((t) => t.df === null || t.df <= MAX_DF);
+  const dropped = terms.filter((t) => t.df !== null && t.df > MAX_DF);
+  // vagas returned nothing when every word was common. A job search for "engineer" would then find
+  // no job: keep them all instead, and say so.
+  if (kept.length === 0 && dropped.length > 0) return { kept: dropped, dropped: [], allCommon: true };
+  return { kept, dropped, allCommon: false };
+}
+
+/** Text side: an OR of the kept terms over `tsv`, ranked by ts_rank_cd, top SEARCH_DEPTH. */
+async function textSide(sql: Sql, words: readonly string[], filters: Filters, now: Date): Promise<ChunkHit[]> {
+  if (words.length === 0) return [];
+  const rows = await sql<ChunkRow[]>`${textQuery(sql, words, filters, now)}`;
+  return rows.map(toHit);
+}
+
+function textQuery(sql: Sql, words: readonly string[], filters: Filters, now: Date) {
+  // OR, not AND: websearch_to_tsquery would need every word in one chunk and match almost nothing.
+  // The words are already stemmed lexemes, so 'simple' only lowercases; quote_literal escapes each
+  // one as a quoted tsquery operand, so no word can inject tsquery operators. No words: a null
+  // query, which matches nothing.
+  return sql`
+    with q as (
+      select to_tsquery('simple', string_agg(quote_literal(w), ' | ')) as query
+      from unnest(${words as string[]}::text[]) as w
+    )
+    select c.id, c.job_id, c.heading, c.text
+    from chunks c, q
+    where c.tsv @@ q.query ${andFilters(sql, filters, "c", "chunks", now)}
+    order by ts_rank_cd(c.tsv, q.query) desc, c.id
+    limit ${SEARCH_DEPTH}`;
+}
+
+/**
+ * How many chunks with a vector pass the filters, counted only up to the exact-scan threshold:
+ * `count(*)` over a `limit`ed subquery stops reading as soon as it has enough, so a filter matching
+ * half the corpus costs the same as one matching 5,000. Postgres answers it from the filter
+ * columns' indexes (GIN on countries/regions, btree on function, seniority, salary, date) plus a
+ * heap check for `embedding is not null`.
+ */
+export async function countCandidates(sql: Sql, filters: Filters, now: Date): Promise<number> {
+  const [row] = await sql<{ n: number }[]>`
+    select count(*)::int as n from (
+      select 1 from chunks c
+      where c.embedding is not null ${andFilters(sql, filters, "c", "chunks", now)}
+      limit ${EXACT_SCAN_MAX_CANDIDATES}
+    ) s`;
+  return row?.n ?? 0;
+}
+
+/**
+ * Vector side: top SEARCH_DEPTH chunks by cosine distance, through HNSW or an exact scan.
+ *
+ * In a transaction because the settings are `SET LOCAL` (`set_config(…, true)`): the production
+ * database may sit behind a transaction pooler, where a plain `SET` would leak into, or vanish
+ * from, the next request that borrows the connection.
+ */
+export async function vectorSide(
+  sql: Sql,
+  embedding: readonly number[],
+  filters: Filters,
+  now: Date,
+  path: "hnsw" | "exact",
+): Promise<ChunkHit[]> {
+  const rows = await sql.begin(async (tx) => {
+    const t = tx as unknown as Sql;
+    await vectorSettings(t, path);
+    return t<ChunkRow[]>`${vectorQuery(sql, embedding, filters, now, path)}`;
+  });
+  return rows.map(toHit);
+}
+
+/** `EXPLAIN (ANALYZE, BUFFERS)` of the vector side's query, under the same settings, as text lines. */
+export async function explainVectorSide(
+  sql: Sql,
+  embedding: readonly number[],
+  filters: Filters,
+  now: Date,
+  path: "hnsw" | "exact",
+): Promise<string[]> {
+  return sql.begin(async (tx) => {
+    const t = tx as unknown as Sql;
+    await vectorSettings(t, path);
+    const rows = await t<{ "QUERY PLAN": string }[]>`explain (analyze, buffers) ${vectorQuery(sql, embedding, filters, now, path)}`;
+    return rows.map((r) => r["QUERY PLAN"]);
+  }) as Promise<string[]>;
+}
+
+/** `EXPLAIN (ANALYZE, BUFFERS)` of the text side's query for `query`'s kept terms. */
+export async function explainTextSide(sql: Sql, query: string, filters: Filters, now: Date): Promise<string[]> {
+  const terms = await queryTerms(sql, query);
+  const rows = await sql<{ "QUERY PLAN": string }[]>`explain (analyze, buffers) ${textQuery(sql, terms.kept.map((t) => t.word), filters, now)}`;
+  return rows.map((r) => r["QUERY PLAN"]);
+}
+
+function vectorQuery(sql: Sql, embedding: readonly number[], filters: Filters, now: Date, path: "hnsw" | "exact") {
+  // The path is part of the statement text on purpose (see vectorSettings): one prepared statement
+  // per path, never one plan shared by both.
+  return sql`
+    select /* vector:${sql.unsafe(path === "hnsw" ? "hnsw" : "exact")} */ c.id, c.job_id, c.heading, c.text
+    from chunks c
+    where c.embedding is not null ${andFilters(sql, filters, "c", "chunks", now)}
+    order by c.embedding <=> ${vectorLiteral(embedding)}::halfvec
+    limit ${SEARCH_DEPTH}`;
+}
+
+async function vectorSettings(t: Sql, path: "hnsw" | "exact"): Promise<void> {
+  // postgres.js prepares statements, and Postgres may cache a generic plan after five runs and reuse
+  // it whatever the enable_* settings say: measured in PR 5, the "exact" path then ran the HNSW plan
+  // and the other way round. A fresh plan per run costs ~0.1 ms and makes the settings binding.
+  await t`select set_config('plan_cache_mode', 'force_custom_plan', true)`;
+  if (path === "hnsw") {
+    // HNSW collects hnsw.ef_search (default 40) candidates and applies the WHERE afterwards. With
+    // a selective filter all 40 can fail it, and the query returns 0 rows instead of 200 (vagas
+    // PR 4, measured; lesson 04). strict_order (pgvector 0.8) keeps walking the graph until it has
+    // enough rows that pass, in exact distance order. ef_search = depth so one pass can fill it.
+    // The two caps: strict_order gives up after hnsw.max_scan_tuples visited rows (default 20,000)
+    // or when its memory (hnsw.scan_mem_multiplier × work_mem, default 1×) runs out. Measured on
+    // stand-in vectors at the pilot's size, a 0.9% filter then returned ~180 of 200 rows; with
+    // 100,000 and 4× it returned 200 every time. With a broad filter the scan stops at 200 rows long
+    // before either cap, so raising them costs nothing there.
+    await t`select set_config('hnsw.iterative_scan', 'strict_order', true),
+                   set_config('hnsw.ef_search', ${String(SEARCH_DEPTH)}, true),
+                   set_config('hnsw.max_scan_tuples', '100000', true),
+                   set_config('hnsw.scan_mem_multiplier', '4', true),
+                   set_config('enable_sort', 'off', true)`;
+    // enable_sort off: the only plan without a sort is the HNSW index scan, so the planner can't
+    // choose a bitmap scan plus sort here. That choice is made above, by counting candidates.
+  } else {
+    // No index scan: HNSW is out, and the filter indexes still serve the WHERE (as bitmap scans).
+    // Every candidate's distance is computed: exact, and cheap below EXACT_SCAN_MAX_CANDIDATES.
+    await t`select set_config('enable_indexscan', 'off', true)`;
+  }
+}
+
+interface JobRow {
+  id: string;
+  title: string;
+  company_slug: string;
+  company_name: string | null;
+  location: string;
+  workplace: JobCard["workplace"];
+  comp_summary: string | null;
+  salary_min_eur: number | null;
+  salary_max_eur: number | null;
+  published_at: Date | string | null;
+  job_url: string;
+  apply_url: string;
+  dedupe_key: string;
+  employment_type: string | null;
+  function: string;
+  seniority: string | null;
+}
+
+const iso = (d: Date | string | null) => (d === null ? null : new Date(d).toISOString());
+
+/** Validates `input` (filters.ts) and runs the search. Throws only on invalid input or a database error. */
+export async function search(deps: SearchDeps, input: unknown): Promise<SearchResult> {
+  const started = performance.now();
+  const { request, dropped } = parseSearchRequest(input);
+  // Already stripped of control characters, whitespace-collapsed and non-empty (filters.ts).
+  const query = request.query;
+  const { sql } = deps;
+  const now = deps.now?.() ?? new Date();
+  const f = request.filters;
+  const timings: SearchResult["timings"] = {};
+  const timed = async <T>(stage: keyof SearchResult["timings"], fn: () => Promise<T>): Promise<T> => {
+    const t0 = performance.now();
+    try {
+      return await fn();
+    } finally {
+      timings[stage] = elapsed(t0);
+    }
+  };
+
+  // Started together: the embedding (a network call on a cache miss), the term frequencies and the
+  // filter count don't depend on each other.
+  const wantsVector = request.mode !== "text";
+  const embedding = wantsVector && deps.embedder
+    ? timed("embed", () => embedQuery(sql, deps.embedder!, query, { noCache: request.noCache })).then(
+        (e) => ({ ok: true as const, e }),
+        (err: unknown) => ({ ok: false as const, detail: err instanceof Error ? err.message : String(err) }),
+      )
+    : null;
+  // Both are awaited later, behind other awaits. If one rejects first (a dead database), the other's
+  // rejection would have no handler yet, and in a long-lived service an unhandled rejection exits
+  // the process (PR 5 review). `observed` attaches a handler now; awaiting still throws.
+  const termsPromise = observed(timed("terms", () => queryTerms(sql, query)));
+  const countPromise = observed(timed("count", async () => {
+    const [row] = await sql<{ n: number }[]>`
+      select count(*)::int as n from jobs j where true ${andFilters(sql, f, "j", "jobs", now)}`;
+    return row?.n ?? 0;
+  }));
+
+  let used: ModeUsed = request.mode;
+  let degraded: SearchResult["mode"]["degraded"] = null;
+  let embedded: { embedding: number[]; source: "cache" | "embedder"; tokens: number } | null = null;
+  if (wantsVector) {
+    const outcome = embedding ? await embedding : null;
+    if (!outcome) degraded = { reason: "no-embedder", detail: "no query embedder is configured" };
+    else if (!outcome.ok) degraded = { reason: "embedder-failed", detail: outcome.detail };
+    else embedded = outcome.e;
+    if (degraded) used = "text";
+  }
+
+  const terms = await termsPromise;
+  let path: SearchResult["vector"]["path"] = null;
+  let candidates: number | null = null;
+
+  const vectorPromise = embedded
+    ? (async () => {
+        path = request.vectorPath === "auto" ? "hnsw" : request.vectorPath;
+        if (request.vectorPath === "auto" && hasFilters(f)) {
+          candidates = await timed("candidates", () => countCandidates(sql, f, now));
+          if (candidates < EXACT_SCAN_MAX_CANDIDATES) path = "exact";
+        }
+        return timed("vector", () => vectorSide(sql, embedded.embedding, f, now, path!));
+      })()
+    : Promise.resolve([] as ChunkHit[]);
+  const textPromise =
+    used === "vector" ? Promise.resolve([] as ChunkHit[]) : timed("text", () => textSide(sql, terms.kept.map((t) => t.word), f, now));
+
+  const [byVector, byText, jobsPassingFilters] = await Promise.all([vectorPromise, textPromise, countPromise]);
+
+  const t0 = performance.now();
+  const hits = groupByJob(fuseChunks(byVector, byText));
+  timings.fuse = elapsed(t0);
+
+  const jobs = await timed("details", async () => {
+    if (hits.length === 0) return { cards: 0, jobs: [] as JobCard[] };
+    const rows = await sql<JobRow[]>`
+      select j.id, j.title, j.company_slug, co.name as company_name, j.location, j.workplace, j.comp_summary,
+             j.salary_min_eur, j.salary_max_eur, j.published_at, j.job_url, j.apply_url, j.dedupe_key,
+             j.employment_type, j.function, j.seniority
+      from jobs j join companies co on co.slug = j.company_slug
+      where j.id = any(${hits.map((h) => h.jobId)}::uuid[])`;
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const cards = collapseCopies(hits, new Map(rows.map((r) => [r.id, r.dedupe_key])));
+    const top = cards.slice(0, request.limit);
+
+    // Copies that weren't retrieved still belong on the card (a copy's chunks rank identically, but
+    // the depth can cut a group of 30 short); copies failing the filters (another country) don't.
+    const keys = [...new Set(top.map((c) => byId.get(c.hit.jobId)?.dedupe_key).filter((k): k is string => !!k))];
+    const copyRows = keys.length
+      ? await sql<{ id: string; location: string; job_url: string; dedupe_key: string }[]>`
+          select j.id, j.location, j.job_url, j.dedupe_key from jobs j
+          where j.dedupe_key = any(${keys}::text[]) ${andFilters(sql, f, "j", "jobs", now)}
+          order by j.location, j.id`
+      : [];
+
+    const out: JobCard[] = [];
+    for (const { hit } of top) {
+      const r = byId.get(hit.jobId);
+      if (!r) continue; // deleted by a crawl between the two queries
+      const others = copyRows.filter((c) => c.dedupe_key === r.dedupe_key && c.id !== r.id);
+      out.push({
+        jobId: r.id,
+        title: r.title,
+        company: { slug: r.company_slug, name: r.company_name ?? r.company_slug },
+        location: r.location,
+        copies: [{ jobId: r.id, location: r.location, jobUrl: r.job_url }, ...others.map((c) => ({ jobId: c.id, location: c.location, jobUrl: c.job_url }))],
+        workplace: r.workplace,
+        salary: { published: r.comp_summary, minEur: r.salary_min_eur, maxEur: r.salary_max_eur },
+        publishedAt: iso(r.published_at),
+        jobUrl: r.job_url,
+        applyUrl: r.apply_url,
+        employmentType: r.employment_type,
+        function: r.function,
+        seniority: r.seniority,
+        bestChunk: {
+          id: hit.best.id,
+          section: sectionOf(hit.best.heading),
+          heading: hit.best.heading,
+          text: hit.best.text,
+          vectorRank: hit.best.vectorRank,
+          textRank: hit.best.textRank,
+        },
+        vectorRank: hit.vectorRank,
+        textRank: hit.textRank,
+        score: hit.score,
+        chunksMatched: hit.chunksMatched,
+      });
+    }
+    return { cards: cards.length, jobs: out };
+  });
+
+  timings.total = elapsed(started);
+  return {
+    query,
+    mode: { requested: request.mode, used, degraded },
+    filters: f,
+    filtersDropped: dropped,
+    terms,
+    embedding: embedded ? { source: embedded.source, tokens: embedded.tokens } : { source: "none", tokens: 0 },
+    vector: { path, candidates, hits: byVector.length },
+    text: { hits: byText.length },
+    counts: { jobsPassingFilters, jobsRetrieved: hits.length, cards: jobs.cards },
+    timings,
+    jobs: jobs.jobs,
+  };
+}
