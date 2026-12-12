@@ -15,12 +15,13 @@
 // 88% against hybrid's 92% recall@5).
 //
 // Degrades, never fails, when the embedder is missing or fails: the search runs on the text side
-// alone and the result says so (spec §11: past the embedding limit, search is text-only).
+// alone and the result says so (spec §11: past the embedding limit, search is text-only), with a
+// kind from a closed list (query-cache.ts, EMBED_FAILURES), never the error's message (PR 5b).
 
 import type { Sql } from "postgres";
 import { andFilters, hasFilters, parseSearchRequest, type Filters } from "./filters";
 import { collapseCopies, fuseChunks, groupByJob, sectionOf, type ChunkHit } from "./group";
-import { embedQuery, vectorLiteral, type QueryEmbedder } from "./query-cache";
+import { embedFailureKind, embedQuery, vectorLiteral, type QueryEmbedder } from "./query-cache";
 import type { JobCard, SearchResult } from "./search-schema";
 
 /**
@@ -53,6 +54,12 @@ export interface SearchDeps {
   embedder?: QueryEmbedder | null;
   /** Clock for "posted within N days". Tests pin it to the fixture corpus' date. */
   now?: () => Date;
+  /**
+   * Aborted when the caller has given up (the search service's time limit, PR 5b). Checked between
+   * stages, so no new SQL starts after it; a statement already running is stopped by Postgres'
+   * `statement_timeout`, not here.
+   */
+  signal?: AbortSignal;
 }
 
 export type ModeUsed = SearchResult["mode"]["used"];
@@ -267,7 +274,8 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
   const embedding = wantsVector && deps.embedder
     ? timed("embed", () => embedQuery(sql, deps.embedder!, query, { noCache: request.noCache })).then(
         (e) => ({ ok: true as const, e }),
-        (err: unknown) => ({ ok: false as const, detail: err instanceof Error ? err.message : String(err) }),
+        // The kind only: the message can quote the provider's response, and the result is public.
+        (err: unknown) => ({ ok: false as const, detail: embedFailureKind(err) }),
       )
     : null;
   // Both are awaited later, behind other awaits. If one rejects first (a dead database), the other's
@@ -285,13 +293,14 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
   let embedded: { embedding: number[]; source: "cache" | "embedder"; tokens: number } | null = null;
   if (wantsVector) {
     const outcome = embedding ? await embedding : null;
-    if (!outcome) degraded = { reason: "no-embedder", detail: "no query embedder is configured" };
+    if (!outcome) degraded = { reason: "no-embedder", detail: "not_configured" };
     else if (!outcome.ok) degraded = { reason: "embedder-failed", detail: outcome.detail };
     else embedded = outcome.e;
     if (degraded) used = "text";
   }
 
   const terms = await termsPromise;
+  deps.signal?.throwIfAborted();
   let path: SearchResult["vector"]["path"] = null;
   let candidates: number | null = null;
 
@@ -309,6 +318,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
     used === "vector" ? Promise.resolve([] as ChunkHit[]) : timed("text", () => textSide(sql, terms.kept.map((t) => t.word), f, now));
 
   const [byVector, byText, jobsPassingFilters] = await Promise.all([vectorPromise, textPromise, countPromise]);
+  deps.signal?.throwIfAborted();
 
   const t0 = performance.now();
   const hits = groupByJob(fuseChunks(byVector, byText));

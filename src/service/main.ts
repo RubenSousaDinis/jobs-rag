@@ -1,0 +1,136 @@
+// Starting and stopping the search service, and what the process does with errors nobody caught.
+// PR 5b. `scripts/service.ts` (`pnpm service`) is the thin entry; this is the part tests can run.
+//
+// Environment:
+//   SEARCH_SERVICE_SECRET  required, 32+ characters, or the process refuses to start
+//   DATABASE_URL           the corpus database (config.ts falls back to the local Docker one)
+//   VOYAGE_API_KEY         optional: without it every search is text-only, and says so
+//   SEARCH_SERVICE_HOST    address to bind; default 127.0.0.1 (the container sets 0.0.0.0)
+//   SEARCH_SERVICE_PORT    default 8080
+
+import type { AddressInfo } from "node:net";
+import { connect } from "../lib/db/client";
+import { resolveDatabaseUrl } from "../lib/db/config";
+import { requireSearchServiceSecret, SearchConfigError } from "../lib/search/config";
+import { queryEmbedderFromEnv } from "../lib/search/embedder";
+import { createSearchService, DEFAULT_LIMITS, errorKind, type ServiceLimits } from "./server";
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+export const APPLICATION_NAME = "jobs-rag-search-service";
+
+export interface RunningService {
+  port: number;
+  embedder: "voyage" | "none";
+  /** Stop accepting, finish requests in flight, close the database pool. Safe to call twice. */
+  stop(): Promise<void>;
+}
+
+function parsePort(raw: string | undefined): number {
+  const value = raw?.trim() || "8080";
+  const port = Number(value);
+  if (!Number.isInteger(port) || port < 0 || port > 65_535) throw new SearchConfigError("SEARCH_SERVICE_PORT is not a port number");
+  return port;
+}
+
+export async function startService(
+  env: Env,
+  options: { log?: (line: string) => void; limits?: Partial<ServiceLimits>; applicationName?: string } = {},
+): Promise<RunningService> {
+  // Every setting is checked before anything connects or listens.
+  const secret = requireSearchServiceSecret(env);
+  const port = parsePort(env.SEARCH_SERVICE_PORT);
+  const host = env.SEARCH_SERVICE_HOST?.trim() || "127.0.0.1";
+  const databaseUrl = resolveDatabaseUrl(env);
+  const log = options.log ?? ((line: string) => console.log(line));
+  const limits = { ...DEFAULT_LIMITS, ...options.limits };
+
+  const handle = connect(databaseUrl, {
+    max: 10,
+    // The request's time limit, enforced by Postgres itself: a statement still running when the
+    // caller has had its 503 is cancelled by the server, not left to finish.
+    statementTimeoutMs: limits.requestTimeoutMs,
+    queueTimeoutSeconds: Math.ceil(limits.requestTimeoutMs / 1000),
+    connectTimeoutSeconds: 3,
+    applicationName: options.applicationName ?? APPLICATION_NAME,
+  });
+  const embedder = queryEmbedderFromEnv(env);
+  const service = createSearchService({ sql: handle.sql, embedder, secret, log, limits });
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      service.server.once("error", reject);
+      service.server.listen(port, host, () => {
+        service.server.off("error", reject);
+        resolve();
+      });
+    });
+  } catch (err) {
+    await handle.close();
+    throw err;
+  }
+
+  let stopping: Promise<void> | null = null;
+  return {
+    port: (service.server.address() as AddressInfo).port,
+    embedder: embedder ? "voyage" : "none",
+    stop: () =>
+      (stopping ??= (async () => {
+        try {
+          await service.close();
+        } finally {
+          await handle.close();
+        }
+      })()),
+  };
+}
+
+interface ProcessLike {
+  on(event: "unhandledRejection", fn: (reason: unknown) => void): unknown;
+  on(event: "uncaughtException", fn: (err: unknown) => void): unknown;
+  on(event: "SIGTERM" | "SIGINT", fn: () => void): unknown;
+}
+
+/**
+ * The process' error policy, for errors that escaped every handler (a bug: requests map their own
+ * errors to 400 or 503 and never reach here).
+ *
+ * - `unhandledRejection`: logged (kind only), and the service keeps serving. A promise nobody
+ *   awaited leaves no half-done state behind, and Node's default, exiting, would turn one stray
+ *   promise into an outage for everyone.
+ * - `uncaughtException`: logged, then a graceful stop and exit code 1. After a synchronous throw
+ *   escaped, the process' state is unknown; the container's restart policy brings a fresh one.
+ * - SIGTERM / SIGINT: graceful stop, exit code 0.
+ *
+ * Log lines carry the error's name or code only, never its message.
+ */
+export function installProcessPolicy(
+  proc: ProcessLike,
+  deps: { log: (line: string) => void; stop: () => Promise<void>; exit: (code: number) => void; hardExitMs?: number },
+): void {
+  let exiting = false;
+  const shutdown = (code: number) => {
+    if (exiting) return;
+    exiting = true;
+    // If draining hangs, leave anyway: a stuck process serves no one.
+    setTimeout(() => deps.exit(code || 1), deps.hardExitMs ?? 15_000).unref();
+    deps.stop().then(
+      () => deps.exit(code),
+      (err: unknown) => {
+        deps.log(`shutdown failed: ${errorKind(err)}`);
+        deps.exit(1);
+      },
+    );
+  };
+  proc.on("unhandledRejection", (reason) => deps.log(`unhandled rejection: ${errorKind(reason)}; still serving`));
+  proc.on("uncaughtException", (err) => {
+    deps.log(`uncaught exception: ${errorKind(err)}; stopping`);
+    shutdown(1);
+  });
+  for (const signal of ["SIGTERM", "SIGINT"] as const) {
+    proc.on(signal, () => {
+      deps.log(`${signal}: finishing requests in flight, then stopping`);
+      shutdown(0);
+    });
+  }
+}

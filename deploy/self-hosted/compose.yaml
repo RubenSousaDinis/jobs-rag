@@ -1,0 +1,64 @@
+# The corpus database and the search service, on the self-hosted machine. PR 5b; spec §14.
+# Start-up steps: README.md next to this file. Every value comes from .env (names in .env.example);
+# nothing here names or locates the machine.
+#
+#   db       Postgres 17 + pgvector. No published port: only the service (and `docker compose run`)
+#            reaches it, over the compose network.
+#   service  the search service, published on 127.0.0.1 only. A tunnel on the host connects to it;
+#            nothing else on the network can.
+
+name: jobs-rag-self-hosted
+
+services:
+  db:
+    # Same image as the development docker-compose.yml and CI.
+    image: pgvector/pgvector:0.8.7-pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+    # A parallel HNSW build keeps its graph in shared memory (up to maintenance_work_mem); Docker's
+    # default 64 MB /dev/shm made the build fail on this project.
+    shm_size: ${DB_SHM_SIZE:-1g}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  service:
+    build:
+      context: ../..
+      dockerfile: deploy/self-hosted/Dockerfile
+    image: jobs-rag-search:local
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Use a password without URL-special characters (`openssl rand -hex 24` prints one).
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      SEARCH_SERVICE_SECRET: ${SEARCH_SERVICE_SECRET:?set SEARCH_SERVICE_SECRET in .env}
+      # Optional: without it every search is text-only and says so.
+      VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
+    ports:
+      - "127.0.0.1:${SEARCH_SERVICE_PUBLISH_PORT:?set SEARCH_SERVICE_PUBLISH_PORT in .env}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/v1/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  db-data:

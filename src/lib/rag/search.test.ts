@@ -11,6 +11,7 @@ import { expandLocationFilter, passesLocation } from "../normalise/regions";
 import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
 import { andFilters, parseSearchRequest, type SearchRequestInput } from "./filters";
 import { queryHash, type QueryEmbedder } from "./query-cache";
+import { VoyageError } from "./voyage";
 import { countCandidates, explainVectorSide, search, vectorSide, type SearchResult } from "./search";
 import { searchRequestSchema, searchResultSchema } from "./search-schema";
 import { chunkVector, fillStandInVectors, loadFixtureCorpus, near } from "./test-support/corpus";
@@ -262,19 +263,37 @@ describe("degraded modes", () => {
     expect(r.mode.degraded?.reason).toBe("no-embedder");
   });
 
-  it("hybrid with a failing embedder returns the text results and says why", async () => {
+  it("hybrid with a failing embedder returns the text results and says why, as a kind", async () => {
     const failing: QueryEmbedder = async () => {
-      throw new Error("Voyage 503");
+      throw new VoyageError("Voyage 503: upstream says no", "http", 503);
     };
     const text = await run({ query: "NEBOSH", mode: "text" });
     const r = await run({ query: "NEBOSH" }, failing);
-    expect(r.mode).toEqual({ requested: "hybrid", used: "text", degraded: { reason: "embedder-failed", detail: "Voyage 503" } });
+    expect(r.mode).toEqual({ requested: "hybrid", used: "text", degraded: { reason: "embedder-failed", detail: "provider_error" } });
     expect(r.jobs.map((j) => j.jobId)).toEqual(text.jobs.map((j) => j.jobId));
   });
 
-  it("an embedder returning the wrong dimension counts as a failure", async () => {
-    const r = await run({ query: "NEBOSH" }, async () => ({ embedding: [1, 2, 3], tokens: 3 }));
-    expect(r.mode.degraded?.reason).toBe("embedder-failed");
+  it("an embedder returning the wrong dimension counts as a failure: bad_embedding", async () => {
+    const r = await run({ query: "NEBOSH", noCache: true }, async () => ({ embedding: [1, 2, 3], tokens: 3 }));
+    expect(r.mode.degraded).toEqual({ reason: "embedder-failed", detail: "bad_embedding" });
+  });
+
+  it.each([
+    ["a 429", new VoyageError("Voyage 429: MARKER-prov-5e1 slow down", "rate_limited", 429), "rate_limited"],
+    ["a network error", new VoyageError("MARKER-prov-5e1 getaddrinfo", "network"), "provider_error"],
+    ["a timeout", Object.assign(new Error("MARKER-prov-5e1 aborted"), { name: "TimeoutError" }), "timeout"],
+    ["any other error", new TypeError("MARKER-prov-5e1 cannot read x"), "internal"],
+  ] as const)("%s → %s, and the provider's message is nowhere in the result", async (_label, error, kind) => {
+    const r = await run({ query: "NEBOSH", noCache: true }, async () => {
+      throw error;
+    });
+    expect(r.mode.degraded).toEqual({ reason: "embedder-failed", detail: kind });
+    expect(JSON.stringify(r)).not.toContain("MARKER");
+  });
+
+  it("no embedder: not_configured", async () => {
+    const r = await run({ query: "NEBOSH" }, null);
+    expect(r.mode.degraded).toEqual({ reason: "no-embedder", detail: "not_configured" });
   });
 });
 
@@ -415,5 +434,30 @@ describe("query cache", () => {
     expect(calls).toHaveLength(1);
     const [row] = await db.sql<{ has: boolean; parsed: unknown }[]>`select embedding is not null as has, parsed from query_cache where hash = ${queryHash(text)}`;
     expect(row).toEqual({ has: true, parsed: { filters: {} } });
+  });
+});
+
+describe("the result contract across separate deploys (PR 5b)", () => {
+  it("unknown keys, top-level and nested, are stripped rather than rejected", async () => {
+    const r = await run({ query: "OCaml", mode: "text" });
+    const wire = JSON.parse(JSON.stringify(r)) as Record<string, unknown> & { jobs: Record<string, unknown>[]; timings: Record<string, unknown> };
+    wire.newTopLevel = { anything: 1 };
+    wire.jobs[0]!.newNested = "x";
+    (wire.jobs[0]!.bestChunk as Record<string, unknown>).deeper = true;
+    wire.timings.rerank = 3.2;
+    const parsed = searchResultSchema.parse(wire);
+    expect(parsed).toEqual(r);
+    expect("newTopLevel" in parsed).toBe(false);
+    expect("newNested" in parsed.jobs[0]!).toBe(false);
+    expect("deeper" in parsed.jobs[0]!.bestChunk).toBe(false);
+    expect("rerank" in parsed.timings).toBe(false);
+  });
+});
+
+describe("an aborted signal (the search service's deadline, PR 5b)", () => {
+  it("stops search() before it starts the next stage", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(search({ sql: db.sql, now, signal: controller.signal }, { query: "OCaml", mode: "text" })).rejects.toThrow(/abort/i);
   });
 });

@@ -7,6 +7,12 @@
 // with `searchResultSchema`. The TypeScript types are inferred from these schemas, so the two can't
 // drift.
 //
+// The service and the app deploy separately, so the result schema strips unknown keys at every level
+// (`z.object`, not `z.strictObject`): an app older than the service ignores a field it doesn't know
+// yet instead of failing every search. The rule (PR 5b review): deploy the service first; a new field
+// is optional in the app's schema until both sides are out; the same holds for a new value in a closed
+// list (an enum). Removing or renaming a field takes the same two steps the other way round.
+//
 // Field encodings:
 //   - job ids: uuid strings; chunk ids: numbers (a bigserial, far below 2^53);
 //   - dates: ISO 8601 strings in UTC (`publishedAt`), or null;
@@ -18,11 +24,12 @@
 
 import { z } from "zod";
 import { EMPLOYMENT_TYPES, FUNCTIONS, REGIONS, SENIORITIES, WORKPLACES } from "../normalise/enums";
+import { EMBED_FAILURES } from "./query-cache";
 
 export { searchRequestSchema, type SearchRequestInput } from "./filters";
 
 /** The filters as applied, after validation: every value is in its closed list. */
-export const filtersSchema = z.strictObject({
+export const filtersSchema = z.object({
   workplace: z.array(z.enum(WORKPLACES)),
   includeUnknownWorkplace: z.boolean(),
   countries: z.array(z.string().regex(/^[A-Z]{2}$/)),
@@ -37,23 +44,23 @@ export const filtersSchema = z.strictObject({
 });
 
 const rank = z.number().int().positive().nullable();
-const termSchema = z.strictObject({ word: z.string(), df: z.number().min(0).max(1).nullable() });
+const termSchema = z.object({ word: z.string(), df: z.number().min(0).max(1).nullable() });
 
-export const jobCardSchema = z.strictObject({
+export const jobCardSchema = z.object({
   jobId: z.guid(),
   title: z.string(),
-  company: z.strictObject({ slug: z.string(), name: z.string() }),
+  company: z.object({ slug: z.string(), name: z.string() }),
   location: z.string(),
-  copies: z.array(z.strictObject({ jobId: z.guid(), location: z.string(), jobUrl: z.string() })).min(1),
+  copies: z.array(z.object({ jobId: z.guid(), location: z.string(), jobUrl: z.string() })).min(1),
   workplace: z.enum(WORKPLACES).nullable(),
-  salary: z.strictObject({ published: z.string().nullable(), minEur: z.number().int().nullable(), maxEur: z.number().int().nullable() }),
+  salary: z.object({ published: z.string().nullable(), minEur: z.number().int().nullable(), maxEur: z.number().int().nullable() }),
   publishedAt: z.iso.datetime().nullable(),
   jobUrl: z.string(),
   applyUrl: z.string(),
   employmentType: z.string().nullable(),
   function: z.string(),
   seniority: z.string().nullable(),
-  bestChunk: z.strictObject({
+  bestChunk: z.object({
     id: z.number().int().positive(),
     section: z.string(),
     heading: z.string(),
@@ -67,34 +74,36 @@ export const jobCardSchema = z.strictObject({
   chunksMatched: z.number().int().positive(),
 });
 
-const STAGES = ["embed", "terms", "count", "candidates", "vector", "text", "fuse", "details", "total"] as const;
+const ms = z.number().min(0).optional();
+export const STAGES = ["embed", "terms", "count", "candidates", "vector", "text", "fuse", "details", "total"] as const;
 
-export const searchResultSchema = z.strictObject({
+export const searchResultSchema = z.object({
   query: z.string(),
-  mode: z.strictObject({
+  mode: z.object({
     requested: z.enum(["vector", "text", "hybrid"]),
     used: z.enum(["vector", "text", "hybrid"]),
     /** Why `used` differs from `requested`; null when it doesn't. */
-    degraded: z.strictObject({ reason: z.enum(["no-embedder", "embedder-failed"]), detail: z.string() }).nullable(),
+    /** `detail` is a kind from a closed list (query-cache.ts), never an error message. */
+    degraded: z.object({ reason: z.enum(["no-embedder", "embedder-failed"]), detail: z.enum(["not_configured", ...EMBED_FAILURES]) }).nullable(),
   }),
   filters: filtersSchema,
   /** Values removed by validation (not in a closed list), as `field: "value"`. */
   filtersDropped: z.array(z.string()),
-  terms: z.strictObject({
+  terms: z.object({
     kept: z.array(termSchema),
     dropped: z.array(termSchema),
     /** Every term was over MAX_DF, so all were kept rather than none. */
     allCommon: z.boolean(),
   }),
-  embedding: z.strictObject({ source: z.enum(["cache", "embedder", "none"]), tokens: z.number().int().min(0) }),
-  vector: z.strictObject({
+  embedding: z.object({ source: z.enum(["cache", "embedder", "none"]), tokens: z.number().int().min(0) }),
+  vector: z.object({
     path: z.enum(["hnsw", "exact"]).nullable(),
     /** Chunks passing the filters, counted up to EXACT_SCAN_MAX_CANDIDATES; null when not counted. */
     candidates: z.number().int().min(0).nullable(),
     hits: z.number().int().min(0),
   }),
-  text: z.strictObject({ hits: z.number().int().min(0) }),
-  counts: z.strictObject({
+  text: z.object({ hits: z.number().int().min(0) }),
+  counts: z.object({
     /** Jobs in the corpus passing the filters, before any ranking. */
     jobsPassingFilters: z.number().int().min(0),
     /** Distinct jobs among the fused chunks. */
@@ -103,7 +112,19 @@ export const searchResultSchema = z.strictObject({
     cards: z.number().int().min(0),
   }),
   /** Milliseconds per stage; a stage that did not run is absent. Embed, terms and count overlap. */
-  timings: z.partialRecord(z.enum(STAGES), z.number().min(0)),
+  // An object of optional fields, not a record keyed by the stage enum: a record rejects a stage it
+  // doesn't know, so a service with a new stage would break every older app (PR 5b review).
+  timings: z.object({
+    embed: ms,
+    terms: ms,
+    count: ms,
+    candidates: ms,
+    vector: ms,
+    text: ms,
+    fuse: ms,
+    details: ms,
+    total: ms,
+  } satisfies Record<(typeof STAGES)[number], z.ZodOptional<z.ZodNumber>>),
   jobs: z.array(jobCardSchema),
 });
 

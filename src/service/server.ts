@@ -1,0 +1,343 @@
+// The search service: `search()` behind HTTP, next to the corpus database. PR 5b; spec §14.
+//
+//   POST /v1/search   bearer secret → JSON search request → SearchResult JSON
+//   GET  /v1/health   no secret → { database, lastCrawl } and nothing else
+//
+// It faces the public internet (through a tunnel) in front of a machine at home, so every request is
+// bounded before it costs anything, in this order:
+//   route (404) → method (405) → bearer secret (401) → Content-Type (415) → declared length (413)
+//   → a free slot among `maxInFlight` (503 + Retry-After) → body read, capped (413) → JSON (400)
+//   → search(), inside a deadline (503).
+// Health needs no secret, so it must cost nothing per request (PR 5b review): it answers from a
+// value refreshed at most every `healthRefreshMs`, one refresh at a time, each with its own short
+// time limit, and never takes a search slot. A flood of health requests makes one query per interval.
+// The secret is checked before a byte of the body is read. A response that leaves the body unread
+// closes the connection, so the socket stops reading whatever the client still sends.
+//
+// node:http rather than a framework: two routes, one JSON body, and each bound above is a few lines
+// here, where a framework would add a dependency and defaults (body parsers, error pages that echo
+// messages) to audit and override.
+//
+// Errors: a SearchInputError is a 400 with its issues (path and message, never the input). Anything
+// else is a 503 `{ "error": "unavailable" }` with no message, stack or SQL. The log line gets the
+// error's name or SQLSTATE code, never its message: a Postgres message can quote the input.
+
+import http from "node:http";
+import type { Sql } from "postgres";
+import { SearchInputError } from "../lib/rag/filters";
+import type { QueryEmbedder } from "../lib/rag/query-cache";
+import { search } from "../lib/rag/search";
+import { errorKind } from "../lib/search/error-kind";
+import { bearerChecker } from "./auth";
+
+export { errorKind };
+
+export interface ServiceLimits {
+  /** Largest request body accepted, in bytes. A search request is well under 1 KB; 16 KB is ample. */
+  maxBodyBytes: number;
+  /** From a slot being taken to the answer. Also the Postgres `statement_timeout` (main.ts). */
+  requestTimeoutMs: number;
+  /** Requests holding a slot at once (body read and search). The next one gets 503. */
+  maxInFlight: number;
+  /** Time to receive the request headers. Node answers 408 and closes after it. */
+  headersTimeoutMs: number;
+  /** Time to receive the whole request, headers and body. */
+  receiveTimeoutMs: number;
+  /** Idle time a kept-alive connection waits for its next request. */
+  keepAliveTimeoutMs: number;
+  /** Any socket with no traffic for this long is closed. */
+  socketTimeoutMs: number;
+  /** How often Node checks the two receive timeouts above. Only tests lower it. */
+  connectionsCheckingIntervalMs: number;
+  /** Open connections at once; more are refused by Node. */
+  maxConnections: number;
+  /** Health answers from a value at most this old; older, the next request refreshes it. */
+  healthRefreshMs: number;
+  /** A refresh slower than this answers `unreachable` (and is cached as such until the next one). */
+  healthTimeoutMs: number;
+}
+
+export const DEFAULT_LIMITS: ServiceLimits = {
+  maxBodyBytes: 16 * 1024,
+  // The app's client gives up at 5 s; answering by 4 s means it hears why.
+  requestTimeoutMs: 4_000,
+  // Each search runs up to three queries at once on a pool of 10 connections: 16 requests already
+  // queue for connections. More would only wait past their deadline.
+  maxInFlight: 16,
+  headersTimeoutMs: 5_000,
+  receiveTimeoutMs: 10_000,
+  keepAliveTimeoutMs: 5_000,
+  socketTimeoutMs: 15_000,
+  connectionsCheckingIntervalMs: 1_000,
+  maxConnections: 256,
+  healthRefreshMs: 5_000,
+  healthTimeoutMs: 1_000,
+};
+
+export interface LastCrawl {
+  status: string;
+  ageHours: number;
+}
+
+/** The last crawl run's status and age, or null when there is none: health's one query. */
+export async function readLastCrawl(sql: Sql): Promise<LastCrawl | null> {
+  const rows = await sql<{ status: string; age_hours: number }[]>`
+    select status,
+           round((extract(epoch from now() - coalesce(finished_at, started_at)) / 3600)::numeric, 1)::float8 as age_hours
+    from crawl_runs order by id desc limit 1`;
+  const last = rows[0];
+  return last ? { status: last.status, ageHours: last.age_hours } : null;
+}
+
+export interface ServiceDeps {
+  sql: Sql;
+  embedder: QueryEmbedder | null;
+  secret: string;
+  /** One line per request: method, route, status, milliseconds. */
+  log: (line: string) => void;
+  limits?: Partial<ServiceLimits>;
+  /** Health's probe; default `readLastCrawl(sql)`. Tests pass a slow or counting one. */
+  lastCrawl?: () => Promise<LastCrawl | null>;
+}
+
+export interface SearchService {
+  server: http.Server;
+  /** Slots taken now (including searches whose caller already got a 503 and that are still stopping). */
+  inFlight(): number;
+  /** Stops accepting connections, lets requests in flight finish (up to `graceMs`), then closes the rest. */
+  close(graceMs?: number): Promise<void>;
+}
+
+interface Reply {
+  status: number;
+  body: unknown;
+  headers?: Record<string, string>;
+  /** Close the connection after this response: the request body was not (fully) read. */
+  close?: boolean;
+  /** For the log line only (errorKind); never sent. */
+  errorKind?: string;
+}
+
+const UNAVAILABLE = { error: "unavailable" } as const;
+const ROUTES = new Set(["/v1/search", "/v1/health"]);
+const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
+
+/** `application/json`, with or without parameters (`; charset=utf-8`). */
+function isJson(contentType: string | undefined): boolean {
+  return contentType?.split(";")[0]?.trim().toLowerCase() === "application/json";
+}
+
+type BodyResult = { kind: "ok"; body: Buffer } | { kind: "too_large" } | { kind: "gone" };
+
+/** Reads the body up to `max` bytes. Past it, stops reading at once: the rest stays on the wire. */
+function readBody(req: http.IncomingMessage, max: number, signal: AbortSignal): Promise<BodyResult> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let settled = false;
+    const finish = (r: BodyResult) => {
+      if (settled) return;
+      settled = true;
+      req.off("data", onData);
+      req.off("end", onEnd);
+      req.off("close", onGone);
+      req.off("error", onGone);
+      signal.removeEventListener("abort", onGone);
+      if (r.kind !== "ok") req.pause();
+      resolve(r);
+    };
+    const onData = (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > max) return finish({ kind: "too_large" });
+      chunks.push(chunk);
+    };
+    const onEnd = () => finish({ kind: "ok", body: Buffer.concat(chunks) });
+    const onGone = () => finish({ kind: "gone" });
+    req.on("data", onData);
+    req.on("end", onEnd);
+    req.on("close", onGone);
+    req.on("error", onGone);
+    signal.addEventListener("abort", onGone);
+  });
+}
+
+export function createSearchService(deps: ServiceDeps): SearchService {
+  const limits: ServiceLimits = { ...DEFAULT_LIMITS, ...deps.limits };
+  const isAuthorised = bearerChecker(deps.secret);
+  let inFlight = 0;
+  let closing = false;
+  let onIdle: (() => void) | null = null;
+
+  const server = http.createServer(
+    {
+      headersTimeout: limits.headersTimeoutMs,
+      requestTimeout: limits.receiveTimeoutMs,
+      connectionsCheckingInterval: limits.connectionsCheckingIntervalMs,
+      maxHeaderSize: 8 * 1024,
+    },
+    (req, res) => {
+      handle(req, res).catch((err: unknown) => {
+        // handle() maps every error it expects; this is the last line, for a bug in it.
+        deps.log(`internal error: ${errorKind(err)}`);
+        send(res, { status: 503, body: UNAVAILABLE, close: true });
+      });
+    },
+  );
+  server.keepAliveTimeout = limits.keepAliveTimeoutMs;
+  server.timeout = limits.socketTimeoutMs;
+  server.maxHeadersCount = 50;
+  server.maxConnections = limits.maxConnections;
+
+  function send(res: http.ServerResponse, reply: Reply): void {
+    if (res.headersSent || res.destroyed) return;
+    const body = JSON.stringify(reply.body);
+    res.statusCode = reply.status;
+    res.setHeader("content-type", "application/json; charset=utf-8");
+    res.setHeader("content-length", Buffer.byteLength(body));
+    res.setHeader("cache-control", "no-store");
+    res.setHeader("x-content-type-options", "nosniff");
+    for (const [k, v] of Object.entries(reply.headers ?? {})) res.setHeader(k, v);
+    if (reply.close || closing) res.setHeader("connection", "close");
+    res.end(body);
+  }
+
+  /**
+   * Runs `work` in a slot, inside the deadline. The caller gets `timeoutReply` at the deadline even if
+   * `work` hasn't finished; the slot stays taken until `work` really settles, so the cap counts the
+   * database work still running, not just the answers still owed.
+   */
+  async function inSlot(work: (signal: AbortSignal) => Promise<Reply>, timeoutReply: Reply): Promise<Reply> {
+    if (inFlight >= limits.maxInFlight) {
+      return { status: 503, body: UNAVAILABLE, headers: { "retry-after": "1" }, close: true };
+    }
+    inFlight++;
+    const controller = new AbortController();
+    let timer: NodeJS.Timeout | undefined;
+    const deadline = new Promise<Reply>((resolve) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        resolve(timeoutReply);
+      }, limits.requestTimeoutMs);
+    });
+    const running = work(controller.signal).finally(() => {
+      clearTimeout(timer);
+      inFlight--;
+      if (inFlight === 0) onIdle?.();
+    });
+    return Promise.race([running, deadline]);
+  }
+
+  async function searchRoute(req: http.IncomingMessage, signal: AbortSignal): Promise<Reply> {
+    const read = await readBody(req, limits.maxBodyBytes, signal);
+    if (read.kind === "too_large") return { status: 413, body: { error: "too_large" }, close: true };
+    if (read.kind === "gone") return { status: 503, body: UNAVAILABLE, close: true };
+    let input: unknown;
+    try {
+      input = JSON.parse(read.body.toString("utf8"));
+    } catch {
+      // A fixed message: JSON.parse's own quotes the body.
+      return { status: 400, body: { error: "invalid_request", issues: [{ path: [], message: "the body is not valid JSON" }] } };
+    }
+    try {
+      const result = await search({ sql: deps.sql, embedder: deps.embedder, signal }, input);
+      return { status: 200, body: result };
+    } catch (err) {
+      if (err instanceof SearchInputError) {
+        const issues = err.issues.map((i) => ({ path: i.path, message: i.message }));
+        return { status: 400, body: { error: "invalid_request", issues } };
+      }
+      return { status: 503, body: UNAVAILABLE, errorKind: errorKind(err) };
+    }
+  }
+
+  // Health: a cached reply, refreshed by at most one probe at a time.
+  const probe = deps.lastCrawl ?? (() => readLastCrawl(deps.sql));
+  let healthCache: { reply: Reply; at: number } | null = null;
+  // The probe itself, cleared only when it settles: never two at once, even when one outlives its
+  // time limit (Postgres' statement_timeout ends it).
+  let probing: Promise<Reply> | null = null;
+  const UNREACHABLE: Reply = { status: 503, body: { database: "unreachable" } };
+
+  function refreshHealth(): Promise<Reply> {
+    probing ??= probe()
+      .then(
+        (last): Reply => ({ status: 200, body: { database: "ok", lastCrawl: last } }),
+        (err: unknown): Reply => ({ ...UNREACHABLE, errorKind: errorKind(err) }),
+      )
+      .then((reply) => {
+        healthCache = { reply, at: Date.now() };
+        return reply;
+      })
+      .finally(() => {
+        probing = null;
+      });
+    let timer: NodeJS.Timeout | undefined;
+    const timedOut = new Promise<Reply>((resolve) => {
+      timer = setTimeout(() => {
+        // Cached too, so requests until the next interval don't each wait out the limit.
+        healthCache = { reply: UNREACHABLE, at: Date.now() };
+        resolve(UNREACHABLE);
+      }, limits.healthTimeoutMs);
+    });
+    return Promise.race([probing, timedOut]).finally(() => clearTimeout(timer));
+  }
+
+  async function healthRoute(): Promise<Reply> {
+    if (healthCache && Date.now() - healthCache.at < limits.healthRefreshMs) return healthCache.reply;
+    return refreshHealth();
+  }
+
+  async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    const started = performance.now();
+    const path = (req.url ?? "").split("?")[0] ?? "";
+    const route = ROUTES.has(path) ? path : "other";
+    const method = METHODS.has(req.method ?? "") ? req.method! : "OTHER";
+    let kind: string | undefined;
+    res.on("close", () => {
+      const ms = Math.round(performance.now() - started);
+      const status = res.writableFinished ? String(res.statusCode) : "aborted";
+      deps.log(`${method} ${route} ${status} ${ms}ms${kind ? ` error=${kind}` : ""}`);
+    });
+    const reply = (r: Reply) => {
+      kind = r.errorKind;
+      send(res, r);
+    };
+
+    if (closing) return reply({ status: 503, body: UNAVAILABLE, headers: { "retry-after": "1" }, close: true });
+
+    if (path === "/v1/health") {
+      if (req.method !== "GET") return reply({ status: 405, body: { error: "method_not_allowed" }, headers: { allow: "GET" }, close: true });
+      return reply(await healthRoute());
+    }
+    if (path !== "/v1/search") return reply({ status: 404, body: { error: "not_found" }, close: true });
+    if (req.method !== "POST") return reply({ status: 405, body: { error: "method_not_allowed" }, headers: { allow: "POST" }, close: true });
+
+    // Before anything that reads the body or touches the database.
+    if (!isAuthorised(req.headers.authorization)) {
+      return reply({ status: 401, body: { error: "unauthorized" }, headers: { "www-authenticate": "Bearer" }, close: true });
+    }
+    if (!isJson(req.headers["content-type"])) return reply({ status: 415, body: { error: "unsupported_media_type" }, close: true });
+    const declared = req.headers["content-length"];
+    if (declared !== undefined && !(Number(declared) <= limits.maxBodyBytes)) {
+      return reply({ status: 413, body: { error: "too_large" }, close: true });
+    }
+    return reply(await inSlot((signal) => searchRoute(req, signal), { status: 503, body: UNAVAILABLE, close: true }));
+  }
+
+  return {
+    server,
+    inFlight: () => inFlight,
+    async close(graceMs = 10_000) {
+      closing = true;
+      const closed = new Promise<void>((resolve) => server.close(() => resolve()));
+      server.closeIdleConnections();
+      const idle = inFlight === 0 ? Promise.resolve() : new Promise<void>((resolve) => (onIdle = resolve));
+      let timer: NodeJS.Timeout | undefined;
+      const grace = new Promise<void>((resolve) => (timer = setTimeout(resolve, graceMs)));
+      await Promise.race([Promise.all([closed, idle]), grace]);
+      clearTimeout(timer);
+      server.closeAllConnections();
+      await closed;
+    },
+  };
+}

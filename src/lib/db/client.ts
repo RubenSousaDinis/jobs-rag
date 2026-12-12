@@ -16,9 +16,34 @@ export interface DbHandle {
   close: () => Promise<void>;
 }
 
-export function connect(url: string, options: { max?: number } = {}): DbHandle {
+export interface ConnectOptions {
+  max?: number;
+  /**
+   * Postgres' own `statement_timeout`, sent at connection start (PR 5b). The server cancels any
+   * statement that runs longer, even if this process is stuck or gone. Unset: no limit, as the
+   * crawl and the embed run need.
+   */
+  statementTimeoutMs?: number;
+  /** Seconds a query may wait for a free connection before it fails (postgres.js `queue_timeout`). */
+  queueTimeoutSeconds?: number;
+  /** Seconds to open a connection before it fails. postgres.js' default is 30. */
+  connectTimeoutSeconds?: number;
+  /** Shown in `pg_stat_activity`, so an operator (and a test) can tell whose queries are running. */
+  applicationName?: string;
+}
+
+export function connect(url: string, options: ConnectOptions = {}): DbHandle {
+  const connection: Record<string, string> = {};
+  if (options.statementTimeoutMs !== undefined) connection.statement_timeout = String(options.statementTimeoutMs);
+  if (options.applicationName !== undefined) connection.application_name = options.applicationName;
   // onnotice silenced: "relation already exists, skipping" notices from migrations are noise.
-  const sql = postgres(url, { max: options.max ?? 10, onnotice: () => {} });
+  const sql = postgres(url, {
+    max: options.max ?? 10,
+    onnotice: () => {},
+    connection,
+    ...(options.queueTimeoutSeconds !== undefined ? { queue_timeout: options.queueTimeoutSeconds } : {}),
+    ...(options.connectTimeoutSeconds !== undefined ? { connect_timeout: options.connectTimeoutSeconds } : {}),
+  });
   const db = drizzle(sql, { schema });
   return { sql, db, close: () => sql.end({ timeout: 5 }) };
 }

@@ -42,6 +42,26 @@ type VoyageResponse = {
 
 export const EMBEDDINGS_URL = "https://api.voyageai.com/v1/embeddings";
 
+/**
+ * What kind of failure a Voyage call was (PR 5b). The message is unchanged from before (the batch
+ * embed logs it); code that answers the public decides by `failure`, and never shows the message,
+ * which can hold up to 300 characters of Voyage's response.
+ */
+/** `bad_response`: the body isn't JSON. `bad_embedding`: JSON, but not the embeddings asked for. */
+export type VoyageFailure = "rate_limited" | "http" | "network" | "bad_response" | "bad_embedding";
+
+export class VoyageError extends Error {
+  constructor(
+    message: string,
+    readonly failure: VoyageFailure,
+    readonly status: number | null = null,
+    options?: { cause?: unknown },
+  ) {
+    super(message, options);
+    this.name = "VoyageError";
+  }
+}
+
 export async function embed(texts: string[], inputType: InputType, options: EmbedOptions): Promise<EmbedResult> {
   const batchSize = options.batchSize ?? BATCH_SIZE;
   const dimensions = options.dimensions ?? EMBEDDING_DIMENSIONS;
@@ -64,7 +84,7 @@ export async function embed(texts: string[], inputType: InputType, options: Embe
       options,
     );
     if (response.data.length !== batch.length) {
-      throw new Error(`Voyage returned ${response.data.length} embeddings for ${batch.length} inputs`);
+      throw new VoyageError(`Voyage returned ${response.data.length} embeddings for ${batch.length} inputs`, "bad_embedding");
     }
     // The API says data comes back in input order, but each item carries its index: sort by it
     // rather than trust the order.
@@ -72,7 +92,7 @@ export async function embed(texts: string[], inputType: InputType, options: Embe
       // The column is halfvec(N): a vector of another length would fail on insert, far from here.
       // Fail now, with the reason.
       if (item.embedding.length !== dimensions) {
-        throw new Error(`Voyage returned ${item.embedding.length} dimensions, expected ${dimensions}`);
+        throw new VoyageError(`Voyage returned ${item.embedding.length} dimensions, expected ${dimensions}`, "bad_embedding");
       }
       embeddings.push(item.embedding);
     }
@@ -86,18 +106,34 @@ async function post<T>(url: string, body: unknown, options: EmbedOptions): Promi
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
 
   for (let attempt = 0; ; attempt++) {
-    const res = await options.fetch(url, {
-      method: "POST",
-      headers: { authorization: `Bearer ${options.apiKey}`, "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (res.ok) return (await res.json()) as T;
+    let res: Response;
+    try {
+      res = await options.fetch(url, {
+        method: "POST",
+        headers: { authorization: `Bearer ${options.apiKey}`, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    } catch (err) {
+      // A timeout or an abort is the caller's own signal: passed on as it is.
+      const name = (err as { name?: unknown } | null)?.name;
+      if (name === "TimeoutError" || name === "AbortError") throw err;
+      throw new VoyageError(err instanceof Error ? err.message : String(err), "network", null, { cause: err });
+    }
+    if (res.ok) {
+      try {
+        return (await res.json()) as T;
+      } catch (err) {
+        const name = (err as { name?: unknown } | null)?.name;
+        if (name === "TimeoutError" || name === "AbortError") throw err;
+        throw new VoyageError("Voyage returned a body that is not JSON", "bad_response", res.status, { cause: err });
+      }
+    }
 
     // 429 (rate limit) and 5xx are worth waiting for; 400/401 never fix themselves, so they fail
     // on the first try.
     const retryable = res.status === 429 || res.status >= 500;
     if (!retryable || attempt >= delays.length) {
-      throw new Error(`Voyage ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      throw new VoyageError(`Voyage ${res.status}: ${(await res.text()).slice(0, 300)}`, res.status === 429 ? "rate_limited" : "http", res.status);
     }
     await sleep(delays[attempt]!);
   }

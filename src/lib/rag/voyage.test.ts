@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL } from "../embedding-config";
-import { embed, EMBEDDINGS_URL } from "./voyage";
+import { embed, EMBEDDINGS_URL, VoyageError } from "./voyage";
 
 type Call = { url: string; auth: string | null; body: { input: string[]; input_type: string; model: string; output_dimension: number; truncation: boolean } };
 
@@ -102,5 +102,32 @@ describe("embed", () => {
   it("rejects a response with the wrong number of embeddings", async () => {
     const fetch = (async () => Response.json({ data: [], usage: { total_tokens: 0 } })) as unknown as typeof globalThis.fetch;
     await expect(embed(["a"], "document", { apiKey: "k", fetch })).rejects.toThrow("0 embeddings for 1 inputs");
+  });
+});
+
+describe("VoyageError kinds (PR 5b)", () => {
+  const failure = (p: Promise<unknown>) => p.then(() => null, (e: unknown) => (e instanceof VoyageError ? { failure: e.failure, status: e.status } : e));
+  const opts = (fetch: typeof globalThis.fetch) => ({ apiKey: "k", fetch, retryDelays: [] });
+
+  it("a 429 is rate_limited, another status is http, both with the status", async () => {
+    expect(await failure(embed(["a"], "query", opts(fakeVoyage([429]).fetch)))).toEqual({ failure: "rate_limited", status: 429 });
+    expect(await failure(embed(["a"], "query", opts(fakeVoyage([503]).fetch)))).toEqual({ failure: "http", status: 503 });
+  });
+
+  it("a network error is network; a timeout passes through as itself", async () => {
+    const down = (async () => {
+      throw new TypeError("fetch failed");
+    }) as unknown as typeof globalThis.fetch;
+    expect(await failure(embed(["a"], "query", opts(down)))).toEqual({ failure: "network", status: null });
+    const slow = (async () => {
+      throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
+    }) as unknown as typeof globalThis.fetch;
+    await expect(embed(["a"], "query", opts(slow))).rejects.toMatchObject({ name: "TimeoutError" });
+  });
+
+  it("a body that isn't JSON is bad_response; the wrong embeddings are bad_embedding", async () => {
+    const html = (async () => new Response("<html>", { status: 200 })) as unknown as typeof globalThis.fetch;
+    expect(await failure(embed(["a"], "query", opts(html)))).toEqual({ failure: "bad_response", status: 200 });
+    expect(await failure(embed(["a"], "query", opts(fakeVoyage([], { dims: 3 }).fetch)))).toEqual({ failure: "bad_embedding", status: null });
   });
 });

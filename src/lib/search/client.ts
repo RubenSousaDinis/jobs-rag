@@ -1,0 +1,199 @@
+// The one way the app searches. PR 5b; spec §14 ("One code path").
+//
+//   SEARCH_SERVICE_URL unset → search() in this process (local development, CI, a one-box deploy)
+//   SEARCH_SERVICE_URL set   → POST to the search service, bearer secret, 5 s, no retry
+//
+// Both return a `SearchOutcome`, so a page can't tell which mode ran. Failures are values, as PR 8's
+// refusals are (limits/refusal.ts): a caller must handle `unavailable` (the page says search is
+// temporarily down) and `invalid_input` (the request itself was wrong) separately, and the compiler
+// checks it does. Nothing here throws once the client is built; building it throws for a bad
+// setting, at start-up.
+//
+// The service is trusted only as far as its answer passes `searchResultSchema`. A timeout, a network
+// error, a redirect, a 401, a 5xx, an oversized or malformed body: all `unavailable`, and no error
+// message or log line carries the secret.
+
+import { connect } from "../db/client";
+import { resolveDatabaseUrl } from "../db/config";
+import { SearchInputError, type SearchRequestInput } from "../rag/filters";
+import { search, type SearchDeps } from "../rag/search";
+import { searchResultSchema, type SearchResult } from "../rag/search-schema";
+import { z } from "zod";
+import { parseSearchServiceUrl, requireSearchServiceSecret } from "./config";
+import { queryEmbedderFromEnv } from "./embedder";
+import { errorKind } from "./error-kind";
+
+export const REMOTE_TIMEOUT_MS = 5_000;
+/** A result is ~20 cards of a few KB each; a body past this is not a search result. */
+export const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+
+export type InputIssue = { path: (string | number)[]; message: string };
+
+/** Mirrors PR 8's `{ ok: false, reason: "unavailable", cause }` refusal. */
+export type SearchUnavailable =
+  | { ok: false; reason: "unavailable"; cause: "database" }
+  | {
+      ok: false;
+      reason: "unavailable";
+      cause: "search_service";
+      /** For logs and the factory log; the page shows the same message for all of them. */
+      detail: "timeout" | "network" | "unauthorized" | "server_error" | "unexpected_status" | "bad_response";
+    };
+
+export type SearchOutcome =
+  | { ok: true; result: SearchResult }
+  | { ok: false; reason: "invalid_input"; issues: InputIssue[] }
+  | SearchUnavailable;
+
+export interface SearchClient {
+  mode: "in-process" | "remote";
+  search(input: SearchRequestInput): Promise<SearchOutcome>;
+}
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+export interface SearchClientOptions {
+  /** In-process mode: the database and embedder. Default: a pool on DATABASE_URL, opened on first use. */
+  deps?: () => SearchDeps;
+  /** Remote mode. Tests pass a short timeout; the app uses the default. */
+  fetch?: typeof fetch;
+  timeoutMs?: number;
+  /**
+   * Called for every `unavailable` outcome, with the error and the mode, as PR 8's `callClaude`
+   * does. In-process: the error search() threw (a database error, or a bug). Remote: a
+   * `SearchServiceError` built here, holding the failure kind and HTTP status only: never the secret,
+   * the request or the response body. Default: one console line with the error's name or code.
+   */
+  onError?: (error: unknown, mode: SearchClient["mode"]) => void;
+}
+
+type ServiceDetail = Extract<SearchUnavailable, { cause: "search_service" }>["detail"];
+
+/** A failed call to the search service, as the client saw it: the kind and the status, nothing else. */
+export class SearchServiceError extends Error {
+  constructor(
+    readonly detail: ServiceDetail,
+    readonly status: number | null,
+  ) {
+    super(`search service: ${detail}${status === null ? "" : ` (HTTP ${status})`}`);
+    this.name = "SearchServiceError";
+  }
+}
+
+const defaultOnError = (error: unknown, mode: SearchClient["mode"]) => {
+  const detail = error instanceof SearchServiceError ? ` ${error.detail}${error.status === null ? "" : ` ${error.status}`}` : "";
+  console.error(`search unavailable (${mode}): ${errorKind(error)}${detail}`);
+};
+
+const issueSchema = z.object({ path: z.array(z.union([z.string(), z.number()])), message: z.string() });
+const inputErrorSchema = z.object({ error: z.literal("invalid_request"), issues: z.array(issueSchema).max(100) });
+
+
+/** Builds the client from the environment. Throws a SearchConfigError for a bad URL or secret. */
+export function createSearchClient(env: Env, options: SearchClientOptions = {}): SearchClient {
+  const endpoint = parseSearchServiceUrl(env);
+  const onError = options.onError ?? defaultOnError;
+  if (!endpoint) return inProcessClient(env, options.deps, onError);
+  const secret = requireSearchServiceSecret(env);
+  return remoteClient(endpoint, secret, options.fetch ?? fetch, options.timeoutMs ?? REMOTE_TIMEOUT_MS, onError);
+}
+
+type OnError = NonNullable<SearchClientOptions["onError"]>;
+
+/** Calls the hook, which must never turn an outcome back into a throw. */
+function report(onError: OnError, error: unknown, mode: SearchClient["mode"]): void {
+  try {
+    onError(error, mode);
+  } catch {
+    // A broken logger is not a reason to fail the search's caller.
+  }
+}
+
+function inProcessClient(env: Env, depsFactory: (() => SearchDeps) | undefined, onError: OnError): SearchClient {
+  let deps: SearchDeps | null = null;
+  const getDeps = () =>
+    (deps ??= depsFactory?.() ?? { sql: connect(resolveDatabaseUrl(env)).sql, embedder: queryEmbedderFromEnv(env) });
+  return {
+    mode: "in-process",
+    async search(input) {
+      try {
+        return { ok: true, result: await search(getDeps(), input) };
+      } catch (err) {
+        if (err instanceof SearchInputError) return { ok: false, reason: "invalid_input", issues: err.issues.map((i) => ({ path: [...i.path], message: i.message })) };
+        report(onError, err, "in-process");
+        return { ok: false, reason: "unavailable", cause: "database" };
+      }
+    },
+  };
+}
+
+/** The body as text, or null past MAX_RESPONSE_BYTES. Reads under the same abort signal as the request. */
+async function readCapped(res: Response): Promise<string | null> {
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_RESPONSE_BYTES) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+function remoteClient(endpoint: URL, secret: string, fetchFn: typeof fetch, timeoutMs: number, onError: OnError): SearchClient {
+  const authorization = `Bearer ${secret}`;
+  return {
+    mode: "remote",
+    async search(input) {
+      // Per call: concurrent searches share the client.
+      let status: number | null = null;
+      const unavailable = (detail: ServiceDetail): SearchUnavailable => {
+        report(onError, new SearchServiceError(detail, status), "remote");
+        return { ok: false, reason: "unavailable", cause: "search_service", detail };
+      };
+      let text: string | null;
+      try {
+        const res = await fetchFn(endpoint, {
+          method: "POST",
+          headers: { authorization, "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify(input),
+          signal: AbortSignal.timeout(timeoutMs),
+          // A redirect could carry the request (and, across origins, its body) somewhere else. The
+          // service never redirects, so one means something between is wrong.
+          redirect: "error",
+          cache: "no-store",
+        });
+        status = res.status;
+        text = await readCapped(res);
+      } catch (err) {
+        // Only the error's name is looked at, never its message or cause.
+        const name = (err as { name?: unknown } | null)?.name;
+        return unavailable(name === "TimeoutError" || name === "AbortError" ? "timeout" : "network");
+      }
+
+      if (status === null) return unavailable("network");
+      if (status === 401) return unavailable("unauthorized");
+      if (status >= 500) return unavailable("server_error");
+      if (status !== 200 && status !== 400) return unavailable("unexpected_status");
+      if (text === null) return unavailable("bad_response");
+      let json: unknown;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        return unavailable("bad_response");
+      }
+      if (status === 400) {
+        const parsed = inputErrorSchema.safeParse(json);
+        return parsed.success ? { ok: false, reason: "invalid_input", issues: parsed.data.issues } : unavailable("bad_response");
+      }
+      const parsed = searchResultSchema.safeParse(json);
+      return parsed.success ? { ok: true, result: parsed.data } : unavailable("bad_response");
+    },
+  };
+}

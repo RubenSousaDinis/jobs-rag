@@ -1,0 +1,16 @@
+# Build context exclusions for deploy/self-hosted/Dockerfile (BuildKit reads <Dockerfile>.dockerignore).
+# The Dockerfile copies named folders only; this keeps the rest, secrets above all, out of the
+# context sent to the builder.
+**
+!package.json
+!pnpm-lock.yaml
+!tsconfig.json
+!drizzle/**
+!seeds/**
+!scripts/**
+!src/**
+**/.env*
+**/*.test.ts
+**/test-support/**
+**/test-fixtures/**
+**/node_modules/**
