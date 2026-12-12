@@ -1,0 +1,150 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "7f6b8091-c522-427e-9288-4a2ff55b5888",
+      "title": "Senior Data Scientist",
+      "department": "Data",
+      "team": "Models",
+      "employmentType": "FullTime",
+      "location": "Manchester",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-09-01T08:56:22.473+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "Manchester"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/plumbline/7f6b8091-c522-427e-9288-4a2ff55b5888",
+      "applyUrl": "https://jobs.example.com/plumbline/7f6b8091-c522-427e-9288-4a2ff55b5888/application",
+      "descriptionHtml": "<h2>About Plumbline</h2><p>Plumbline builds match analysis for the clubs that can't afford a department of analysts. A fourth-tier side, a second-division women's team, a semi-professional club with one coach who also drives the minibus: they film their games on a single camera on a scaffold tower, upload the footage on Sunday night, and on Monday morning they have tracking data, set-piece breakdowns and a clip reel for every player.</p><p>We started in 2021 in a spare room above a barber's in Ancoats. Today we're 31 people, we work with 140 clubs in nine countries, and our models have watched a little over 60,000 matches. We're profitable, we own most of the company ourselves, and we intend to keep it that way.</p><p>What makes us different is boring on purpose: we answer the phone on matchdays, our prices are on the website, and if a club's camera falls off its tower in the wind, we help them fix it.</p><h2>The role</h2><p>Our product rests on two kinds of models. The first kind turns shaky single-camera footage into player positions twenty-five times a second. The second kind turns those positions into things a coach cares about: who pressed, who didn't, which runs pulled a defender out of shape, whether the left back is tiring after the hour mark.</p><p>You'll own the second kind. You'll join a team of four data scientists and two engineers, and you'll report to our Head of Data, Imogen. You'll be in the office on Tuesdays and Thursdays; the rest of the week is up to you.</p><h2>What you'll work on</h2><ul><li>Rebuilding our expected-threat model so it works for leagues where we only have a few hundred matches, not tens of thousands</li><li>A pressing-intensity metric that coaches trust, which means one they can check against the video in under a minute</li><li>Uncertainty: our tracking is noisier than the broadcast-camera data the academic papers use, and our metrics should say so instead of pretending to be precise</li><li>Working with our analysts, all of them former club analysts, to decide which new metrics are worth building at all</li><li>Reviewing the work of two mid-level data scientists, and mentoring them if they want it</li></ul><h2>About you</h2><ul><li>You've spent at least five years building statistical or machine learning models that real people used to make decisions</li><li>You write Python well enough that an engineer would be happy to maintain your code, and you're comfortable with SQL</li><li>You know when a Bayesian hierarchical model is worth the trouble and when a well-chosen average will do</li><li>You can explain a model's limits to a coach who left school at sixteen and has forgotten more about football than you will ever know</li><li>You don't need to be a football fan. Several of our best people aren't</li></ul><h2>Nice to have</h2><ul><li>Experience with spatio-temporal or tracking data, from sport or anywhere else</li><li>Familiarity with PyMC, Stan or NumPyro</li><li>Some experience shipping models behind an API, not only in notebooks</li></ul><h2>How we hire</h2><p>A 30-minute call with Imogen, a take-home exercise that we pay you £300 to do (four hours, no more), a conversation about it with two of the team, and a final chat with our co-founders. We aim to finish in three weeks.</p><h2>What you get</h2><ul><li>28 days of holiday plus bank holidays, and your birthday off</li><li>A personal development budget of £1,500 a year, spent however you like as long as you learn something</li><li>6% employer pension contribution</li><li>Two season tickets per employee, at a club of your choice that we work with (yes, even that one)</li><li>A Cycle to Work scheme and secure bike storage in the office</li><li>Enhanced parental leave: 20 weeks at full pay for any parent</li></ul><p>Plumbline is an equal opportunity employer. If you need any adjustments during the interview process, tell us and we'll make them.</p>",
+      "descriptionPlain": "About Plumbline\n\nPlumbline builds match analysis for the clubs that can't afford a department of analysts. A fourth-tier side, a second-division women's team, a semi-professional club with one coach who also drives the minibus: they film their games on a single camera on a scaffold tower, upload the footage on Sunday night, and on Monday morning they have tracking data, set-piece breakdowns and a clip reel for every player.\n\nWe started in 2021 in a spare room above a barber's in Ancoats. Today we're 31 people, we work with 140 clubs in nine countries, and our models have watched a little over 60,000 matches. We're profitable, we own most of the company ourselves, and we intend to keep it that way.\n\nWhat makes us different is boring on purpose: we answer the phone on matchdays, our prices are on the website, and if a club's camera falls off its tower in the wind, we help them fix it.\n\nThe role\n\nOur product rests on two kinds of models. The first kind turns shaky single-camera footage into player positions twenty-five times a second. The second kind turns those positions into things a coach cares about: who pressed, who didn't, which runs pulled a defender out of shape, whether the left back is tiring after the hour mark.\n\nYou'll own the second kind. You'll join a team of four data scientists and two engineers, and you'll report to our Head of Data, Imogen. You'll be in the office on Tuesdays and Thursdays; the rest of the week is up to you.\n\nWhat you'll work on\n\n - Rebuilding our expected-threat model so it works for leagues where we only have a few hundred matches, not tens of thousands\n\n - A pressing-intensity metric that coaches trust, which means one they can check against the video in under a minute\n\n - Uncertainty: our tracking is noisier than the broadcast-camera data the academic papers use, and our metrics should say so instead of pretending to be precise\n\n - Working with our analysts, all of them former club analysts, to decide which new metrics are worth building at all\n\n - Reviewing the work of two mid-level data scientists, and mentoring them if they want it\n\nAbout you\n\n - You've spent at least five years building statistical or machine learning models that real people used to make decisions\n\n - You write Python well enough that an engineer would be happy to maintain your code, and you're comfortable with SQL\n\n - You know when a Bayesian hierarchical model is worth the trouble and when a well-chosen average will do\n\n - You can explain a model's limits to a coach who left school at sixteen and has forgotten more about football than you will ever know\n\n - You don't need to be a football fan. Several of our best people aren't\n\nNice to have\n\n - Experience with spatio-temporal or tracking data, from sport or anywhere else\n\n - Familiarity with PyMC, Stan or NumPyro\n\n - Some experience shipping models behind an API, not only in notebooks\n\nHow we hire\n\nA 30-minute call with Imogen, a take-home exercise that we pay you £300 to do (four hours, no more), a conversation about it with two of the team, and a final chat with our co-founders. We aim to finish in three weeks.\n\nWhat you get\n\n - 28 days of holiday plus bank holidays, and your birthday off\n\n - A personal development budget of £1,500 a year, spent however you like as long as you learn something\n\n - 6% employer pension contribution\n\n - Two season tickets per employee, at a club of your choice that we work with (yes, even that one)\n\n - A Cycle to Work scheme and secure bike storage in the office\n\n - Enhanced parental leave: 20 weeks at full pay for any parent\n\nPlumbline is an equal opportunity employer. If you need any adjustments during the interview process, tell us and we'll make them.",
+      "compensation": {
+        "compensationTierSummary": "£80K – £95K",
+        "scrapeableCompensationSalarySummary": "£80K - £95K",
+        "compensationTiers": [
+          {
+            "id": "f181991d-d7cf-4b4a-82ed-6f845b343c5d",
+            "tierSummary": "£80K – £95K",
+            "title": "UK",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "6f6e593a-654c-4f60-846d-30b43ea56894",
+                "summary": "£80K – £95K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "GBP",
+                "minValue": 80000,
+                "maxValue": 95000
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "GBP",
+            "minValue": 80000,
+            "maxValue": 95000
+          }
+        ]
+      }
+    },
+    {
+      "id": "f32a2550-b0ca-4925-a800-aa95ca5047b0",
+      "title": "Matchday Video Analyst (Part-time, weekends)",
+      "department": "Club Services",
+      "team": "Analysis",
+      "employmentType": "PartTime",
+      "location": "Manchester",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-30T15:13:57.918+00:00",
+      "isListed": true,
+      "isRemote": null,
+      "workplaceType": null,
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "Manchester"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/plumbline/f32a2550-b0ca-4925-a800-aa95ca5047b0",
+      "applyUrl": "https://jobs.example.com/plumbline/f32a2550-b0ca-4925-a800-aa95ca5047b0/application",
+      "descriptionHtml": "<p>We're looking for someone to join our matchday desk on Saturdays and Sundays during the season, from August to May. It's a part-time role of around sixteen hours a week, almost all of it at weekends, working from our office in Ancoats.</p><p>On a matchday the desk is where everything lands. Around 140 clubs upload their footage within a few hours of the final whistle, and our models do most of the work, but not all of it. They lose track of a player in a goalmouth scramble, they mistake a substitute warming up on the touchline for a winger, they can't tell which of two identical away kits is which when the light goes. You'll watch the moments the models flag as uncertain, correct them, and make sure every club's report is right before it goes out on Monday at 7am.</p><p>You'll also be the voice clubs hear when they ring us on a Saturday. Usually it's a camera question: the battery died at half time, the tower blew over, the footage is sideways. Sometimes it's a coach who wants a clip of one tackle from the 70th minute before the team bus leaves. You'll help them, calmly, and you'll know when to escalate to the engineer on call.</p><p>You don't need any experience in a professional club. You do need a sharp eye, patience for repetitive work done carefully, and the confidence to pick up the phone. If you've coded matches for a university team, run a grassroots club's social media, or spent too many hours on a football management game, tell us about it. A good understanding of the laws of the game and of how teams line up matters more than any qualification.</p><p>We pay £15.50 an hour, with time and a half on bank holiday weekends, and we cover your travel to the office on matchdays. Training happens over two paid weekends in July. To apply, send us a CV and a few sentences about the last match you watched closely and what you noticed. No cover letter needed.</p>",
+      "descriptionPlain": "We're looking for someone to join our matchday desk on Saturdays and Sundays during the season, from August to May. It's a part-time role of around sixteen hours a week, almost all of it at weekends, working from our office in Ancoats.\n\nOn a matchday the desk is where everything lands. Around 140 clubs upload their footage within a few hours of the final whistle, and our models do most of the work, but not all of it. They lose track of a player in a goalmouth scramble, they mistake a substitute warming up on the touchline for a winger, they can't tell which of two identical away kits is which when the light goes. You'll watch the moments the models flag as uncertain, correct them, and make sure every club's report is right before it goes out on Monday at 7am.\n\nYou'll also be the voice clubs hear when they ring us on a Saturday. Usually it's a camera question: the battery died at half time, the tower blew over, the footage is sideways. Sometimes it's a coach who wants a clip of one tackle from the 70th minute before the team bus leaves. You'll help them, calmly, and you'll know when to escalate to the engineer on call.\n\nYou don't need any experience in a professional club. You do need a sharp eye, patience for repetitive work done carefully, and the confidence to pick up the phone. If you've coded matches for a university team, run a grassroots club's social media, or spent too many hours on a football management game, tell us about it. A good understanding of the laws of the game and of how teams line up matters more than any qualification.\n\nWe pay £15.50 an hour, with time and a half on bank holiday weekends, and we cover your travel to the office on matchdays. Training happens over two paid weekends in July. To apply, send us a CV and a few sentences about the last match you watched closely and what you noticed. No cover letter needed.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "673a4d2f-8f65-4922-ae0e-118de969a22f",
+      "title": "Frontend Engineer",
+      "department": "Engineering",
+      "team": "Product",
+      "employmentType": "FullTime",
+      "location": "Remote (UK)",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-07-28T00:31:36.544+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "",
+          "addressCountry": "United Kingdom",
+          "addressLocality": ""
+        }
+      },
+      "jobUrl": "https://jobs.example.com/plumbline/673a4d2f-8f65-4922-ae0e-118de969a22f",
+      "applyUrl": "https://jobs.example.com/plumbline/673a4d2f-8f65-4922-ae0e-118de969a22f/application",
+      "descriptionHtml": "<h2>About Plumbline</h2><p>Plumbline builds match analysis for the clubs that can't afford a department of analysts. A fourth-tier side, a second-division women's team, a semi-professional club with one coach who also drives the minibus: they film their games on a single camera on a scaffold tower, upload the footage on Sunday night, and on Monday morning they have tracking data, set-piece breakdowns and a clip reel for every player.</p><p>We started in 2021 in a spare room above a barber's in Ancoats. Today we're 31 people, we work with 140 clubs in nine countries, and our models have watched a little over 60,000 matches. We're profitable, we own most of the company ourselves, and we intend to keep it that way.</p><p>What makes us different is boring on purpose: we answer the phone on matchdays, our prices are on the website, and if a club's camera falls off its tower in the wind, we help them fix it.</p><h2>The role</h2><p>Coaches open Plumbline on a laptop in a portakabin at the training ground, or on a phone on the team bus, usually with ten minutes to spare. Everything we build has to work in those ten minutes. We're looking for a frontend engineer to help us make the match report faster to read and the video player faster to use.</p><p>You'll be one of three frontend engineers in a product team of nine. We work remotely across the UK and meet in Manchester for two days every month, travel paid.</p><h2>What you'll do</h2><ul><li>Build the new clip editor, so an analyst can cut a ten-second clip, draw a run on it and send it to a player's phone in under a minute</li><li>Make our pitch visualisations, which are SVG and a lot of them, render quickly on a five-year-old Android phone</li><li>Own the frontend of our offline mode, so reports open in a stadium with no signal</li><li>Pair with our designer, Tomasz, from the first sketch to the release, and argue with him when you think he's wrong</li><li>Join the support rota once every six weeks, during working hours only: you'll learn more about our users there than anywhere else</li></ul><h2>What we're looking for</h2><ul><li>Three or more years building web applications with TypeScript and React</li><li>Care for performance you can measure: you've profiled a slow page and made it fast, and you can tell us how</li><li>Experience with video in the browser, canvas, or SVG at scale is a big plus</li><li>You write tests because they save you time, not because someone told you to</li><li>You're comfortable working remotely: you write things down, and you ask when you're stuck</li></ul><p>Our stack is TypeScript, React, Vite and a Python backend. We deploy several times a day and nobody works weekends unless they're on the matchday rota, which this role is not.</p><h2>What you get</h2><ul><li>28 days of holiday plus bank holidays, and your birthday off</li><li>A personal development budget of £1,500 a year, spent however you like as long as you learn something</li><li>6% employer pension contribution</li><li>Two season tickets per employee, at a club of your choice that we work with (yes, even that one)</li><li>A Cycle to Work scheme and secure bike storage in the office</li><li>Enhanced parental leave: 20 weeks at full pay for any parent</li></ul><p>Plumbline is an equal opportunity employer. If you need any adjustments during the interview process, tell us and we'll make them.</p>",
+      "descriptionPlain": "About Plumbline\n\nPlumbline builds match analysis for the clubs that can't afford a department of analysts. A fourth-tier side, a second-division women's team, a semi-professional club with one coach who also drives the minibus: they film their games on a single camera on a scaffold tower, upload the footage on Sunday night, and on Monday morning they have tracking data, set-piece breakdowns and a clip reel for every player.\n\nWe started in 2021 in a spare room above a barber's in Ancoats. Today we're 31 people, we work with 140 clubs in nine countries, and our models have watched a little over 60,000 matches. We're profitable, we own most of the company ourselves, and we intend to keep it that way.\n\nWhat makes us different is boring on purpose: we answer the phone on matchdays, our prices are on the website, and if a club's camera falls off its tower in the wind, we help them fix it.\n\nThe role\n\nCoaches open Plumbline on a laptop in a portakabin at the training ground, or on a phone on the team bus, usually with ten minutes to spare. Everything we build has to work in those ten minutes. We're looking for a frontend engineer to help us make the match report faster to read and the video player faster to use.\n\nYou'll be one of three frontend engineers in a product team of nine. We work remotely across the UK and meet in Manchester for two days every month, travel paid.\n\nWhat you'll do\n\n - Build the new clip editor, so an analyst can cut a ten-second clip, draw a run on it and send it to a player's phone in under a minute\n\n - Make our pitch visualisations, which are SVG and a lot of them, render quickly on a five-year-old Android phone\n\n - Own the frontend of our offline mode, so reports open in a stadium with no signal\n\n - Pair with our designer, Tomasz, from the first sketch to the release, and argue with him when you think he's wrong\n\n - Join the support rota once every six weeks, during working hours only: you'll learn more about our users there than anywhere else\n\nWhat we're looking for\n\n - Three or more years building web applications with TypeScript and React\n\n - Care for performance you can measure: you've profiled a slow page and made it fast, and you can tell us how\n\n - Experience with video in the browser, canvas, or SVG at scale is a big plus\n\n - You write tests because they save you time, not because someone told you to\n\n - You're comfortable working remotely: you write things down, and you ask when you're stuck\n\nOur stack is TypeScript, React, Vite and a Python backend. We deploy several times a day and nobody works weekends unless they're on the matchday rota, which this role is not.\n\nWhat you get\n\n - 28 days of holiday plus bank holidays, and your birthday off\n\n - A personal development budget of £1,500 a year, spent however you like as long as you learn something\n\n - 6% employer pension contribution\n\n - Two season tickets per employee, at a club of your choice that we work with (yes, even that one)\n\n - A Cycle to Work scheme and secure bike storage in the office\n\n - Enhanced parental leave: 20 weeks at full pay for any parent\n\nPlumbline is an equal opportunity employer. If you need any adjustments during the interview process, tell us and we'll make them.",
+      "compensation": {
+        "compensationTierSummary": "£60K – £72K",
+        "scrapeableCompensationSalarySummary": "£60K - £72K",
+        "compensationTiers": [
+          {
+            "id": "22d7830c-f301-47e4-b9a4-119d74393050",
+            "tierSummary": "£60K – £72K",
+            "title": "UK",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "5e75e31c-7372-4c99-9cb5-764d4b0d5903",
+                "summary": "£60K – £72K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "GBP",
+                "minValue": 60000,
+                "maxValue": 72000
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "GBP",
+            "minValue": 60000,
+            "maxValue": 72000
+          }
+        ]
+      }
+    }
+  ]
+}

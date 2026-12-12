@@ -7,24 +7,41 @@ and never enter git.
 | Folder | What | Committed | Written by |
 |---|---|---|---|
 | `synthetic/` | A few small boards that the unit tests and `pnpm crawl --fixtures fixtures/synthetic` read (PR 2a, PR 3) | Yes | Hand-written |
-| `corpus/` | The ~200-ad synthetic corpus for the no-keys path and the eval (PR 2b) | Yes | Hand-written |
+| `corpus/` | The 200-ad synthetic corpus for the no-keys path and the fixture eval (PR 2b) | Yes | Written for this repo; generated from `scripts/corpus/` |
 | `real/` | Real responses fetched while developing, to check the shape and the rule coverage | **No** (git-ignored, CI fails if tracked) | `scripts/fetch-real-sample.ts`, `scripts/live-check.ts` |
 
-## The convention for `corpus/` (PR 2b)
+## `corpus/` (PR 2b)
 
-- One file per invented company: `fixtures/corpus/<slug>.json`.
-- Each file is the **exact response body** of the board endpoint,
-  `GET https://api.ashbyhq.com/posting-api/job-board/<slug>?includeCompensation=true`: a top-level
-  object with `apiVersion` (a string, `"1"`) and `jobs` (an array).
-- Every file must parse with `ashbyBoardSchema` from `src/lib/ashby/schema.ts`. That schema is
-  the contract: the crawl and the tests read corpus files through the same code path as live
-  responses.
-- `jobUrl` and `applyUrl` follow Ashby's pattern,
-  `https://jobs.ashbyhq.com/<Company Name>/<job id>` (and `/application`). The company's display
-  name is read from that path segment, so write it the way the name should appear
-  (URL-encoded if it has spaces: `Vale%20de%20Lumen`).
-- `id` is a UUID, unique across the corpus.
-- No real company, person, or ad text, not even paraphrased.
+200 job ads across 20 invented companies (one board has 0 jobs), with the awkward cases of real
+boards on purpose and needles for the fixture eval. **Read [`corpus/NOTES.md`](corpus/NOTES.md)**:
+the corpus date, the companies, which job ids cover each awkward case, and the needles with their
+right answers.
+
+- One file per invented company: `fixtures/corpus/<slug>.json`, the **exact response body** of the
+  board endpoint, `GET https://api.ashbyhq.com/posting-api/job-board/<slug>?includeCompensation=true`:
+  a top-level object with `apiVersion` (`"1"`) and `jobs`, every job with the API's fields in the
+  API's order.
+- Every file parses with `ashbyBoardSchema` from `src/lib/ashby/schema.ts`, with 0 jobs dropped. That
+  schema is the contract: the crawl and the tests read corpus files through the same code path as
+  live responses.
+- `jobUrl` and `applyUrl` use the host **`jobs.example.com`** in Ashby's path shape,
+  `https://jobs.example.com/<company segment>/<job id>` (and `/application`), so a fixture link never
+  lands on a real site. The company's display name is read from that segment: most are lowercase
+  slugs (`quarrylane`), a few are capitalised names (`Mossgrove%20Robotics`), as on real boards.
+- `id` is a UUID derived from the company slug and a job key, unique across the corpus and stable
+  when jobs are added or reordered.
+- **Generated, not edited.** The JSON and `NOTES.md` come from `pnpm tsx scripts/corpus/build.ts`
+  (deterministic: no clock, no randomness). To change an ad, edit its company spec in
+  `scripts/corpus/companies/` and rebuild; `scripts/corpus/corpus.test.ts` fails if the committed
+  files differ from the generator's output by one byte.
+- No real company, product, person, or ad text, not even paraphrased.
+- **Licence:** the corpus is documentation, under **CC BY 4.0** like the lessons (`LICENSE-docs`).
+
+```sh
+pnpm tsx scripts/corpus/build.ts                           # regenerate fixtures/corpus/
+pnpm tsx scripts/corpus/build.ts --report quarrylane       # per-ad lengths and derived fields
+pnpm tsx scripts/corpus/stats.ts fixtures/corpus fixtures/real   # the corpus beside a real sample
+```
 
 ## Crawling from files
 

@@ -1,0 +1,581 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "e8646977-a353-4f69-95ff-19dd7b03536e",
+      "title": "Legacy Systems Engineer (COBOL)",
+      "department": "Information Technology",
+      "team": "Core Policy Systems",
+      "employmentType": "FullTime",
+      "location": "Des Moines, IA",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-04-13T08:00:18.563+00:00",
+      "isListed": true,
+      "isRemote": null,
+      "workplaceType": null,
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Iowa",
+          "addressCountry": "United States",
+          "addressLocality": "Des Moines"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/saltmarsh/e8646977-a353-4f69-95ff-19dd7b03536e",
+      "applyUrl": "https://jobs.example.com/saltmarsh/e8646977-a353-4f69-95ff-19dd7b03536e/application",
+      "descriptionHtml": "<h3><strong>About Saltmarsh Mutual</strong></h3><p>Saltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.</p><p>Alongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.</p><h4><strong>Position Summary</strong></h4><p>Every Saltmarsh policy written since 1984 lives in our core policy administration system, a COBOL application running on the mainframe in our Des Moines data center. It rates premiums, issues renewals, posts endorsements, and produces the overnight files our agents, reinsurers and the federal crop insurance program depend on. It is reliable, it is well understood by a shrinking number of people, and it will remain in service for several more years while we build its replacement.</p><p>We are seeking a Legacy Systems Engineer to maintain and enhance this system, and to help us move it, one piece at a time, toward the modern platform.</p><h4><strong>Essential Responsibilities</strong></h4><ul><li>Maintain and modify COBOL programs for rating, policy issuance, billing and agent commissions, including annual rate and form changes that must be in production before each sales closing date</li><li>Support the nightly batch cycle: review JCL, resolve abends, and restart jobs so that agents see accurate policy data by 7:00 a.m.</li><li>Analyze copybooks and record layouts to document data that is not documented anywhere else</li><li>Work with the modernization team to define interfaces, so that new services can read and eventually write policy data without double entry</li><li>Participate in a shared on-call rotation for batch support, approximately one week in six</li><li>Mentor two junior developers who are learning the mainframe environment</li></ul><h4><strong>Required Qualifications</strong></h4><ul><li>Five or more years of professional COBOL development in a production mainframe environment</li><li>Working knowledge of JCL, batch scheduling, and indexed and sequential file handling</li><li>Experience reading SQL and working with relational data on the mainframe</li><li>Ability to explain technical constraints clearly to business analysts and underwriters</li><li>Patience and care; changes to this system affect every policyholder we have</li></ul><h4><strong>Preferred Qualifications</strong></h4><ul><li>Insurance, banking or government experience</li><li>Familiarity with an object-oriented language such as Java or C#, or an interest in learning one</li><li>Experience documenting systems with limited existing documentation</li></ul><h4><strong>Work Location and Compensation</strong></h4><p>This position is based at our downtown Des Moines office. Arrangements for occasional remote work are discussed with the hiring manager. The salary range for this role is $105,000 to $125,000 per year, depending on experience. Candidates who are approaching retirement and would welcome a defined, multi-year engagement are warmly encouraged to apply, as are earlier-career engineers who want to learn a system that will be important for years to come.</p><h3><strong>Benefits and Total Rewards</strong></h3><ul><li>Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents</li><li>401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately</li><li>Annual profit-sharing contribution when the company meets its surplus goals</li><li>20 days of paid time off in your first year, increasing with service, plus 10 paid holidays</li><li>Company-paid life insurance at two times annual salary, plus short- and long-term disability</li><li>12 weeks of paid parental leave</li><li>Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations</li><li>Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks</li><li>Free parking at our downtown Des Moines office and an annual wellness reimbursement</li></ul><p>Saltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.</p>",
+      "descriptionPlain": "About Saltmarsh Mutual\n\nSaltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.\n\nAlongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.\n\nPosition Summary\n\nEvery Saltmarsh policy written since 1984 lives in our core policy administration system, a COBOL application running on the mainframe in our Des Moines data center. It rates premiums, issues renewals, posts endorsements, and produces the overnight files our agents, reinsurers and the federal crop insurance program depend on. It is reliable, it is well understood by a shrinking number of people, and it will remain in service for several more years while we build its replacement.\n\nWe are seeking a Legacy Systems Engineer to maintain and enhance this system, and to help us move it, one piece at a time, toward the modern platform.\n\nEssential Responsibilities\n\n - Maintain and modify COBOL programs for rating, policy issuance, billing and agent commissions, including annual rate and form changes that must be in production before each sales closing date\n\n - Support the nightly batch cycle: review JCL, resolve abends, and restart jobs so that agents see accurate policy data by 7:00 a.m.\n\n - Analyze copybooks and record layouts to document data that is not documented anywhere else\n\n - Work with the modernization team to define interfaces, so that new services can read and eventually write policy data without double entry\n\n - Participate in a shared on-call rotation for batch support, approximately one week in six\n\n - Mentor two junior developers who are learning the mainframe environment\n\nRequired Qualifications\n\n - Five or more years of professional COBOL development in a production mainframe environment\n\n - Working knowledge of JCL, batch scheduling, and indexed and sequential file handling\n\n - Experience reading SQL and working with relational data on the mainframe\n\n - Ability to explain technical constraints clearly to business analysts and underwriters\n\n - Patience and care; changes to this system affect every policyholder we have\n\nPreferred Qualifications\n\n - Insurance, banking or government experience\n\n - Familiarity with an object-oriented language such as Java or C#, or an interest in learning one\n\n - Experience documenting systems with limited existing documentation\n\nWork Location and Compensation\n\nThis position is based at our downtown Des Moines office. Arrangements for occasional remote work are discussed with the hiring manager. The salary range for this role is $105,000 to $125,000 per year, depending on experience. Candidates who are approaching retirement and would welcome a defined, multi-year engagement are warmly encouraged to apply, as are earlier-career engineers who want to learn a system that will be important for years to come.\n\nBenefits and Total Rewards\n\n - Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents\n\n - 401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately\n\n - Annual profit-sharing contribution when the company meets its surplus goals\n\n - 20 days of paid time off in your first year, increasing with service, plus 10 paid holidays\n\n - Company-paid life insurance at two times annual salary, plus short- and long-term disability\n\n - 12 weeks of paid parental leave\n\n - Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations\n\n - Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks\n\n - Free parking at our downtown Des Moines office and an annual wellness reimbursement\n\nSaltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.",
+      "compensation": {
+        "compensationTierSummary": "$105K – $125K",
+        "scrapeableCompensationSalarySummary": "$105K - $125K",
+        "compensationTiers": [
+          {
+            "id": "febd03a7-1c91-497c-92f9-6e1add33d411",
+            "tierSummary": "$105K – $125K",
+            "title": "Des Moines",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "d99e0974-719d-4a4f-a0ea-b0f8dcf461f7",
+                "summary": "$105K – $125K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 105000,
+                "maxValue": 125000
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": 105000,
+            "maxValue": 125000
+          }
+        ]
+      }
+    },
+    {
+      "id": "ba0b35d5-17fb-4105-9371-e48559e3e103",
+      "title": "Software Engineer I",
+      "department": "Information Technology",
+      "team": "Digital Policyholder Services",
+      "employmentType": "FullTime",
+      "location": "Des Moines, IA",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-17T22:04:33.545+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Iowa",
+          "addressCountry": "United States",
+          "addressLocality": "Des Moines"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/saltmarsh/ba0b35d5-17fb-4105-9371-e48559e3e103",
+      "applyUrl": "https://jobs.example.com/saltmarsh/ba0b35d5-17fb-4105-9371-e48559e3e103/application",
+      "descriptionHtml": "<h3><strong>About Saltmarsh Mutual</strong></h3><p>Saltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.</p><p>Alongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.</p><h4><strong>Position Summary</strong></h4><p>Saltmarsh Mutual is building its first generation of digital tools for policyholders and agents: an online portal where a farmer can view coverage, report a loss and upload photos from the field, and an agent workbench that replaces a set of paper forms and faxes that, we admit, were still in use in 2023. We are hiring a Software Engineer I to join the six-person team that builds them.</p><p>This is an entry-level position. We expect to teach you a great deal, and we have set aside time for it.</p><h4><strong>What You Will Do</strong></h4><ul><li>Build features in our web applications using C# and .NET on the server and TypeScript with React in the browser</li><li>Write automated tests and take part in code reviews, both giving and receiving feedback</li><li>Work with PostgreSQL, including writing queries and simple schema migrations</li><li>Fix defects reported by agents and our policyholder service center, and learn how insurance works by tracing those defects to their source</li><li>Join ride-alongs with claims staff and agency visits during your first year, so you understand who uses what you build</li><li>Pair regularly with senior engineers, and with our legacy systems team when your work touches the mainframe policy system</li></ul><h4><strong>Qualifications</strong></h4><ul><li>A bachelor's degree in computer science, software engineering or a related field, or equivalent practical experience such as a coding program, internships or substantial personal projects</li><li>Zero to two years of professional software experience; recent graduates are encouraged to apply</li><li>Familiarity with at least one object-oriented language and a basic understanding of relational databases</li><li>Clear written communication and a willingness to ask questions early</li><li>Authorization to work in the United States; we are unable to sponsor visas for this position</li></ul><h4><strong>Preferred</strong></h4><ul><li>An internship or project involving a web application with real users</li><li>A background in agriculture, or family connections to farming; several of our engineers grew up on farms and it helps more than you might expect</li></ul><h4><strong>Development and Schedule</strong></h4><p>New engineers follow a structured twelve-month program: a dedicated mentor, a weekly learning hour, and a certification or course of your choice paid by the company. This role is on-site at our downtown Des Moines office, Monday through Friday, because we have found that new engineers learn fastest sitting next to their teammates. Core hours are 8:30 a.m. to 4:00 p.m.</p><p>The salary range is $75,000 to $88,000, with an annual merit review. Our interview process consists of a phone conversation with a recruiter, a ninety-minute technical interview in which you will write and discuss code with two engineers, and a meeting with the engineering manager.</p><h3><strong>Benefits and Total Rewards</strong></h3><ul><li>Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents</li><li>401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately</li><li>Annual profit-sharing contribution when the company meets its surplus goals</li><li>20 days of paid time off in your first year, increasing with service, plus 10 paid holidays</li><li>Company-paid life insurance at two times annual salary, plus short- and long-term disability</li><li>12 weeks of paid parental leave</li><li>Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations</li><li>Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks</li><li>Free parking at our downtown Des Moines office and an annual wellness reimbursement</li></ul><p>Saltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.</p>",
+      "descriptionPlain": "About Saltmarsh Mutual\n\nSaltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.\n\nAlongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.\n\nPosition Summary\n\nSaltmarsh Mutual is building its first generation of digital tools for policyholders and agents: an online portal where a farmer can view coverage, report a loss and upload photos from the field, and an agent workbench that replaces a set of paper forms and faxes that, we admit, were still in use in 2023. We are hiring a Software Engineer I to join the six-person team that builds them.\n\nThis is an entry-level position. We expect to teach you a great deal, and we have set aside time for it.\n\nWhat You Will Do\n\n - Build features in our web applications using C# and .NET on the server and TypeScript with React in the browser\n\n - Write automated tests and take part in code reviews, both giving and receiving feedback\n\n - Work with PostgreSQL, including writing queries and simple schema migrations\n\n - Fix defects reported by agents and our policyholder service center, and learn how insurance works by tracing those defects to their source\n\n - Join ride-alongs with claims staff and agency visits during your first year, so you understand who uses what you build\n\n - Pair regularly with senior engineers, and with our legacy systems team when your work touches the mainframe policy system\n\nQualifications\n\n - A bachelor's degree in computer science, software engineering or a related field, or equivalent practical experience such as a coding program, internships or substantial personal projects\n\n - Zero to two years of professional software experience; recent graduates are encouraged to apply\n\n - Familiarity with at least one object-oriented language and a basic understanding of relational databases\n\n - Clear written communication and a willingness to ask questions early\n\n - Authorization to work in the United States; we are unable to sponsor visas for this position\n\nPreferred\n\n - An internship or project involving a web application with real users\n\n - A background in agriculture, or family connections to farming; several of our engineers grew up on farms and it helps more than you might expect\n\nDevelopment and Schedule\n\nNew engineers follow a structured twelve-month program: a dedicated mentor, a weekly learning hour, and a certification or course of your choice paid by the company. This role is on-site at our downtown Des Moines office, Monday through Friday, because we have found that new engineers learn fastest sitting next to their teammates. Core hours are 8:30 a.m. to 4:00 p.m.\n\nThe salary range is $75,000 to $88,000, with an annual merit review. Our interview process consists of a phone conversation with a recruiter, a ninety-minute technical interview in which you will write and discuss code with two engineers, and a meeting with the engineering manager.\n\nBenefits and Total Rewards\n\n - Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents\n\n - 401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately\n\n - Annual profit-sharing contribution when the company meets its surplus goals\n\n - 20 days of paid time off in your first year, increasing with service, plus 10 paid holidays\n\n - Company-paid life insurance at two times annual salary, plus short- and long-term disability\n\n - 12 weeks of paid parental leave\n\n - Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations\n\n - Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks\n\n - Free parking at our downtown Des Moines office and an annual wellness reimbursement\n\nSaltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.",
+      "compensation": {
+        "compensationTierSummary": "$75K – $88K",
+        "scrapeableCompensationSalarySummary": "$75K - $88K",
+        "compensationTiers": [
+          {
+            "id": "ff45b2ad-47e5-41eb-a111-26ddd80c0313",
+            "tierSummary": "$75K – $88K",
+            "title": "Des Moines",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "a1d648ec-96f3-4664-9ed3-37aed20d3791",
+                "summary": "$75K – $88K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 75000,
+                "maxValue": 88000
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": 75000,
+            "maxValue": 88000
+          }
+        ]
+      }
+    },
+    {
+      "id": "500a1356-c548-43a1-b86c-9647e1a98d45",
+      "title": "Parametric Product Analyst",
+      "department": "Products",
+      "team": "Parametric Programs",
+      "employmentType": "FullTime",
+      "location": "Des Moines, IA",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-09-29T15:26:10.654+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Iowa",
+          "addressCountry": "United States",
+          "addressLocality": "Des Moines"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/saltmarsh/500a1356-c548-43a1-b86c-9647e1a98d45",
+      "applyUrl": "https://jobs.example.com/saltmarsh/500a1356-c548-43a1-b86c-9647e1a98d45/application",
+      "descriptionHtml": "<h3><strong>About Saltmarsh Mutual</strong></h3><p>Saltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.</p><p>Alongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.</p><h4><strong>Position Summary</strong></h4><p>In 2024, Saltmarsh Mutual introduced its first parametric product, the Rainfall Index Policy. The idea is simple to explain to a policyholder. Before planting, the farmer selects a coverage amount and a weather station near their fields. If cumulative rainfall at that station during the growing season stays below a threshold written into the policy for a set number of consecutive weeks, the policy pays automatically. There is no claim form, no adjuster visit, and no wait for the combine to roll. When the trigger is met, payment is issued within ten business days.</p><p>That speed matters. A family operation that watched its corn burn up in a dry July should not have to wait until December, after yields are measured and paperwork is reconciled, to make its land payment or buy feed for the winter. A parametric payout puts money in the farmer's account while the decisions that matter are still being made.</p><p>The program now covers over 1,900 policies in Iowa, Nebraska and Kansas, and we added a companion Heat Stress Policy for cattle feeders last year. We are seeking a Parametric Product Analyst to help design, price, monitor and improve these products.</p><h4><strong>Essential Responsibilities</strong></h4><p><strong>Product design</strong></p><ul><li>Analyze decades of station and gridded rainfall and temperature records to propose trigger levels, measurement windows and payout schedules for new counties and new crops</li><li>Measure basis risk: how closely the index at a weather station tracks what actually happened in a policyholder's fields, and where it does not</li><li>Compare index triggers with historical yield records from our traditional book of business, to confirm that the policy pays in the seasons when farmers truly came up short and stays quiet when they did not</li></ul><p><strong>Pricing and filings</strong></p><ul><li>Work with the actuarial team to price each product, including expected payouts, loadings and reinsurance cost</li><li>Prepare the exhibits that support rate and form filings with state insurance departments in Iowa, Nebraska and Kansas</li><li>Document assumptions clearly enough that a regulator, a reinsurer or a colleague five years from now can follow them</li></ul><p><strong>Monitoring</strong></p><ul><li>Track rainfall and heat indices for every policy throughout the season and forecast likely payouts for finance and reinsurance</li><li>Partner with claims staff when a trigger is close, so field specialists can reach affected policyholders before payment goes out</li><li>Investigate station outages, data corrections and edge cases, and recommend how to handle them fairly under the policy language</li></ul><p><strong>Agent and policyholder education</strong></p><ul><li>Help produce plain-language materials that explain how the policy works, what it does not cover, and how it complements traditional multi-peril protection</li><li>Present at agent meetings and the occasional county fair; you will be asked hard questions by people who have farmed for forty years</li></ul><h4><strong>Required Qualifications</strong></h4><ul><li>Bachelor's degree in statistics, agricultural economics, actuarial science, mathematics, meteorology or a related field</li><li>Two to five years of analytical experience, preferably in insurance, agriculture, commodities or weather</li><li>Proficiency in SQL and in Python or R for data analysis</li><li>Comfort with time series and spatial data, and an understanding of correlation, distributions and tail risk</li><li>The ability to write and speak plainly about complex products</li></ul><h4><strong>Preferred Qualifications</strong></h4><ul><li>Experience with gridded climate datasets or weather station networks</li><li>Progress toward an actuarial or insurance designation</li><li>Familiarity with agricultural production practices in the Midwest, especially corn, soybeans and cattle</li></ul><h4><strong>Location, Schedule and Compensation</strong></h4><p>This is a hybrid position based in Des Moines, with three days per week in the office (Tuesday through Thursday) and limited travel, about six trips a year, to agent meetings and policyholder events. The salary range is $80,000 to $95,000 per year. You will report to the Director of Parametric Programs and work daily with our actuarial, data engineering and claims teams.</p><h3><strong>Benefits and Total Rewards</strong></h3><ul><li>Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents</li><li>401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately</li><li>Annual profit-sharing contribution when the company meets its surplus goals</li><li>20 days of paid time off in your first year, increasing with service, plus 10 paid holidays</li><li>Company-paid life insurance at two times annual salary, plus short- and long-term disability</li><li>12 weeks of paid parental leave</li><li>Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations</li><li>Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks</li><li>Free parking at our downtown Des Moines office and an annual wellness reimbursement</li></ul><p>Saltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.</p>",
+      "descriptionPlain": "About Saltmarsh Mutual\n\nSaltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.\n\nAlongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.\n\nPosition Summary\n\nIn 2024, Saltmarsh Mutual introduced its first parametric product, the Rainfall Index Policy. The idea is simple to explain to a policyholder. Before planting, the farmer selects a coverage amount and a weather station near their fields. If cumulative rainfall at that station during the growing season stays below a threshold written into the policy for a set number of consecutive weeks, the policy pays automatically. There is no claim form, no adjuster visit, and no wait for the combine to roll. When the trigger is met, payment is issued within ten business days.\n\nThat speed matters. A family operation that watched its corn burn up in a dry July should not have to wait until December, after yields are measured and paperwork is reconciled, to make its land payment or buy feed for the winter. A parametric payout puts money in the farmer's account while the decisions that matter are still being made.\n\nThe program now covers over 1,900 policies in Iowa, Nebraska and Kansas, and we added a companion Heat Stress Policy for cattle feeders last year. We are seeking a Parametric Product Analyst to help design, price, monitor and improve these products.\n\nEssential Responsibilities\n\nProduct design\n\n - Analyze decades of station and gridded rainfall and temperature records to propose trigger levels, measurement windows and payout schedules for new counties and new crops\n\n - Measure basis risk: how closely the index at a weather station tracks what actually happened in a policyholder's fields, and where it does not\n\n - Compare index triggers with historical yield records from our traditional book of business, to confirm that the policy pays in the seasons when farmers truly came up short and stays quiet when they did not\n\nPricing and filings\n\n - Work with the actuarial team to price each product, including expected payouts, loadings and reinsurance cost\n\n - Prepare the exhibits that support rate and form filings with state insurance departments in Iowa, Nebraska and Kansas\n\n - Document assumptions clearly enough that a regulator, a reinsurer or a colleague five years from now can follow them\n\nMonitoring\n\n - Track rainfall and heat indices for every policy throughout the season and forecast likely payouts for finance and reinsurance\n\n - Partner with claims staff when a trigger is close, so field specialists can reach affected policyholders before payment goes out\n\n - Investigate station outages, data corrections and edge cases, and recommend how to handle them fairly under the policy language\n\nAgent and policyholder education\n\n - Help produce plain-language materials that explain how the policy works, what it does not cover, and how it complements traditional multi-peril protection\n\n - Present at agent meetings and the occasional county fair; you will be asked hard questions by people who have farmed for forty years\n\nRequired Qualifications\n\n - Bachelor's degree in statistics, agricultural economics, actuarial science, mathematics, meteorology or a related field\n\n - Two to five years of analytical experience, preferably in insurance, agriculture, commodities or weather\n\n - Proficiency in SQL and in Python or R for data analysis\n\n - Comfort with time series and spatial data, and an understanding of correlation, distributions and tail risk\n\n - The ability to write and speak plainly about complex products\n\nPreferred Qualifications\n\n - Experience with gridded climate datasets or weather station networks\n\n - Progress toward an actuarial or insurance designation\n\n - Familiarity with agricultural production practices in the Midwest, especially corn, soybeans and cattle\n\nLocation, Schedule and Compensation\n\nThis is a hybrid position based in Des Moines, with three days per week in the office (Tuesday through Thursday) and limited travel, about six trips a year, to agent meetings and policyholder events. The salary range is $80,000 to $95,000 per year. You will report to the Director of Parametric Programs and work daily with our actuarial, data engineering and claims teams.\n\nBenefits and Total Rewards\n\n - Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents\n\n - 401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately\n\n - Annual profit-sharing contribution when the company meets its surplus goals\n\n - 20 days of paid time off in your first year, increasing with service, plus 10 paid holidays\n\n - Company-paid life insurance at two times annual salary, plus short- and long-term disability\n\n - 12 weeks of paid parental leave\n\n - Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations\n\n - Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks\n\n - Free parking at our downtown Des Moines office and an annual wellness reimbursement\n\nSaltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.",
+      "compensation": {
+        "compensationTierSummary": "$80K – $95K",
+        "scrapeableCompensationSalarySummary": "$80K - $95K",
+        "compensationTiers": [
+          {
+            "id": "8d47df4e-8c7f-4f5e-b96c-7c8b57fa2d22",
+            "tierSummary": "$80K – $95K",
+            "title": "Des Moines",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "c54e61c0-601e-44bd-86b6-0aad8055bfb8",
+                "summary": "$80K – $95K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 80000,
+                "maxValue": 95000
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": 80000,
+            "maxValue": 95000
+          }
+        ]
+      }
+    },
+    {
+      "id": "850f821c-de26-4b56-90e1-e2f3652baa01",
+      "title": "Claims Field Specialist",
+      "department": "Claims",
+      "team": "Field Operations",
+      "employmentType": "FullTime",
+      "location": "Ames, IA",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [
+        {
+          "location": "Sioux Falls, SD",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "South Dakota",
+              "addressCountry": "United States",
+              "addressLocality": "Sioux Falls"
+            }
+          }
+        },
+        {
+          "location": "Lincoln, NE",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Nebraska",
+              "addressCountry": "United States",
+              "addressLocality": "Lincoln"
+            }
+          }
+        }
+      ],
+      "publishedAt": "2026-06-30T02:06:16.727+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Iowa",
+          "addressCountry": "United States",
+          "addressLocality": "Ames"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/saltmarsh/850f821c-de26-4b56-90e1-e2f3652baa01",
+      "applyUrl": "https://jobs.example.com/saltmarsh/850f821c-de26-4b56-90e1-e2f3652baa01/application",
+      "descriptionHtml": "<h3><strong>About Saltmarsh Mutual</strong></h3><p>Saltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.</p><p>Alongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.</p><h4><strong>Position Summary</strong></h4><p>When something goes wrong on a farm, a Saltmarsh Claims Field Specialist is often the first person from the company the policyholder meets. We are hiring for our Ames, Sioux Falls and Lincoln territories.</p><h4><strong>What the Work Involves</strong></h4><p>Much of the job is traditional field adjusting. After a hailstorm you will walk fields, take stand counts and photograph damage. After a barn fire or a disease outbreak you will document livestock losses with the producer and, when needed, their veterinarian. You will write clear reports and settle claims within your authority.</p><p>The newer part of the role is different. Our Rainfall Index policies pay automatically when measured rainfall at a nearby weather station stays under the policy threshold for long enough during the growing season. No inspection is required for payment. But a summer with weeks of hot, dry weather is a hard time for farm families, and we do not want our policyholders to learn about a payout from a bank statement. When an index approaches its trigger, field specialists:</p><ul><li>Call or visit every affected policyholder in their territory to explain what the index shows and when payment will arrive, usually within ten business days of the trigger</li><li>Help producers understand how the parametric payment fits alongside their traditional coverage, and whether they have other claims to file for parched or stunted fields</li><li>Report back on conditions on the ground, which helps our product team judge how well each weather station represents the farms around it</li><li>Connect families with county extension offices and farm stress resources when it is clear they need more than a check</li></ul><h4><strong>Responsibilities</strong></h4><ul><li>Inspect, measure and document losses on crops and livestock in accordance with policy provisions and company standards</li><li>Settle claims within authority and recommend settlements above it</li><li>Maintain accurate, timely claim files in our claims system, often from a tablet in a truck</li><li>Travel extensively within your territory, typically three to four days a week during the growing and harvest seasons, with occasional overnight stays</li></ul><h4><strong>Qualifications</strong></h4><ul><li>High school diploma required; a degree in agronomy, animal science or agricultural business is preferred</li><li>Two or more years of claims adjusting experience, or comparable experience in agronomy, farm management or ag lending</li><li>Ability to obtain an adjuster license in Iowa, South Dakota and Nebraska within 90 days of hire (we pay for it)</li><li>A valid driver's license and a safe driving record; a company vehicle, tablet and phone are provided</li><li>Ability to walk uneven fields in heat and cold, climb grain bins with proper safety equipment, and lift 40 pounds</li><li>A calm, respectful manner with people who are having one of the worst seasons of their lives</li></ul><h4><strong>Location and Compensation</strong></h4><p>You will live in or near Ames, Sioux Falls or Lincoln and work from your territory and our regional office. The salary range is $58,000 to $70,000, plus overtime pay during catastrophe periods and a per diem when travelling overnight.</p><h3><strong>Benefits and Total Rewards</strong></h3><ul><li>Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents</li><li>401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately</li><li>Annual profit-sharing contribution when the company meets its surplus goals</li><li>20 days of paid time off in your first year, increasing with service, plus 10 paid holidays</li><li>Company-paid life insurance at two times annual salary, plus short- and long-term disability</li><li>12 weeks of paid parental leave</li><li>Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations</li><li>Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks</li><li>Free parking at our downtown Des Moines office and an annual wellness reimbursement</li></ul><p>Saltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.</p>",
+      "descriptionPlain": "About Saltmarsh Mutual\n\nSaltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.\n\nAlongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.\n\nPosition Summary\n\nWhen something goes wrong on a farm, a Saltmarsh Claims Field Specialist is often the first person from the company the policyholder meets. We are hiring for our Ames, Sioux Falls and Lincoln territories.\n\nWhat the Work Involves\n\nMuch of the job is traditional field adjusting. After a hailstorm you will walk fields, take stand counts and photograph damage. After a barn fire or a disease outbreak you will document livestock losses with the producer and, when needed, their veterinarian. You will write clear reports and settle claims within your authority.\n\nThe newer part of the role is different. Our Rainfall Index policies pay automatically when measured rainfall at a nearby weather station stays under the policy threshold for long enough during the growing season. No inspection is required for payment. But a summer with weeks of hot, dry weather is a hard time for farm families, and we do not want our policyholders to learn about a payout from a bank statement. When an index approaches its trigger, field specialists:\n\n - Call or visit every affected policyholder in their territory to explain what the index shows and when payment will arrive, usually within ten business days of the trigger\n\n - Help producers understand how the parametric payment fits alongside their traditional coverage, and whether they have other claims to file for parched or stunted fields\n\n - Report back on conditions on the ground, which helps our product team judge how well each weather station represents the farms around it\n\n - Connect families with county extension offices and farm stress resources when it is clear they need more than a check\n\nResponsibilities\n\n - Inspect, measure and document losses on crops and livestock in accordance with policy provisions and company standards\n\n - Settle claims within authority and recommend settlements above it\n\n - Maintain accurate, timely claim files in our claims system, often from a tablet in a truck\n\n - Travel extensively within your territory, typically three to four days a week during the growing and harvest seasons, with occasional overnight stays\n\nQualifications\n\n - High school diploma required; a degree in agronomy, animal science or agricultural business is preferred\n\n - Two or more years of claims adjusting experience, or comparable experience in agronomy, farm management or ag lending\n\n - Ability to obtain an adjuster license in Iowa, South Dakota and Nebraska within 90 days of hire (we pay for it)\n\n - A valid driver's license and a safe driving record; a company vehicle, tablet and phone are provided\n\n - Ability to walk uneven fields in heat and cold, climb grain bins with proper safety equipment, and lift 40 pounds\n\n - A calm, respectful manner with people who are having one of the worst seasons of their lives\n\nLocation and Compensation\n\nYou will live in or near Ames, Sioux Falls or Lincoln and work from your territory and our regional office. The salary range is $58,000 to $70,000, plus overtime pay during catastrophe periods and a per diem when travelling overnight.\n\nBenefits and Total Rewards\n\n - Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents\n\n - 401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately\n\n - Annual profit-sharing contribution when the company meets its surplus goals\n\n - 20 days of paid time off in your first year, increasing with service, plus 10 paid holidays\n\n - Company-paid life insurance at two times annual salary, plus short- and long-term disability\n\n - 12 weeks of paid parental leave\n\n - Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations\n\n - Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks\n\n - Free parking at our downtown Des Moines office and an annual wellness reimbursement\n\nSaltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.",
+      "compensation": {
+        "compensationTierSummary": "$58K – $70K",
+        "scrapeableCompensationSalarySummary": "$58K - $70K",
+        "compensationTiers": [
+          {
+            "id": "eaf669a9-4611-47ab-b6f0-18e48f655c8a",
+            "tierSummary": "$58K – $70K",
+            "title": "Field",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "45c9c268-db5d-4fd0-9bc1-ac65d4064318",
+                "summary": "$58K – $70K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 58000,
+                "maxValue": 70000
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": 58000,
+            "maxValue": 70000
+          }
+        ]
+      }
+    },
+    {
+      "id": "f0ab45b0-b1de-4f98-b9dd-0fa1b88871cb",
+      "title": "Actuarial Analyst",
+      "department": "Finance",
+      "team": "Actuarial",
+      "employmentType": "FullTime",
+      "location": "Des Moines, IA",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-30T16:29:43.654+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Iowa",
+          "addressCountry": "United States",
+          "addressLocality": "Des Moines"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/saltmarsh/f0ab45b0-b1de-4f98-b9dd-0fa1b88871cb",
+      "applyUrl": "https://jobs.example.com/saltmarsh/f0ab45b0-b1de-4f98-b9dd-0fa1b88871cb/application",
+      "descriptionHtml": "<h3><strong>About Saltmarsh Mutual</strong></h3><p>Saltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.</p><p>Alongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.</p><h4><strong>Overview</strong></h4><p>Our Actuarial department is small: a Chief Actuary, two credentialed actuaries and three analysts. Each analyst works across reserving, pricing and reinsurance rather than in a single silo, which makes this a strong position for an early-career actuary who wants broad exposure. We are seeking an Actuarial Analyst to join the team.</p><h4><strong>Key Responsibilities</strong></h4><ul><li>Prepare quarterly loss reserve analyses for our crop-hail, livestock mortality and parametric lines, including loss development triangles and selected factors</li><li>Support annual rate reviews by state and product, and assemble exhibits for regulatory filings</li><li>Model the cost and benefit of reinsurance options ahead of each treaty renewal, working with our reinsurance broker</li><li>Analyze catastrophe exposure from severe convective storms and extreme heat events, and help maintain our probable maximum loss estimates</li><li>Respond to questions from underwriting, finance and the parametric product team with clear analysis and a short written summary</li><li>Help automate recurring work that today lives in large spreadsheets, moving it into Python or R with version control</li></ul><h4><strong>Qualifications</strong></h4><ul><li>Bachelor's degree in actuarial science, mathematics, statistics or a related quantitative field</li><li>At least two preliminary actuarial exams passed, and active progress toward an associate credential</li><li>Zero to three years of actuarial or related experience; internships count</li><li>Strong spreadsheet skills and working knowledge of SQL; Python or R is a plus</li><li>Attention to detail, and the confidence to say &quot;I am not sure yet&quot; until you are</li></ul><h4><strong>Exam Support</strong></h4><p>Saltmarsh Mutual offers a full exam program: paid study hours (up to 120 hours per sitting), study materials and exam fees paid by the company, and a salary increase with each exam passed. Analysts are paired with a credentialed mentor for exam planning.</p><h4><strong>Schedule and Pay</strong></h4><p>This is a hybrid role with three days a week in our Des Moines office. The starting salary range is $70,000 to $85,000, based on exams passed and experience.</p><h3><strong>Benefits and Total Rewards</strong></h3><ul><li>Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents</li><li>401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately</li><li>Annual profit-sharing contribution when the company meets its surplus goals</li><li>20 days of paid time off in your first year, increasing with service, plus 10 paid holidays</li><li>Company-paid life insurance at two times annual salary, plus short- and long-term disability</li><li>12 weeks of paid parental leave</li><li>Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations</li><li>Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks</li><li>Free parking at our downtown Des Moines office and an annual wellness reimbursement</li></ul><p>Saltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.</p>",
+      "descriptionPlain": "About Saltmarsh Mutual\n\nSaltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.\n\nAlongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.\n\nOverview\n\nOur Actuarial department is small: a Chief Actuary, two credentialed actuaries and three analysts. Each analyst works across reserving, pricing and reinsurance rather than in a single silo, which makes this a strong position for an early-career actuary who wants broad exposure. We are seeking an Actuarial Analyst to join the team.\n\nKey Responsibilities\n\n - Prepare quarterly loss reserve analyses for our crop-hail, livestock mortality and parametric lines, including loss development triangles and selected factors\n\n - Support annual rate reviews by state and product, and assemble exhibits for regulatory filings\n\n - Model the cost and benefit of reinsurance options ahead of each treaty renewal, working with our reinsurance broker\n\n - Analyze catastrophe exposure from severe convective storms and extreme heat events, and help maintain our probable maximum loss estimates\n\n - Respond to questions from underwriting, finance and the parametric product team with clear analysis and a short written summary\n\n - Help automate recurring work that today lives in large spreadsheets, moving it into Python or R with version control\n\nQualifications\n\n - Bachelor's degree in actuarial science, mathematics, statistics or a related quantitative field\n\n - At least two preliminary actuarial exams passed, and active progress toward an associate credential\n\n - Zero to three years of actuarial or related experience; internships count\n\n - Strong spreadsheet skills and working knowledge of SQL; Python or R is a plus\n\n - Attention to detail, and the confidence to say \"I am not sure yet\" until you are\n\nExam Support\n\nSaltmarsh Mutual offers a full exam program: paid study hours (up to 120 hours per sitting), study materials and exam fees paid by the company, and a salary increase with each exam passed. Analysts are paired with a credentialed mentor for exam planning.\n\nSchedule and Pay\n\nThis is a hybrid role with three days a week in our Des Moines office. The starting salary range is $70,000 to $85,000, based on exams passed and experience.\n\nBenefits and Total Rewards\n\n - Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents\n\n - 401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately\n\n - Annual profit-sharing contribution when the company meets its surplus goals\n\n - 20 days of paid time off in your first year, increasing with service, plus 10 paid holidays\n\n - Company-paid life insurance at two times annual salary, plus short- and long-term disability\n\n - 12 weeks of paid parental leave\n\n - Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations\n\n - Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks\n\n - Free parking at our downtown Des Moines office and an annual wellness reimbursement\n\nSaltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "0b0635f8-7ee7-428b-8070-20e708e08ae0",
+      "title": "Agency Sales Representative",
+      "department": "Distribution",
+      "team": "Agency Development",
+      "employmentType": "FullTime",
+      "location": "Remote (Iowa, Nebraska, Kansas)",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-24T09:33:04.151+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "",
+          "addressCountry": "United States",
+          "addressLocality": ""
+        }
+      },
+      "jobUrl": "https://jobs.example.com/saltmarsh/0b0635f8-7ee7-428b-8070-20e708e08ae0",
+      "applyUrl": "https://jobs.example.com/saltmarsh/0b0635f8-7ee7-428b-8070-20e708e08ae0/application",
+      "descriptionHtml": "<h3><strong>About Saltmarsh Mutual</strong></h3><p>Saltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.</p><p>Alongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.</p><h4><strong>The Opportunity</strong></h4><p>Saltmarsh Mutual sells exclusively through independent agents: small-town insurance agencies, farm co-ops and ag lenders who know their customers by name. Our Agency Sales Representatives recruit, train and support those agents. We are seeking a representative to cover a territory that runs from western Iowa through eastern Nebraska and into northeast Kansas, working from home and on the road.</p><h4><strong>What You Will Do</strong></h4><ul><li>Recruit new independent agencies to represent Saltmarsh, with a goal of eight to twelve new appointments per year</li><li>Train agents on our products, especially our newer parametric rainfall and heat policies, which require a different conversation with farmers than traditional coverage does</li><li>Visit each agency in your territory at least quarterly, and more often ahead of sales closing dates in the spring</li><li>Review agency production and retention, and work with struggling agencies on a plan to improve</li><li>Represent Saltmarsh at county fairs, farm shows and co-op annual meetings</li><li>Bring back what you hear in the field to our underwriting, marketing and product teams</li></ul><h4><strong>What We Are Looking For</strong></h4><ul><li>Three or more years of sales experience in insurance, agricultural inputs, equipment or ag lending</li><li>An active property and casualty producer license, or the ability to obtain one within 60 days</li><li>Comfort with spending most of your working week on rural roads, and a reliable vehicle (mileage is reimbursed)</li><li>A genuine interest in farming and in the communities that depend on it</li><li>You must live within the territory; candidates near Council Bluffs, Omaha, Lincoln or Manhattan, Kansas are ideal</li></ul><h4><strong>Compensation</strong></h4><p>On-target earnings for this role are $70,000 to $110,000 per year, combining a base salary with commission on new agency production and a retention bonus. Our representatives in established territories regularly exceed target. Full benefits apply from your first day, and we provide a laptop, phone and a monthly home office allowance.</p><h4><strong>Hiring Process</strong></h4><p>A phone screen with our recruiter, an interview with the Director of Distribution, and a half day riding along with one of our current representatives to visit two agencies. We think the ride-along tells both of us more than any interview.</p><h3><strong>Benefits and Total Rewards</strong></h3><ul><li>Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents</li><li>401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately</li><li>Annual profit-sharing contribution when the company meets its surplus goals</li><li>20 days of paid time off in your first year, increasing with service, plus 10 paid holidays</li><li>Company-paid life insurance at two times annual salary, plus short- and long-term disability</li><li>12 weeks of paid parental leave</li><li>Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations</li><li>Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks</li><li>Free parking at our downtown Des Moines office and an annual wellness reimbursement</li></ul><p>Saltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.</p>",
+      "descriptionPlain": "About Saltmarsh Mutual\n\nSaltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.\n\nAlongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.\n\nThe Opportunity\n\nSaltmarsh Mutual sells exclusively through independent agents: small-town insurance agencies, farm co-ops and ag lenders who know their customers by name. Our Agency Sales Representatives recruit, train and support those agents. We are seeking a representative to cover a territory that runs from western Iowa through eastern Nebraska and into northeast Kansas, working from home and on the road.\n\nWhat You Will Do\n\n - Recruit new independent agencies to represent Saltmarsh, with a goal of eight to twelve new appointments per year\n\n - Train agents on our products, especially our newer parametric rainfall and heat policies, which require a different conversation with farmers than traditional coverage does\n\n - Visit each agency in your territory at least quarterly, and more often ahead of sales closing dates in the spring\n\n - Review agency production and retention, and work with struggling agencies on a plan to improve\n\n - Represent Saltmarsh at county fairs, farm shows and co-op annual meetings\n\n - Bring back what you hear in the field to our underwriting, marketing and product teams\n\nWhat We Are Looking For\n\n - Three or more years of sales experience in insurance, agricultural inputs, equipment or ag lending\n\n - An active property and casualty producer license, or the ability to obtain one within 60 days\n\n - Comfort with spending most of your working week on rural roads, and a reliable vehicle (mileage is reimbursed)\n\n - A genuine interest in farming and in the communities that depend on it\n\n - You must live within the territory; candidates near Council Bluffs, Omaha, Lincoln or Manhattan, Kansas are ideal\n\nCompensation\n\nOn-target earnings for this role are $70,000 to $110,000 per year, combining a base salary with commission on new agency production and a retention bonus. Our representatives in established territories regularly exceed target. Full benefits apply from your first day, and we provide a laptop, phone and a monthly home office allowance.\n\nHiring Process\n\nA phone screen with our recruiter, an interview with the Director of Distribution, and a half day riding along with one of our current representatives to visit two agencies. We think the ride-along tells both of us more than any interview.\n\nBenefits and Total Rewards\n\n - Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents\n\n - 401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately\n\n - Annual profit-sharing contribution when the company meets its surplus goals\n\n - 20 days of paid time off in your first year, increasing with service, plus 10 paid holidays\n\n - Company-paid life insurance at two times annual salary, plus short- and long-term disability\n\n - 12 weeks of paid parental leave\n\n - Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations\n\n - Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks\n\n - Free parking at our downtown Des Moines office and an annual wellness reimbursement\n\nSaltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.",
+      "compensation": {
+        "compensationTierSummary": "OTE $70K – $110K • Offers Commission",
+        "scrapeableCompensationSalarySummary": "$70K - $110K",
+        "compensationTiers": [
+          {
+            "id": "1e6d8d9a-27b3-4509-8f2e-3f5f8591ff3f",
+            "tierSummary": "OTE $70K – $110K • Offers Commission",
+            "title": "OTE",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "641e920a-b38d-4e64-ab2e-def06082c210",
+                "summary": "OTE $70K – $110K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 70000,
+                "maxValue": 110000
+              },
+              {
+                "id": "24f30ae8-98f9-4b8a-a5d1-45ad0c9e0fac",
+                "summary": "Offers Commission",
+                "compensationType": "Commission",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": 70000,
+            "maxValue": 110000
+          },
+          {
+            "compensationType": "Commission",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": null,
+            "maxValue": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "538ec7a7-d6b7-4f32-be7f-b4c45451324b",
+      "title": "Senior Underwriter, Livestock",
+      "department": "Underwriting",
+      "team": "Livestock",
+      "employmentType": "FullTime",
+      "location": "Des Moines, IA",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2025-11-17T09:04:33.789+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Iowa",
+          "addressCountry": "United States",
+          "addressLocality": "Des Moines"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/saltmarsh/538ec7a7-d6b7-4f32-be7f-b4c45451324b",
+      "applyUrl": "https://jobs.example.com/saltmarsh/538ec7a7-d6b7-4f32-be7f-b4c45451324b/application",
+      "descriptionHtml": "<h3><strong>About Saltmarsh Mutual</strong></h3><p>Saltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.</p><p>Alongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.</p><h4><strong>Position Summary</strong></h4><p>Livestock coverage has been part of Saltmarsh Mutual since our founding, when most of our members raised hogs alongside their row crops. Today our livestock book insures cattle, hog and poultry operations against mortality from fire, windstorm, lightning, electrocution, disease and, more recently, extreme heat. We are seeking a Senior Underwriter to lead risk selection and pricing decisions on our larger and more complex livestock accounts.</p><h4><strong>Primary Responsibilities</strong></h4><ul><li>Underwrite new and renewal livestock mortality accounts, including confinement hog operations, cow-calf herds and cattle feedlots with up to 25,000 head</li><li>Evaluate biosecurity practices, ventilation and backup power systems, manure management and disaster plans, often by visiting operations in person</li><li>Set terms, pricing and deductibles within your authority, and refer accounts above it with a clear recommendation</li><li>Coach two underwriters and review their files</li><li>Work with our parametric team on the Heat Stress Policy, which pays feedlots when temperature and humidity at a nearby station exceed agreed thresholds for several days</li><li>Support agents with clear explanations of underwriting decisions, including declinations</li><li>Contribute to guideline updates as animal health practices and regulations evolve</li></ul><h4><strong>Qualifications</strong></h4><ul><li>Seven or more years of commercial or agricultural underwriting experience, with at least three in livestock or farm lines</li><li>A strong working knowledge of modern livestock production, ideally from personal or family experience</li><li>CPCU, AFSB or a comparable designation preferred</li><li>Sound judgment and the ability to explain it, in writing, to an agent and to a regulator</li><li>Willingness to travel up to 20% of the time, mostly within Iowa, Minnesota and Nebraska</li></ul><h4><strong>Schedule and Compensation</strong></h4><p>This is a hybrid role with three days a week at our Des Moines office. The salary range is $95,000 to $115,000, and senior underwriters are eligible for an annual performance bonus based on the profitability of their book and on individual goals.</p><h3><strong>Benefits and Total Rewards</strong></h3><ul><li>Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents</li><li>401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately</li><li>Annual profit-sharing contribution when the company meets its surplus goals</li><li>20 days of paid time off in your first year, increasing with service, plus 10 paid holidays</li><li>Company-paid life insurance at two times annual salary, plus short- and long-term disability</li><li>12 weeks of paid parental leave</li><li>Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations</li><li>Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks</li><li>Free parking at our downtown Des Moines office and an annual wellness reimbursement</li></ul><p>Saltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.</p>",
+      "descriptionPlain": "About Saltmarsh Mutual\n\nSaltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.\n\nAlongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.\n\nPosition Summary\n\nLivestock coverage has been part of Saltmarsh Mutual since our founding, when most of our members raised hogs alongside their row crops. Today our livestock book insures cattle, hog and poultry operations against mortality from fire, windstorm, lightning, electrocution, disease and, more recently, extreme heat. We are seeking a Senior Underwriter to lead risk selection and pricing decisions on our larger and more complex livestock accounts.\n\nPrimary Responsibilities\n\n - Underwrite new and renewal livestock mortality accounts, including confinement hog operations, cow-calf herds and cattle feedlots with up to 25,000 head\n\n - Evaluate biosecurity practices, ventilation and backup power systems, manure management and disaster plans, often by visiting operations in person\n\n - Set terms, pricing and deductibles within your authority, and refer accounts above it with a clear recommendation\n\n - Coach two underwriters and review their files\n\n - Work with our parametric team on the Heat Stress Policy, which pays feedlots when temperature and humidity at a nearby station exceed agreed thresholds for several days\n\n - Support agents with clear explanations of underwriting decisions, including declinations\n\n - Contribute to guideline updates as animal health practices and regulations evolve\n\nQualifications\n\n - Seven or more years of commercial or agricultural underwriting experience, with at least three in livestock or farm lines\n\n - A strong working knowledge of modern livestock production, ideally from personal or family experience\n\n - CPCU, AFSB or a comparable designation preferred\n\n - Sound judgment and the ability to explain it, in writing, to an agent and to a regulator\n\n - Willingness to travel up to 20% of the time, mostly within Iowa, Minnesota and Nebraska\n\nSchedule and Compensation\n\nThis is a hybrid role with three days a week at our Des Moines office. The salary range is $95,000 to $115,000, and senior underwriters are eligible for an annual performance bonus based on the profitability of their book and on individual goals.\n\nBenefits and Total Rewards\n\n - Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents\n\n - 401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately\n\n - Annual profit-sharing contribution when the company meets its surplus goals\n\n - 20 days of paid time off in your first year, increasing with service, plus 10 paid holidays\n\n - Company-paid life insurance at two times annual salary, plus short- and long-term disability\n\n - 12 weeks of paid parental leave\n\n - Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations\n\n - Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks\n\n - Free parking at our downtown Des Moines office and an annual wellness reimbursement\n\nSaltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.",
+      "compensation": {
+        "compensationTierSummary": "$95K – $115K • Offers Bonus",
+        "scrapeableCompensationSalarySummary": "$95K - $115K",
+        "compensationTiers": [
+          {
+            "id": "21edf402-9959-4fbd-9276-4a3a6c7bc9f5",
+            "tierSummary": "$95K – $115K • Offers Bonus",
+            "title": "Des Moines",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "d4f2fbc2-6ea2-423e-8d7d-785e2ce43f62",
+                "summary": "$95K – $115K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 95000,
+                "maxValue": 115000
+              },
+              {
+                "id": "4d1e0032-f33d-4393-91f3-7087ab57381f",
+                "summary": "Offers Bonus",
+                "compensationType": "Bonus",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": 95000,
+            "maxValue": 115000
+          },
+          {
+            "compensationType": "Bonus",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": null,
+            "maxValue": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "f825e4c8-96cc-4f2a-8831-f24d391b64a2",
+      "title": "Data Engineer, Weather Data",
+      "department": "Information Technology",
+      "team": "Data & Analytics",
+      "employmentType": "FullTime",
+      "location": "Des Moines, IA",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-07T00:45:56.013+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Iowa",
+          "addressCountry": "United States",
+          "addressLocality": "Des Moines"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/saltmarsh/f825e4c8-96cc-4f2a-8831-f24d391b64a2",
+      "applyUrl": "https://jobs.example.com/saltmarsh/f825e4c8-96cc-4f2a-8831-f24d391b64a2/application",
+      "descriptionHtml": "<h3><strong>About Saltmarsh Mutual</strong></h3><p>Saltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.</p><p>Alongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.</p><h4><strong>About the Position</strong></h4><p>Our parametric policies pay according to what the weather actually did, so the weather data we hold has to be accurate, complete and defensible. If a station reports a rain gauge reading of zero because a bird nested in it, real money moves on that reading. We are hiring a Data Engineer to own the pipelines that collect, validate and serve the weather data behind our rainfall and heat products.</p><h4><strong>Responsibilities</strong></h4><ul><li>Build and operate daily ingestion from public weather station networks, gridded precipitation and temperature products, and the commercial weather feed we license</li><li>Design quality checks for missing readings, stuck sensors, outliers and late corrections, and decide with the product team how each case is handled</li><li>Maintain an auditable history: for any policy, we must be able to show exactly which data we used to calculate its index on any given day, even after the source has been revised</li><li>Model data in our PostgreSQL warehouse with dbt, and orchestrate pipelines with Apache Airflow</li><li>Provide clean datasets to actuarial and product analysts, and APIs to the policy and claims systems</li><li>Monitor pipeline health throughout the growing season, when daily index calculations are business-critical</li></ul><h4><strong>Requirements</strong></h4><ul><li>Four or more years of experience as a data engineer or in a similar role</li><li>Strong Python and SQL, and experience building production pipelines with scheduling, testing and alerting</li><li>Experience with time series or geospatial data; familiarity with formats such as NetCDF or GRIB is a significant plus</li><li>A careful approach to data lineage and reproducibility</li><li>Ability to explain data issues to non-technical colleagues</li></ul><h4><strong>Nice to Have</strong></h4><ul><li>A background in meteorology, hydrology or atmospheric science</li><li>Experience in insurance or another regulated industry where data may be examined by auditors</li></ul><h4><strong>Working Arrangement</strong></h4><p>Hybrid, with three days a week at our Des Moines office. The salary range is $110,000 to $130,000. You will join a data team of five and report to our Manager of Data &amp; Analytics.</p><h3><strong>Benefits and Total Rewards</strong></h3><ul><li>Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents</li><li>401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately</li><li>Annual profit-sharing contribution when the company meets its surplus goals</li><li>20 days of paid time off in your first year, increasing with service, plus 10 paid holidays</li><li>Company-paid life insurance at two times annual salary, plus short- and long-term disability</li><li>12 weeks of paid parental leave</li><li>Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations</li><li>Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks</li><li>Free parking at our downtown Des Moines office and an annual wellness reimbursement</li></ul><p>Saltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.</p>",
+      "descriptionPlain": "About Saltmarsh Mutual\n\nSaltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.\n\nAlongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.\n\nAbout the Position\n\nOur parametric policies pay according to what the weather actually did, so the weather data we hold has to be accurate, complete and defensible. If a station reports a rain gauge reading of zero because a bird nested in it, real money moves on that reading. We are hiring a Data Engineer to own the pipelines that collect, validate and serve the weather data behind our rainfall and heat products.\n\nResponsibilities\n\n - Build and operate daily ingestion from public weather station networks, gridded precipitation and temperature products, and the commercial weather feed we license\n\n - Design quality checks for missing readings, stuck sensors, outliers and late corrections, and decide with the product team how each case is handled\n\n - Maintain an auditable history: for any policy, we must be able to show exactly which data we used to calculate its index on any given day, even after the source has been revised\n\n - Model data in our PostgreSQL warehouse with dbt, and orchestrate pipelines with Apache Airflow\n\n - Provide clean datasets to actuarial and product analysts, and APIs to the policy and claims systems\n\n - Monitor pipeline health throughout the growing season, when daily index calculations are business-critical\n\nRequirements\n\n - Four or more years of experience as a data engineer or in a similar role\n\n - Strong Python and SQL, and experience building production pipelines with scheduling, testing and alerting\n\n - Experience with time series or geospatial data; familiarity with formats such as NetCDF or GRIB is a significant plus\n\n - A careful approach to data lineage and reproducibility\n\n - Ability to explain data issues to non-technical colleagues\n\nNice to Have\n\n - A background in meteorology, hydrology or atmospheric science\n\n - Experience in insurance or another regulated industry where data may be examined by auditors\n\nWorking Arrangement\n\nHybrid, with three days a week at our Des Moines office. The salary range is $110,000 to $130,000. You will join a data team of five and report to our Manager of Data & Analytics.\n\nBenefits and Total Rewards\n\n - Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents\n\n - 401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately\n\n - Annual profit-sharing contribution when the company meets its surplus goals\n\n - 20 days of paid time off in your first year, increasing with service, plus 10 paid holidays\n\n - Company-paid life insurance at two times annual salary, plus short- and long-term disability\n\n - 12 weeks of paid parental leave\n\n - Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations\n\n - Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks\n\n - Free parking at our downtown Des Moines office and an annual wellness reimbursement\n\nSaltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.",
+      "compensation": {
+        "compensationTierSummary": "$110K – $130K",
+        "scrapeableCompensationSalarySummary": "$110K - $130K",
+        "compensationTiers": [
+          {
+            "id": "9b792232-fff6-4a53-b918-ec16dfa0181e",
+            "tierSummary": "$110K – $130K",
+            "title": "Des Moines",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "36391231-9c08-45b4-9142-d89e72da9b30",
+                "summary": "$110K – $130K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 110000,
+                "maxValue": 130000
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": 110000,
+            "maxValue": 130000
+          }
+        ]
+      }
+    },
+    {
+      "id": "b1b4e898-2223-4497-a373-c0cdde04140c",
+      "title": "Compliance Analyst",
+      "department": "Legal & Compliance",
+      "team": "Regulatory Compliance",
+      "employmentType": "FullTime",
+      "location": "Des Moines, IA",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-12-04T04:59:47.460+00:00",
+      "isListed": true,
+      "isRemote": null,
+      "workplaceType": null,
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Iowa",
+          "addressCountry": "United States",
+          "addressLocality": "Des Moines"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/saltmarsh/b1b4e898-2223-4497-a373-c0cdde04140c",
+      "applyUrl": "https://jobs.example.com/saltmarsh/b1b4e898-2223-4497-a373-c0cdde04140c/application",
+      "descriptionHtml": "<h3><strong>About Saltmarsh Mutual</strong></h3><p>Saltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.</p><p>Alongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.</p><h4><strong>Position Summary</strong></h4><p>We are seeking a Compliance Analyst to help Saltmarsh Mutual meet its obligations as an insurer licensed in seven states. You will track regulatory bulletins, coordinate responses to market conduct examinations and data calls, maintain our agent licensing and appointment records, and review marketing materials before they reach policyholders. Two to four years of compliance experience in insurance or financial services, careful writing, and comfort with deadlines set by state regulators are required. Familiarity with parametric or index-based products is a plus.</p><h3><strong>Benefits and Total Rewards</strong></h3><ul><li>Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents</li><li>401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately</li><li>Annual profit-sharing contribution when the company meets its surplus goals</li><li>20 days of paid time off in your first year, increasing with service, plus 10 paid holidays</li><li>Company-paid life insurance at two times annual salary, plus short- and long-term disability</li><li>12 weeks of paid parental leave</li><li>Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations</li><li>Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks</li><li>Free parking at our downtown Des Moines office and an annual wellness reimbursement</li></ul><p>Saltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.</p>",
+      "descriptionPlain": "About Saltmarsh Mutual\n\nSaltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.\n\nAlongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.\n\nPosition Summary\n\nWe are seeking a Compliance Analyst to help Saltmarsh Mutual meet its obligations as an insurer licensed in seven states. You will track regulatory bulletins, coordinate responses to market conduct examinations and data calls, maintain our agent licensing and appointment records, and review marketing materials before they reach policyholders. Two to four years of compliance experience in insurance or financial services, careful writing, and comfort with deadlines set by state regulators are required. Familiarity with parametric or index-based products is a plus.\n\nBenefits and Total Rewards\n\n - Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents\n\n - 401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately\n\n - Annual profit-sharing contribution when the company meets its surplus goals\n\n - 20 days of paid time off in your first year, increasing with service, plus 10 paid holidays\n\n - Company-paid life insurance at two times annual salary, plus short- and long-term disability\n\n - 12 weeks of paid parental leave\n\n - Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations\n\n - Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks\n\n - Free parking at our downtown Des Moines office and an annual wellness reimbursement\n\nSaltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "b1211567-a557-4a50-baf2-099dceb2929b",
+      "title": "HR Business Partner",
+      "department": "Human Resources",
+      "team": "People Services",
+      "employmentType": "FullTime",
+      "location": "Des Moines, IA",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-07-05T15:24:55.601+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Iowa",
+          "addressCountry": "United States",
+          "addressLocality": "Des Moines"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/saltmarsh/b1211567-a557-4a50-baf2-099dceb2929b",
+      "applyUrl": "https://jobs.example.com/saltmarsh/b1211567-a557-4a50-baf2-099dceb2929b/application",
+      "descriptionHtml": "<h3><strong>About Saltmarsh Mutual</strong></h3><p>Saltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.</p><p>Alongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.</p><h4><strong>Position Summary</strong></h4><p>Saltmarsh Mutual is a company in transition. Many colleagues have been with us twenty or thirty years and carry knowledge that is written down nowhere. At the same time we are hiring engineers, data specialists and product people who have never worked in insurance, and some of them have never worked in Iowa. We are seeking an HR Business Partner to support both groups and help them work well together.</p><p>You will partner with the leaders of our Information Technology, Products and Claims departments, about 110 employees in total, including field staff spread across five states.</p><h4><strong>Responsibilities</strong></h4><ul><li>Advise managers on performance, employee relations, organizational design and difficult conversations</li><li>Lead our succession and knowledge transfer program for employees nearing retirement, starting with the teams that support our core policy and claims systems</li><li>Partner with Talent Acquisition on workforce planning for technology roles, and on making our offers competitive in a market where we compete with larger insurers and national technology firms</li><li>Coordinate the annual merit and promotion cycle for your departments</li><li>Ensure that field employees, who rarely visit Des Moines, receive the same quality of support as office staff; expect regular visits to regional offices</li><li>Conduct investigations when needed, fairly and with documentation</li><li>Use employee survey and turnover data to identify issues early and recommend action</li></ul><h4><strong>Qualifications</strong></h4><ul><li>Five or more years of HR generalist or business partner experience, preferably in a multi-site organization</li><li>Solid working knowledge of federal and Iowa employment law; familiarity with Nebraska, Kansas and Missouri is helpful</li><li>SHRM-CP, SHRM-SCP, PHR or SPHR certification preferred</li><li>Experience supporting technology teams, or a genuine interest in learning how they work</li><li>Discretion, steadiness and the ability to tell a senior leader something they would rather not hear</li></ul><h4><strong>Work Arrangement</strong></h4><p>This hybrid position is based at our downtown Des Moines office three days a week, with travel to regional offices in Ames, Sioux Falls, Lincoln and Salina approximately once a month. You will report to our Vice President of Human Resources.</p><h3><strong>Benefits and Total Rewards</strong></h3><ul><li>Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents</li><li>401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately</li><li>Annual profit-sharing contribution when the company meets its surplus goals</li><li>20 days of paid time off in your first year, increasing with service, plus 10 paid holidays</li><li>Company-paid life insurance at two times annual salary, plus short- and long-term disability</li><li>12 weeks of paid parental leave</li><li>Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations</li><li>Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks</li><li>Free parking at our downtown Des Moines office and an annual wellness reimbursement</li></ul><p>Saltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.</p>",
+      "descriptionPlain": "About Saltmarsh Mutual\n\nSaltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.\n\nAlongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.\n\nPosition Summary\n\nSaltmarsh Mutual is a company in transition. Many colleagues have been with us twenty or thirty years and carry knowledge that is written down nowhere. At the same time we are hiring engineers, data specialists and product people who have never worked in insurance, and some of them have never worked in Iowa. We are seeking an HR Business Partner to support both groups and help them work well together.\n\nYou will partner with the leaders of our Information Technology, Products and Claims departments, about 110 employees in total, including field staff spread across five states.\n\nResponsibilities\n\n - Advise managers on performance, employee relations, organizational design and difficult conversations\n\n - Lead our succession and knowledge transfer program for employees nearing retirement, starting with the teams that support our core policy and claims systems\n\n - Partner with Talent Acquisition on workforce planning for technology roles, and on making our offers competitive in a market where we compete with larger insurers and national technology firms\n\n - Coordinate the annual merit and promotion cycle for your departments\n\n - Ensure that field employees, who rarely visit Des Moines, receive the same quality of support as office staff; expect regular visits to regional offices\n\n - Conduct investigations when needed, fairly and with documentation\n\n - Use employee survey and turnover data to identify issues early and recommend action\n\nQualifications\n\n - Five or more years of HR generalist or business partner experience, preferably in a multi-site organization\n\n - Solid working knowledge of federal and Iowa employment law; familiarity with Nebraska, Kansas and Missouri is helpful\n\n - SHRM-CP, SHRM-SCP, PHR or SPHR certification preferred\n\n - Experience supporting technology teams, or a genuine interest in learning how they work\n\n - Discretion, steadiness and the ability to tell a senior leader something they would rather not hear\n\nWork Arrangement\n\nThis hybrid position is based at our downtown Des Moines office three days a week, with travel to regional offices in Ames, Sioux Falls, Lincoln and Salina approximately once a month. You will report to our Vice President of Human Resources.\n\nBenefits and Total Rewards\n\n - Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents\n\n - 401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately\n\n - Annual profit-sharing contribution when the company meets its surplus goals\n\n - 20 days of paid time off in your first year, increasing with service, plus 10 paid holidays\n\n - Company-paid life insurance at two times annual salary, plus short- and long-term disability\n\n - 12 weeks of paid parental leave\n\n - Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations\n\n - Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks\n\n - Free parking at our downtown Des Moines office and an annual wellness reimbursement\n\nSaltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "cbc98007-6505-452e-9a31-20031514c108",
+      "title": "Marketing Coordinator",
+      "department": "Marketing",
+      "team": "Agency Marketing",
+      "employmentType": "FullTime",
+      "location": "Des Moines, IA",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-28T18:30:27.414+00:00",
+      "isListed": true,
+      "isRemote": null,
+      "workplaceType": null,
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Iowa",
+          "addressCountry": "United States",
+          "addressLocality": "Des Moines"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/saltmarsh/cbc98007-6505-452e-9a31-20031514c108",
+      "applyUrl": "https://jobs.example.com/saltmarsh/cbc98007-6505-452e-9a31-20031514c108/application",
+      "descriptionHtml": "<h3><strong>About Saltmarsh Mutual</strong></h3><p>Saltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.</p><p>Alongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.</p><h4><strong>Position Summary</strong></h4><p>The Marketing Coordinator supports our two-person marketing team and our 600 independent agents. You will produce co-branded brochures and postcards that agents mail to farm customers, keep our website and agent resource library up to date, coordinate our presence at about fifteen farm shows a year, and write our quarterly policyholder newsletter. A bachelor's degree in marketing, communications or agricultural communications, one to three years of experience, and solid design and writing skills are expected. The salary range is $48,000 to $55,000.</p><h3><strong>Benefits and Total Rewards</strong></h3><ul><li>Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents</li><li>401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately</li><li>Annual profit-sharing contribution when the company meets its surplus goals</li><li>20 days of paid time off in your first year, increasing with service, plus 10 paid holidays</li><li>Company-paid life insurance at two times annual salary, plus short- and long-term disability</li><li>12 weeks of paid parental leave</li><li>Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations</li><li>Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks</li><li>Free parking at our downtown Des Moines office and an annual wellness reimbursement</li></ul><p>Saltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.</p>",
+      "descriptionPlain": "About Saltmarsh Mutual\n\nSaltmarsh Mutual was founded in 1962 by a group of corn, soybean and hog farmers in Polk County, Iowa, who pooled their premiums because no one else would insure them at a fair price. We are still a mutual company, owned by our policyholders rather than outside shareholders. Today our 200 employees and more than 600 independent agents protect some 14,000 family and mid-size farm operations across Iowa, Nebraska, Kansas, Missouri, Minnesota and the Dakotas.\n\nAlongside traditional crop-hail and livestock coverage, we now write parametric rainfall and heat policies that pay on measured weather rather than on an adjusted loss, and we are steadily modernizing the systems that have served us for decades.\n\nPosition Summary\n\nThe Marketing Coordinator supports our two-person marketing team and our 600 independent agents. You will produce co-branded brochures and postcards that agents mail to farm customers, keep our website and agent resource library up to date, coordinate our presence at about fifteen farm shows a year, and write our quarterly policyholder newsletter. A bachelor's degree in marketing, communications or agricultural communications, one to three years of experience, and solid design and writing skills are expected. The salary range is $48,000 to $55,000.\n\nBenefits and Total Rewards\n\n - Medical, dental and vision coverage, with Saltmarsh paying 85% of premiums for employees and their dependents\n\n - 401(k) plan with a dollar-for-dollar match on the first 6% of pay, vested immediately\n\n - Annual profit-sharing contribution when the company meets its surplus goals\n\n - 20 days of paid time off in your first year, increasing with service, plus 10 paid holidays\n\n - Company-paid life insurance at two times annual salary, plus short- and long-term disability\n\n - 12 weeks of paid parental leave\n\n - Tuition reimbursement up to $5,250 per year, and full support for professional insurance designations\n\n - Two paid volunteer days each year and a matching gift program for 4-H, FFA and local food banks\n\n - Free parking at our downtown Des Moines office and an annual wellness reimbursement\n\nSaltmarsh Mutual is an Equal Opportunity Employer. All qualified applicants will receive consideration without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability or veteran status.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    }
+  ]
+}

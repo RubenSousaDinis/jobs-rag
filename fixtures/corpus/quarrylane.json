@@ -1,0 +1,946 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "7b1ab3a2-ab6c-4740-882f-6d988d6a6852",
+      "title": "Senior Backend Engineer, Ledger",
+      "department": "Engineering",
+      "team": "Ledger",
+      "employmentType": "FullTime",
+      "location": "Remote - European Union",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-07-21T12:26:02.524+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "",
+          "addressCountry": "European Union",
+          "addressLocality": ""
+        }
+      },
+      "jobUrl": "https://jobs.example.com/quarrylane/7b1ab3a2-ab6c-4740-882f-6d988d6a6852",
+      "applyUrl": "https://jobs.example.com/quarrylane/7b1ab3a2-ab6c-4740-882f-6d988d6a6852/application",
+      "descriptionHtml": "<h2><strong>Quarrylane, briefly</strong></h2><p style=\"min-height:1.5em\">Small businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.</p><p style=\"min-height:1.5em\">Quarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.</p><p style=\"min-height:1.5em\">We're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said &quot;accounts receivable&quot; out loud. We'd like to keep it that way.</p><p style=\"min-height:1.5em\"></p><h2><strong>The job</strong></h2><p style=\"min-height:1.5em\">Every pound that moves through Quarrylane passes through the ledger. An invoice is raised, part-paid, disputed, credited, paid early by us, then repaid by the customer three weeks later. Each of those steps is a set of entries that must balance to the penny, forever. When they don't, a plumber in Swindon sees the wrong balance, and he rings us. He is right to.</p><p style=\"min-height:1.5em\">The ledger is a double-entry system we built ourselves in Python and Django on PostgreSQL. It records around 1.8 million postings a day and it has not lost one yet. It has, however, grown up fast. Some of its rules live in the database, some in a Django model's save method, and one important one lives in a comment that says &quot;do not change this&quot;. We'd like you to help us fix that, carefully.</p><p style=\"min-height:1.5em\">You'll be one of five engineers on the Ledger team, reporting to Priya, our Engineering Manager for Money. You can live anywhere in the European Union. The team meets in person twice a year, usually in Lisbon, sometimes in London, travel paid.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you'll do</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Own the correctness of the ledger: invariants, reconciliation jobs, and the alarms that wake someone up when a single account is off by a cent</p></li><li><p style=\"min-height:1.5em\">Move our posting rules out of scattered model methods into one explicit, tested layer, without a big-bang rewrite and without downtime</p></li><li><p style=\"min-height:1.5em\">Design the accounting for new products before they launch. Next up is partial early payment, where we advance 60% of an invoice and the rest settles later</p></li><li><p style=\"min-height:1.5em\">Make month-end boring. Today our finance team still exports two reports and compares them by hand. That should be a query</p></li><li><p style=\"min-height:1.5em\">Review code that touches money with the attention it deserves, and teach the rest of engineering how to write it</p></li><li><p style=\"min-height:1.5em\">Take your turn on call, roughly one week in six. Pages are rare; we'd like them rarer</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>You'll need</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Six or more years of backend engineering, mostly in Python, with real production experience of Django</p></li><li><p style=\"min-height:1.5em\">To have built or run something where being wrong cost money: a billing system, a payments flow, a ledger, a wallet, an exchange. Tell us what went wrong and what you changed</p></li><li><p style=\"min-height:1.5em\">A working understanding of double-entry bookkeeping. You don't need to be an accountant, but you should know why a debit on one account is a credit on another, and why we never update a posting</p></li><li><p style=\"min-height:1.5em\">Strong PostgreSQL: transactions, isolation levels, locking, and how to read a query plan without guessing</p></li><li><p style=\"min-height:1.5em\">Habits that make correctness cheap: idempotency keys, property-based tests, migrations that can be rolled back</p></li><li><p style=\"min-height:1.5em\">Clear written English. We're remote, so most decisions happen in documents</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Useful, not essential</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Experience with open banking payment initiation or with direct debit schemes</p></li><li><p style=\"min-height:1.5em\">Exposure to event sourcing, or to the trade-offs of not doing it</p></li><li><p style=\"min-height:1.5em\">Familiarity with UK or EU payment regulation, enough to know when to ask our compliance team</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Your first six months</strong></h2><p style=\"min-height:1.5em\">In the first month you'll ship something small to production and do a week of on-call shadowing, so you meet the ledger at its least flattering. By month three you'll own one of the reconciliation jobs outright and have written the design document for the new posting layer, which the whole team will pick apart in a friendly way. By month six we'd like the first product, probably credit notes, to be posting through that layer in production, with the old code path deleted rather than merely abandoned.</p><p style=\"min-height:1.5em\"></p><h2><strong>Our stack</strong></h2><p style=\"min-height:1.5em\">Python 3.12, Django, PostgreSQL 16, Celery with Redis, and a small amount of Go in the services that talk to banks. We deploy on Kubernetes at a major cloud provider, several times a day, behind feature flags. Tests run in about six minutes. We'd like four.</p><p style=\"min-height:1.5em\"></p><h2><strong>The numbers</strong></h2><p style=\"min-height:1.5em\">€105,000 to €130,000 a year, depending on experience, plus share options. We're employed through our own EU entity in most countries and an employer of record elsewhere; the salary is the same wherever in the EU you live.</p><p style=\"min-height:1.5em\"></p><h2><strong>How we hire</strong></h2><p style=\"min-height:1.5em\">A 30-minute call with Priya. A two-hour technical conversation with two of the team, where we work through a real ledger bug we once shipped (it's been fixed; you'll like it). A shorter chat about how you work with others. Then an offer, usually inside three weeks. No take-home.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you get</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone</p></li><li><p style=\"min-height:1.5em\">Private medical and dental cover from your first day</p></li><li><p style=\"min-height:1.5em\">5% employer pension contribution, or the local equivalent if you're employed outside the UK</p></li><li><p style=\"min-height:1.5em\">£1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt</p></li><li><p style=\"min-height:1.5em\">16 weeks' fully paid parental leave for any new parent, however you became one</p></li><li><p style=\"min-height:1.5em\">A laptop of your choice and £500 towards your home desk and chair</p></li><li><p style=\"min-height:1.5em\">We pay our own suppliers within seven days. It seemed only fair.</p></li></ul><p style=\"min-height:1.5em\">Quarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.</p>",
+      "descriptionPlain": "Quarrylane, briefly\n\nSmall businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.\n\nQuarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.\n\nWe're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said \"accounts receivable\" out loud. We'd like to keep it that way.\n\n\n\nThe job\n\nEvery pound that moves through Quarrylane passes through the ledger. An invoice is raised, part-paid, disputed, credited, paid early by us, then repaid by the customer three weeks later. Each of those steps is a set of entries that must balance to the penny, forever. When they don't, a plumber in Swindon sees the wrong balance, and he rings us. He is right to.\n\nThe ledger is a double-entry system we built ourselves in Python and Django on PostgreSQL. It records around 1.8 million postings a day and it has not lost one yet. It has, however, grown up fast. Some of its rules live in the database, some in a Django model's save method, and one important one lives in a comment that says \"do not change this\". We'd like you to help us fix that, carefully.\n\nYou'll be one of five engineers on the Ledger team, reporting to Priya, our Engineering Manager for Money. You can live anywhere in the European Union. The team meets in person twice a year, usually in Lisbon, sometimes in London, travel paid.\n\n\n\nWhat you'll do\n\n - Own the correctness of the ledger: invariants, reconciliation jobs, and the alarms that wake someone up when a single account is off by a cent\n\n - Move our posting rules out of scattered model methods into one explicit, tested layer, without a big-bang rewrite and without downtime\n\n - Design the accounting for new products before they launch. Next up is partial early payment, where we advance 60% of an invoice and the rest settles later\n\n - Make month-end boring. Today our finance team still exports two reports and compares them by hand. That should be a query\n\n - Review code that touches money with the attention it deserves, and teach the rest of engineering how to write it\n\n - Take your turn on call, roughly one week in six. Pages are rare; we'd like them rarer\n\n\n\nYou'll need\n\n - Six or more years of backend engineering, mostly in Python, with real production experience of Django\n\n - To have built or run something where being wrong cost money: a billing system, a payments flow, a ledger, a wallet, an exchange. Tell us what went wrong and what you changed\n\n - A working understanding of double-entry bookkeeping. You don't need to be an accountant, but you should know why a debit on one account is a credit on another, and why we never update a posting\n\n - Strong PostgreSQL: transactions, isolation levels, locking, and how to read a query plan without guessing\n\n - Habits that make correctness cheap: idempotency keys, property-based tests, migrations that can be rolled back\n\n - Clear written English. We're remote, so most decisions happen in documents\n\n\n\nUseful, not essential\n\n - Experience with open banking payment initiation or with direct debit schemes\n\n - Exposure to event sourcing, or to the trade-offs of not doing it\n\n - Familiarity with UK or EU payment regulation, enough to know when to ask our compliance team\n\n\n\nYour first six months\n\nIn the first month you'll ship something small to production and do a week of on-call shadowing, so you meet the ledger at its least flattering. By month three you'll own one of the reconciliation jobs outright and have written the design document for the new posting layer, which the whole team will pick apart in a friendly way. By month six we'd like the first product, probably credit notes, to be posting through that layer in production, with the old code path deleted rather than merely abandoned.\n\n\n\nOur stack\n\nPython 3.12, Django, PostgreSQL 16, Celery with Redis, and a small amount of Go in the services that talk to banks. We deploy on Kubernetes at a major cloud provider, several times a day, behind feature flags. Tests run in about six minutes. We'd like four.\n\n\n\nThe numbers\n\n€105,000 to €130,000 a year, depending on experience, plus share options. We're employed through our own EU entity in most countries and an employer of record elsewhere; the salary is the same wherever in the EU you live.\n\n\n\nHow we hire\n\nA 30-minute call with Priya. A two-hour technical conversation with two of the team, where we work through a real ledger bug we once shipped (it's been fixed; you'll like it). A shorter chat about how you work with others. Then an offer, usually inside three weeks. No take-home.\n\n\n\nWhat you get\n\n - 27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone\n\n - Private medical and dental cover from your first day\n\n - 5% employer pension contribution, or the local equivalent if you're employed outside the UK\n\n - £1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt\n\n - 16 weeks' fully paid parental leave for any new parent, however you became one\n\n - A laptop of your choice and £500 towards your home desk and chair\n\n - We pay our own suppliers within seven days. It seemed only fair.\n\nQuarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.",
+      "compensation": {
+        "compensationTierSummary": "€105K – €130K • Offers Equity",
+        "scrapeableCompensationSalarySummary": "€105K - €130K",
+        "compensationTiers": [
+          {
+            "id": "eb1069ec-2bcd-4554-a6f5-66d180fa0776",
+            "tierSummary": "€105K – €130K • Offers Equity",
+            "title": "EU",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "cc95be32-047a-4001-b168-06550c5a1771",
+                "summary": "€105K – €130K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "EUR",
+                "minValue": 105000,
+                "maxValue": 130000
+              },
+              {
+                "id": "f6a43006-1900-448f-9dfe-f83b0a276a59",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "EUR",
+            "minValue": 105000,
+            "maxValue": 130000
+          },
+          {
+            "compensationType": "EquityPercentage",
+            "interval": "NONE",
+            "currencyCode": null,
+            "minValue": null,
+            "maxValue": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "324c4da2-167c-4c17-96cb-8050109fd05a",
+      "title": "Backend Engineer, Bank Feeds",
+      "department": "Engineering",
+      "team": "Bank Feeds",
+      "employmentType": "FullTime",
+      "location": "London",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [
+        {
+          "location": "Dublin",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "",
+              "addressCountry": "Ireland",
+              "addressLocality": "Dublin"
+            }
+          }
+        },
+        {
+          "location": "Amsterdam",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "North Holland",
+              "addressCountry": "Netherlands",
+              "addressLocality": "Amsterdam"
+            }
+          }
+        },
+        {
+          "location": "Lisbon",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "",
+              "addressCountry": "Portugal",
+              "addressLocality": "Lisbon"
+            }
+          }
+        },
+        {
+          "location": "Berlin",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "",
+              "addressCountry": "Germany",
+              "addressLocality": "Berlin"
+            }
+          }
+        }
+      ],
+      "publishedAt": "2026-11-30T00:31:29.855+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "London"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/quarrylane/324c4da2-167c-4c17-96cb-8050109fd05a",
+      "applyUrl": "https://jobs.example.com/quarrylane/324c4da2-167c-4c17-96cb-8050109fd05a/application",
+      "descriptionHtml": "<h2><strong>Quarrylane, briefly</strong></h2><p style=\"min-height:1.5em\">Small businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.</p><p style=\"min-height:1.5em\">Quarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.</p><p style=\"min-height:1.5em\">We're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said &quot;accounts receivable&quot; out loud. We'd like to keep it that way.</p><p style=\"min-height:1.5em\"></p><h2><strong>The job</strong></h2><p style=\"min-height:1.5em\">Reconciliation sounds dull until you've watched a business owner do it by hand on a Sunday night. We pull transactions from 34 banks through open banking APIs, match each one to the invoice it pays, and mark it settled before the customer has finished their coffee. When it works, nobody notices. When a bank changes its date format on a Friday afternoon, the Bank Feeds team notices first.</p><p style=\"min-height:1.5em\">This role is hybrid. You can be based in London and come into Shoreditch twice a week, or join one of our small groups in Dublin, Amsterdam, Lisbon or Berlin, who share a coworking space on the same two days.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you'll do</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Build and maintain connectors to banks' open banking APIs, including the ones that rate-limit you for asking politely</p></li><li><p style=\"min-height:1.5em\">Improve the matcher. It gets 91% of payments right without help. The other 9% are references like &quot;INV 2041 + 2043 less credit&quot;, and they are where the work is</p></li><li><p style=\"min-height:1.5em\">Make consent renewals painless, so customers don't silently lose their feed every 90 days</p></li><li><p style=\"min-height:1.5em\">Write the alerts that tell us a bank is misbehaving before our customers do</p></li><li><p style=\"min-height:1.5em\">Pair with the Ledger team whenever a matched payment becomes a posting</p></li><li><p style=\"min-height:1.5em\">Keep a shared notebook of each bank's quirks, so the next engineer to meet one doesn't have to rediscover it at 6pm</p></li></ul><p style=\"min-height:1.5em\">A typical week: one connector fix, one improvement to the matcher measured against last month's unmatched pile, a code review or three, and a short call with support about the customer whose payments all arrive with the reference &quot;thanks mate&quot;.</p><p style=\"min-height:1.5em\"></p><h2><strong>You'll need</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Three or more years building backend systems in Python, with Django in production</p></li><li><p style=\"min-height:1.5em\">Experience integrating with flaky third-party APIs, and opinions about retries, backoff and idempotency</p></li><li><p style=\"min-height:1.5em\">Comfort with PostgreSQL and with messy data that arrives late, twice, or in the wrong currency</p></li><li><p style=\"min-height:1.5em\">A sense of humour about banks</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Useful, not essential</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Prior work with open banking, PSD2 or account information services</p></li><li><p style=\"min-height:1.5em\">Experience with fuzzy matching or simple scoring models</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>The numbers</strong></h2><p style=\"min-height:1.5em\">£70,000 to £88,000 in the UK, or €75,000 to €95,000 if you're in Ireland, the Netherlands, Portugal or Germany. Share options on top.</p><p style=\"min-height:1.5em\"></p><h2><strong>How we hire</strong></h2><p style=\"min-height:1.5em\">A call with Tomás, who leads the team, a paired session on a real (anonymised) batch of unmatched payments, and a conversation with two engineers from neighbouring teams.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you get</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone</p></li><li><p style=\"min-height:1.5em\">Private medical and dental cover from your first day</p></li><li><p style=\"min-height:1.5em\">5% employer pension contribution, or the local equivalent if you're employed outside the UK</p></li><li><p style=\"min-height:1.5em\">£1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt</p></li><li><p style=\"min-height:1.5em\">16 weeks' fully paid parental leave for any new parent, however you became one</p></li><li><p style=\"min-height:1.5em\">A laptop of your choice and £500 towards your home desk and chair</p></li><li><p style=\"min-height:1.5em\">We pay our own suppliers within seven days. It seemed only fair.</p></li></ul><p style=\"min-height:1.5em\">Quarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.</p>",
+      "descriptionPlain": "Quarrylane, briefly\n\nSmall businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.\n\nQuarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.\n\nWe're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said \"accounts receivable\" out loud. We'd like to keep it that way.\n\n\n\nThe job\n\nReconciliation sounds dull until you've watched a business owner do it by hand on a Sunday night. We pull transactions from 34 banks through open banking APIs, match each one to the invoice it pays, and mark it settled before the customer has finished their coffee. When it works, nobody notices. When a bank changes its date format on a Friday afternoon, the Bank Feeds team notices first.\n\nThis role is hybrid. You can be based in London and come into Shoreditch twice a week, or join one of our small groups in Dublin, Amsterdam, Lisbon or Berlin, who share a coworking space on the same two days.\n\n\n\nWhat you'll do\n\n - Build and maintain connectors to banks' open banking APIs, including the ones that rate-limit you for asking politely\n\n - Improve the matcher. It gets 91% of payments right without help. The other 9% are references like \"INV 2041 + 2043 less credit\", and they are where the work is\n\n - Make consent renewals painless, so customers don't silently lose their feed every 90 days\n\n - Write the alerts that tell us a bank is misbehaving before our customers do\n\n - Pair with the Ledger team whenever a matched payment becomes a posting\n\n - Keep a shared notebook of each bank's quirks, so the next engineer to meet one doesn't have to rediscover it at 6pm\n\nA typical week: one connector fix, one improvement to the matcher measured against last month's unmatched pile, a code review or three, and a short call with support about the customer whose payments all arrive with the reference \"thanks mate\".\n\n\n\nYou'll need\n\n - Three or more years building backend systems in Python, with Django in production\n\n - Experience integrating with flaky third-party APIs, and opinions about retries, backoff and idempotency\n\n - Comfort with PostgreSQL and with messy data that arrives late, twice, or in the wrong currency\n\n - A sense of humour about banks\n\n\n\nUseful, not essential\n\n - Prior work with open banking, PSD2 or account information services\n\n - Experience with fuzzy matching or simple scoring models\n\n\n\nThe numbers\n\n£70,000 to £88,000 in the UK, or €75,000 to €95,000 if you're in Ireland, the Netherlands, Portugal or Germany. Share options on top.\n\n\n\nHow we hire\n\nA call with Tomás, who leads the team, a paired session on a real (anonymised) batch of unmatched payments, and a conversation with two engineers from neighbouring teams.\n\n\n\nWhat you get\n\n - 27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone\n\n - Private medical and dental cover from your first day\n\n - 5% employer pension contribution, or the local equivalent if you're employed outside the UK\n\n - £1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt\n\n - 16 weeks' fully paid parental leave for any new parent, however you became one\n\n - A laptop of your choice and £500 towards your home desk and chair\n\n - We pay our own suppliers within seven days. It seemed only fair.\n\nQuarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.",
+      "compensation": {
+        "compensationTierSummary": "£70K – £88K • Offers Equity • Multiple Ranges",
+        "scrapeableCompensationSalarySummary": "£70K - £88K",
+        "compensationTiers": [
+          {
+            "id": "8f64aa19-3c7e-4a4f-94a7-bb324ed0a2a9",
+            "tierSummary": "£70K – £88K • Offers Equity",
+            "title": "UK",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "e0071669-a4a3-4913-ad5b-5414b0b8204e",
+                "summary": "£70K – £88K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "GBP",
+                "minValue": 70000,
+                "maxValue": 88000
+              },
+              {
+                "id": "4e0cd12b-9cbb-4c09-8da2-9486b4d8a1cd",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          },
+          {
+            "id": "dbc1c5a6-c361-40b3-9581-f306835c4aa8",
+            "tierSummary": "€75K – €95K • Offers Equity",
+            "title": "EU",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "f785a948-d3bd-4dfc-b3a2-c4144cefbe16",
+                "summary": "€75K – €95K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "EUR",
+                "minValue": 75000,
+                "maxValue": 95000
+              },
+              {
+                "id": "3ba7793d-2c4a-45f5-8971-f3b28f425573",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "GBP",
+            "minValue": 70000,
+            "maxValue": 88000
+          },
+          {
+            "compensationType": "EquityPercentage",
+            "interval": "NONE",
+            "currencyCode": null,
+            "minValue": null,
+            "maxValue": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "3a894422-db80-4cf6-a9a7-56e843043ca8",
+      "title": "Security Engineer",
+      "department": "Engineering",
+      "team": "Security",
+      "employmentType": "FullTime",
+      "location": "London",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-02-12T16:16:46.748+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "London"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/quarrylane/3a894422-db80-4cf6-a9a7-56e843043ca8",
+      "applyUrl": "https://jobs.example.com/quarrylane/3a894422-db80-4cf6-a9a7-56e843043ca8/application",
+      "descriptionHtml": "<h2><strong>Quarrylane, briefly</strong></h2><p style=\"min-height:1.5em\">Small businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.</p><p style=\"min-height:1.5em\">Quarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.</p><p style=\"min-height:1.5em\">We're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said &quot;accounts receivable&quot; out loud. We'd like to keep it that way.</p><p style=\"min-height:1.5em\"></p><h2><strong>The job</strong></h2><p style=\"min-height:1.5em\">We hold bank credentials, customer lists and the payment details of 41,000 small businesses. We also lend them money. That combination attracts attention, and not all of it is friendly.</p><p style=\"min-height:1.5em\">You'll be our second security engineer, joining Hannah, who has been doing this alone for eighteen months and would like a colleague before she forgets what weekends are. You'll be in the Shoreditch office on Tuesdays and Thursdays.</p><p style=\"min-height:1.5em\">The immediate project is our first SOC 2 Type II audit. Our observation window opens in March. Most controls exist; some exist mainly in Hannah's head. Your job is to help turn them into evidence an auditor will accept, without turning engineering into a box-ticking department.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you'll do</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Prepare us for the SOC 2 Type II audit: map controls, automate evidence collection, close the gaps we already know about, and find the ones we don't</p></li><li><p style=\"min-height:1.5em\">Own access management. Today joiners get access within an hour. Leavers lose it within a day. We'd like both to be minutes</p></li><li><p style=\"min-height:1.5em\">Run our vulnerability management: dependency scanning, container images, cloud configuration, and the boring follow-through that actually gets things patched</p></li><li><p style=\"min-height:1.5em\">Threat-model new features with the teams building them, early enough to change the design</p></li><li><p style=\"min-height:1.5em\">Lead incident response when something goes wrong, and write the post-mortem afterwards</p></li><li><p style=\"min-height:1.5em\">Answer the security questionnaires our larger partners send us, then work out how to stop answering the same 300 questions by hand</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>You'll need</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Four or more years in a security role at a software company, ideally one that handles money or sensitive data</p></li><li><p style=\"min-height:1.5em\">Hands-on experience preparing for, or living through, a SOC 2 or ISO 27001 audit</p></li><li><p style=\"min-height:1.5em\">Enough engineering to write the automation yourself, in Python or Go, and to review a pull request credibly</p></li><li><p style=\"min-height:1.5em\">Solid knowledge of cloud security on a major provider, identity and access management, and Kubernetes hardening</p></li><li><p style=\"min-height:1.5em\">The ability to say no in a way that leaves people wanting to come back to you</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Useful, not essential</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Experience in an FCA-regulated firm</p></li><li><p style=\"min-height:1.5em\">Detection engineering, or running a bug bounty programme</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>The numbers</strong></h2><p style=\"min-height:1.5em\">£85,000 to £100,000 a year, plus share options.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you get</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone</p></li><li><p style=\"min-height:1.5em\">Private medical and dental cover from your first day</p></li><li><p style=\"min-height:1.5em\">5% employer pension contribution, or the local equivalent if you're employed outside the UK</p></li><li><p style=\"min-height:1.5em\">£1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt</p></li><li><p style=\"min-height:1.5em\">16 weeks' fully paid parental leave for any new parent, however you became one</p></li><li><p style=\"min-height:1.5em\">A laptop of your choice and £500 towards your home desk and chair</p></li><li><p style=\"min-height:1.5em\">We pay our own suppliers within seven days. It seemed only fair.</p></li></ul><p style=\"min-height:1.5em\">Quarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.</p>",
+      "descriptionPlain": "Quarrylane, briefly\n\nSmall businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.\n\nQuarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.\n\nWe're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said \"accounts receivable\" out loud. We'd like to keep it that way.\n\n\n\nThe job\n\nWe hold bank credentials, customer lists and the payment details of 41,000 small businesses. We also lend them money. That combination attracts attention, and not all of it is friendly.\n\nYou'll be our second security engineer, joining Hannah, who has been doing this alone for eighteen months and would like a colleague before she forgets what weekends are. You'll be in the Shoreditch office on Tuesdays and Thursdays.\n\nThe immediate project is our first SOC 2 Type II audit. Our observation window opens in March. Most controls exist; some exist mainly in Hannah's head. Your job is to help turn them into evidence an auditor will accept, without turning engineering into a box-ticking department.\n\n\n\nWhat you'll do\n\n - Prepare us for the SOC 2 Type II audit: map controls, automate evidence collection, close the gaps we already know about, and find the ones we don't\n\n - Own access management. Today joiners get access within an hour. Leavers lose it within a day. We'd like both to be minutes\n\n - Run our vulnerability management: dependency scanning, container images, cloud configuration, and the boring follow-through that actually gets things patched\n\n - Threat-model new features with the teams building them, early enough to change the design\n\n - Lead incident response when something goes wrong, and write the post-mortem afterwards\n\n - Answer the security questionnaires our larger partners send us, then work out how to stop answering the same 300 questions by hand\n\n\n\nYou'll need\n\n - Four or more years in a security role at a software company, ideally one that handles money or sensitive data\n\n - Hands-on experience preparing for, or living through, a SOC 2 or ISO 27001 audit\n\n - Enough engineering to write the automation yourself, in Python or Go, and to review a pull request credibly\n\n - Solid knowledge of cloud security on a major provider, identity and access management, and Kubernetes hardening\n\n - The ability to say no in a way that leaves people wanting to come back to you\n\n\n\nUseful, not essential\n\n - Experience in an FCA-regulated firm\n\n - Detection engineering, or running a bug bounty programme\n\n\n\nThe numbers\n\n£85,000 to £100,000 a year, plus share options.\n\n\n\nWhat you get\n\n - 27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone\n\n - Private medical and dental cover from your first day\n\n - 5% employer pension contribution, or the local equivalent if you're employed outside the UK\n\n - £1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt\n\n - 16 weeks' fully paid parental leave for any new parent, however you became one\n\n - A laptop of your choice and £500 towards your home desk and chair\n\n - We pay our own suppliers within seven days. It seemed only fair.\n\nQuarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.",
+      "compensation": {
+        "compensationTierSummary": "£85K – £100K • Offers Equity",
+        "scrapeableCompensationSalarySummary": "£85K - £100K",
+        "compensationTiers": [
+          {
+            "id": "b67a28bd-1f1d-4af8-9b29-9f4e048ddd5f",
+            "tierSummary": "£85K – £100K • Offers Equity",
+            "title": "UK",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "4e3bfea3-5e0a-4d3e-944a-a149535cae25",
+                "summary": "£85K – £100K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "GBP",
+                "minValue": 85000,
+                "maxValue": 100000
+              },
+              {
+                "id": "2f035345-a65f-43be-9653-fbff412bd4ca",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "GBP",
+            "minValue": 85000,
+            "maxValue": 100000
+          },
+          {
+            "compensationType": "EquityPercentage",
+            "interval": "NONE",
+            "currencyCode": null,
+            "minValue": null,
+            "maxValue": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "e22ebc51-b3e0-4c20-ac40-a9db7c98b4f9",
+      "title": "Lead Data Scientist, Risk",
+      "department": "Data",
+      "team": "Risk",
+      "employmentType": "FullTime",
+      "location": "London",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-09-23T16:44:02.128+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "London"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/quarrylane/e22ebc51-b3e0-4c20-ac40-a9db7c98b4f9",
+      "applyUrl": "https://jobs.example.com/quarrylane/e22ebc51-b3e0-4c20-ac40-a9db7c98b4f9/application",
+      "descriptionHtml": "<h2><strong>Quarrylane, briefly</strong></h2><p style=\"min-height:1.5em\">Small businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.</p><p style=\"min-height:1.5em\">Quarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.</p><p style=\"min-height:1.5em\">We're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said &quot;accounts receivable&quot; out loud. We'd like to keep it that way.</p><p style=\"min-height:1.5em\"></p><h2><strong>The job</strong></h2><p style=\"min-height:1.5em\">When we pay an invoice early, we are betting that the business on the other end will eventually pay it. Usually they do. Sometimes they pay a fortnight late. Occasionally they dissolve the company and move to Marbella. The difference between those three outcomes is most of our margin.</p><p style=\"min-height:1.5em\">The Risk team predicts which invoices will be paid late, how late, and which won't be paid at all. Those predictions decide whether we offer early payment, what we charge, and how hard our reminders push. They also decide whether a joinery firm in Leeds gets its money this week or next month, so we'd like them to be right, and explainable.</p><p style=\"min-height:1.5em\">You'll lead a team of three data scientists and one analytics engineer, report to Olu, our Head of Data, and work closely with credit, finance and the Reminders product team. You'll be in Shoreditch on Tuesdays and Wednesdays.</p><p style=\"min-height:1.5em\"></p><h2><strong>The problem, in a little more detail</strong></h2><p style=\"min-height:1.5em\">We see both sides of a lot of invoices. When a wholesaler invoices a café through Quarrylane, we know the wholesaler's history, the café's payment record with every other supplier using us, the invoice amount relative to their usual orders, whether the café has opened the reminder emails, and, if they've connected their bank feed, roughly how much cash they have. That's a rich signal. It's also a biased one: we only observe outcomes for invoices we chose to fund, and our customers skew towards trades and hospitality, both of which are seasonal.</p><p style=\"min-height:1.5em\">Our current model is a gradient-boosted classifier that predicts &quot;paid more than 30 days late&quot;. It was built two years ago and it has served us well, but it answers a cruder question than the business now asks. We'd like to predict the full distribution of payment timing, at invoice level, updated daily as new information arrives.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you'll do</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Replace our late-payment classifier with a time-to-payment model that gives credit and pricing a calibrated distribution, not a single score</p></li><li><p style=\"min-height:1.5em\">Deal honestly with selection bias from funded-only outcomes, and design small, controlled experiments where the data can't tell us the answer</p></li><li><p style=\"min-height:1.5em\">Build monitoring that catches drift early. Last December our model was confidently wrong for a week, because half our customers were closed for the holidays</p></li><li><p style=\"min-height:1.5em\">Work with the Reminders team on which nudges actually change payment behaviour, and which just annoy people</p></li><li><p style=\"min-height:1.5em\">Set the technical direction for the team: how we validate models, what goes into production, and what &quot;explainable&quot; means when a credit analyst asks why we declined something</p></li><li><p style=\"min-height:1.5em\">Hire. We plan to add two people next year</p></li><li><p style=\"min-height:1.5em\">Present to the credit committee each quarter, in plain English, with the uncertainty left in</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>You'll need</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Seven or more years building predictive models that made real decisions, including at least two leading other data scientists</p></li><li><p style=\"min-height:1.5em\">Experience with credit risk, fraud, insurance or another field where the cost of being wrong is lopsided and measured in money</p></li><li><p style=\"min-height:1.5em\">Strong Python and SQL, and fluency with survival analysis or other time-to-event methods</p></li><li><p style=\"min-height:1.5em\">A practical grasp of calibration, and of why a well-calibrated mediocre model can beat a sharp overconfident one</p></li><li><p style=\"min-height:1.5em\">Experience putting models into production with engineers, and keeping them healthy afterwards</p></li><li><p style=\"min-height:1.5em\">The judgement to say &quot;we don't know yet&quot; in a meeting full of people who want a number</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Useful, not essential</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Familiarity with UK consumer or commercial credit regulation</p></li><li><p style=\"min-height:1.5em\">Experience with causal inference for uplift or treatment effects</p></li><li><p style=\"min-height:1.5em\">Knowledge of small-business finance from the inside. Several of us grew up in family businesses, and it shows</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>How we work</strong></h2><p style=\"min-height:1.5em\">We use Python, scikit-learn and LightGBM, with dbt and PostgreSQL for features and a small model-serving service maintained by the platform team. Models ship behind shadow mode first: two weeks of predictions logged alongside the old model before anyone acts on them.</p><p style=\"min-height:1.5em\"></p><h2><strong>The numbers</strong></h2><p style=\"min-height:1.5em\">£85,000 to £105,000 a year, plus share options.</p><p style=\"min-height:1.5em\"></p><h2><strong>How we hire</strong></h2><p style=\"min-height:1.5em\">An hour with Olu. A case discussion, based on a real (anonymised) portfolio, with two members of the Risk team and our Head of Credit. A conversation about leading people. We don't set take-homes for lead roles; we'd rather talk.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you get</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone</p></li><li><p style=\"min-height:1.5em\">Private medical and dental cover from your first day</p></li><li><p style=\"min-height:1.5em\">5% employer pension contribution, or the local equivalent if you're employed outside the UK</p></li><li><p style=\"min-height:1.5em\">£1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt</p></li><li><p style=\"min-height:1.5em\">16 weeks' fully paid parental leave for any new parent, however you became one</p></li><li><p style=\"min-height:1.5em\">A laptop of your choice and £500 towards your home desk and chair</p></li><li><p style=\"min-height:1.5em\">We pay our own suppliers within seven days. It seemed only fair.</p></li></ul><p style=\"min-height:1.5em\">Quarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.</p>",
+      "descriptionPlain": "Quarrylane, briefly\n\nSmall businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.\n\nQuarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.\n\nWe're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said \"accounts receivable\" out loud. We'd like to keep it that way.\n\n\n\nThe job\n\nWhen we pay an invoice early, we are betting that the business on the other end will eventually pay it. Usually they do. Sometimes they pay a fortnight late. Occasionally they dissolve the company and move to Marbella. The difference between those three outcomes is most of our margin.\n\nThe Risk team predicts which invoices will be paid late, how late, and which won't be paid at all. Those predictions decide whether we offer early payment, what we charge, and how hard our reminders push. They also decide whether a joinery firm in Leeds gets its money this week or next month, so we'd like them to be right, and explainable.\n\nYou'll lead a team of three data scientists and one analytics engineer, report to Olu, our Head of Data, and work closely with credit, finance and the Reminders product team. You'll be in Shoreditch on Tuesdays and Wednesdays.\n\n\n\nThe problem, in a little more detail\n\nWe see both sides of a lot of invoices. When a wholesaler invoices a café through Quarrylane, we know the wholesaler's history, the café's payment record with every other supplier using us, the invoice amount relative to their usual orders, whether the café has opened the reminder emails, and, if they've connected their bank feed, roughly how much cash they have. That's a rich signal. It's also a biased one: we only observe outcomes for invoices we chose to fund, and our customers skew towards trades and hospitality, both of which are seasonal.\n\nOur current model is a gradient-boosted classifier that predicts \"paid more than 30 days late\". It was built two years ago and it has served us well, but it answers a cruder question than the business now asks. We'd like to predict the full distribution of payment timing, at invoice level, updated daily as new information arrives.\n\n\n\nWhat you'll do\n\n - Replace our late-payment classifier with a time-to-payment model that gives credit and pricing a calibrated distribution, not a single score\n\n - Deal honestly with selection bias from funded-only outcomes, and design small, controlled experiments where the data can't tell us the answer\n\n - Build monitoring that catches drift early. Last December our model was confidently wrong for a week, because half our customers were closed for the holidays\n\n - Work with the Reminders team on which nudges actually change payment behaviour, and which just annoy people\n\n - Set the technical direction for the team: how we validate models, what goes into production, and what \"explainable\" means when a credit analyst asks why we declined something\n\n - Hire. We plan to add two people next year\n\n - Present to the credit committee each quarter, in plain English, with the uncertainty left in\n\n\n\nYou'll need\n\n - Seven or more years building predictive models that made real decisions, including at least two leading other data scientists\n\n - Experience with credit risk, fraud, insurance or another field where the cost of being wrong is lopsided and measured in money\n\n - Strong Python and SQL, and fluency with survival analysis or other time-to-event methods\n\n - A practical grasp of calibration, and of why a well-calibrated mediocre model can beat a sharp overconfident one\n\n - Experience putting models into production with engineers, and keeping them healthy afterwards\n\n - The judgement to say \"we don't know yet\" in a meeting full of people who want a number\n\n\n\nUseful, not essential\n\n - Familiarity with UK consumer or commercial credit regulation\n\n - Experience with causal inference for uplift or treatment effects\n\n - Knowledge of small-business finance from the inside. Several of us grew up in family businesses, and it shows\n\n\n\nHow we work\n\nWe use Python, scikit-learn and LightGBM, with dbt and PostgreSQL for features and a small model-serving service maintained by the platform team. Models ship behind shadow mode first: two weeks of predictions logged alongside the old model before anyone acts on them.\n\n\n\nThe numbers\n\n£85,000 to £105,000 a year, plus share options.\n\n\n\nHow we hire\n\nAn hour with Olu. A case discussion, based on a real (anonymised) portfolio, with two members of the Risk team and our Head of Credit. A conversation about leading people. We don't set take-homes for lead roles; we'd rather talk.\n\n\n\nWhat you get\n\n - 27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone\n\n - Private medical and dental cover from your first day\n\n - 5% employer pension contribution, or the local equivalent if you're employed outside the UK\n\n - £1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt\n\n - 16 weeks' fully paid parental leave for any new parent, however you became one\n\n - A laptop of your choice and £500 towards your home desk and chair\n\n - We pay our own suppliers within seven days. It seemed only fair.\n\nQuarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.",
+      "compensation": {
+        "compensationTierSummary": "£85K – £105K • Offers Equity",
+        "scrapeableCompensationSalarySummary": "£85K - £105K",
+        "compensationTiers": [
+          {
+            "id": "7ca09a16-da88-4a49-b4e0-6320a03241a1",
+            "tierSummary": "£85K – £105K • Offers Equity",
+            "title": "UK",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "70ed2cd0-bf1d-4b55-8fc5-3dea0d2be64c",
+                "summary": "£85K – £105K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "GBP",
+                "minValue": 85000,
+                "maxValue": 105000
+              },
+              {
+                "id": "ba8d0f3d-96b8-444c-bdb8-34cee4cbf87f",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "GBP",
+            "minValue": 85000,
+            "maxValue": 105000
+          },
+          {
+            "compensationType": "EquityPercentage",
+            "interval": "NONE",
+            "currencyCode": null,
+            "minValue": null,
+            "maxValue": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "565c251e-bbb2-4335-81db-d6618102c5c0",
+      "title": "Product Manager, Reminders",
+      "department": "Product",
+      "team": "Reminders",
+      "employmentType": "FullTime",
+      "location": "London",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-06-18T08:57:00.259+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "London"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/quarrylane/565c251e-bbb2-4335-81db-d6618102c5c0",
+      "applyUrl": "https://jobs.example.com/quarrylane/565c251e-bbb2-4335-81db-d6618102c5c0/application",
+      "descriptionHtml": "<h2><strong>Quarrylane, briefly</strong></h2><p style=\"min-height:1.5em\">Small businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.</p><p style=\"min-height:1.5em\">Quarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.</p><p style=\"min-height:1.5em\">We're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said &quot;accounts receivable&quot; out loud. We'd like to keep it that way.</p><p style=\"min-height:1.5em\"></p><h2><strong>The job</strong></h2><p style=\"min-height:1.5em\">Reminders is the oldest part of Quarrylane, and still the reason most customers sign up. It sends about 400,000 emails, texts and letters a month on behalf of small businesses who would rather not send them themselves. A good reminder gets an invoice paid. A bad one loses a customer their customer.</p><p style=\"min-height:1.5em\">We need a product manager to own it. You'll work with a team of four engineers, a designer and a data scientist on loan from Risk, and you'll report to Fern, our Head of Product.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you'll be working on</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Tone. Customers can choose &quot;friendly&quot;, &quot;firm&quot; or &quot;final notice&quot;, which is about two settings too few. We want reminders that sound like the business sending them, without asking an electrician to write copy</p></li><li><p style=\"min-height:1.5em\">Timing. We know a lot about when invoices get paid. Reminders don't yet use most of it</p></li><li><p style=\"min-height:1.5em\">Phone calls. Some customers want us to ring their late payers. Others would leave if we did. Working out whether to build this, and how, is likely to be your first big decision</p></li><li><p style=\"min-height:1.5em\">The awkward cases: disputed invoices, part-payments, customers who are also suppliers. Nobody wants a &quot;final notice&quot; sent to someone halfway through a complaint</p></li><li><p style=\"min-height:1.5em\">Measuring what matters. &quot;Emails sent&quot; is not a goal; &quot;days to payment&quot; and &quot;customers still speaking to each other&quot; are</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>You'll need</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Four or more years as a product manager on a product with real usage, where you can point at numbers that moved because of you</p></li><li><p style=\"min-height:1.5em\">Comfort with experiments, and the honesty to report the ones that didn't work</p></li><li><p style=\"min-height:1.5em\">The ability to write a clear one-page brief, then defend it against a room of engineers without getting defensive</p></li><li><p style=\"min-height:1.5em\">Interest in how small businesses actually run, gained ideally by talking to some</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Useful, not essential</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Experience with messaging products, notification systems or collections</p></li><li><p style=\"min-height:1.5em\">Familiarity with the rules around chasing debts in the UK. We stay a long way inside them</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>The numbers</strong></h2><p style=\"min-height:1.5em\">£75,000 to £90,000, plus share options. Our office days are Tuesday and Thursday.</p><p style=\"min-height:1.5em\"></p><h2><strong>How we hire</strong></h2><p style=\"min-height:1.5em\">A call with Fern. A working session where we give you six months of real reminder data and an hour to tell us what you'd do. A conversation with the team. A final chat with our CEO, Ade.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you get</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone</p></li><li><p style=\"min-height:1.5em\">Private medical and dental cover from your first day</p></li><li><p style=\"min-height:1.5em\">5% employer pension contribution, or the local equivalent if you're employed outside the UK</p></li><li><p style=\"min-height:1.5em\">£1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt</p></li><li><p style=\"min-height:1.5em\">16 weeks' fully paid parental leave for any new parent, however you became one</p></li><li><p style=\"min-height:1.5em\">A laptop of your choice and £500 towards your home desk and chair</p></li><li><p style=\"min-height:1.5em\">We pay our own suppliers within seven days. It seemed only fair.</p></li></ul><p style=\"min-height:1.5em\">Quarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.</p>",
+      "descriptionPlain": "Quarrylane, briefly\n\nSmall businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.\n\nQuarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.\n\nWe're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said \"accounts receivable\" out loud. We'd like to keep it that way.\n\n\n\nThe job\n\nReminders is the oldest part of Quarrylane, and still the reason most customers sign up. It sends about 400,000 emails, texts and letters a month on behalf of small businesses who would rather not send them themselves. A good reminder gets an invoice paid. A bad one loses a customer their customer.\n\nWe need a product manager to own it. You'll work with a team of four engineers, a designer and a data scientist on loan from Risk, and you'll report to Fern, our Head of Product.\n\n\n\nWhat you'll be working on\n\n - Tone. Customers can choose \"friendly\", \"firm\" or \"final notice\", which is about two settings too few. We want reminders that sound like the business sending them, without asking an electrician to write copy\n\n - Timing. We know a lot about when invoices get paid. Reminders don't yet use most of it\n\n - Phone calls. Some customers want us to ring their late payers. Others would leave if we did. Working out whether to build this, and how, is likely to be your first big decision\n\n - The awkward cases: disputed invoices, part-payments, customers who are also suppliers. Nobody wants a \"final notice\" sent to someone halfway through a complaint\n\n - Measuring what matters. \"Emails sent\" is not a goal; \"days to payment\" and \"customers still speaking to each other\" are\n\n\n\nYou'll need\n\n - Four or more years as a product manager on a product with real usage, where you can point at numbers that moved because of you\n\n - Comfort with experiments, and the honesty to report the ones that didn't work\n\n - The ability to write a clear one-page brief, then defend it against a room of engineers without getting defensive\n\n - Interest in how small businesses actually run, gained ideally by talking to some\n\n\n\nUseful, not essential\n\n - Experience with messaging products, notification systems or collections\n\n - Familiarity with the rules around chasing debts in the UK. We stay a long way inside them\n\n\n\nThe numbers\n\n£75,000 to £90,000, plus share options. Our office days are Tuesday and Thursday.\n\n\n\nHow we hire\n\nA call with Fern. A working session where we give you six months of real reminder data and an hour to tell us what you'd do. A conversation with the team. A final chat with our CEO, Ade.\n\n\n\nWhat you get\n\n - 27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone\n\n - Private medical and dental cover from your first day\n\n - 5% employer pension contribution, or the local equivalent if you're employed outside the UK\n\n - £1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt\n\n - 16 weeks' fully paid parental leave for any new parent, however you became one\n\n - A laptop of your choice and £500 towards your home desk and chair\n\n - We pay our own suppliers within seven days. It seemed only fair.\n\nQuarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.",
+      "compensation": {
+        "compensationTierSummary": "£75K – £90K • Offers Equity",
+        "scrapeableCompensationSalarySummary": "£75K - £90K",
+        "compensationTiers": [
+          {
+            "id": "5b01b980-cbe5-4a78-a497-16ce8912e251",
+            "tierSummary": "£75K – £90K • Offers Equity",
+            "title": "UK",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "a7cc34fb-f166-4924-8962-12ddf0205eaa",
+                "summary": "£75K – £90K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "GBP",
+                "minValue": 75000,
+                "maxValue": 90000
+              },
+              {
+                "id": "b1207a05-9379-4922-9e71-d3bff884b66e",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "GBP",
+            "minValue": 75000,
+            "maxValue": 90000
+          },
+          {
+            "compensationType": "EquityPercentage",
+            "interval": "NONE",
+            "currencyCode": null,
+            "minValue": null,
+            "maxValue": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "c4c7c32c-06e4-40b7-9546-deb017312631",
+      "title": "Product Designer",
+      "department": "Product",
+      "team": "Design",
+      "employmentType": "FullTime",
+      "location": "London",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-08-22T04:20:15.643+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "London"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/quarrylane/c4c7c32c-06e4-40b7-9546-deb017312631",
+      "applyUrl": "https://jobs.example.com/quarrylane/c4c7c32c-06e4-40b7-9546-deb017312631/application",
+      "descriptionHtml": "<h2><strong>Quarrylane, briefly</strong></h2><p style=\"min-height:1.5em\">Small businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.</p><p style=\"min-height:1.5em\">Quarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.</p><p style=\"min-height:1.5em\">We're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said &quot;accounts receivable&quot; out loud. We'd like to keep it that way.</p><p style=\"min-height:1.5em\"></p><h2><strong>The job</strong></h2><p style=\"min-height:1.5em\">Our customers use Quarrylane in a van between jobs, on a phone with a cracked screen, wearing gloves. Or at a kitchen table at 11pm, with a glass of wine and a shoebox of receipts. Neither of them wants to learn what &quot;reconciliation&quot; means.</p><p style=\"min-height:1.5em\">We're looking for a product designer to make money admin feel like it takes two minutes, because for our customers it should. You'll join a design team of three, work day to day with the Bank Feeds and Early Pay teams, and report to Mei, our Design Lead. Office days are Tuesday and Thursday, in Shoreditch.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you'll do</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Redesign the &quot;who owes me what&quot; screen, which is the first thing 80% of customers look at, and which currently needs a legend</p></li><li><p style=\"min-height:1.5em\">Make early payment feel as simple as it is: one tap, one fee, money in your account. Then make sure customers understand exactly what they agreed to</p></li><li><p style=\"min-height:1.5em\">Design for the phone first. Two thirds of our sessions are on mobile, and the mobile app currently looks like the web app squeezed through a letterbox</p></li><li><p style=\"min-height:1.5em\">Run research yourself. We visit customers often, and you'll come along: a builders' merchant in Croydon, a florist in Bath</p></li><li><p style=\"min-height:1.5em\">Look after our design system with the frontend engineers, and delete more components than you add</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>You'll need</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Three or more years designing digital products that shipped and that people used daily</p></li><li><p style=\"min-height:1.5em\">A portfolio that shows your thinking, including the versions that didn't work</p></li><li><p style=\"min-height:1.5em\">Strong interaction and visual design, and you can prototype well enough to test an idea before it's built</p></li><li><p style=\"min-height:1.5em\">Plain writing. In a product about money, the words are half the design</p></li><li><p style=\"min-height:1.5em\">Comfort with numbers, tables and states that change. Invoices can be draft, sent, viewed, overdue, part-paid, disputed and paid, sometimes in a single week</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Useful, not essential</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Experience in fintech or another regulated product, where the legal wording is not negotiable but the layout is</p></li><li><p style=\"min-height:1.5em\">Some front-end skills</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>The numbers</strong></h2><p style=\"min-height:1.5em\">£60,000 to £75,000 a year, plus share options.</p><p style=\"min-height:1.5em\"></p><h2><strong>How we hire</strong></h2><p style=\"min-height:1.5em\">A call with Mei. A portfolio review with two designers and a product manager, where you walk us through one project in depth. A short design exercise in the office, done together with us rather than alone at home.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you get</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone</p></li><li><p style=\"min-height:1.5em\">Private medical and dental cover from your first day</p></li><li><p style=\"min-height:1.5em\">5% employer pension contribution, or the local equivalent if you're employed outside the UK</p></li><li><p style=\"min-height:1.5em\">£1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt</p></li><li><p style=\"min-height:1.5em\">16 weeks' fully paid parental leave for any new parent, however you became one</p></li><li><p style=\"min-height:1.5em\">A laptop of your choice and £500 towards your home desk and chair</p></li><li><p style=\"min-height:1.5em\">We pay our own suppliers within seven days. It seemed only fair.</p></li></ul><p style=\"min-height:1.5em\">Quarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.</p>",
+      "descriptionPlain": "Quarrylane, briefly\n\nSmall businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.\n\nQuarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.\n\nWe're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said \"accounts receivable\" out loud. We'd like to keep it that way.\n\n\n\nThe job\n\nOur customers use Quarrylane in a van between jobs, on a phone with a cracked screen, wearing gloves. Or at a kitchen table at 11pm, with a glass of wine and a shoebox of receipts. Neither of them wants to learn what \"reconciliation\" means.\n\nWe're looking for a product designer to make money admin feel like it takes two minutes, because for our customers it should. You'll join a design team of three, work day to day with the Bank Feeds and Early Pay teams, and report to Mei, our Design Lead. Office days are Tuesday and Thursday, in Shoreditch.\n\n\n\nWhat you'll do\n\n - Redesign the \"who owes me what\" screen, which is the first thing 80% of customers look at, and which currently needs a legend\n\n - Make early payment feel as simple as it is: one tap, one fee, money in your account. Then make sure customers understand exactly what they agreed to\n\n - Design for the phone first. Two thirds of our sessions are on mobile, and the mobile app currently looks like the web app squeezed through a letterbox\n\n - Run research yourself. We visit customers often, and you'll come along: a builders' merchant in Croydon, a florist in Bath\n\n - Look after our design system with the frontend engineers, and delete more components than you add\n\n\n\nYou'll need\n\n - Three or more years designing digital products that shipped and that people used daily\n\n - A portfolio that shows your thinking, including the versions that didn't work\n\n - Strong interaction and visual design, and you can prototype well enough to test an idea before it's built\n\n - Plain writing. In a product about money, the words are half the design\n\n - Comfort with numbers, tables and states that change. Invoices can be draft, sent, viewed, overdue, part-paid, disputed and paid, sometimes in a single week\n\n\n\nUseful, not essential\n\n - Experience in fintech or another regulated product, where the legal wording is not negotiable but the layout is\n\n - Some front-end skills\n\n\n\nThe numbers\n\n£60,000 to £75,000 a year, plus share options.\n\n\n\nHow we hire\n\nA call with Mei. A portfolio review with two designers and a product manager, where you walk us through one project in depth. A short design exercise in the office, done together with us rather than alone at home.\n\n\n\nWhat you get\n\n - 27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone\n\n - Private medical and dental cover from your first day\n\n - 5% employer pension contribution, or the local equivalent if you're employed outside the UK\n\n - £1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt\n\n - 16 weeks' fully paid parental leave for any new parent, however you became one\n\n - A laptop of your choice and £500 towards your home desk and chair\n\n - We pay our own suppliers within seven days. It seemed only fair.\n\nQuarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "48799fca-e296-4835-a4db-5446a094bc85",
+      "title": "Account Executive, SMB",
+      "department": "Sales",
+      "team": "SMB",
+      "employmentType": "FullTime",
+      "location": "London",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-07-29T10:56:22.392+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "London"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/quarrylane/48799fca-e296-4835-a4db-5446a094bc85",
+      "applyUrl": "https://jobs.example.com/quarrylane/48799fca-e296-4835-a4db-5446a094bc85/application",
+      "descriptionHtml": "<h2><strong>Quarrylane, briefly</strong></h2><p style=\"min-height:1.5em\">Small businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.</p><p style=\"min-height:1.5em\">Quarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.</p><p style=\"min-height:1.5em\">We're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said &quot;accounts receivable&quot; out loud. We'd like to keep it that way.</p><p style=\"min-height:1.5em\"></p><h2><strong>The job</strong></h2><p style=\"min-height:1.5em\">Most of our customers find us through their accountant or a friend in the trade, and sign up without speaking to anyone. The ones who do want to speak to someone are usually bigger, busier and more sceptical: a wholesaler with 600 trade accounts, an electrical contractor with 40 vans, a design agency whose biggest client pays at 90 days.</p><p style=\"min-height:1.5em\">You'll be one of six account executives in our London sales team, closing those businesses. This is a full-time office role, five days a week in Shoreditch. The team works best when people overhear each other's calls, and we've stopped pretending otherwise.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you'll do</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Run the whole sale from first demo to signature, for businesses turning over between £1m and £20m</p></li><li><p style=\"min-height:1.5em\">Work inbound leads that our SDRs in Manchester have qualified, and source a share of your own pipeline</p></li><li><p style=\"min-height:1.5em\">Explain early payment honestly, including when it isn't a good fit. We would rather lose a deal than sell finance someone doesn't need</p></li><li><p style=\"min-height:1.5em\">Bring in our onboarding team before the contract is signed, so nothing gets lost in the handover</p></li><li><p style=\"min-height:1.5em\">Tell product what customers keep asking for. They do listen; it has been known to annoy them</p></li><li><p style=\"min-height:1.5em\">Keep your pipeline honest in our CRM. Forecasts are reviewed on Mondays, briefly, with biscuits</p></li></ul><p style=\"min-height:1.5em\">Deals typically take three to six weeks and involve the owner plus whoever does the books, who is often their spouse. Average first-year contract value is around £7,000.</p><p style=\"min-height:1.5em\"></p><h2><strong>You'll need</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Two or more years closing deals as an account executive, ideally selling software or financial services to small and mid-sized businesses</p></li><li><p style=\"min-height:1.5em\">A track record against quota that you can talk about in detail, good quarters and bad</p></li><li><p style=\"min-height:1.5em\">The ability to read a set of accounts and ask a finance director sensible questions about their debtor days</p></li><li><p style=\"min-height:1.5em\">A calm phone manner with people who are busy, suspicious and occasionally on a roof</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>The numbers</strong></h2><p style=\"min-height:1.5em\">On-target earnings of £60,000 to £80,000, split 60/40 between base and commission, uncapped. Share options on top. New starters get a reduced quota for their first three months.</p><p style=\"min-height:1.5em\"></p><h2><strong>How we hire</strong></h2><p style=\"min-height:1.5em\">A call with Kemi, our Sales Lead. A mock discovery call with one of our team playing a wholesaler who has heard it all before. A meeting with our Head of Revenue. We decide quickly.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you get</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone</p></li><li><p style=\"min-height:1.5em\">Private medical and dental cover from your first day</p></li><li><p style=\"min-height:1.5em\">5% employer pension contribution, or the local equivalent if you're employed outside the UK</p></li><li><p style=\"min-height:1.5em\">£1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt</p></li><li><p style=\"min-height:1.5em\">16 weeks' fully paid parental leave for any new parent, however you became one</p></li><li><p style=\"min-height:1.5em\">A laptop of your choice and £500 towards your home desk and chair</p></li><li><p style=\"min-height:1.5em\">We pay our own suppliers within seven days. It seemed only fair.</p></li></ul><p style=\"min-height:1.5em\">Quarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.</p>",
+      "descriptionPlain": "Quarrylane, briefly\n\nSmall businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.\n\nQuarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.\n\nWe're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said \"accounts receivable\" out loud. We'd like to keep it that way.\n\n\n\nThe job\n\nMost of our customers find us through their accountant or a friend in the trade, and sign up without speaking to anyone. The ones who do want to speak to someone are usually bigger, busier and more sceptical: a wholesaler with 600 trade accounts, an electrical contractor with 40 vans, a design agency whose biggest client pays at 90 days.\n\nYou'll be one of six account executives in our London sales team, closing those businesses. This is a full-time office role, five days a week in Shoreditch. The team works best when people overhear each other's calls, and we've stopped pretending otherwise.\n\n\n\nWhat you'll do\n\n - Run the whole sale from first demo to signature, for businesses turning over between £1m and £20m\n\n - Work inbound leads that our SDRs in Manchester have qualified, and source a share of your own pipeline\n\n - Explain early payment honestly, including when it isn't a good fit. We would rather lose a deal than sell finance someone doesn't need\n\n - Bring in our onboarding team before the contract is signed, so nothing gets lost in the handover\n\n - Tell product what customers keep asking for. They do listen; it has been known to annoy them\n\n - Keep your pipeline honest in our CRM. Forecasts are reviewed on Mondays, briefly, with biscuits\n\nDeals typically take three to six weeks and involve the owner plus whoever does the books, who is often their spouse. Average first-year contract value is around £7,000.\n\n\n\nYou'll need\n\n - Two or more years closing deals as an account executive, ideally selling software or financial services to small and mid-sized businesses\n\n - A track record against quota that you can talk about in detail, good quarters and bad\n\n - The ability to read a set of accounts and ask a finance director sensible questions about their debtor days\n\n - A calm phone manner with people who are busy, suspicious and occasionally on a roof\n\n\n\nThe numbers\n\nOn-target earnings of £60,000 to £80,000, split 60/40 between base and commission, uncapped. Share options on top. New starters get a reduced quota for their first three months.\n\n\n\nHow we hire\n\nA call with Kemi, our Sales Lead. A mock discovery call with one of our team playing a wholesaler who has heard it all before. A meeting with our Head of Revenue. We decide quickly.\n\n\n\nWhat you get\n\n - 27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone\n\n - Private medical and dental cover from your first day\n\n - 5% employer pension contribution, or the local equivalent if you're employed outside the UK\n\n - £1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt\n\n - 16 weeks' fully paid parental leave for any new parent, however you became one\n\n - A laptop of your choice and £500 towards your home desk and chair\n\n - We pay our own suppliers within seven days. It seemed only fair.\n\nQuarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.",
+      "compensation": {
+        "compensationTierSummary": "OTE £60K – £80K • Offers Equity • Offers Commission",
+        "scrapeableCompensationSalarySummary": "£60K - £80K",
+        "compensationTiers": [
+          {
+            "id": "230b4fc5-406f-4d9b-8a3f-a085ffd365eb",
+            "tierSummary": "OTE £60K – £80K • Offers Equity • Offers Commission",
+            "title": "UK",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "21602c14-7175-497d-b9b2-8b8a7b2a07b5",
+                "summary": "OTE £60K – £80K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "GBP",
+                "minValue": 60000,
+                "maxValue": 80000
+              },
+              {
+                "id": "abb5256a-650a-4078-8197-d675071b2c93",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              },
+              {
+                "id": "24847ae7-dadf-4611-a388-52ed3004f180",
+                "summary": "Offers Commission",
+                "compensationType": "Commission",
+                "interval": "1 YEAR",
+                "currencyCode": "GBP",
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "GBP",
+            "minValue": 60000,
+            "maxValue": 80000
+          },
+          {
+            "compensationType": "EquityPercentage",
+            "interval": "NONE",
+            "currencyCode": null,
+            "minValue": null,
+            "maxValue": null
+          },
+          {
+            "compensationType": "Commission",
+            "interval": "1 YEAR",
+            "currencyCode": "GBP",
+            "minValue": null,
+            "maxValue": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "7c5a68ac-fe1b-4b3d-aab9-01019c9dd5e1",
+      "title": "Sales Development Representative",
+      "department": "Sales",
+      "team": "Outbound",
+      "employmentType": "FullTime",
+      "location": "Manchester",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-10-27T20:03:35.324+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "Manchester"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/quarrylane/7c5a68ac-fe1b-4b3d-aab9-01019c9dd5e1",
+      "applyUrl": "https://jobs.example.com/quarrylane/7c5a68ac-fe1b-4b3d-aab9-01019c9dd5e1/application",
+      "descriptionHtml": "<h2><strong>Quarrylane, briefly</strong></h2><p style=\"min-height:1.5em\">Small businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.</p><p style=\"min-height:1.5em\">Quarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.</p><p style=\"min-height:1.5em\">We're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said &quot;accounts receivable&quot; out loud. We'd like to keep it that way.</p><p style=\"min-height:1.5em\"></p><h2><strong>The job</strong></h2><p style=\"min-height:1.5em\">Our Manchester team is eight people in a converted mill in Ancoats, and they start most of our sales conversations. You'll call and email small businesses that have shown interest in Quarrylane, find out whether late payment is really costing them, and book the good ones in with an account executive in London.</p><p style=\"min-height:1.5em\">It's an office role, Monday to Friday. You don't need sales experience. You do need to be comfortable picking up a phone forty times a day and hearing &quot;not now&quot; thirty-five of them. Our best SDRs have come from hospitality, retail and call centres, and several are now account executives.</p><p style=\"min-height:1.5em\">On-target earnings are £38,000 to £45,000, with commission paid on meetings that turn into qualified opportunities. Training lasts two weeks, and you'll be paired with someone who's done the job for a year.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you get</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone</p></li><li><p style=\"min-height:1.5em\">Private medical and dental cover from your first day</p></li><li><p style=\"min-height:1.5em\">5% employer pension contribution, or the local equivalent if you're employed outside the UK</p></li><li><p style=\"min-height:1.5em\">£1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt</p></li><li><p style=\"min-height:1.5em\">16 weeks' fully paid parental leave for any new parent, however you became one</p></li><li><p style=\"min-height:1.5em\">A laptop of your choice and £500 towards your home desk and chair</p></li><li><p style=\"min-height:1.5em\">We pay our own suppliers within seven days. It seemed only fair.</p></li></ul><p style=\"min-height:1.5em\">Quarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.</p>",
+      "descriptionPlain": "Quarrylane, briefly\n\nSmall businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.\n\nQuarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.\n\nWe're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said \"accounts receivable\" out loud. We'd like to keep it that way.\n\n\n\nThe job\n\nOur Manchester team is eight people in a converted mill in Ancoats, and they start most of our sales conversations. You'll call and email small businesses that have shown interest in Quarrylane, find out whether late payment is really costing them, and book the good ones in with an account executive in London.\n\nIt's an office role, Monday to Friday. You don't need sales experience. You do need to be comfortable picking up a phone forty times a day and hearing \"not now\" thirty-five of them. Our best SDRs have come from hospitality, retail and call centres, and several are now account executives.\n\nOn-target earnings are £38,000 to £45,000, with commission paid on meetings that turn into qualified opportunities. Training lasts two weeks, and you'll be paired with someone who's done the job for a year.\n\n\n\nWhat you get\n\n - 27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone\n\n - Private medical and dental cover from your first day\n\n - 5% employer pension contribution, or the local equivalent if you're employed outside the UK\n\n - £1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt\n\n - 16 weeks' fully paid parental leave for any new parent, however you became one\n\n - A laptop of your choice and £500 towards your home desk and chair\n\n - We pay our own suppliers within seven days. It seemed only fair.\n\nQuarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.",
+      "compensation": {
+        "compensationTierSummary": "OTE £38K – £45K • Offers Commission",
+        "scrapeableCompensationSalarySummary": "£38K - £45K",
+        "compensationTiers": [
+          {
+            "id": "c02044e4-7401-4586-843e-083b1e5c418e",
+            "tierSummary": "OTE £38K – £45K • Offers Commission",
+            "title": "UK",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "6e046dfb-cc01-437b-8d58-c2a6b5521470",
+                "summary": "OTE £38K – £45K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "GBP",
+                "minValue": 38000,
+                "maxValue": 45000
+              },
+              {
+                "id": "e512d213-6036-448d-ae98-c8f3e07b6355",
+                "summary": "Offers Commission",
+                "compensationType": "Commission",
+                "interval": "1 YEAR",
+                "currencyCode": "GBP",
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "GBP",
+            "minValue": 38000,
+            "maxValue": 45000
+          },
+          {
+            "compensationType": "Commission",
+            "interval": "1 YEAR",
+            "currencyCode": "GBP",
+            "minValue": null,
+            "maxValue": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "1e31be54-5043-4b42-9a46-5ac56b3dc286",
+      "title": "Partnerships Manager, Accounting Firms",
+      "department": "Go To Market",
+      "team": "Partnerships",
+      "employmentType": "FullTime",
+      "location": "London",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-10-01T10:15:05.402+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "London"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/quarrylane/1e31be54-5043-4b42-9a46-5ac56b3dc286",
+      "applyUrl": "https://jobs.example.com/quarrylane/1e31be54-5043-4b42-9a46-5ac56b3dc286/application",
+      "descriptionHtml": "<h2><strong>Quarrylane, briefly</strong></h2><p style=\"min-height:1.5em\">Small businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.</p><p style=\"min-height:1.5em\">Quarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.</p><p style=\"min-height:1.5em\">We're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said &quot;accounts receivable&quot; out loud. We'd like to keep it that way.</p><p style=\"min-height:1.5em\"></p><h2><strong>The job</strong></h2><p style=\"min-height:1.5em\">An accountant with 300 small-business clients knows exactly which of them are owed money and are too polite to chase it. One recommendation from that accountant is worth more than any advert we could buy. About a third of our new customers already arrive this way, mostly through firms who found us on their own.</p><p style=\"min-height:1.5em\">We'd like to stop leaving that to luck. You'll build and run our partner programme for accounting and bookkeeping firms across the UK, from sole practitioners to the regional firms with a dozen offices. It's a hybrid role, with Tuesdays and Thursdays in Shoreditch and a fair amount of travel to firms and regional events.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you'll do</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Recruit new partner firms, starting with the 40 that already send us customers without being asked</p></li><li><p style=\"min-height:1.5em\">Design what partners get from us: training, a dashboard showing their clients' debtor days, referral fees where they're allowed and wanted, and a direct line to a human</p></li><li><p style=\"min-height:1.5em\">Run the relationships yourself for our 25 largest partners, and build a lighter-touch model for the long tail</p></li><li><p style=\"min-height:1.5em\">Show up where accountants are: regional conferences, practice-management meetups, the odd webinar at lunchtime</p></li><li><p style=\"min-height:1.5em\">Work with product on what accountants need to see, and where they should never be asked to log in</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>You'll need</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Four or more years in partnerships, channel sales or account management, with at least some of that time spent working with accountants, bookkeepers or financial advisers</p></li><li><p style=\"min-height:1.5em\">An understanding of how a small accounting practice makes money, and what it worries about at year end</p></li><li><p style=\"min-height:1.5em\">The patience to build relationships that take a year to pay off, and the discipline to report on them before then</p></li><li><p style=\"min-height:1.5em\">Comfort presenting to a room of 200 people or a single sceptical partner in a back office</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Useful, not essential</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">An accounting qualification, or time spent working in practice</p></li><li><p style=\"min-height:1.5em\">Experience with integrations between accounting software and other tools</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>How we hire</strong></h2><p style=\"min-height:1.5em\">A call with our Head of Revenue, a conversation with two of our existing partner firms (they've agreed, and they'll be frank), and a short presentation on how you'd spend your first 90 days.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you get</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone</p></li><li><p style=\"min-height:1.5em\">Private medical and dental cover from your first day</p></li><li><p style=\"min-height:1.5em\">5% employer pension contribution, or the local equivalent if you're employed outside the UK</p></li><li><p style=\"min-height:1.5em\">£1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt</p></li><li><p style=\"min-height:1.5em\">16 weeks' fully paid parental leave for any new parent, however you became one</p></li><li><p style=\"min-height:1.5em\">A laptop of your choice and £500 towards your home desk and chair</p></li><li><p style=\"min-height:1.5em\">We pay our own suppliers within seven days. It seemed only fair.</p></li></ul><p style=\"min-height:1.5em\">Quarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.</p>",
+      "descriptionPlain": "Quarrylane, briefly\n\nSmall businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.\n\nQuarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.\n\nWe're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said \"accounts receivable\" out loud. We'd like to keep it that way.\n\n\n\nThe job\n\nAn accountant with 300 small-business clients knows exactly which of them are owed money and are too polite to chase it. One recommendation from that accountant is worth more than any advert we could buy. About a third of our new customers already arrive this way, mostly through firms who found us on their own.\n\nWe'd like to stop leaving that to luck. You'll build and run our partner programme for accounting and bookkeeping firms across the UK, from sole practitioners to the regional firms with a dozen offices. It's a hybrid role, with Tuesdays and Thursdays in Shoreditch and a fair amount of travel to firms and regional events.\n\n\n\nWhat you'll do\n\n - Recruit new partner firms, starting with the 40 that already send us customers without being asked\n\n - Design what partners get from us: training, a dashboard showing their clients' debtor days, referral fees where they're allowed and wanted, and a direct line to a human\n\n - Run the relationships yourself for our 25 largest partners, and build a lighter-touch model for the long tail\n\n - Show up where accountants are: regional conferences, practice-management meetups, the odd webinar at lunchtime\n\n - Work with product on what accountants need to see, and where they should never be asked to log in\n\n\n\nYou'll need\n\n - Four or more years in partnerships, channel sales or account management, with at least some of that time spent working with accountants, bookkeepers or financial advisers\n\n - An understanding of how a small accounting practice makes money, and what it worries about at year end\n\n - The patience to build relationships that take a year to pay off, and the discipline to report on them before then\n\n - Comfort presenting to a room of 200 people or a single sceptical partner in a back office\n\n\n\nUseful, not essential\n\n - An accounting qualification, or time spent working in practice\n\n - Experience with integrations between accounting software and other tools\n\n\n\nHow we hire\n\nA call with our Head of Revenue, a conversation with two of our existing partner firms (they've agreed, and they'll be frank), and a short presentation on how you'd spend your first 90 days.\n\n\n\nWhat you get\n\n - 27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone\n\n - Private medical and dental cover from your first day\n\n - 5% employer pension contribution, or the local equivalent if you're employed outside the UK\n\n - £1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt\n\n - 16 weeks' fully paid parental leave for any new parent, however you became one\n\n - A laptop of your choice and £500 towards your home desk and chair\n\n - We pay our own suppliers within seven days. It seemed only fair.\n\nQuarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "f09668b6-0940-44d6-b6ff-5bd5461e3457",
+      "title": "Customer Success Manager",
+      "department": "Customer",
+      "team": "Customer Success",
+      "employmentType": "FullTime",
+      "location": "Remote (UK)",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-04-19T14:58:53.425+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "",
+          "addressCountry": "United Kingdom",
+          "addressLocality": ""
+        }
+      },
+      "jobUrl": "https://jobs.example.com/quarrylane/f09668b6-0940-44d6-b6ff-5bd5461e3457",
+      "applyUrl": "https://jobs.example.com/quarrylane/f09668b6-0940-44d6-b6ff-5bd5461e3457/application",
+      "descriptionHtml": "<h2><strong>Quarrylane, briefly</strong></h2><p style=\"min-height:1.5em\">Small businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.</p><p style=\"min-height:1.5em\">Quarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.</p><p style=\"min-height:1.5em\">We're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said &quot;accounts receivable&quot; out loud. We'd like to keep it that way.</p><p style=\"min-height:1.5em\"></p><h2><strong>The job</strong></h2><p style=\"min-height:1.5em\">You'll look after around 180 of our larger customers: the wholesalers, contractors and agencies who send hundreds of invoices a month through Quarrylane and who notice immediately when something isn't right. Your job is to make sure they get their money faster than they did before us, and that they can see it.</p><p style=\"min-height:1.5em\">This is a remote role anywhere in the UK. The Customer Success team is seven people, spread from Aberdeen to Exeter. We meet in London once a quarter, and you'll occasionally visit customers in person, especially the ones with warehouses worth seeing.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you'll do</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Onboard new accounts with our implementation team, then take over once they're live</p></li><li><p style=\"min-height:1.5em\">Run a review with each customer every quarter, built around three numbers: days to payment, invoices chased, and money advanced</p></li><li><p style=\"min-height:1.5em\">Spot the warning signs early, like a customer who has stopped connecting their bank feed or keeps switching off reminders for the same debtor</p></li><li><p style=\"min-height:1.5em\">Handle the escalations that support can't, usually involving a disputed invoice and an unhappy person on both ends</p></li><li><p style=\"min-height:1.5em\">Feed what you learn back to product, with names, numbers and examples rather than adjectives</p></li><li><p style=\"min-height:1.5em\">Renew annual contracts, and expand the accounts that would genuinely benefit from early payment</p></li></ul><p style=\"min-height:1.5em\">We measure the team on net revenue retention and on a much simpler question, asked to every customer twice a year: would you notice if we disappeared?</p><p style=\"min-height:1.5em\"></p><h2><strong>You'll need</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Two or more years in customer success or account management at a software company</p></li><li><p style=\"min-height:1.5em\">Confidence talking about cash flow with business owners. You don't need to be an accountant, but you should be comfortable with an aged-debt report</p></li><li><p style=\"min-height:1.5em\">Good organisation. A portfolio of 180 accounts needs a system, not a memory</p></li><li><p style=\"min-height:1.5em\">The ability to deliver bad news early and clearly</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Useful, not essential</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Experience in fintech, lending or accounting software</p></li><li><p style=\"min-height:1.5em\">Experience with trades or wholesale businesses</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>The numbers</strong></h2><p style=\"min-height:1.5em\">£42,000 to £50,000 a year. Your home broadband is on us, and so is the train fare when you come to London.</p><p style=\"min-height:1.5em\"></p><h2><strong>How we hire</strong></h2><p style=\"min-height:1.5em\">A call with Sam, who leads the team. A role-play where you run a quarterly review with an account that has quietly stopped using early payment. A conversation with two current CSMs.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you get</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone</p></li><li><p style=\"min-height:1.5em\">Private medical and dental cover from your first day</p></li><li><p style=\"min-height:1.5em\">5% employer pension contribution, or the local equivalent if you're employed outside the UK</p></li><li><p style=\"min-height:1.5em\">£1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt</p></li><li><p style=\"min-height:1.5em\">16 weeks' fully paid parental leave for any new parent, however you became one</p></li><li><p style=\"min-height:1.5em\">A laptop of your choice and £500 towards your home desk and chair</p></li><li><p style=\"min-height:1.5em\">We pay our own suppliers within seven days. It seemed only fair.</p></li></ul><p style=\"min-height:1.5em\">Quarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.</p>",
+      "descriptionPlain": "Quarrylane, briefly\n\nSmall businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.\n\nQuarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.\n\nWe're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said \"accounts receivable\" out loud. We'd like to keep it that way.\n\n\n\nThe job\n\nYou'll look after around 180 of our larger customers: the wholesalers, contractors and agencies who send hundreds of invoices a month through Quarrylane and who notice immediately when something isn't right. Your job is to make sure they get their money faster than they did before us, and that they can see it.\n\nThis is a remote role anywhere in the UK. The Customer Success team is seven people, spread from Aberdeen to Exeter. We meet in London once a quarter, and you'll occasionally visit customers in person, especially the ones with warehouses worth seeing.\n\n\n\nWhat you'll do\n\n - Onboard new accounts with our implementation team, then take over once they're live\n\n - Run a review with each customer every quarter, built around three numbers: days to payment, invoices chased, and money advanced\n\n - Spot the warning signs early, like a customer who has stopped connecting their bank feed or keeps switching off reminders for the same debtor\n\n - Handle the escalations that support can't, usually involving a disputed invoice and an unhappy person on both ends\n\n - Feed what you learn back to product, with names, numbers and examples rather than adjectives\n\n - Renew annual contracts, and expand the accounts that would genuinely benefit from early payment\n\nWe measure the team on net revenue retention and on a much simpler question, asked to every customer twice a year: would you notice if we disappeared?\n\n\n\nYou'll need\n\n - Two or more years in customer success or account management at a software company\n\n - Confidence talking about cash flow with business owners. You don't need to be an accountant, but you should be comfortable with an aged-debt report\n\n - Good organisation. A portfolio of 180 accounts needs a system, not a memory\n\n - The ability to deliver bad news early and clearly\n\n\n\nUseful, not essential\n\n - Experience in fintech, lending or accounting software\n\n - Experience with trades or wholesale businesses\n\n\n\nThe numbers\n\n£42,000 to £50,000 a year. Your home broadband is on us, and so is the train fare when you come to London.\n\n\n\nHow we hire\n\nA call with Sam, who leads the team. A role-play where you run a quarterly review with an account that has quietly stopped using early payment. A conversation with two current CSMs.\n\n\n\nWhat you get\n\n - 27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone\n\n - Private medical and dental cover from your first day\n\n - 5% employer pension contribution, or the local equivalent if you're employed outside the UK\n\n - £1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt\n\n - 16 weeks' fully paid parental leave for any new parent, however you became one\n\n - A laptop of your choice and £500 towards your home desk and chair\n\n - We pay our own suppliers within seven days. It seemed only fair.\n\nQuarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "43f0192f-1664-43bb-9d17-d1723d0d2b7e",
+      "title": "Customer Support Specialist",
+      "department": "Customer",
+      "team": "Support",
+      "employmentType": "FullTime",
+      "location": "Cardiff, Wales",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-07-18T12:30:21.168+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Wales",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "Cardiff"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/quarrylane/43f0192f-1664-43bb-9d17-d1723d0d2b7e",
+      "applyUrl": "https://jobs.example.com/quarrylane/43f0192f-1664-43bb-9d17-d1723d0d2b7e/application",
+      "descriptionHtml": "<h2><strong>Quarrylane, briefly</strong></h2><p style=\"min-height:1.5em\">Small businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.</p><p style=\"min-height:1.5em\">Quarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.</p><p style=\"min-height:1.5em\">We're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said &quot;accounts receivable&quot; out loud. We'd like to keep it that way.</p><p style=\"min-height:1.5em\"></p><h2><strong>The job</strong></h2><p style=\"min-height:1.5em\">Our support team works from a small office near Cardiff Central, and answers around 2,500 questions a week from customers who would much rather be doing their actual job. Most are quick: why didn't this reminder go out, where's my early payment, how do I connect a second bank account. Some are not, and need patience, judgement and a calm voice on the phone.</p><p style=\"min-height:1.5em\">You'll answer them by chat, email and phone, during office hours, Monday to Friday. The role is hybrid: three days a week in the Cardiff office, two from home once you've finished your first month of training. No experience in finance needed; we'll teach you the products. What we're looking for is someone who writes clearly, keeps their head when a customer is cross, and gets a little satisfaction from fixing things properly the first time.</p><p style=\"min-height:1.5em\">Welsh speakers are very welcome. About one call in twenty is in Welsh, and right now only two of us can take it.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you get</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone</p></li><li><p style=\"min-height:1.5em\">Private medical and dental cover from your first day</p></li><li><p style=\"min-height:1.5em\">5% employer pension contribution, or the local equivalent if you're employed outside the UK</p></li><li><p style=\"min-height:1.5em\">£1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt</p></li><li><p style=\"min-height:1.5em\">16 weeks' fully paid parental leave for any new parent, however you became one</p></li><li><p style=\"min-height:1.5em\">A laptop of your choice and £500 towards your home desk and chair</p></li><li><p style=\"min-height:1.5em\">We pay our own suppliers within seven days. It seemed only fair.</p></li></ul><p style=\"min-height:1.5em\">Quarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.</p>",
+      "descriptionPlain": "Quarrylane, briefly\n\nSmall businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.\n\nQuarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.\n\nWe're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said \"accounts receivable\" out loud. We'd like to keep it that way.\n\n\n\nThe job\n\nOur support team works from a small office near Cardiff Central, and answers around 2,500 questions a week from customers who would much rather be doing their actual job. Most are quick: why didn't this reminder go out, where's my early payment, how do I connect a second bank account. Some are not, and need patience, judgement and a calm voice on the phone.\n\nYou'll answer them by chat, email and phone, during office hours, Monday to Friday. The role is hybrid: three days a week in the Cardiff office, two from home once you've finished your first month of training. No experience in finance needed; we'll teach you the products. What we're looking for is someone who writes clearly, keeps their head when a customer is cross, and gets a little satisfaction from fixing things properly the first time.\n\nWelsh speakers are very welcome. About one call in twenty is in Welsh, and right now only two of us can take it.\n\n\n\nWhat you get\n\n - 27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone\n\n - Private medical and dental cover from your first day\n\n - 5% employer pension contribution, or the local equivalent if you're employed outside the UK\n\n - £1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt\n\n - 16 weeks' fully paid parental leave for any new parent, however you became one\n\n - A laptop of your choice and £500 towards your home desk and chair\n\n - We pay our own suppliers within seven days. It seemed only fair.\n\nQuarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "fec22d97-526d-43d5-a267-23b01562fa14",
+      "title": "Financial Controller",
+      "department": "Finance",
+      "team": "Finance",
+      "employmentType": "FullTime",
+      "location": "London",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-05T20:04:34.999+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "London"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/quarrylane/fec22d97-526d-43d5-a267-23b01562fa14",
+      "applyUrl": "https://jobs.example.com/quarrylane/fec22d97-526d-43d5-a267-23b01562fa14/application",
+      "descriptionHtml": "<h2><strong>Quarrylane, briefly</strong></h2><p style=\"min-height:1.5em\">Small businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.</p><p style=\"min-height:1.5em\">Quarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.</p><p style=\"min-height:1.5em\">We're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said &quot;accounts receivable&quot; out loud. We'd like to keep it that way.</p><p style=\"min-height:1.5em\"></p><h2><strong>The job</strong></h2><p style=\"min-height:1.5em\">We sell software to help small businesses get paid. We also lend money against their invoices. That makes our own books more interesting than most startups': subscription revenue, fee income, a growing receivables book funded partly by a debt facility, and a lender who reads our monthly covenant pack very closely.</p><p style=\"min-height:1.5em\">You'll own the accounting for all of it. You'll report to our CFO, Rachel, and lead a team of two: a management accountant and a finance assistant. Office days are Tuesday and Thursday, in Shoreditch.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you'll do</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Run month-end close and get it from ten working days to five. Our ledger team is building tools to help; you'll tell them what you need</p></li><li><p style=\"min-height:1.5em\">Prepare the monthly covenant reporting for our lenders, and make sure we never get near a breach without knowing it weeks ahead</p></li><li><p style=\"min-height:1.5em\">Own the statutory accounts and the annual audit for our UK and Irish entities</p></li><li><p style=\"min-height:1.5em\">Account properly for early payment: impairment provisions under IFRS 9, fee recognition, and the treatment of invoices that go bad</p></li><li><p style=\"min-height:1.5em\">Build the controls a growing, regulated company needs, before we need them</p></li><li><p style=\"min-height:1.5em\">Look after VAT, corporation tax and R&amp;D tax credits with our external advisers</p></li><li><p style=\"min-height:1.5em\">Partner with the Risk team on provisioning, so the numbers in their models and the numbers in our accounts tell the same story</p></li></ul><p style=\"min-height:1.5em\">The finance stack is modest: an accounting package, a consolidation spreadsheet that should be retired, and read access to our data warehouse. You'll have a say in what replaces the spreadsheet.</p><p style=\"min-height:1.5em\"></p><h2><strong>You'll need</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">A UK accounting qualification (ACA, ACCA or CIMA) and at least three years post-qualification</p></li><li><p style=\"min-height:1.5em\">Experience in a lending business, a bank or a fintech, ideally with a receivables book and debt funding</p></li><li><p style=\"min-height:1.5em\">Hands-on knowledge of IFRS 9, including expected credit loss models</p></li><li><p style=\"min-height:1.5em\">Experience leading an audit from the company side, and preferably from the audit side too</p></li><li><p style=\"min-height:1.5em\">Enough comfort with data to write a little SQL, or the willingness to learn from our data team</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Useful, not essential</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Experience of a fundraise or a debt facility renegotiation</p></li><li><p style=\"min-height:1.5em\">Exposure to FCA regulatory returns</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>The numbers</strong></h2><p style=\"min-height:1.5em\">£80,000 to £95,000 a year.</p><p style=\"min-height:1.5em\"></p><h2><strong>How we hire</strong></h2><p style=\"min-height:1.5em\">A call with Rachel. A practical session with our management accountant, working through a simplified version of our covenant pack. A final conversation with our CEO and our Chair of the audit committee.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you get</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone</p></li><li><p style=\"min-height:1.5em\">Private medical and dental cover from your first day</p></li><li><p style=\"min-height:1.5em\">5% employer pension contribution, or the local equivalent if you're employed outside the UK</p></li><li><p style=\"min-height:1.5em\">£1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt</p></li><li><p style=\"min-height:1.5em\">16 weeks' fully paid parental leave for any new parent, however you became one</p></li><li><p style=\"min-height:1.5em\">A laptop of your choice and £500 towards your home desk and chair</p></li><li><p style=\"min-height:1.5em\">We pay our own suppliers within seven days. It seemed only fair.</p></li></ul><p style=\"min-height:1.5em\">Quarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.</p>",
+      "descriptionPlain": "Quarrylane, briefly\n\nSmall businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.\n\nQuarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.\n\nWe're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said \"accounts receivable\" out loud. We'd like to keep it that way.\n\n\n\nThe job\n\nWe sell software to help small businesses get paid. We also lend money against their invoices. That makes our own books more interesting than most startups': subscription revenue, fee income, a growing receivables book funded partly by a debt facility, and a lender who reads our monthly covenant pack very closely.\n\nYou'll own the accounting for all of it. You'll report to our CFO, Rachel, and lead a team of two: a management accountant and a finance assistant. Office days are Tuesday and Thursday, in Shoreditch.\n\n\n\nWhat you'll do\n\n - Run month-end close and get it from ten working days to five. Our ledger team is building tools to help; you'll tell them what you need\n\n - Prepare the monthly covenant reporting for our lenders, and make sure we never get near a breach without knowing it weeks ahead\n\n - Own the statutory accounts and the annual audit for our UK and Irish entities\n\n - Account properly for early payment: impairment provisions under IFRS 9, fee recognition, and the treatment of invoices that go bad\n\n - Build the controls a growing, regulated company needs, before we need them\n\n - Look after VAT, corporation tax and R&D tax credits with our external advisers\n\n - Partner with the Risk team on provisioning, so the numbers in their models and the numbers in our accounts tell the same story\n\nThe finance stack is modest: an accounting package, a consolidation spreadsheet that should be retired, and read access to our data warehouse. You'll have a say in what replaces the spreadsheet.\n\n\n\nYou'll need\n\n - A UK accounting qualification (ACA, ACCA or CIMA) and at least three years post-qualification\n\n - Experience in a lending business, a bank or a fintech, ideally with a receivables book and debt funding\n\n - Hands-on knowledge of IFRS 9, including expected credit loss models\n\n - Experience leading an audit from the company side, and preferably from the audit side too\n\n - Enough comfort with data to write a little SQL, or the willingness to learn from our data team\n\n\n\nUseful, not essential\n\n - Experience of a fundraise or a debt facility renegotiation\n\n - Exposure to FCA regulatory returns\n\n\n\nThe numbers\n\n£80,000 to £95,000 a year.\n\n\n\nHow we hire\n\nA call with Rachel. A practical session with our management accountant, working through a simplified version of our covenant pack. A final conversation with our CEO and our Chair of the audit committee.\n\n\n\nWhat you get\n\n - 27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone\n\n - Private medical and dental cover from your first day\n\n - 5% employer pension contribution, or the local equivalent if you're employed outside the UK\n\n - £1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt\n\n - 16 weeks' fully paid parental leave for any new parent, however you became one\n\n - A laptop of your choice and £500 towards your home desk and chair\n\n - We pay our own suppliers within seven days. It seemed only fair.\n\nQuarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.",
+      "compensation": {
+        "compensationTierSummary": "£80K – £95K",
+        "scrapeableCompensationSalarySummary": "£80K - £95K",
+        "compensationTiers": [
+          {
+            "id": "af41369f-b47f-4a1f-8f53-1a79efcc5cb2",
+            "tierSummary": "£80K – £95K",
+            "title": "UK",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "1425fe1b-ed83-40f7-a379-706df325d4be",
+                "summary": "£80K – £95K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "GBP",
+                "minValue": 80000,
+                "maxValue": 95000
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "GBP",
+            "minValue": 80000,
+            "maxValue": 95000
+          }
+        ]
+      }
+    },
+    {
+      "id": "53ddcdcc-797f-4901-89c2-a8e6ca87d8c9",
+      "title": "Compliance Officer (Payments)",
+      "department": "Legal & Compliance",
+      "team": "Compliance",
+      "employmentType": "FullTime",
+      "location": "London",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-12-06T21:59:17.064+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "London"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/quarrylane/53ddcdcc-797f-4901-89c2-a8e6ca87d8c9",
+      "applyUrl": "https://jobs.example.com/quarrylane/53ddcdcc-797f-4901-89c2-a8e6ca87d8c9/application",
+      "descriptionHtml": "<h2><strong>Quarrylane, briefly</strong></h2><p style=\"min-height:1.5em\">Small businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.</p><p style=\"min-height:1.5em\">Quarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.</p><p style=\"min-height:1.5em\">We're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said &quot;accounts receivable&quot; out loud. We'd like to keep it that way.</p><p style=\"min-height:1.5em\"></p><h2><strong>The job</strong></h2><p style=\"min-height:1.5em\">Quarrylane holds an FCA authorisation as a payment institution, which lets us move customers' money when invoices are paid through us. It also means safeguarding, anti-money-laundering controls, complaints handling, and the occasional letter from the regulator that ruins a Thursday. We take all of it seriously, and we'd like to take it a little less manually.</p><p style=\"min-height:1.5em\">You'll join our compliance team of three and report to Gareth, our MLRO. The role is hybrid, with office days on Tuesdays and Thursdays in Shoreditch.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you'll do</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Run our safeguarding arrangements day to day: daily reconciliations, the annual safeguarding audit, and the controls that stop customers' funds ever mixing with ours</p></li><li><p style=\"min-height:1.5em\">Review onboarding and transaction monitoring alerts, and decide which ones are a builder being paid by a new client and which ones need a closer look</p></li><li><p style=\"min-height:1.5em\">Draft suspicious activity reports when they're needed, and keep the records that prove we thought about the ones we didn't file</p></li><li><p style=\"min-height:1.5em\">Keep our policies current as the FCA changes its expectations, including the Consumer Duty, which applies to some of what we do</p></li><li><p style=\"min-height:1.5em\">Help engineering build compliance into the product, so that a rule becomes a check in the code rather than a spreadsheet someone remembers to open</p></li><li><p style=\"min-height:1.5em\">Prepare regulatory returns and support the board's compliance reporting</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>You'll need</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Three or more years in compliance at an FCA-authorised payment institution, e-money institution or bank</p></li><li><p style=\"min-height:1.5em\">Working knowledge of the Payment Services Regulations, the Money Laundering Regulations and safeguarding requirements</p></li><li><p style=\"min-height:1.5em\">Experience reviewing alerts and making defensible decisions, written down so someone can follow your reasoning a year later</p></li><li><p style=\"min-height:1.5em\">Clear writing, for the board, the regulator and engineers, who all want different things from the same paragraph</p></li><li><p style=\"min-height:1.5em\">A practical temperament. We need rules that work for a plumber, not just for a policy document</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Useful, not essential</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">An ICA qualification or equivalent</p></li><li><p style=\"min-height:1.5em\">Experience with lending, invoice finance or consumer credit regulation</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>How we hire</strong></h2><p style=\"min-height:1.5em\">A conversation with Gareth. A case study built around a real (anonymised) alert and a safeguarding break. A meeting with our CFO and our General Counsel.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you get</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone</p></li><li><p style=\"min-height:1.5em\">Private medical and dental cover from your first day</p></li><li><p style=\"min-height:1.5em\">5% employer pension contribution, or the local equivalent if you're employed outside the UK</p></li><li><p style=\"min-height:1.5em\">£1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt</p></li><li><p style=\"min-height:1.5em\">16 weeks' fully paid parental leave for any new parent, however you became one</p></li><li><p style=\"min-height:1.5em\">A laptop of your choice and £500 towards your home desk and chair</p></li><li><p style=\"min-height:1.5em\">We pay our own suppliers within seven days. It seemed only fair.</p></li></ul><p style=\"min-height:1.5em\">Quarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.</p>",
+      "descriptionPlain": "Quarrylane, briefly\n\nSmall businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.\n\nQuarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.\n\nWe're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said \"accounts receivable\" out loud. We'd like to keep it that way.\n\n\n\nThe job\n\nQuarrylane holds an FCA authorisation as a payment institution, which lets us move customers' money when invoices are paid through us. It also means safeguarding, anti-money-laundering controls, complaints handling, and the occasional letter from the regulator that ruins a Thursday. We take all of it seriously, and we'd like to take it a little less manually.\n\nYou'll join our compliance team of three and report to Gareth, our MLRO. The role is hybrid, with office days on Tuesdays and Thursdays in Shoreditch.\n\n\n\nWhat you'll do\n\n - Run our safeguarding arrangements day to day: daily reconciliations, the annual safeguarding audit, and the controls that stop customers' funds ever mixing with ours\n\n - Review onboarding and transaction monitoring alerts, and decide which ones are a builder being paid by a new client and which ones need a closer look\n\n - Draft suspicious activity reports when they're needed, and keep the records that prove we thought about the ones we didn't file\n\n - Keep our policies current as the FCA changes its expectations, including the Consumer Duty, which applies to some of what we do\n\n - Help engineering build compliance into the product, so that a rule becomes a check in the code rather than a spreadsheet someone remembers to open\n\n - Prepare regulatory returns and support the board's compliance reporting\n\n\n\nYou'll need\n\n - Three or more years in compliance at an FCA-authorised payment institution, e-money institution or bank\n\n - Working knowledge of the Payment Services Regulations, the Money Laundering Regulations and safeguarding requirements\n\n - Experience reviewing alerts and making defensible decisions, written down so someone can follow your reasoning a year later\n\n - Clear writing, for the board, the regulator and engineers, who all want different things from the same paragraph\n\n - A practical temperament. We need rules that work for a plumber, not just for a policy document\n\n\n\nUseful, not essential\n\n - An ICA qualification or equivalent\n\n - Experience with lending, invoice finance or consumer credit regulation\n\n\n\nHow we hire\n\nA conversation with Gareth. A case study built around a real (anonymised) alert and a safeguarding break. A meeting with our CFO and our General Counsel.\n\n\n\nWhat you get\n\n - 27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone\n\n - Private medical and dental cover from your first day\n\n - 5% employer pension contribution, or the local equivalent if you're employed outside the UK\n\n - £1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt\n\n - 16 weeks' fully paid parental leave for any new parent, however you became one\n\n - A laptop of your choice and £500 towards your home desk and chair\n\n - We pay our own suppliers within seven days. It seemed only fair.\n\nQuarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "8e38a91b-b9f8-4453-889c-7302a360f0c6",
+      "title": "Talent Partner",
+      "department": "People",
+      "team": "Talent",
+      "employmentType": "FullTime",
+      "location": "London",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-07-12T23:53:59.215+00:00",
+      "isListed": true,
+      "isRemote": null,
+      "workplaceType": null,
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "London"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/quarrylane/8e38a91b-b9f8-4453-889c-7302a360f0c6",
+      "applyUrl": "https://jobs.example.com/quarrylane/8e38a91b-b9f8-4453-889c-7302a360f0c6/application",
+      "descriptionHtml": "<h2><strong>Quarrylane, briefly</strong></h2><p style=\"min-height:1.5em\">Small businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.</p><p style=\"min-height:1.5em\">Quarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.</p><p style=\"min-height:1.5em\">We're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said &quot;accounts receivable&quot; out loud. We'd like to keep it that way.</p><p style=\"min-height:1.5em\"></p><h2><strong>The job</strong></h2><p style=\"min-height:1.5em\">We plan to hire about 45 people next year, roughly half of them engineers and the rest across sales, risk, compliance and support. You'll run hiring end to end for a good share of those roles, as one of two talent partners reporting to our Head of People, Laura.</p><p style=\"min-height:1.5em\">That means writing the ads (not like this one; better), sourcing candidates who aren't looking, running the process, and telling people promptly when the answer is no. We reply to every applicant, and we'd like it to stay that way at twice the volume. We also want hiring managers to stop treating interviews as a chat, so you'll help them design structured ones.</p><p style=\"min-height:1.5em\">You'll need three or more years recruiting in-house or at an agency, ideally including technical roles, and a habit of measuring your own pipeline. Experience hiring across both the UK and the EU is a plus. Where you work is something we'll agree with you: most of our people side is in Shoreditch a couple of days a week.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you get</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone</p></li><li><p style=\"min-height:1.5em\">Private medical and dental cover from your first day</p></li><li><p style=\"min-height:1.5em\">5% employer pension contribution, or the local equivalent if you're employed outside the UK</p></li><li><p style=\"min-height:1.5em\">£1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt</p></li><li><p style=\"min-height:1.5em\">16 weeks' fully paid parental leave for any new parent, however you became one</p></li><li><p style=\"min-height:1.5em\">A laptop of your choice and £500 towards your home desk and chair</p></li><li><p style=\"min-height:1.5em\">We pay our own suppliers within seven days. It seemed only fair.</p></li></ul><p style=\"min-height:1.5em\">Quarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.</p>",
+      "descriptionPlain": "Quarrylane, briefly\n\nSmall businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.\n\nQuarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.\n\nWe're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said \"accounts receivable\" out loud. We'd like to keep it that way.\n\n\n\nThe job\n\nWe plan to hire about 45 people next year, roughly half of them engineers and the rest across sales, risk, compliance and support. You'll run hiring end to end for a good share of those roles, as one of two talent partners reporting to our Head of People, Laura.\n\nThat means writing the ads (not like this one; better), sourcing candidates who aren't looking, running the process, and telling people promptly when the answer is no. We reply to every applicant, and we'd like it to stay that way at twice the volume. We also want hiring managers to stop treating interviews as a chat, so you'll help them design structured ones.\n\nYou'll need three or more years recruiting in-house or at an agency, ideally including technical roles, and a habit of measuring your own pipeline. Experience hiring across both the UK and the EU is a plus. Where you work is something we'll agree with you: most of our people side is in Shoreditch a couple of days a week.\n\n\n\nWhat you get\n\n - 27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone\n\n - Private medical and dental cover from your first day\n\n - 5% employer pension contribution, or the local equivalent if you're employed outside the UK\n\n - £1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt\n\n - 16 weeks' fully paid parental leave for any new parent, however you became one\n\n - A laptop of your choice and £500 towards your home desk and chair\n\n - We pay our own suppliers within seven days. It seemed only fair.\n\nQuarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "68084461-9c24-4369-98f4-a5eaadffad1e",
+      "title": "Content Marketing Lead",
+      "department": "Marketing",
+      "team": "Content",
+      "employmentType": "FullTime",
+      "location": "London",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-07-19T03:31:41.276+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "London"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/quarrylane/68084461-9c24-4369-98f4-a5eaadffad1e",
+      "applyUrl": "https://jobs.example.com/quarrylane/68084461-9c24-4369-98f4-a5eaadffad1e/application",
+      "descriptionHtml": "<h2><strong>Quarrylane, briefly</strong></h2><p style=\"min-height:1.5em\">Small businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.</p><p style=\"min-height:1.5em\">Quarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.</p><p style=\"min-height:1.5em\">We're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said &quot;accounts receivable&quot; out loud. We'd like to keep it that way.</p><p style=\"min-height:1.5em\"></p><h2><strong>The job</strong></h2><p style=\"min-height:1.5em\">Small-business owners search for help at strange hours with very specific questions. &quot;How do I politely ask for payment.&quot; &quot;Can I charge interest on a late invoice.&quot; &quot;Customer says cheque is in the post, what now.&quot; We'd like Quarrylane to give the most useful answer to every one of them, and to be the name they remember.</p><p style=\"min-height:1.5em\">You'll lead our content: the guides, the templates, the emails, the newsletter, and the occasional piece of research that gets picked up by the trade press. You'll start as a team of one with a freelance budget, and grow it. You'll report to Jonah, our Head of Marketing. Office days are Tuesdays and Thursdays.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you'll do</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Own our library of practical guides on getting paid, and rewrite the ones that are currently longer than they are useful</p></li><li><p style=\"min-height:1.5em\">Write and commission content for specific trades. What works for a design agency does not work for an electrician</p></li><li><p style=\"min-height:1.5em\">Publish our quarterly Late Payment Index, built from anonymised data across 41,000 businesses, with our data team</p></li><li><p style=\"min-height:1.5em\">Run the customer newsletter, which 60,000 people get and about 40% actually open. We'd like that kept up</p></li><li><p style=\"min-height:1.5em\">Measure what you publish against sign-ups, not page views</p></li><li><p style=\"min-height:1.5em\">Brief and edit a small pool of freelancers, several of whom used to run trade businesses themselves</p></li></ul><p style=\"min-height:1.5em\">Your first project will be the template library. We have 23 reminder templates. Nine of them are good. The rest were written by whoever was free that afternoon, and it shows.</p><p style=\"min-height:1.5em\"></p><h2><strong>You'll need</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Five or more years writing or editing for a living, at least two of them in content marketing for a business audience</p></li><li><p style=\"min-height:1.5em\">A clear, plain, slightly dry style. If you've read this far, you know the one</p></li><li><p style=\"min-height:1.5em\">Experience with search: how people actually phrase questions, and how to answer them without writing for robots</p></li><li><p style=\"min-height:1.5em\">Comfort with numbers, enough to turn a data set into a story without overclaiming</p></li><li><p style=\"min-height:1.5em\">Good judgement about tone around money, debt and stress</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Useful, not essential</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Experience writing for trades, hospitality or small-business owners</p></li><li><p style=\"min-height:1.5em\">Video or audio production</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>The numbers</strong></h2><p style=\"min-height:1.5em\">£60,000 to £70,000 a year.</p><p style=\"min-height:1.5em\"></p><h2><strong>How we hire</strong></h2><p style=\"min-height:1.5em\">A call with Jonah. A short paid writing exercise (we'll pay £250 for about three hours). A conversation with our Head of Product and one of our customer success team.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you get</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone</p></li><li><p style=\"min-height:1.5em\">Private medical and dental cover from your first day</p></li><li><p style=\"min-height:1.5em\">5% employer pension contribution, or the local equivalent if you're employed outside the UK</p></li><li><p style=\"min-height:1.5em\">£1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt</p></li><li><p style=\"min-height:1.5em\">16 weeks' fully paid parental leave for any new parent, however you became one</p></li><li><p style=\"min-height:1.5em\">A laptop of your choice and £500 towards your home desk and chair</p></li><li><p style=\"min-height:1.5em\">We pay our own suppliers within seven days. It seemed only fair.</p></li></ul><p style=\"min-height:1.5em\">Quarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.</p>",
+      "descriptionPlain": "Quarrylane, briefly\n\nSmall businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.\n\nQuarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.\n\nWe're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said \"accounts receivable\" out loud. We'd like to keep it that way.\n\n\n\nThe job\n\nSmall-business owners search for help at strange hours with very specific questions. \"How do I politely ask for payment.\" \"Can I charge interest on a late invoice.\" \"Customer says cheque is in the post, what now.\" We'd like Quarrylane to give the most useful answer to every one of them, and to be the name they remember.\n\nYou'll lead our content: the guides, the templates, the emails, the newsletter, and the occasional piece of research that gets picked up by the trade press. You'll start as a team of one with a freelance budget, and grow it. You'll report to Jonah, our Head of Marketing. Office days are Tuesdays and Thursdays.\n\n\n\nWhat you'll do\n\n - Own our library of practical guides on getting paid, and rewrite the ones that are currently longer than they are useful\n\n - Write and commission content for specific trades. What works for a design agency does not work for an electrician\n\n - Publish our quarterly Late Payment Index, built from anonymised data across 41,000 businesses, with our data team\n\n - Run the customer newsletter, which 60,000 people get and about 40% actually open. We'd like that kept up\n\n - Measure what you publish against sign-ups, not page views\n\n - Brief and edit a small pool of freelancers, several of whom used to run trade businesses themselves\n\nYour first project will be the template library. We have 23 reminder templates. Nine of them are good. The rest were written by whoever was free that afternoon, and it shows.\n\n\n\nYou'll need\n\n - Five or more years writing or editing for a living, at least two of them in content marketing for a business audience\n\n - A clear, plain, slightly dry style. If you've read this far, you know the one\n\n - Experience with search: how people actually phrase questions, and how to answer them without writing for robots\n\n - Comfort with numbers, enough to turn a data set into a story without overclaiming\n\n - Good judgement about tone around money, debt and stress\n\n\n\nUseful, not essential\n\n - Experience writing for trades, hospitality or small-business owners\n\n - Video or audio production\n\n\n\nThe numbers\n\n£60,000 to £70,000 a year.\n\n\n\nHow we hire\n\nA call with Jonah. A short paid writing exercise (we'll pay £250 for about three hours). A conversation with our Head of Product and one of our customer success team.\n\n\n\nWhat you get\n\n - 27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone\n\n - Private medical and dental cover from your first day\n\n - 5% employer pension contribution, or the local equivalent if you're employed outside the UK\n\n - £1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt\n\n - 16 weeks' fully paid parental leave for any new parent, however you became one\n\n - A laptop of your choice and £500 towards your home desk and chair\n\n - We pay our own suppliers within seven days. It seemed only fair.\n\nQuarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "90768424-c35c-4185-b72a-5627f55eb0c4",
+      "title": "Mobile Engineer (React Native)",
+      "department": "Engineering",
+      "team": "Mobile",
+      "employmentType": "FullTime",
+      "location": "Remote - European Union",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-10-23T20:35:47.893+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "",
+          "addressCountry": "European Union",
+          "addressLocality": ""
+        }
+      },
+      "jobUrl": "https://jobs.example.com/quarrylane/90768424-c35c-4185-b72a-5627f55eb0c4",
+      "applyUrl": "https://jobs.example.com/quarrylane/90768424-c35c-4185-b72a-5627f55eb0c4/application",
+      "descriptionHtml": "<h2><strong>Quarrylane, briefly</strong></h2><p style=\"min-height:1.5em\">Small businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.</p><p style=\"min-height:1.5em\">Quarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.</p><p style=\"min-height:1.5em\">We're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said &quot;accounts receivable&quot; out loud. We'd like to keep it that way.</p><p style=\"min-height:1.5em\"></p><h2><strong>The job</strong></h2><p style=\"min-height:1.5em\">Two thirds of our customers' sessions happen on a phone, and our app is where an electrician checks who has paid between two jobs, or accepts an early payment in a car park. It's a React Native app used by about 25,000 people a week, with a 4.6 rating we'd like to see go up rather than down.</p><p style=\"min-height:1.5em\">You'll be the third mobile engineer, in a small team that also includes a designer and a product manager. You'll report to Lukas, who leads Mobile from Vienna. You can work from anywhere in the European Union.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you'll do</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Rebuild the invoice list so it loads instantly on a five-year-old Android phone with one bar of signal</p></li><li><p style=\"min-height:1.5em\">Ship offline support for raising invoices and recording cash payments on site</p></li><li><p style=\"min-height:1.5em\">Add push notifications that people actually want: &quot;Café Lune just paid £430&quot; rather than &quot;You have an update&quot;</p></li><li><p style=\"min-height:1.5em\">Own release management and crash monitoring, and keep our crash-free rate above 99.7%</p></li><li><p style=\"min-height:1.5em\">Work with the backend teams on APIs that are designed for mobile rather than borrowed from the web</p></li><li><p style=\"min-height:1.5em\">Help decide when a screen should stay in React Native and when it's worth writing a native module instead</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>The team</strong></h2><p style=\"min-height:1.5em\">Lukas has led mobile for three years and still writes code most days. Inês, the other engineer, joined from a ride-hailing app and has strong views on list virtualisation. You'll be on a shared on-call rota with the web team, one week in eight, and the app is released every two weeks on a Tuesday. Nobody releases on Fridays. We meet as a whole engineering department twice a year, and as a mobile team whenever there's an excuse.</p><p style=\"min-height:1.5em\"></p><h2><strong>You'll need</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Three or more years building mobile apps, at least two of them in React Native with TypeScript</p></li><li><p style=\"min-height:1.5em\">Experience shipping to both app stores, including the review process and its surprises</p></li><li><p style=\"min-height:1.5em\">An understanding of what's happening on the native side, enough to debug an iOS or Android build without despair</p></li><li><p style=\"min-height:1.5em\">Care for performance, measured on real, cheap devices</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Useful, not essential</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Native iOS or Android experience in Swift or Kotlin</p></li><li><p style=\"min-height:1.5em\">Experience with offline-first data sync</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>The numbers</strong></h2><p style=\"min-height:1.5em\">€70,000 to €90,000 a year, plus share options.</p><p style=\"min-height:1.5em\"></p><h2><strong>How we hire</strong></h2><p style=\"min-height:1.5em\">A call with Lukas. A paired session on a small feature in a copy of our app. A conversation with our designer and a backend engineer.</p><p style=\"min-height:1.5em\"></p><h2><strong>What you get</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone</p></li><li><p style=\"min-height:1.5em\">Private medical and dental cover from your first day</p></li><li><p style=\"min-height:1.5em\">5% employer pension contribution, or the local equivalent if you're employed outside the UK</p></li><li><p style=\"min-height:1.5em\">£1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt</p></li><li><p style=\"min-height:1.5em\">16 weeks' fully paid parental leave for any new parent, however you became one</p></li><li><p style=\"min-height:1.5em\">A laptop of your choice and £500 towards your home desk and chair</p></li><li><p style=\"min-height:1.5em\">We pay our own suppliers within seven days. It seemed only fair.</p></li></ul><p style=\"min-height:1.5em\">Quarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.</p>",
+      "descriptionPlain": "Quarrylane, briefly\n\nSmall businesses rarely go under because nobody wants what they sell. They go under waiting to be paid. The plumbers, electricians, design agencies and food wholesalers who use us were, on average, paid 23 days late before they signed up. Now it's nine.\n\nQuarrylane chases unpaid invoices on their behalf: politely at first, then persistently, always in their own tone of voice. It reconciles their bank feeds, so they know who has paid without opening a spreadsheet. And when one of their customers has approved an invoice, we'll pay it early for a small flat fee that we print in large type.\n\nWe're about 120 people, backed by a Series B, with a headquarters above a former piano warehouse in Shoreditch. Most engineering roles are remote within the UK and EU. Most other roles are hybrid, with two fixed days a week in the office. Each ad says which. Around 41,000 businesses use us, and most of them have never said \"accounts receivable\" out loud. We'd like to keep it that way.\n\n\n\nThe job\n\nTwo thirds of our customers' sessions happen on a phone, and our app is where an electrician checks who has paid between two jobs, or accepts an early payment in a car park. It's a React Native app used by about 25,000 people a week, with a 4.6 rating we'd like to see go up rather than down.\n\nYou'll be the third mobile engineer, in a small team that also includes a designer and a product manager. You'll report to Lukas, who leads Mobile from Vienna. You can work from anywhere in the European Union.\n\n\n\nWhat you'll do\n\n - Rebuild the invoice list so it loads instantly on a five-year-old Android phone with one bar of signal\n\n - Ship offline support for raising invoices and recording cash payments on site\n\n - Add push notifications that people actually want: \"Café Lune just paid £430\" rather than \"You have an update\"\n\n - Own release management and crash monitoring, and keep our crash-free rate above 99.7%\n\n - Work with the backend teams on APIs that are designed for mobile rather than borrowed from the web\n\n - Help decide when a screen should stay in React Native and when it's worth writing a native module instead\n\n\n\nThe team\n\nLukas has led mobile for three years and still writes code most days. Inês, the other engineer, joined from a ride-hailing app and has strong views on list virtualisation. You'll be on a shared on-call rota with the web team, one week in eight, and the app is released every two weeks on a Tuesday. Nobody releases on Fridays. We meet as a whole engineering department twice a year, and as a mobile team whenever there's an excuse.\n\n\n\nYou'll need\n\n - Three or more years building mobile apps, at least two of them in React Native with TypeScript\n\n - Experience shipping to both app stores, including the review process and its surprises\n\n - An understanding of what's happening on the native side, enough to debug an iOS or Android build without despair\n\n - Care for performance, measured on real, cheap devices\n\n\n\nUseful, not essential\n\n - Native iOS or Android experience in Swift or Kotlin\n\n - Experience with offline-first data sync\n\n\n\nThe numbers\n\n€70,000 to €90,000 a year, plus share options.\n\n\n\nHow we hire\n\nA call with Lukas. A paired session on a small feature in a copy of our app. A conversation with our designer and a backend engineer.\n\n\n\nWhat you get\n\n - 27 days' holiday plus public holidays, and the week between Christmas and New Year off for everyone\n\n - Private medical and dental cover from your first day\n\n - 5% employer pension contribution, or the local equivalent if you're employed outside the UK\n\n - £1,000 a year (or €1,200) to spend on learning, with no form to fill in beyond a receipt\n\n - 16 weeks' fully paid parental leave for any new parent, however you became one\n\n - A laptop of your choice and £500 towards your home desk and chair\n\n - We pay our own suppliers within seven days. It seemed only fair.\n\nQuarrylane is an equal opportunity employer. If you need an adjustment at any stage of the process, tell us and we'll make it without fuss.",
+      "compensation": {
+        "compensationTierSummary": "€70K – €90K • Offers Equity",
+        "scrapeableCompensationSalarySummary": "€70K - €90K",
+        "compensationTiers": [
+          {
+            "id": "1822af9e-1170-4cbf-83b6-cd5427bffb01",
+            "tierSummary": "€70K – €90K • Offers Equity",
+            "title": "EU",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "f02c7005-ecbd-4e55-9a7e-fecf75a04de3",
+                "summary": "€70K – €90K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "EUR",
+                "minValue": 70000,
+                "maxValue": 90000
+              },
+              {
+                "id": "3dac402b-08f3-4022-af26-342d161cacd3",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "EUR",
+            "minValue": 70000,
+            "maxValue": 90000
+          },
+          {
+            "compensationType": "EquityPercentage",
+            "interval": "NONE",
+            "currencyCode": null,
+            "minValue": null,
+            "maxValue": null
+          }
+        ]
+      }
+    }
+  ]
+}

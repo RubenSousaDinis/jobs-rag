@@ -1,0 +1,238 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "1d694c80-97d4-4e35-8c8b-5f907bf2b5f1",
+      "title": "Fresh Produce Planner",
+      "department": "Supply Chain",
+      "team": "Fresh Planning",
+      "employmentType": "FullTime",
+      "location": "Amsterdam",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-03T07:45:34.490+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "North Holland",
+          "addressCountry": "Netherlands",
+          "addressLocality": "Amsterdam"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/sundialgrocers/1d694c80-97d4-4e35-8c8b-5f907bf2b5f1",
+      "applyUrl": "https://jobs.example.com/sundialgrocers/1d694c80-97d4-4e35-8c8b-5f907bf2b5f1/application",
+      "descriptionHtml": "<h3>Sundial in short</h3><p>Groceries at your door in 20 minutes. Proper groceries, though. Strawberries picked yesterday in Westland, eggs from a farm outside Amersfoort, bread baked at 4 a.m. a few streets from the store. More than half of our fresh range comes from growers within 100 km. 🥕</p><p>We run small neighbourhood stores that customers never walk into: seven in Amsterdam, three in Utrecht, two in Rotterdam. Riders on e-bikes collect bags from them and are at your door before the kettle has properly cooled.</p><p>About 300 people work here. Most of them are in the stores and on bikes. The rest sit in our office at the Houthavens in Amsterdam. We say what we think, we fix things fast, and we eat a lot of the leftover samples.</p><h4>The job</h4><p>Fresh food is our pride and our biggest headache. Order too little lettuce and the app shows &quot;sold out&quot; at 6 p.m., right when people cook. Order too much and on Thursday morning a store lead is sorting limp bunches into the bin. Both cost money. The second also hurts, because a grower worked hard for that lettuce.</p><p>You plan what our twelve stores order every day for fruit, vegetables, herbs and cut flowers. About 450 products. Most of them last two to five days. Your goal is simple to say and hard to do: every store has what customers want, and as little as possible gets thrown out.</p><h4>What you do</h4><ul><li>Set daily order quantities per store, per product, with help from our forecasting model</li><li>Overrule the model when you know better: a heatwave, King's Day, a school holiday in Utrecht but not in Rotterdam</li><li>Talk with our growers every week about what is coming, what looks good and what is late</li><li>Move stock between stores before it goes soft, and decide when something goes to our discount shelf or to the food bank</li><li>Track spoilage per product and per store, find the patterns, fix them</li><li>Work with the data team on better forecasts for short-life products, like berries and fresh herbs</li></ul><p>Right now about 6% of fresh stock leaves our stores unsold. We think 3% is possible without more empty shelves. That is your number.</p><h4>Your first three months</h4><p>Month one: you shadow Noor, who plans fresh today and moves to our new Antwerp project in spring. You learn the stores, the growers and the model's bad habits. Month two: you take over fruit. Month three: vegetables, herbs and flowers too, and Noor is only a phone call away.</p><p>By then we want your view on two things. Which products should we order twice a day instead of once? And which growers can deliver smaller amounts more often, so the stores carry less stock overnight?</p><h4>What you bring</h4><ul><li>3+ years in demand or supply planning, ideally fresh food, at a grocer, wholesaler or food producer</li><li>Strong spreadsheet skills. SQL is a plus</li><li>You understand shelf life, ripening and cold chain, or you want to learn it quickly</li><li>You decide fast and explain your choices later</li><li>English is our working language. Dutch helps a lot with growers but is not required</li></ul><h4>Practical</h4><p>Hybrid: three days a week in our Amsterdam office, the rest at home. Once a month you work a morning shift in a store, so you see what your orders look like when the crates arrive. Salary €52,000 to €62,000 a year, depending on experience. Two interviews and one case: we give you a week of real order data for strawberries and ask what you would change.</p><h3>What you get</h3><ul><li>25 vacation days on a full-time contract, plus 8% holiday allowance</li><li>A pension plan where we pay two-thirds of the contribution</li><li>A free public transport card for your commute, or an e-bike lease if you prefer to cycle</li><li>25% staff discount on everything in the app, and a free fruit box every week</li><li>A €500 yearly learning budget (store staff included)</li><li>Dutch lessons paid by us if you want them</li></ul><p>Sundial hires people for what they can do. Background, age, gender, religion or who you love: none of it matters here. Need an adjustment to apply or to work? Tell us and we sort it out.</p>",
+      "descriptionPlain": "Sundial in short\n\nGroceries at your door in 20 minutes. Proper groceries, though. Strawberries picked yesterday in Westland, eggs from a farm outside Amersfoort, bread baked at 4 a.m. a few streets from the store. More than half of our fresh range comes from growers within 100 km. 🥕\n\nWe run small neighbourhood stores that customers never walk into: seven in Amsterdam, three in Utrecht, two in Rotterdam. Riders on e-bikes collect bags from them and are at your door before the kettle has properly cooled.\n\nAbout 300 people work here. Most of them are in the stores and on bikes. The rest sit in our office at the Houthavens in Amsterdam. We say what we think, we fix things fast, and we eat a lot of the leftover samples.\n\nThe job\n\nFresh food is our pride and our biggest headache. Order too little lettuce and the app shows \"sold out\" at 6 p.m., right when people cook. Order too much and on Thursday morning a store lead is sorting limp bunches into the bin. Both cost money. The second also hurts, because a grower worked hard for that lettuce.\n\nYou plan what our twelve stores order every day for fruit, vegetables, herbs and cut flowers. About 450 products. Most of them last two to five days. Your goal is simple to say and hard to do: every store has what customers want, and as little as possible gets thrown out.\n\nWhat you do\n\n - Set daily order quantities per store, per product, with help from our forecasting model\n\n - Overrule the model when you know better: a heatwave, King's Day, a school holiday in Utrecht but not in Rotterdam\n\n - Talk with our growers every week about what is coming, what looks good and what is late\n\n - Move stock between stores before it goes soft, and decide when something goes to our discount shelf or to the food bank\n\n - Track spoilage per product and per store, find the patterns, fix them\n\n - Work with the data team on better forecasts for short-life products, like berries and fresh herbs\n\nRight now about 6% of fresh stock leaves our stores unsold. We think 3% is possible without more empty shelves. That is your number.\n\nYour first three months\n\nMonth one: you shadow Noor, who plans fresh today and moves to our new Antwerp project in spring. You learn the stores, the growers and the model's bad habits. Month two: you take over fruit. Month three: vegetables, herbs and flowers too, and Noor is only a phone call away.\n\nBy then we want your view on two things. Which products should we order twice a day instead of once? And which growers can deliver smaller amounts more often, so the stores carry less stock overnight?\n\nWhat you bring\n\n - 3+ years in demand or supply planning, ideally fresh food, at a grocer, wholesaler or food producer\n\n - Strong spreadsheet skills. SQL is a plus\n\n - You understand shelf life, ripening and cold chain, or you want to learn it quickly\n\n - You decide fast and explain your choices later\n\n - English is our working language. Dutch helps a lot with growers but is not required\n\nPractical\n\nHybrid: three days a week in our Amsterdam office, the rest at home. Once a month you work a morning shift in a store, so you see what your orders look like when the crates arrive. Salary €52,000 to €62,000 a year, depending on experience. Two interviews and one case: we give you a week of real order data for strawberries and ask what you would change.\n\nWhat you get\n\n - 25 vacation days on a full-time contract, plus 8% holiday allowance\n\n - A pension plan where we pay two-thirds of the contribution\n\n - A free public transport card for your commute, or an e-bike lease if you prefer to cycle\n\n - 25% staff discount on everything in the app, and a free fruit box every week\n\n - A €500 yearly learning budget (store staff included)\n\n - Dutch lessons paid by us if you want them\n\nSundial hires people for what they can do. Background, age, gender, religion or who you love: none of it matters here. Need an adjustment to apply or to work? Tell us and we sort it out.",
+      "compensation": {
+        "compensationTierSummary": "€52K – €62K",
+        "scrapeableCompensationSalarySummary": "€52K - €62K",
+        "compensationTiers": [
+          {
+            "id": "dcfb4df9-c3fb-4ea7-b05e-c916bdc724f7",
+            "tierSummary": "€52K – €62K",
+            "title": "Amsterdam",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "412e81d5-56be-4550-bccf-fb2acb50c391",
+                "summary": "€52K – €62K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "EUR",
+                "minValue": 52000,
+                "maxValue": 62000
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "EUR",
+            "minValue": 52000,
+            "maxValue": 62000
+          }
+        ]
+      }
+    },
+    {
+      "id": "4f0b9c73-bcf7-4a65-a324-a84d346f897d",
+      "title": "Store Associate (Dark Store)",
+      "department": "Stores",
+      "team": "Utrecht Stores",
+      "employmentType": "PartTime",
+      "location": "Utrecht",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2025-11-11T17:01:02.830+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "",
+          "addressCountry": "Netherlands",
+          "addressLocality": "Utrecht"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/sundialgrocers/4f0b9c73-bcf7-4a65-a324-a84d346f897d",
+      "applyUrl": "https://jobs.example.com/sundialgrocers/4f0b9c73-bcf7-4a65-a324-a84d346f897d/application",
+      "descriptionHtml": "<h3>Sundial in short</h3><p>Groceries at your door in 20 minutes. Proper groceries, though. Strawberries picked yesterday in Westland, eggs from a farm outside Amersfoort, bread baked at 4 a.m. a few streets from the store. More than half of our fresh range comes from growers within 100 km. 🥕</p><p>We run small neighbourhood stores that customers never walk into: seven in Amsterdam, three in Utrecht, two in Rotterdam. Riders on e-bikes collect bags from them and are at your door before the kettle has properly cooled.</p><p>About 300 people work here. Most of them are in the stores and on bikes. The rest sit in our office at the Houthavens in Amsterdam. We say what we think, we fix things fast, and we eat a lot of the leftover samples.</p><h4>What you do</h4><p>You pick and pack orders in our store in Utrecht Lombok. An order comes in, you walk the aisles with a scanner, you bag it, a rider takes it. Most orders are packed in under three minutes. You also unload deliveries, check dates, keep the fridges tidy.</p><h4>Hours and pay</h4><ul><li>Part-time, 12 to 24 hours a week, you pick your shifts in our app</li><li>Shifts between 7:00 and 23:00, seven days a week</li><li>€14.50 to €16.00 per hour depending on age and experience, plus extra for Sundays</li><li>No experience needed. You must be 18+ and allowed to work in the Netherlands</li></ul><p>We like people who are quick, careful with eggs and friendly to riders.</p><h3>What you get</h3><ul><li>25 vacation days on a full-time contract, plus 8% holiday allowance</li><li>A pension plan where we pay two-thirds of the contribution</li><li>A free public transport card for your commute, or an e-bike lease if you prefer to cycle</li><li>25% staff discount on everything in the app, and a free fruit box every week</li><li>A €500 yearly learning budget (store staff included)</li><li>Dutch lessons paid by us if you want them</li></ul><p>Sundial hires people for what they can do. Background, age, gender, religion or who you love: none of it matters here. Need an adjustment to apply or to work? Tell us and we sort it out.</p>",
+      "descriptionPlain": "Sundial in short\n\nGroceries at your door in 20 minutes. Proper groceries, though. Strawberries picked yesterday in Westland, eggs from a farm outside Amersfoort, bread baked at 4 a.m. a few streets from the store. More than half of our fresh range comes from growers within 100 km. 🥕\n\nWe run small neighbourhood stores that customers never walk into: seven in Amsterdam, three in Utrecht, two in Rotterdam. Riders on e-bikes collect bags from them and are at your door before the kettle has properly cooled.\n\nAbout 300 people work here. Most of them are in the stores and on bikes. The rest sit in our office at the Houthavens in Amsterdam. We say what we think, we fix things fast, and we eat a lot of the leftover samples.\n\nWhat you do\n\nYou pick and pack orders in our store in Utrecht Lombok. An order comes in, you walk the aisles with a scanner, you bag it, a rider takes it. Most orders are packed in under three minutes. You also unload deliveries, check dates, keep the fridges tidy.\n\nHours and pay\n\n - Part-time, 12 to 24 hours a week, you pick your shifts in our app\n\n - Shifts between 7:00 and 23:00, seven days a week\n\n - €14.50 to €16.00 per hour depending on age and experience, plus extra for Sundays\n\n - No experience needed. You must be 18+ and allowed to work in the Netherlands\n\nWe like people who are quick, careful with eggs and friendly to riders.\n\nWhat you get\n\n - 25 vacation days on a full-time contract, plus 8% holiday allowance\n\n - A pension plan where we pay two-thirds of the contribution\n\n - A free public transport card for your commute, or an e-bike lease if you prefer to cycle\n\n - 25% staff discount on everything in the app, and a free fruit box every week\n\n - A €500 yearly learning budget (store staff included)\n\n - Dutch lessons paid by us if you want them\n\nSundial hires people for what they can do. Background, age, gender, religion or who you love: none of it matters here. Need an adjustment to apply or to work? Tell us and we sort it out.",
+      "compensation": {
+        "compensationTierSummary": "€14.50 – €16 per hour",
+        "scrapeableCompensationSalarySummary": "€14.50 - €16 per hour",
+        "compensationTiers": [
+          {
+            "id": "c8e901ec-8790-4f98-819b-383b70fb88f3",
+            "tierSummary": "€14.50 – €16 per hour",
+            "title": "Hourly",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "6f7de840-4629-4a6e-b78d-b79d09c877ca",
+                "summary": "€14.50 – €16 per hour",
+                "compensationType": "Salary",
+                "interval": "1 HOUR",
+                "currencyCode": "EUR",
+                "minValue": 14.5,
+                "maxValue": 16
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 HOUR",
+            "currencyCode": "EUR",
+            "minValue": 14.5,
+            "maxValue": 16
+          }
+        ]
+      }
+    },
+    {
+      "id": "d7106d37-cff2-4463-9077-fbe63c43bcf0",
+      "title": "Store Shift Lead",
+      "department": "Stores",
+      "team": "Rotterdam Stores",
+      "employmentType": "FullTime",
+      "location": "Rotterdam",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-05-16T22:06:01.547+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "",
+          "addressCountry": "Netherlands",
+          "addressLocality": "Rotterdam"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/sundialgrocers/d7106d37-cff2-4463-9077-fbe63c43bcf0",
+      "applyUrl": "https://jobs.example.com/sundialgrocers/d7106d37-cff2-4463-9077-fbe63c43bcf0/application",
+      "descriptionHtml": "<h3>Sundial in short</h3><p>Groceries at your door in 20 minutes. Proper groceries, though. Strawberries picked yesterday in Westland, eggs from a farm outside Amersfoort, bread baked at 4 a.m. a few streets from the store. More than half of our fresh range comes from growers within 100 km. 🥕</p><p>We run small neighbourhood stores that customers never walk into: seven in Amsterdam, three in Utrecht, two in Rotterdam. Riders on e-bikes collect bags from them and are at your door before the kettle has properly cooled.</p><p>About 300 people work here. Most of them are in the stores and on bikes. The rest sit in our office at the Houthavens in Amsterdam. We say what we think, we fix things fast, and we eat a lot of the leftover samples.</p><h4>The job</h4><p>You run a shift in one of our two Rotterdam stores, Kralingen or Katendrecht. That means six to ten pickers, a few hundred orders and one goal: every bag correct and out the door within four minutes.</p><ul><li>Plan who does what at the start of the shift</li><li>Jump in when it gets busy, and it will on Friday evening</li><li>Handle the morning delivery and check quality on fresh stock</li><li>Solve problems: a missing item, a broken freezer, a rider who can't find the address</li><li>Coach new colleagues in their first weeks</li></ul><h4>You</h4><ul><li>At least one year leading a team in a supermarket, warehouse or restaurant</li><li>Calm when the order screen goes red</li><li>Dutch or English, both is a bonus</li></ul><p>Full-time, 38 hours, rotating day and evening shifts. €17 to €19 per hour.</p><h3>What you get</h3><ul><li>25 vacation days on a full-time contract, plus 8% holiday allowance</li><li>A pension plan where we pay two-thirds of the contribution</li><li>A free public transport card for your commute, or an e-bike lease if you prefer to cycle</li><li>25% staff discount on everything in the app, and a free fruit box every week</li><li>A €500 yearly learning budget (store staff included)</li><li>Dutch lessons paid by us if you want them</li></ul><p>Sundial hires people for what they can do. Background, age, gender, religion or who you love: none of it matters here. Need an adjustment to apply or to work? Tell us and we sort it out.</p>",
+      "descriptionPlain": "Sundial in short\n\nGroceries at your door in 20 minutes. Proper groceries, though. Strawberries picked yesterday in Westland, eggs from a farm outside Amersfoort, bread baked at 4 a.m. a few streets from the store. More than half of our fresh range comes from growers within 100 km. 🥕\n\nWe run small neighbourhood stores that customers never walk into: seven in Amsterdam, three in Utrecht, two in Rotterdam. Riders on e-bikes collect bags from them and are at your door before the kettle has properly cooled.\n\nAbout 300 people work here. Most of them are in the stores and on bikes. The rest sit in our office at the Houthavens in Amsterdam. We say what we think, we fix things fast, and we eat a lot of the leftover samples.\n\nThe job\n\nYou run a shift in one of our two Rotterdam stores, Kralingen or Katendrecht. That means six to ten pickers, a few hundred orders and one goal: every bag correct and out the door within four minutes.\n\n - Plan who does what at the start of the shift\n\n - Jump in when it gets busy, and it will on Friday evening\n\n - Handle the morning delivery and check quality on fresh stock\n\n - Solve problems: a missing item, a broken freezer, a rider who can't find the address\n\n - Coach new colleagues in their first weeks\n\nYou\n\n - At least one year leading a team in a supermarket, warehouse or restaurant\n\n - Calm when the order screen goes red\n\n - Dutch or English, both is a bonus\n\nFull-time, 38 hours, rotating day and evening shifts. €17 to €19 per hour.\n\nWhat you get\n\n - 25 vacation days on a full-time contract, plus 8% holiday allowance\n\n - A pension plan where we pay two-thirds of the contribution\n\n - A free public transport card for your commute, or an e-bike lease if you prefer to cycle\n\n - 25% staff discount on everything in the app, and a free fruit box every week\n\n - A €500 yearly learning budget (store staff included)\n\n - Dutch lessons paid by us if you want them\n\nSundial hires people for what they can do. Background, age, gender, religion or who you love: none of it matters here. Need an adjustment to apply or to work? Tell us and we sort it out.",
+      "compensation": {
+        "compensationTierSummary": "€17 – €19 per hour",
+        "scrapeableCompensationSalarySummary": "€17 - €19 per hour",
+        "compensationTiers": [
+          {
+            "id": "23d723e4-24b7-4bac-afa7-d79fd23890bb",
+            "tierSummary": "€17 – €19 per hour",
+            "title": "Hourly",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "4a6f8682-fcc2-4970-996b-47439ad2a574",
+                "summary": "€17 – €19 per hour",
+                "compensationType": "Salary",
+                "interval": "1 HOUR",
+                "currencyCode": "EUR",
+                "minValue": 17,
+                "maxValue": 19
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 HOUR",
+            "currencyCode": "EUR",
+            "minValue": 17,
+            "maxValue": 19
+          }
+        ]
+      }
+    },
+    {
+      "id": "5d029da4-95ee-4863-895b-6de3ef2779b4",
+      "title": "Data Engineer",
+      "department": "Tech",
+      "team": "Data Platform",
+      "employmentType": "FullTime",
+      "location": "Amsterdam",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-10-06T11:00:02.078+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "North Holland",
+          "addressCountry": "Netherlands",
+          "addressLocality": "Amsterdam"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/sundialgrocers/5d029da4-95ee-4863-895b-6de3ef2779b4",
+      "applyUrl": "https://jobs.example.com/sundialgrocers/5d029da4-95ee-4863-895b-6de3ef2779b4/application",
+      "descriptionHtml": "<h3>Sundial in short</h3><p>Groceries at your door in 20 minutes. Proper groceries, though. Strawberries picked yesterday in Westland, eggs from a farm outside Amersfoort, bread baked at 4 a.m. a few streets from the store. More than half of our fresh range comes from growers within 100 km. 🥕</p><p>We run small neighbourhood stores that customers never walk into: seven in Amsterdam, three in Utrecht, two in Rotterdam. Riders on e-bikes collect bags from them and are at your door before the kettle has properly cooled.</p><p>About 300 people work here. Most of them are in the stores and on bikes. The rest sit in our office at the Houthavens in Amsterdam. We say what we think, we fix things fast, and we eat a lot of the leftover samples.</p><h4>Why this role</h4><p>Every order, every scan in a store, every rider's route and every delivery from a grower creates data. Today it lands in our warehouse in a way that works, mostly. The planners trust it. The finance team double-checks it. The store leads ignore it. We want everybody to trust it.</p><p>We are a data team of five: two analysts, a data scientist, one data engineer and a lead. You become data engineer number two.</p><h4>What you will work on</h4><ul><li>Our pipelines: events from the app and store scanners via Kafka, batch loads from our supplier and finance systems, all into a cloud warehouse</li><li>dbt models that the whole company uses, with tests that fail loudly before a planner sees a wrong number</li><li>Near real-time stock levels per store, so the app stops selling things that are already gone</li><li>Data for the forecasting model that tells our planners how much to order of products that only last a few days</li><li>Orchestration in Airflow, which today is one big DAG that nobody likes to touch</li><li>Costs. Our warehouse bill grew 40% last year. It should not have</li></ul><h4>What we look for</h4><ul><li>3+ years as a data engineer or analytics engineer</li><li>Strong SQL and Python. dbt experience is a must</li><li>You have run streaming data in production, Kafka or similar</li><li>You care about tests, documentation and naming things well</li><li>You talk to the people who use your data, not only to other engineers</li></ul><h4>Our stack today</h4><ul><li>Python services and Kafka topics owned by the app teams</li><li>A cloud data warehouse, dbt Core, Airflow, and Apache Superset for dashboards</li><li>Terraform for infrastructure, everything in our own repository with code review on every change</li><li>Great Expectations checks on the most important tables, though not enough of them</li></ul><h4>Your first 90 days</h4><p>First, learn the business. Spend a shift in a store and a morning with a planner. Then pick one pipeline that breaks too often and make it boring. After three months we expect you to own stock data end to end: from the scanner in the store to the number in the app.</p><h4>How we work</h4><p>Hybrid, two days a week at the Houthavens office (Tuesday and Thursday). The rest of the week is yours. We ship small changes every day and keep meetings short. Once per quarter the whole tech team spends a day in a store. Yes, picking orders. It is the fastest way to learn why a stock number that is two minutes late makes a customer angry.</p><p>Pay is competitive for Amsterdam and we share the range in the first call. Process: a 30-minute intro, a technical talk about a pipeline you built, and a session with the team where we design a small piece of our stack together. No homework.</p><h3>What you get</h3><ul><li>25 vacation days on a full-time contract, plus 8% holiday allowance</li><li>A pension plan where we pay two-thirds of the contribution</li><li>A free public transport card for your commute, or an e-bike lease if you prefer to cycle</li><li>25% staff discount on everything in the app, and a free fruit box every week</li><li>A €500 yearly learning budget (store staff included)</li><li>Dutch lessons paid by us if you want them</li></ul><p>Sundial hires people for what they can do. Background, age, gender, religion or who you love: none of it matters here. Need an adjustment to apply or to work? Tell us and we sort it out.</p>",
+      "descriptionPlain": "Sundial in short\n\nGroceries at your door in 20 minutes. Proper groceries, though. Strawberries picked yesterday in Westland, eggs from a farm outside Amersfoort, bread baked at 4 a.m. a few streets from the store. More than half of our fresh range comes from growers within 100 km. 🥕\n\nWe run small neighbourhood stores that customers never walk into: seven in Amsterdam, three in Utrecht, two in Rotterdam. Riders on e-bikes collect bags from them and are at your door before the kettle has properly cooled.\n\nAbout 300 people work here. Most of them are in the stores and on bikes. The rest sit in our office at the Houthavens in Amsterdam. We say what we think, we fix things fast, and we eat a lot of the leftover samples.\n\nWhy this role\n\nEvery order, every scan in a store, every rider's route and every delivery from a grower creates data. Today it lands in our warehouse in a way that works, mostly. The planners trust it. The finance team double-checks it. The store leads ignore it. We want everybody to trust it.\n\nWe are a data team of five: two analysts, a data scientist, one data engineer and a lead. You become data engineer number two.\n\nWhat you will work on\n\n - Our pipelines: events from the app and store scanners via Kafka, batch loads from our supplier and finance systems, all into a cloud warehouse\n\n - dbt models that the whole company uses, with tests that fail loudly before a planner sees a wrong number\n\n - Near real-time stock levels per store, so the app stops selling things that are already gone\n\n - Data for the forecasting model that tells our planners how much to order of products that only last a few days\n\n - Orchestration in Airflow, which today is one big DAG that nobody likes to touch\n\n - Costs. Our warehouse bill grew 40% last year. It should not have\n\nWhat we look for\n\n - 3+ years as a data engineer or analytics engineer\n\n - Strong SQL and Python. dbt experience is a must\n\n - You have run streaming data in production, Kafka or similar\n\n - You care about tests, documentation and naming things well\n\n - You talk to the people who use your data, not only to other engineers\n\nOur stack today\n\n - Python services and Kafka topics owned by the app teams\n\n - A cloud data warehouse, dbt Core, Airflow, and Apache Superset for dashboards\n\n - Terraform for infrastructure, everything in our own repository with code review on every change\n\n - Great Expectations checks on the most important tables, though not enough of them\n\nYour first 90 days\n\nFirst, learn the business. Spend a shift in a store and a morning with a planner. Then pick one pipeline that breaks too often and make it boring. After three months we expect you to own stock data end to end: from the scanner in the store to the number in the app.\n\nHow we work\n\nHybrid, two days a week at the Houthavens office (Tuesday and Thursday). The rest of the week is yours. We ship small changes every day and keep meetings short. Once per quarter the whole tech team spends a day in a store. Yes, picking orders. It is the fastest way to learn why a stock number that is two minutes late makes a customer angry.\n\nPay is competitive for Amsterdam and we share the range in the first call. Process: a 30-minute intro, a technical talk about a pipeline you built, and a session with the team where we design a small piece of our stack together. No homework.\n\nWhat you get\n\n - 25 vacation days on a full-time contract, plus 8% holiday allowance\n\n - A pension plan where we pay two-thirds of the contribution\n\n - A free public transport card for your commute, or an e-bike lease if you prefer to cycle\n\n - 25% staff discount on everything in the app, and a free fruit box every week\n\n - A €500 yearly learning budget (store staff included)\n\n - Dutch lessons paid by us if you want them\n\nSundial hires people for what they can do. Background, age, gender, religion or who you love: none of it matters here. Need an adjustment to apply or to work? Tell us and we sort it out.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "d620fcde-c313-4000-b6e8-1f0d2612d459",
+      "title": "Category Manager, Dairy & Bakery",
+      "department": "Commercial",
+      "team": "Categories",
+      "employmentType": "FullTime",
+      "location": "Amsterdam",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-05-23T10:31:12.504+00:00",
+      "isListed": true,
+      "isRemote": null,
+      "workplaceType": null,
+      "address": {
+        "postalAddress": {
+          "addressRegion": "North Holland",
+          "addressCountry": "Netherlands",
+          "addressLocality": "Amsterdam"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/sundialgrocers/d620fcde-c313-4000-b6e8-1f0d2612d459",
+      "applyUrl": "https://jobs.example.com/sundialgrocers/d620fcde-c313-4000-b6e8-1f0d2612d459/application",
+      "descriptionHtml": "<h3>Sundial in short</h3><p>Groceries at your door in 20 minutes. Proper groceries, though. Strawberries picked yesterday in Westland, eggs from a farm outside Amersfoort, bread baked at 4 a.m. a few streets from the store. More than half of our fresh range comes from growers within 100 km. 🥕</p><p>We run small neighbourhood stores that customers never walk into: seven in Amsterdam, three in Utrecht, two in Rotterdam. Riders on e-bikes collect bags from them and are at your door before the kettle has properly cooled.</p><p>About 300 people work here. Most of them are in the stores and on bikes. The rest sit in our office at the Houthavens in Amsterdam. We say what we think, we fix things fast, and we eat a lot of the leftover samples.</p><h4>About the role</h4><p>Dairy and bakery are 18% of what our customers buy. Milk, yoghurt, cheese, butter, eggs, bread, croissants on Sunday morning. They are also the products where people notice quality first. A sour bottle of milk loses a customer. A good sourdough wins one.</p><p>You own these two categories. Range, suppliers, prices, margins, promotions. You decide which Gouda we sell, which bakery we work with in Utrecht, and whether we really need six kinds of oat milk.</p><h4>Your responsibilities</h4><ul><li>Build and manage the range for dairy, eggs, cheese and bakery, about 600 products</li><li>Negotiate with suppliers: big Dutch dairies, small cheese farms, local bakers who deliver at dawn</li><li>Find new local producers within our 100 km promise, and help them grow with us</li><li>Set prices and promotions together with our pricing analyst</li><li>Own the numbers: sales, margin, availability, how much we throw away at the end of each day</li><li>Work closely with our planners and store teams, because a great product that arrives late is a bad product</li></ul><h4>What you need</h4><ul><li>4+ years in category management or buying at a grocer, wholesaler or food brand</li><li>You know the Dutch dairy and bakery market, or a comparable one</li><li>Strong with numbers and negotiation. You walk away from a bad deal</li><li>Dutch at a professional level, because most of our suppliers speak it</li><li>You like visiting farms and bakeries. You will do it often</li></ul><h4>The 100 km promise</h4><p>More than half of our fresh range comes from close by. For dairy and bakery that number is lower than we like: about 35%. Big dairies are reliable and cheap. Small producers are better and harder. They have one van, one delivery day and no idea what an EDI order is. Part of your job is making it easy for them to work with us. Shorter payment terms, simple forecasts, a planner they can call. Your target for next year is 45% local in these categories without hurting margin.</p><h4>Your first months</h4><p>You start with a full week in the stores and with our planners. Then you visit your ten biggest suppliers, in person. By month three you present your plan for the category: what stays, what goes, what is missing, and which producers you want to bring in.</p><h4>Good to know</h4><p>You report to our Commercial Director, Jasper. The team is six category managers plus two analysts. You work from our Amsterdam office most days, and from a farmyard or a bakery on the others. We will discuss pay in the first conversation. Process: a call with Jasper, a case about our yoghurt range, and lunch with the team.</p><h3>What you get</h3><ul><li>25 vacation days on a full-time contract, plus 8% holiday allowance</li><li>A pension plan where we pay two-thirds of the contribution</li><li>A free public transport card for your commute, or an e-bike lease if you prefer to cycle</li><li>25% staff discount on everything in the app, and a free fruit box every week</li><li>A €500 yearly learning budget (store staff included)</li><li>Dutch lessons paid by us if you want them</li></ul><p>Sundial hires people for what they can do. Background, age, gender, religion or who you love: none of it matters here. Need an adjustment to apply or to work? Tell us and we sort it out.</p>",
+      "descriptionPlain": "Sundial in short\n\nGroceries at your door in 20 minutes. Proper groceries, though. Strawberries picked yesterday in Westland, eggs from a farm outside Amersfoort, bread baked at 4 a.m. a few streets from the store. More than half of our fresh range comes from growers within 100 km. 🥕\n\nWe run small neighbourhood stores that customers never walk into: seven in Amsterdam, three in Utrecht, two in Rotterdam. Riders on e-bikes collect bags from them and are at your door before the kettle has properly cooled.\n\nAbout 300 people work here. Most of them are in the stores and on bikes. The rest sit in our office at the Houthavens in Amsterdam. We say what we think, we fix things fast, and we eat a lot of the leftover samples.\n\nAbout the role\n\nDairy and bakery are 18% of what our customers buy. Milk, yoghurt, cheese, butter, eggs, bread, croissants on Sunday morning. They are also the products where people notice quality first. A sour bottle of milk loses a customer. A good sourdough wins one.\n\nYou own these two categories. Range, suppliers, prices, margins, promotions. You decide which Gouda we sell, which bakery we work with in Utrecht, and whether we really need six kinds of oat milk.\n\nYour responsibilities\n\n - Build and manage the range for dairy, eggs, cheese and bakery, about 600 products\n\n - Negotiate with suppliers: big Dutch dairies, small cheese farms, local bakers who deliver at dawn\n\n - Find new local producers within our 100 km promise, and help them grow with us\n\n - Set prices and promotions together with our pricing analyst\n\n - Own the numbers: sales, margin, availability, how much we throw away at the end of each day\n\n - Work closely with our planners and store teams, because a great product that arrives late is a bad product\n\nWhat you need\n\n - 4+ years in category management or buying at a grocer, wholesaler or food brand\n\n - You know the Dutch dairy and bakery market, or a comparable one\n\n - Strong with numbers and negotiation. You walk away from a bad deal\n\n - Dutch at a professional level, because most of our suppliers speak it\n\n - You like visiting farms and bakeries. You will do it often\n\nThe 100 km promise\n\nMore than half of our fresh range comes from close by. For dairy and bakery that number is lower than we like: about 35%. Big dairies are reliable and cheap. Small producers are better and harder. They have one van, one delivery day and no idea what an EDI order is. Part of your job is making it easy for them to work with us. Shorter payment terms, simple forecasts, a planner they can call. Your target for next year is 45% local in these categories without hurting margin.\n\nYour first months\n\nYou start with a full week in the stores and with our planners. Then you visit your ten biggest suppliers, in person. By month three you present your plan for the category: what stays, what goes, what is missing, and which producers you want to bring in.\n\nGood to know\n\nYou report to our Commercial Director, Jasper. The team is six category managers plus two analysts. You work from our Amsterdam office most days, and from a farmyard or a bakery on the others. We will discuss pay in the first conversation. Process: a call with Jasper, a case about our yoghurt range, and lunch with the team.\n\nWhat you get\n\n - 25 vacation days on a full-time contract, plus 8% holiday allowance\n\n - A pension plan where we pay two-thirds of the contribution\n\n - A free public transport card for your commute, or an e-bike lease if you prefer to cycle\n\n - 25% staff discount on everything in the app, and a free fruit box every week\n\n - A €500 yearly learning budget (store staff included)\n\n - Dutch lessons paid by us if you want them\n\nSundial hires people for what they can do. Background, age, gender, religion or who you love: none of it matters here. Need an adjustment to apply or to work? Tell us and we sort it out.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    }
+  ]
+}

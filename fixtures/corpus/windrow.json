@@ -1,0 +1,482 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "d89e0203-5ec3-4c0f-97bc-d7756c413f43",
+      "title": "Battery Storage Installer (Contract)",
+      "department": "Operations",
+      "team": "Installations North",
+      "employmentType": "Contract",
+      "location": "Leeds",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-09-14T13:37:32.793+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "Leeds"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/windrow/d89e0203-5ec3-4c0f-97bc-d7756c413f43",
+      "applyUrl": "https://jobs.example.com/windrow/d89e0203-5ec3-4c0f-97bc-d7756c413f43/application",
+      "descriptionHtml": "<p><strong>Who we are</strong></p><p>Windrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.</p><p>We do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.</p><p>Half our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.</p><p><strong>The work</strong></p><p>We're after qualified electricians to fit home batteries across West and North Yorkshire on a self-employed contract basis. Most days it's one install: a 5 to 15 kWh battery and a hybrid inverter in a garage, utility room or loft, tied into an existing consumer unit, with a smart meter and a CT clamp on the incomer. Some days it's a battery going in alongside solar panels another crew put up last week.</p><p>You'll be out of our depot in Hunslet. Van loaded by half seven, usually one address a day, occasionally two small ones. Most jobs are within 45 minutes' drive.</p><p><strong>What you need</strong></p><ul><li>A recognised electrical qualification: NVQ Level 3 in electrotechnical work, or City &amp; Guilds 2365 plus AM2</li><li>18th Edition (BS 7671) wiring regulations certificate, current amendment</li><li>2391 inspection and testing, or the older 2394/2395</li><li>At least two years' experience of battery storage or solar PV installs in domestic properties, with real examples you can talk through</li><li>ECS or JIB card, and your own hand tools and test instruments, calibrated</li><li>Full UK driving licence</li><li>Your own public liability insurance and UTR, since this is a contract role</li></ul><p>Helpful but not essential: G99 or G98 application experience, three-phase work, and manufacturer training on any of the common battery brands. We'll put you through ours either way.</p><p><strong>What a week looks like</strong></p><ul><li>Monday: toolbox talk at the depot, 20 minutes, then out</li><li>Tuesday to Friday: installs, with the schedule in the app by 5pm the day before</li><li>Paperwork the same day: test results, photos of the earthing arrangement and the isolator, and the certificate uploaded before you leave site</li><li>Occasional Saturday work, paid at the same day rate, never without asking first</li></ul><p><strong>Pay and terms</strong></p><p>£950 to £1,150 a week, depending on what you've done before and what you can work unsupervised. Paid weekly, by self-billing invoice, every Friday for the week before. A liveried van, fuel card and consumables are supplied. We pay for your manufacturer training days.</p><p>This is a rolling contract. We've had contractors with us four years. If you'd rather be employed, tell us at interview, we take people on permanently as well.</p><p><strong>How to apply</strong></p><p>Send us your qualifications and a note on the last three battery jobs you did: what was there before, what you put in, anything that went wrong. One of our install managers will ring you within a few days. Interview is a chat at the depot and a practical walk-through on a rig we keep there.</p><p><strong>What we offer</strong></p><ul><li>25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here</li><li>Company pension, 5% from us</li><li>Paid overtime at time and a half after 40 hours, and double time on a Sunday</li><li>All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows</li><li>Private healthcare cash plan covering dental, optical and physio, which the installers use most</li><li>Death in service cover at four times salary</li><li>A £500 bonus if you refer someone and they stay six months</li><li>An electric van or a salary sacrifice car scheme, depending on the role</li></ul><p>Windrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.</p>",
+      "descriptionPlain": "Who we are\n\nWindrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.\n\nWe do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.\n\nHalf our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.\n\nThe work\n\nWe're after qualified electricians to fit home batteries across West and North Yorkshire on a self-employed contract basis. Most days it's one install: a 5 to 15 kWh battery and a hybrid inverter in a garage, utility room or loft, tied into an existing consumer unit, with a smart meter and a CT clamp on the incomer. Some days it's a battery going in alongside solar panels another crew put up last week.\n\nYou'll be out of our depot in Hunslet. Van loaded by half seven, usually one address a day, occasionally two small ones. Most jobs are within 45 minutes' drive.\n\nWhat you need\n\n - A recognised electrical qualification: NVQ Level 3 in electrotechnical work, or City & Guilds 2365 plus AM2\n\n - 18th Edition (BS 7671) wiring regulations certificate, current amendment\n\n - 2391 inspection and testing, or the older 2394/2395\n\n - At least two years' experience of battery storage or solar PV installs in domestic properties, with real examples you can talk through\n\n - ECS or JIB card, and your own hand tools and test instruments, calibrated\n\n - Full UK driving licence\n\n - Your own public liability insurance and UTR, since this is a contract role\n\nHelpful but not essential: G99 or G98 application experience, three-phase work, and manufacturer training on any of the common battery brands. We'll put you through ours either way.\n\nWhat a week looks like\n\n - Monday: toolbox talk at the depot, 20 minutes, then out\n\n - Tuesday to Friday: installs, with the schedule in the app by 5pm the day before\n\n - Paperwork the same day: test results, photos of the earthing arrangement and the isolator, and the certificate uploaded before you leave site\n\n - Occasional Saturday work, paid at the same day rate, never without asking first\n\nPay and terms\n\n£950 to £1,150 a week, depending on what you've done before and what you can work unsupervised. Paid weekly, by self-billing invoice, every Friday for the week before. A liveried van, fuel card and consumables are supplied. We pay for your manufacturer training days.\n\nThis is a rolling contract. We've had contractors with us four years. If you'd rather be employed, tell us at interview, we take people on permanently as well.\n\nHow to apply\n\nSend us your qualifications and a note on the last three battery jobs you did: what was there before, what you put in, anything that went wrong. One of our install managers will ring you within a few days. Interview is a chat at the depot and a practical walk-through on a rig we keep there.\n\nWhat we offer\n\n - 25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here\n\n - Company pension, 5% from us\n\n - Paid overtime at time and a half after 40 hours, and double time on a Sunday\n\n - All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows\n\n - Private healthcare cash plan covering dental, optical and physio, which the installers use most\n\n - Death in service cover at four times salary\n\n - A £500 bonus if you refer someone and they stay six months\n\n - An electric van or a salary sacrifice car scheme, depending on the role\n\nWindrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.",
+      "compensation": {
+        "compensationTierSummary": "£950 – £1,150 per week",
+        "scrapeableCompensationSalarySummary": "£950 - £1,150 per week",
+        "compensationTiers": [
+          {
+            "id": "8514ad0b-157c-4bd1-9774-0916fa565a4f",
+            "tierSummary": "£950 – £1,150 per week",
+            "title": "Leeds",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "6a9a13c5-982f-442f-8359-cd03e758cf26",
+                "summary": "£950 – £1,150 per week",
+                "compensationType": "Salary",
+                "interval": "1 WEEK",
+                "currencyCode": "GBP",
+                "minValue": 950,
+                "maxValue": 1150
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 WEEK",
+            "currencyCode": "GBP",
+            "minValue": 950,
+            "maxValue": 1150
+          }
+        ]
+      }
+    },
+    {
+      "id": "74feb436-eedd-409f-9ae0-53d74b231262",
+      "title": "Electrician, Home Batteries & Solar (Contract)",
+      "department": "Operations",
+      "team": "Installations South West",
+      "employmentType": "Contract",
+      "location": "Bristol",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-08-31T16:09:10.598+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "Bristol"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/windrow/74feb436-eedd-409f-9ae0-53d74b231262",
+      "applyUrl": "https://jobs.example.com/windrow/74feb436-eedd-409f-9ae0-53d74b231262/application",
+      "descriptionHtml": "<p><strong>Who we are</strong></p><p>Windrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.</p><p>We do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.</p><p>Half our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.</p><p><strong>In short</strong></p><p>Self-employed electrician, Bristol depot, £1,000 to £1,200 a week, batteries and solar in people's homes. Van and fuel card provided. Read on if that sounds like you.</p><p><strong>Why we're hiring</strong></p><p>Our South West team has gone from four crews to eleven in two years, and the mix has shifted. Two years ago nearly everything was new solar. Now about six jobs in ten are a battery going into a house that already has panels on the roof, often fitted by someone else, sometimes fitted badly. That's a different kind of day: more fault-finding, more talking to the customer, more judgement about what you can safely connect to.</p><p>We need people who are comfortable making that call on their own in a stranger's house, and sensible enough to ring the depot when it isn't right.</p><p><strong>Qualifications and experience</strong></p><ul><li>NVQ Level 3 or equivalent, plus 18th Edition and 2391 (or 2394/2395)</li><li>Two years or more fitting home batteries, hybrid or AC-coupled, and solar PV</li><li>Working at height: a current ladder and tower awareness ticket, or we'll book you on one</li><li>Confident with G98 notification and with applying for G99 where a system needs it</li><li>ECS card, own tools, calibrated test gear, public liability cover and a UTR</li><li>Clean enough driving licence for a company van</li></ul><p>A plumbing or multi-skilled background is a bonus: some of our customers add a heat pump later, and crews who can do both parts are useful.</p><p><strong>Patch and schedule</strong></p><p>Bristol, Bath, Gloucester, Swindon, Taunton and sometimes down into Devon. Anything over 90 minutes' travel each way is paid as a travel day on top. Our planners give you the week by Friday afternoon. Four-day weeks are available if you'd rather work ten-hour days.</p><p><strong>How we treat contractors</strong></p><ul><li>Weekly self-billing, paid Friday, no 30-day terms and no chasing</li><li>If a customer cancels on the day and we can't fill the slot, you're paid for it</li><li>Materials on site before you arrive, or it's our problem to fix, not yours</li><li>Two paid training days a year, usually manufacturer courses</li></ul><p><strong>The safety bit</strong></p><p>We stop work for weather on roofs, we never ask anyone to work live, and our supervisors do unannounced site visits a couple of times a month. If you think that's over the top, this isn't the right place.</p><p><strong>Applying</strong></p><p>Email us your certificates and a short description of your last job. We'll call, then invite you to the depot in St Philips for a chat and a practical. We can usually get someone started within three weeks.</p><p><strong>What we offer</strong></p><ul><li>25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here</li><li>Company pension, 5% from us</li><li>Paid overtime at time and a half after 40 hours, and double time on a Sunday</li><li>All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows</li><li>Private healthcare cash plan covering dental, optical and physio, which the installers use most</li><li>Death in service cover at four times salary</li><li>A £500 bonus if you refer someone and they stay six months</li><li>An electric van or a salary sacrifice car scheme, depending on the role</li></ul><p>Windrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.</p>",
+      "descriptionPlain": "Who we are\n\nWindrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.\n\nWe do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.\n\nHalf our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.\n\nIn short\n\nSelf-employed electrician, Bristol depot, £1,000 to £1,200 a week, batteries and solar in people's homes. Van and fuel card provided. Read on if that sounds like you.\n\nWhy we're hiring\n\nOur South West team has gone from four crews to eleven in two years, and the mix has shifted. Two years ago nearly everything was new solar. Now about six jobs in ten are a battery going into a house that already has panels on the roof, often fitted by someone else, sometimes fitted badly. That's a different kind of day: more fault-finding, more talking to the customer, more judgement about what you can safely connect to.\n\nWe need people who are comfortable making that call on their own in a stranger's house, and sensible enough to ring the depot when it isn't right.\n\nQualifications and experience\n\n - NVQ Level 3 or equivalent, plus 18th Edition and 2391 (or 2394/2395)\n\n - Two years or more fitting home batteries, hybrid or AC-coupled, and solar PV\n\n - Working at height: a current ladder and tower awareness ticket, or we'll book you on one\n\n - Confident with G98 notification and with applying for G99 where a system needs it\n\n - ECS card, own tools, calibrated test gear, public liability cover and a UTR\n\n - Clean enough driving licence for a company van\n\nA plumbing or multi-skilled background is a bonus: some of our customers add a heat pump later, and crews who can do both parts are useful.\n\nPatch and schedule\n\nBristol, Bath, Gloucester, Swindon, Taunton and sometimes down into Devon. Anything over 90 minutes' travel each way is paid as a travel day on top. Our planners give you the week by Friday afternoon. Four-day weeks are available if you'd rather work ten-hour days.\n\nHow we treat contractors\n\n - Weekly self-billing, paid Friday, no 30-day terms and no chasing\n\n - If a customer cancels on the day and we can't fill the slot, you're paid for it\n\n - Materials on site before you arrive, or it's our problem to fix, not yours\n\n - Two paid training days a year, usually manufacturer courses\n\nThe safety bit\n\nWe stop work for weather on roofs, we never ask anyone to work live, and our supervisors do unannounced site visits a couple of times a month. If you think that's over the top, this isn't the right place.\n\nApplying\n\nEmail us your certificates and a short description of your last job. We'll call, then invite you to the depot in St Philips for a chat and a practical. We can usually get someone started within three weeks.\n\nWhat we offer\n\n - 25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here\n\n - Company pension, 5% from us\n\n - Paid overtime at time and a half after 40 hours, and double time on a Sunday\n\n - All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows\n\n - Private healthcare cash plan covering dental, optical and physio, which the installers use most\n\n - Death in service cover at four times salary\n\n - A £500 bonus if you refer someone and they stay six months\n\n - An electric van or a salary sacrifice car scheme, depending on the role\n\nWindrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.",
+      "compensation": {
+        "compensationTierSummary": "£1,000 – £1,200 per week",
+        "scrapeableCompensationSalarySummary": "£1,000 - £1,200 per week",
+        "compensationTiers": [
+          {
+            "id": "4eb201fa-0567-4078-bf07-b948d14b6651",
+            "tierSummary": "£1,000 – £1,200 per week",
+            "title": "Bristol",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "30566b14-04f4-4575-9b1e-43e5ac61f936",
+                "summary": "£1,000 – £1,200 per week",
+                "compensationType": "Salary",
+                "interval": "1 WEEK",
+                "currencyCode": "GBP",
+                "minValue": 1000,
+                "maxValue": 1200
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 WEEK",
+            "currencyCode": "GBP",
+            "minValue": 1000,
+            "maxValue": 1200
+          }
+        ]
+      }
+    },
+    {
+      "id": "ff8e6100-33c6-497a-8730-77ca24039eb5",
+      "title": "Health & Safety Manager",
+      "department": "Operations",
+      "team": "Health & Safety",
+      "employmentType": "FullTime",
+      "location": "Leeds",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-06-16T21:08:49.861+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "Leeds"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/windrow/ff8e6100-33c6-497a-8730-77ca24039eb5",
+      "applyUrl": "https://jobs.example.com/windrow/ff8e6100-33c6-497a-8730-77ca24039eb5/application",
+      "descriptionHtml": "<p><strong>Who we are</strong></p><p>Windrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.</p><p>We do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.</p><p>Half our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.</p><p><strong>The job</strong></p><p>About 160 people go into other people's homes for us every week. They work on roofs, in loft spaces, with 400 V supplies, with lithium batteries and with F-gas refrigerants. Nobody has been seriously hurt in nine years and we intend to keep it that way, which takes more than a folder of policies.</p><p>You'd lead health and safety across all three depots, reporting to our Operations Director. One safety advisor reports to you, based in Glasgow.</p><p><strong>Day to day</strong></p><ul><li>Own the safety management system: risk assessments, method statements, permits for hot works and for work at height</li><li>Get out on site. We expect you out of the office two days a week, visiting live jobs unannounced and talking to the crews</li><li>Investigate incidents and near misses properly, find the real cause, and close the actions out</li><li>Run the training matrix for employed staff and contractors: asbestos awareness, working at height, manual handling, first aid, battery and electrical safety</li><li>Keep us ready for a CDM or HSE inspection at any time, and handle the paperwork when a client's principal contractor audits us</li><li>Report monthly to the board: leading indicators, not just accident counts</li></ul><p><strong>What you'll need</strong></p><ul><li>A NEBOSH Diploma, or a degree-level qualification plus Graduate membership of IOSH working towards Chartered</li><li>Five years or more in health and safety in construction, electrical contracting or building services</li><li>Real knowledge of CDM 2015, the Work at Height Regulations, LOLER and the Electricity at Work Regulations</li><li>The confidence to stop a job, and the sense to know when you should</li><li>A driving licence; you'll be in Bristol and Glasgow about once a month each</li></ul><p><strong>Being straight with you</strong></p><p>Our records are decent but our near-miss reporting is poor: 31 reports last year across 6,400 jobs, which we don't believe. A big part of your first year is getting people to tell us about the things that nearly went wrong, without anyone feeling they'll be blamed for it. If you've done that somewhere before, we'd like to hear how.</p><p>Hybrid: two days in the Leeds office, two on site, one at home.</p><p><strong>What we offer</strong></p><ul><li>25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here</li><li>Company pension, 5% from us</li><li>Paid overtime at time and a half after 40 hours, and double time on a Sunday</li><li>All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows</li><li>Private healthcare cash plan covering dental, optical and physio, which the installers use most</li><li>Death in service cover at four times salary</li><li>A £500 bonus if you refer someone and they stay six months</li><li>An electric van or a salary sacrifice car scheme, depending on the role</li></ul><p>Windrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.</p>",
+      "descriptionPlain": "Who we are\n\nWindrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.\n\nWe do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.\n\nHalf our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.\n\nThe job\n\nAbout 160 people go into other people's homes for us every week. They work on roofs, in loft spaces, with 400 V supplies, with lithium batteries and with F-gas refrigerants. Nobody has been seriously hurt in nine years and we intend to keep it that way, which takes more than a folder of policies.\n\nYou'd lead health and safety across all three depots, reporting to our Operations Director. One safety advisor reports to you, based in Glasgow.\n\nDay to day\n\n - Own the safety management system: risk assessments, method statements, permits for hot works and for work at height\n\n - Get out on site. We expect you out of the office two days a week, visiting live jobs unannounced and talking to the crews\n\n - Investigate incidents and near misses properly, find the real cause, and close the actions out\n\n - Run the training matrix for employed staff and contractors: asbestos awareness, working at height, manual handling, first aid, battery and electrical safety\n\n - Keep us ready for a CDM or HSE inspection at any time, and handle the paperwork when a client's principal contractor audits us\n\n - Report monthly to the board: leading indicators, not just accident counts\n\nWhat you'll need\n\n - A NEBOSH Diploma, or a degree-level qualification plus Graduate membership of IOSH working towards Chartered\n\n - Five years or more in health and safety in construction, electrical contracting or building services\n\n - Real knowledge of CDM 2015, the Work at Height Regulations, LOLER and the Electricity at Work Regulations\n\n - The confidence to stop a job, and the sense to know when you should\n\n - A driving licence; you'll be in Bristol and Glasgow about once a month each\n\nBeing straight with you\n\nOur records are decent but our near-miss reporting is poor: 31 reports last year across 6,400 jobs, which we don't believe. A big part of your first year is getting people to tell us about the things that nearly went wrong, without anyone feeling they'll be blamed for it. If you've done that somewhere before, we'd like to hear how.\n\nHybrid: two days in the Leeds office, two on site, one at home.\n\nWhat we offer\n\n - 25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here\n\n - Company pension, 5% from us\n\n - Paid overtime at time and a half after 40 hours, and double time on a Sunday\n\n - All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows\n\n - Private healthcare cash plan covering dental, optical and physio, which the installers use most\n\n - Death in service cover at four times salary\n\n - A £500 bonus if you refer someone and they stay six months\n\n - An electric van or a salary sacrifice car scheme, depending on the role\n\nWindrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.",
+      "compensation": {
+        "compensationTierSummary": "£55K – £65K",
+        "scrapeableCompensationSalarySummary": "£55K - £65K",
+        "compensationTiers": [
+          {
+            "id": "01ebae5b-eec8-497e-ba78-0aa75b8fec46",
+            "tierSummary": "£55K – £65K",
+            "title": "UK",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "887c98fe-c11d-4929-80a8-ae45bc51a827",
+                "summary": "£55K – £65K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "GBP",
+                "minValue": 55000,
+                "maxValue": 65000
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "GBP",
+            "minValue": 55000,
+            "maxValue": 65000
+          }
+        ]
+      }
+    },
+    {
+      "id": "9783a4b1-7df1-47f3-9bf4-d3d0ec5b1372",
+      "title": "Installation Supervisor, Scotland",
+      "department": "Operations",
+      "team": "Installations Scotland",
+      "employmentType": "FullTime",
+      "location": "Glasgow",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-09-22T00:22:38.036+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Scotland",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "Glasgow"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/windrow/9783a4b1-7df1-47f3-9bf4-d3d0ec5b1372",
+      "applyUrl": "https://jobs.example.com/windrow/9783a4b1-7df1-47f3-9bf4-d3d0ec5b1372/application",
+      "descriptionHtml": "<p><strong>Who we are</strong></p><p>Windrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.</p><p>We do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.</p><p>Half our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.</p><p><strong>What the role is</strong></p><p>You'd run the day-to-day work of nine crews across the Central Belt, from our depot in Rutherglen. Batteries, solar and a growing number of heat pumps, in everything from new builds in East Kilbride to 1890s tenements in Govanhill with no loft and a shared close.</p><p>It's a hands-on supervisory job, not a desk one. Most days you'll be in the van visiting three or four sites, signing off completed work, sorting the jobs that have gone sideways, and doing a quality audit on one install picked at random.</p><p><strong>Responsibilities</strong></p><ul><li>First point of call for the crews when a house isn't what the survey said</li><li>Quality checks on finished installs: a third of all jobs get a physical inspection, and you'll do most of them</li><li>Toolbox talks and site safety spot checks, working with our health and safety team in Leeds</li><li>Sign off contractors' certificates and test results before they go to the customer</li><li>Handle the awkward customer visits, the ones where someone is unhappy and wants to see a manager</li><li>Help the planners understand what's realistic. A tenement battery install is not a day's work and the schedule shouldn't say it is</li></ul><p><strong>Who we're looking for</strong></p><ul><li>Time-served electrician or heating engineer, with 18th Edition if you're electrical</li><li>NEBOSH General Certificate, or you're willing to sit it in your first six months at our cost</li><li>Experience supervising installers or trades, even informally as a lead hand</li><li>Scottish Building Standards and MCS paperwork won't be new to you</li><li>Patient on the phone, blunt when it matters, and able to write a clear report</li><li>Full driving licence; a company van comes with the job</li></ul><p><strong>Hours and extras</strong></p><p>Monday to Friday, 7:30 to 16:30, with one Saturday morning in five on the on-call phone (paid separately at £150 a weekend). Van, fuel card, phone and laptop supplied. Occasional overnight in Inverness or Aberdeen when we take work up there, hotel and meals paid.</p><p><strong>A word on the patch</strong></p><p>Scotland is our smallest region and the one growing fastest, which means the processes are less settled here than in Leeds. If you like a job where somebody has already decided how everything is done, this one will frustrate you. If you'd rather have a say in it, our Regional Manager, Kirsty, has been waiting two years for someone to take the install side off her hands properly.</p><p><strong>Interview</strong></p><p>A call, then a half day with us: an hour with Kirsty, a site visit with one of the crews, and a short written exercise where we give you a photo of a bad install and ask what you'd do about it.</p><p><strong>What we offer</strong></p><ul><li>25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here</li><li>Company pension, 5% from us</li><li>Paid overtime at time and a half after 40 hours, and double time on a Sunday</li><li>All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows</li><li>Private healthcare cash plan covering dental, optical and physio, which the installers use most</li><li>Death in service cover at four times salary</li><li>A £500 bonus if you refer someone and they stay six months</li><li>An electric van or a salary sacrifice car scheme, depending on the role</li></ul><p>Windrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.</p>",
+      "descriptionPlain": "Who we are\n\nWindrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.\n\nWe do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.\n\nHalf our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.\n\nWhat the role is\n\nYou'd run the day-to-day work of nine crews across the Central Belt, from our depot in Rutherglen. Batteries, solar and a growing number of heat pumps, in everything from new builds in East Kilbride to 1890s tenements in Govanhill with no loft and a shared close.\n\nIt's a hands-on supervisory job, not a desk one. Most days you'll be in the van visiting three or four sites, signing off completed work, sorting the jobs that have gone sideways, and doing a quality audit on one install picked at random.\n\nResponsibilities\n\n - First point of call for the crews when a house isn't what the survey said\n\n - Quality checks on finished installs: a third of all jobs get a physical inspection, and you'll do most of them\n\n - Toolbox talks and site safety spot checks, working with our health and safety team in Leeds\n\n - Sign off contractors' certificates and test results before they go to the customer\n\n - Handle the awkward customer visits, the ones where someone is unhappy and wants to see a manager\n\n - Help the planners understand what's realistic. A tenement battery install is not a day's work and the schedule shouldn't say it is\n\nWho we're looking for\n\n - Time-served electrician or heating engineer, with 18th Edition if you're electrical\n\n - NEBOSH General Certificate, or you're willing to sit it in your first six months at our cost\n\n - Experience supervising installers or trades, even informally as a lead hand\n\n - Scottish Building Standards and MCS paperwork won't be new to you\n\n - Patient on the phone, blunt when it matters, and able to write a clear report\n\n - Full driving licence; a company van comes with the job\n\nHours and extras\n\nMonday to Friday, 7:30 to 16:30, with one Saturday morning in five on the on-call phone (paid separately at £150 a weekend). Van, fuel card, phone and laptop supplied. Occasional overnight in Inverness or Aberdeen when we take work up there, hotel and meals paid.\n\nA word on the patch\n\nScotland is our smallest region and the one growing fastest, which means the processes are less settled here than in Leeds. If you like a job where somebody has already decided how everything is done, this one will frustrate you. If you'd rather have a say in it, our Regional Manager, Kirsty, has been waiting two years for someone to take the install side off her hands properly.\n\nInterview\n\nA call, then a half day with us: an hour with Kirsty, a site visit with one of the crews, and a short written exercise where we give you a photo of a bad install and ask what you'd do about it.\n\nWhat we offer\n\n - 25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here\n\n - Company pension, 5% from us\n\n - Paid overtime at time and a half after 40 hours, and double time on a Sunday\n\n - All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows\n\n - Private healthcare cash plan covering dental, optical and physio, which the installers use most\n\n - Death in service cover at four times salary\n\n - A £500 bonus if you refer someone and they stay six months\n\n - An electric van or a salary sacrifice car scheme, depending on the role\n\nWindrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.",
+      "compensation": {
+        "compensationTierSummary": "£42K – £48K",
+        "scrapeableCompensationSalarySummary": "£42K - £48K",
+        "compensationTiers": [
+          {
+            "id": "60c325cc-78b5-4ff7-bf3b-8a9446f84136",
+            "tierSummary": "£42K – £48K",
+            "title": "Scotland",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "04742206-cb96-4e90-81b9-7394392b5009",
+                "summary": "£42K – £48K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "GBP",
+                "minValue": 42000,
+                "maxValue": 48000
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "GBP",
+            "minValue": 42000,
+            "maxValue": 48000
+          }
+        ]
+      }
+    },
+    {
+      "id": "b91692b9-b461-40b4-9e17-944213d12970",
+      "title": "Heat Pump System Designer",
+      "department": "Technical",
+      "team": "Design",
+      "employmentType": "FullTime",
+      "location": "Leeds",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-07-19T01:11:34.796+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "Leeds"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/windrow/b91692b9-b461-40b4-9e17-944213d12970",
+      "applyUrl": "https://jobs.example.com/windrow/b91692b9-b461-40b4-9e17-944213d12970/application",
+      "descriptionHtml": "<p><strong>Who we are</strong></p><p>Windrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.</p><p>We do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.</p><p>Half our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.</p><p><strong>The role</strong></p><p>Most heat pumps that disappoint people were designed badly, not installed badly. The emitters were too small, the flow temperature was set at 55 degrees to make up for it, and the running cost came out worse than the old boiler. We'd rather not do that to anyone.</p><p>You'd sit in our technical team in Leeds and design the systems our installers fit: room-by-room heat loss, emitter sizing, pipework, cylinder, controls and the expected running cost at a flow temperature the pump can actually hit efficiently.</p><p><strong>What you'll be doing</strong></p><ul><li>Heat loss calculations to BS EN 12831 from survey data, for around 12 to 18 houses a week</li><li>Choosing the heat pump and sizing radiators or underfloor circuits so the system works at 40 to 45 degrees flow</li><li>Hydraulic design: pipe sizing, pump duty, buffer or low-loss header where it's genuinely needed and not where it isn't</li><li>MCS compliant paperwork and the Boiler Upgrade Scheme submissions</li><li>Ringing surveyors when their numbers look wrong, and going out on survey yourself about twice a month</li><li>Telling the sales team when a house isn't ready, and what the customer would need to do first</li></ul><p><strong>What you need</strong></p><ul><li>Experience designing domestic heat pump systems, or a strong background in domestic heating design moving across</li><li>Comfortable with heat loss software and with checking its output by hand</li><li>Understanding of building fabric, ventilation and where the common surveying mistakes hide</li><li>Good written English: customers read your design summary and most of them aren't engineers</li></ul><p>Qualifications we like to see, though we'll help you get any you're missing: Level 3 in air source heat pump systems, water regulations, and unvented hot water storage.</p><p><strong>Working here</strong></p><p>Hybrid, three days in the Leeds office and two at home once you're settled. The technical team is six people and the mood is quiet and methodical. We pay for your CPD and we send two people a year to the heat pump trade show, which this year someone actually enjoyed.</p><p><strong>One thing we'd like to change</strong></p><p>We don't yet go back and check whether our designs performed. About forty of our installs have monitoring on the heat side, and nobody has sat down with that data and compared it to what we predicted. We'd like whoever takes this job to do that in their first year, and to tell us where our assumptions are wrong, even if the answer is uncomfortable.</p><p><strong>What we offer</strong></p><ul><li>25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here</li><li>Company pension, 5% from us</li><li>Paid overtime at time and a half after 40 hours, and double time on a Sunday</li><li>All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows</li><li>Private healthcare cash plan covering dental, optical and physio, which the installers use most</li><li>Death in service cover at four times salary</li><li>A £500 bonus if you refer someone and they stay six months</li><li>An electric van or a salary sacrifice car scheme, depending on the role</li></ul><p>Windrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.</p>",
+      "descriptionPlain": "Who we are\n\nWindrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.\n\nWe do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.\n\nHalf our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.\n\nThe role\n\nMost heat pumps that disappoint people were designed badly, not installed badly. The emitters were too small, the flow temperature was set at 55 degrees to make up for it, and the running cost came out worse than the old boiler. We'd rather not do that to anyone.\n\nYou'd sit in our technical team in Leeds and design the systems our installers fit: room-by-room heat loss, emitter sizing, pipework, cylinder, controls and the expected running cost at a flow temperature the pump can actually hit efficiently.\n\nWhat you'll be doing\n\n - Heat loss calculations to BS EN 12831 from survey data, for around 12 to 18 houses a week\n\n - Choosing the heat pump and sizing radiators or underfloor circuits so the system works at 40 to 45 degrees flow\n\n - Hydraulic design: pipe sizing, pump duty, buffer or low-loss header where it's genuinely needed and not where it isn't\n\n - MCS compliant paperwork and the Boiler Upgrade Scheme submissions\n\n - Ringing surveyors when their numbers look wrong, and going out on survey yourself about twice a month\n\n - Telling the sales team when a house isn't ready, and what the customer would need to do first\n\nWhat you need\n\n - Experience designing domestic heat pump systems, or a strong background in domestic heating design moving across\n\n - Comfortable with heat loss software and with checking its output by hand\n\n - Understanding of building fabric, ventilation and where the common surveying mistakes hide\n\n - Good written English: customers read your design summary and most of them aren't engineers\n\nQualifications we like to see, though we'll help you get any you're missing: Level 3 in air source heat pump systems, water regulations, and unvented hot water storage.\n\nWorking here\n\nHybrid, three days in the Leeds office and two at home once you're settled. The technical team is six people and the mood is quiet and methodical. We pay for your CPD and we send two people a year to the heat pump trade show, which this year someone actually enjoyed.\n\nOne thing we'd like to change\n\nWe don't yet go back and check whether our designs performed. About forty of our installs have monitoring on the heat side, and nobody has sat down with that data and compared it to what we predicted. We'd like whoever takes this job to do that in their first year, and to tell us where our assumptions are wrong, even if the answer is uncomfortable.\n\nWhat we offer\n\n - 25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here\n\n - Company pension, 5% from us\n\n - Paid overtime at time and a half after 40 hours, and double time on a Sunday\n\n - All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows\n\n - Private healthcare cash plan covering dental, optical and physio, which the installers use most\n\n - Death in service cover at four times salary\n\n - A £500 bonus if you refer someone and they stay six months\n\n - An electric van or a salary sacrifice car scheme, depending on the role\n\nWindrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "63f9d8f3-6df5-4fe8-84a9-97e0ad5fd869",
+      "title": "Home Energy Sales Consultant",
+      "department": "Sales",
+      "team": "South West",
+      "employmentType": "FullTime",
+      "location": "Bristol",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-10-13T05:34:06.972+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "Bristol"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/windrow/63f9d8f3-6df5-4fe8-84a9-97e0ad5fd869",
+      "applyUrl": "https://jobs.example.com/windrow/63f9d8f3-6df5-4fe8-84a9-97e0ad5fd869/application",
+      "descriptionHtml": "<p><strong>Who we are</strong></p><p>Windrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.</p><p>We do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.</p><p>Half our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.</p><p><strong>The job</strong></p><p>You visit people at home, usually in the evening, work out what their house needs, and quote for it. Four or five appointments a day, booked for you by our contact centre, all of them people who asked us to come.</p><p>What we don't do is the three-hour sit-down and the price that drops every time the customer says no. Our prices are published. If the house isn't suitable, you say so and you leave. Every customer gets a survey afterwards, and the question we care about most is whether they felt pushed.</p><p><strong>What you need</strong></p><ul><li>Experience selling in people's homes, or in retail where you talked people through a considered purchase</li><li>Enough curiosity to learn how batteries, solar and heat pumps work. We train you over two weeks</li><li>A full driving licence</li></ul><p><strong>Pay</strong></p><p>Base of £26,000 with uncapped commission, on-target earnings of £35,000 to £55,000. Commission is paid on installed jobs, not signed contracts, so you want the survey to be right.</p><p>Hours are Tuesday to Saturday, with most appointments between 10am and 7pm.</p><p><strong>What we offer</strong></p><ul><li>25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here</li><li>Company pension, 5% from us</li><li>Paid overtime at time and a half after 40 hours, and double time on a Sunday</li><li>All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows</li><li>Private healthcare cash plan covering dental, optical and physio, which the installers use most</li><li>Death in service cover at four times salary</li><li>A £500 bonus if you refer someone and they stay six months</li><li>An electric van or a salary sacrifice car scheme, depending on the role</li></ul><p>Windrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.</p>",
+      "descriptionPlain": "Who we are\n\nWindrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.\n\nWe do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.\n\nHalf our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.\n\nThe job\n\nYou visit people at home, usually in the evening, work out what their house needs, and quote for it. Four or five appointments a day, booked for you by our contact centre, all of them people who asked us to come.\n\nWhat we don't do is the three-hour sit-down and the price that drops every time the customer says no. Our prices are published. If the house isn't suitable, you say so and you leave. Every customer gets a survey afterwards, and the question we care about most is whether they felt pushed.\n\nWhat you need\n\n - Experience selling in people's homes, or in retail where you talked people through a considered purchase\n\n - Enough curiosity to learn how batteries, solar and heat pumps work. We train you over two weeks\n\n - A full driving licence\n\nPay\n\nBase of £26,000 with uncapped commission, on-target earnings of £35,000 to £55,000. Commission is paid on installed jobs, not signed contracts, so you want the survey to be right.\n\nHours are Tuesday to Saturday, with most appointments between 10am and 7pm.\n\nWhat we offer\n\n - 25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here\n\n - Company pension, 5% from us\n\n - Paid overtime at time and a half after 40 hours, and double time on a Sunday\n\n - All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows\n\n - Private healthcare cash plan covering dental, optical and physio, which the installers use most\n\n - Death in service cover at four times salary\n\n - A £500 bonus if you refer someone and they stay six months\n\n - An electric van or a salary sacrifice car scheme, depending on the role\n\nWindrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.",
+      "compensation": {
+        "compensationTierSummary": "OTE £35K – £55K • Offers Commission",
+        "scrapeableCompensationSalarySummary": "£35K - £55K",
+        "compensationTiers": [
+          {
+            "id": "83b67de1-695b-4120-a164-3d9eb036bd98",
+            "tierSummary": "OTE £35K – £55K • Offers Commission",
+            "title": "Bristol",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "46a1d349-fa58-4427-bb67-6a5fb32eaef1",
+                "summary": "OTE £35K – £55K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "GBP",
+                "minValue": 35000,
+                "maxValue": 55000
+              },
+              {
+                "id": "03ecbbea-b41f-4442-85da-be405f6290f8",
+                "summary": "Offers Commission",
+                "compensationType": "Commission",
+                "interval": "1 YEAR",
+                "currencyCode": "GBP",
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "GBP",
+            "minValue": 35000,
+            "maxValue": 55000
+          },
+          {
+            "compensationType": "Commission",
+            "interval": "1 YEAR",
+            "currencyCode": "GBP",
+            "minValue": null,
+            "maxValue": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "93e8c2ae-6b12-435b-aa98-1eb993def744",
+      "title": "Operations Planner",
+      "department": "Operations",
+      "team": "Planning",
+      "employmentType": "FullTime",
+      "location": "Leeds",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-27T04:56:57.120+00:00",
+      "isListed": true,
+      "isRemote": null,
+      "workplaceType": null,
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "Leeds"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/windrow/93e8c2ae-6b12-435b-aa98-1eb993def744",
+      "applyUrl": "https://jobs.example.com/windrow/93e8c2ae-6b12-435b-aa98-1eb993def744/application",
+      "descriptionHtml": "<p><strong>Who we are</strong></p><p>Windrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.</p><p>We do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.</p><p>Half our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.</p><p><strong>The role</strong></p><p>Every weekday we send out around thirty crews. A planner decides who goes where, in what order, with what materials on the van. Get it right and everyone finishes by four. Get it wrong and three customers wait in all day for nobody.</p><p>You'd be the fourth planner in our Leeds team, looking after the Yorkshire and North East patch.</p><p><strong>What the day involves</strong></p><ul><li>Build next week's schedule from the job queue: match the work to the crews who are qualified for it, keep travel sensible, leave slack for the jobs that overrun</li><li>Pick up today's problems: a crew member off sick, a part that didn't arrive, a survey that was wrong, a customer who isn't in</li><li>Book scaffolding and any equipment hire</li><li>Chase the paperwork crews owe us, politely and repeatedly</li><li>Ring customers to move appointments, and do it before they ring us</li></ul><p><strong>What makes someone good at this</strong></p><ul><li>You've done scheduling, dispatch or service coordination somewhere: trades, field service, logistics, healthcare rotas</li><li>You can hold a lot of moving pieces in your head without getting flustered</li><li>You're decent on the phone with people who are annoyed, and you don't take it personally</li><li>Confident with spreadsheets and quick to learn our planning system</li><li>Knowing Yorkshire geography is a genuine advantage</li></ul><p><strong>Hours</strong></p><p>37.5 hours, Monday to Friday, 7:30 to 16:00 or 8:30 to 17:00. There's an on-call rota of one week in four for the early phone, paid as an allowance. Mostly office-based in Holbeck, with a day at home once you know the job.</p><p><strong>Who you'd work with</strong></p><p>The planning team sits in the same room as the customer care advisors and across from the parts store, which is deliberate: most problems get solved by turning round in your chair. You'd report to Dawn, who has planned for us since there were six vans, and you'd spend your first fortnight sitting with each of the other planners in turn before you touch a schedule of your own.</p><p><strong>What we won't pretend</strong></p><p>The job has bad days. When the weather turns in January and half the roof work stops, somebody has to decide which eleven customers get moved and ring all of them. It is also the job where you can see, by Friday, exactly what difference you made to thirty crews' weeks, and most people who do it here have stayed years.</p><p><strong>Applying</strong></p><p>Send a CV, or just an email telling us about a time you had to reorganise a day's work at short notice and how it went. We'll ring you back, and the salary is the first thing we'll discuss, not the last.</p><p><strong>What we offer</strong></p><ul><li>25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here</li><li>Company pension, 5% from us</li><li>Paid overtime at time and a half after 40 hours, and double time on a Sunday</li><li>All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows</li><li>Private healthcare cash plan covering dental, optical and physio, which the installers use most</li><li>Death in service cover at four times salary</li><li>A £500 bonus if you refer someone and they stay six months</li><li>An electric van or a salary sacrifice car scheme, depending on the role</li></ul><p>Windrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.</p>",
+      "descriptionPlain": "Who we are\n\nWindrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.\n\nWe do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.\n\nHalf our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.\n\nThe role\n\nEvery weekday we send out around thirty crews. A planner decides who goes where, in what order, with what materials on the van. Get it right and everyone finishes by four. Get it wrong and three customers wait in all day for nobody.\n\nYou'd be the fourth planner in our Leeds team, looking after the Yorkshire and North East patch.\n\nWhat the day involves\n\n - Build next week's schedule from the job queue: match the work to the crews who are qualified for it, keep travel sensible, leave slack for the jobs that overrun\n\n - Pick up today's problems: a crew member off sick, a part that didn't arrive, a survey that was wrong, a customer who isn't in\n\n - Book scaffolding and any equipment hire\n\n - Chase the paperwork crews owe us, politely and repeatedly\n\n - Ring customers to move appointments, and do it before they ring us\n\nWhat makes someone good at this\n\n - You've done scheduling, dispatch or service coordination somewhere: trades, field service, logistics, healthcare rotas\n\n - You can hold a lot of moving pieces in your head without getting flustered\n\n - You're decent on the phone with people who are annoyed, and you don't take it personally\n\n - Confident with spreadsheets and quick to learn our planning system\n\n - Knowing Yorkshire geography is a genuine advantage\n\nHours\n\n37.5 hours, Monday to Friday, 7:30 to 16:00 or 8:30 to 17:00. There's an on-call rota of one week in four for the early phone, paid as an allowance. Mostly office-based in Holbeck, with a day at home once you know the job.\n\nWho you'd work with\n\nThe planning team sits in the same room as the customer care advisors and across from the parts store, which is deliberate: most problems get solved by turning round in your chair. You'd report to Dawn, who has planned for us since there were six vans, and you'd spend your first fortnight sitting with each of the other planners in turn before you touch a schedule of your own.\n\nWhat we won't pretend\n\nThe job has bad days. When the weather turns in January and half the roof work stops, somebody has to decide which eleven customers get moved and ring all of them. It is also the job where you can see, by Friday, exactly what difference you made to thirty crews' weeks, and most people who do it here have stayed years.\n\nApplying\n\nSend a CV, or just an email telling us about a time you had to reorganise a day's work at short notice and how it went. We'll ring you back, and the salary is the first thing we'll discuss, not the last.\n\nWhat we offer\n\n - 25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here\n\n - Company pension, 5% from us\n\n - Paid overtime at time and a half after 40 hours, and double time on a Sunday\n\n - All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows\n\n - Private healthcare cash plan covering dental, optical and physio, which the installers use most\n\n - Death in service cover at four times salary\n\n - A £500 bonus if you refer someone and they stay six months\n\n - An electric van or a salary sacrifice car scheme, depending on the role\n\nWindrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "379e910b-9bf9-4250-87c7-e5d8ae001e9a",
+      "title": "Customer Care Advisor",
+      "department": "Customer",
+      "team": "Care",
+      "employmentType": "FullTime",
+      "location": "Leeds",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-10-30T17:52:25.069+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "Leeds"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/windrow/379e910b-9bf9-4250-87c7-e5d8ae001e9a",
+      "applyUrl": "https://jobs.example.com/windrow/379e910b-9bf9-4250-87c7-e5d8ae001e9a/application",
+      "descriptionHtml": "<p><strong>Who we are</strong></p><p>Windrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.</p><p>We do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.</p><p>Half our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.</p><p><strong>What you'd do</strong></p><p>You're the person customers speak to after the install. Calls and emails about the battery app, why the panels made less last month, when the engineer is coming back for the snag.</p><p>Around 60 contacts a day between the eight of us. Most are easy. Some are someone who has had three visits and is at the end of their patience, and those are the ones we judge ourselves on.</p><p><strong>You'll need</strong></p><ul><li>Some experience in customer service. Retail and hospitality count</li><li>Clear writing: twenty emails a day, short and in plain English</li><li>Enough interest in the technical side to explain a self-consumption figure without a script</li><li>A willingness to say we got it wrong</li></ul><p>No energy or trade background needed. Our three-week induction covers the products, and you'll spend a day out with an install crew in your first month.</p><p><strong>Hours and pay</strong></p><p>£12.60 to £13.50 an hour depending on experience, 37.5 hours a week on a rota between 8am and 6pm, with one Saturday in four and a day off in the week when you work one. Two days in Leeds, three at home after training.</p><p><strong>What we offer</strong></p><ul><li>25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here</li><li>Company pension, 5% from us</li><li>Paid overtime at time and a half after 40 hours, and double time on a Sunday</li><li>All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows</li><li>Private healthcare cash plan covering dental, optical and physio, which the installers use most</li><li>Death in service cover at four times salary</li><li>A £500 bonus if you refer someone and they stay six months</li><li>An electric van or a salary sacrifice car scheme, depending on the role</li></ul><p>Windrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.</p>",
+      "descriptionPlain": "Who we are\n\nWindrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.\n\nWe do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.\n\nHalf our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.\n\nWhat you'd do\n\nYou're the person customers speak to after the install. Calls and emails about the battery app, why the panels made less last month, when the engineer is coming back for the snag.\n\nAround 60 contacts a day between the eight of us. Most are easy. Some are someone who has had three visits and is at the end of their patience, and those are the ones we judge ourselves on.\n\nYou'll need\n\n - Some experience in customer service. Retail and hospitality count\n\n - Clear writing: twenty emails a day, short and in plain English\n\n - Enough interest in the technical side to explain a self-consumption figure without a script\n\n - A willingness to say we got it wrong\n\nNo energy or trade background needed. Our three-week induction covers the products, and you'll spend a day out with an install crew in your first month.\n\nHours and pay\n\n£12.60 to £13.50 an hour depending on experience, 37.5 hours a week on a rota between 8am and 6pm, with one Saturday in four and a day off in the week when you work one. Two days in Leeds, three at home after training.\n\nWhat we offer\n\n - 25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here\n\n - Company pension, 5% from us\n\n - Paid overtime at time and a half after 40 hours, and double time on a Sunday\n\n - All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows\n\n - Private healthcare cash plan covering dental, optical and physio, which the installers use most\n\n - Death in service cover at four times salary\n\n - A £500 bonus if you refer someone and they stay six months\n\n - An electric van or a salary sacrifice car scheme, depending on the role\n\nWindrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.",
+      "compensation": {
+        "compensationTierSummary": "£12.60 – £13.50 per hour",
+        "scrapeableCompensationSalarySummary": "£12.60 - £13.50 per hour",
+        "compensationTiers": [
+          {
+            "id": "539900bb-60a2-429b-9299-16eda2955081",
+            "tierSummary": "£12.60 – £13.50 per hour",
+            "title": "UK",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "7284590e-fc05-4bfe-be9b-1469abb5b35a",
+                "summary": "£12.60 – £13.50 per hour",
+                "compensationType": "Salary",
+                "interval": "1 HOUR",
+                "currencyCode": "GBP",
+                "minValue": 12.6,
+                "maxValue": 13.5
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 HOUR",
+            "currencyCode": "GBP",
+            "minValue": 12.6,
+            "maxValue": 13.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "ddc898b7-7218-4e9c-baac-b8c56a53dcfa",
+      "title": "Software Engineer, Scheduling",
+      "department": "Technology",
+      "team": "Internal Tools",
+      "employmentType": "FullTime",
+      "location": "Leeds",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-09-28T00:04:22.382+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "England",
+          "addressCountry": "United Kingdom",
+          "addressLocality": "Leeds"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/windrow/ddc898b7-7218-4e9c-baac-b8c56a53dcfa",
+      "applyUrl": "https://jobs.example.com/windrow/ddc898b7-7218-4e9c-baac-b8c56a53dcfa/application",
+      "descriptionHtml": "<p><strong>Who we are</strong></p><p>Windrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.</p><p>We do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.</p><p>Half our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.</p><p><strong>Why we need you</strong></p><p>Our planners build thirty crews' weeks by hand in a tool we wrote in 2019 and have patched ever since. It does not know that a tenement battery install takes a day and a half, that two of our crews aren't ticketed for roof work, or that sending a van from Bradford to Ripon and back to Bradford is daft. The planners know all of that, and they carry it in their heads.</p><p>We want to put some of it in software. Not to replace the planners, who are better at this than any solver we'll build, but to stop them spending Friday afternoon on arithmetic.</p><p><strong>The work</strong></p><ul><li>Extend our internal scheduling tool: crew skills and tickets, job duration estimates based on what jobs like it actually took, travel time, and warnings when a plan can't work</li><li>Build the mobile job sheets the installers use on site, which need to work in a cellar with no signal and be usable with gloves on</li><li>Pull the data together: job history, survey data, van stock, so we can tell which job types we consistently underestimate</li><li>Sit with planners and installers regularly. You can't build this from the office</li></ul><p><strong>Our setup</strong></p><p>TypeScript across the board, React on the front end, Node and PostgreSQL behind it, hosted with a UK cloud provider. Small team: three engineers and a product manager who used to be a planner here. We deploy when something's ready, which is most days.</p><p><strong>What we're after</strong></p><ul><li>Three or more years building web applications, full stack or close to it</li><li>Pragmatism. This is internal software for 250 colleagues, not a product for millions, and the right answer is often the simple one</li><li>Interest in optimisation and constraint problems, without needing a doctorate in them</li><li>Willing to be in the Leeds office two days a week</li></ul><p>If you've worked on field service, logistics or workforce scheduling before, say so. If you've only used tools like ours and hated them, that's useful too.</p><p><strong>How we hire</strong></p><p>A 45-minute call with our head of technology, then a two-hour session where we show you the real scheduling screen, let a planner explain what annoys them about it, and talk through how you'd approach one of their complaints. No whiteboard algorithms. We'll tell you yes or no within two working days of that session.</p><p><strong>What we offer</strong></p><ul><li>25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here</li><li>Company pension, 5% from us</li><li>Paid overtime at time and a half after 40 hours, and double time on a Sunday</li><li>All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows</li><li>Private healthcare cash plan covering dental, optical and physio, which the installers use most</li><li>Death in service cover at four times salary</li><li>A £500 bonus if you refer someone and they stay six months</li><li>An electric van or a salary sacrifice car scheme, depending on the role</li></ul><p>Windrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.</p>",
+      "descriptionPlain": "Who we are\n\nWindrow fits home batteries, rooftop solar and heat pumps in people's houses. We started in 2016 with two vans in Leeds and a man who used to be a gas engineer. We now employ about 250 people, we work out of depots in Leeds, Bristol and Glasgow, and last year we completed just over 6,400 jobs.\n\nWe do the work ourselves. We don't sell your details on to a subcontractor and hope for the best, and we don't do the hard-sell at the kitchen table. Our surveyors are paid a salary, not a commission on the size of the system, which is why we sometimes tell people their roof is wrong for solar or that a heat pump makes no sense until the loft is insulated.\n\nHalf our work is straightforward: a battery in a garage, a day's job. The other half is older housing stock in the North and in Scotland, where nothing is where the drawings say it is. We'd rather take an extra hour and leave a house tidy than hit a target.\n\nWhy we need you\n\nOur planners build thirty crews' weeks by hand in a tool we wrote in 2019 and have patched ever since. It does not know that a tenement battery install takes a day and a half, that two of our crews aren't ticketed for roof work, or that sending a van from Bradford to Ripon and back to Bradford is daft. The planners know all of that, and they carry it in their heads.\n\nWe want to put some of it in software. Not to replace the planners, who are better at this than any solver we'll build, but to stop them spending Friday afternoon on arithmetic.\n\nThe work\n\n - Extend our internal scheduling tool: crew skills and tickets, job duration estimates based on what jobs like it actually took, travel time, and warnings when a plan can't work\n\n - Build the mobile job sheets the installers use on site, which need to work in a cellar with no signal and be usable with gloves on\n\n - Pull the data together: job history, survey data, van stock, so we can tell which job types we consistently underestimate\n\n - Sit with planners and installers regularly. You can't build this from the office\n\nOur setup\n\nTypeScript across the board, React on the front end, Node and PostgreSQL behind it, hosted with a UK cloud provider. Small team: three engineers and a product manager who used to be a planner here. We deploy when something's ready, which is most days.\n\nWhat we're after\n\n - Three or more years building web applications, full stack or close to it\n\n - Pragmatism. This is internal software for 250 colleagues, not a product for millions, and the right answer is often the simple one\n\n - Interest in optimisation and constraint problems, without needing a doctorate in them\n\n - Willing to be in the Leeds office two days a week\n\nIf you've worked on field service, logistics or workforce scheduling before, say so. If you've only used tools like ours and hated them, that's useful too.\n\nHow we hire\n\nA 45-minute call with our head of technology, then a two-hour session where we show you the real scheduling screen, let a planner explain what annoys them about it, and talk through how you'd approach one of their complaints. No whiteboard algorithms. We'll tell you yes or no within two working days of that session.\n\nWhat we offer\n\n - 25 days' holiday plus the eight bank holidays, going up by a day for every two years you're here\n\n - Company pension, 5% from us\n\n - Paid overtime at time and a half after 40 hours, and double time on a Sunday\n\n - All tools, PPE and workwear provided, and replaced when they wear out rather than when a budget allows\n\n - Private healthcare cash plan covering dental, optical and physio, which the installers use most\n\n - Death in service cover at four times salary\n\n - A £500 bonus if you refer someone and they stay six months\n\n - An electric van or a salary sacrifice car scheme, depending on the role\n\nWindrow is a Disability Confident employer and we're happy to make adjustments for interviews or for the job itself. If you want to ask about one before you apply, say so in your application and we'll ring you.",
+      "compensation": {
+        "compensationTierSummary": "£55K – £70K",
+        "scrapeableCompensationSalarySummary": "£55K - £70K",
+        "compensationTiers": [
+          {
+            "id": "3618a1a5-534d-42d8-baf5-d0f79a921dc4",
+            "tierSummary": "£55K – £70K",
+            "title": "UK",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "3b7539fc-37cd-4069-b77f-90b075093ebc",
+                "summary": "£55K – £70K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "GBP",
+                "minValue": 55000,
+                "maxValue": 70000
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "GBP",
+            "minValue": 55000,
+            "maxValue": 70000
+          }
+        ]
+      }
+    }
+  ]
+}

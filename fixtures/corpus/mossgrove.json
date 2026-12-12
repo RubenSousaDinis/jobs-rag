@@ -1,0 +1,675 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "0a1db80d-16e8-4124-91e6-ae94e5295449",
+      "title": "Junior Embedded Software Engineer",
+      "department": "Engineering",
+      "team": "Firmware",
+      "employmentType": "FullTime",
+      "location": "Pittsburgh, PA",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-10-02T12:14:59.627+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Pennsylvania",
+          "addressCountry": "United States",
+          "addressLocality": "Pittsburgh"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/Mossgrove%20Robotics/0a1db80d-16e8-4124-91e6-ae94e5295449",
+      "applyUrl": "https://jobs.example.com/Mossgrove%20Robotics/0a1db80d-16e8-4124-91e6-ae94e5295449/application",
+      "descriptionHtml": "<h1>About Mossgrove Robotics</h1><p>Mossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.</p><p>We started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.</p><p>We build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.</p><p></p><h1>The job</h1><p>Every Ox robot has eleven microcontrollers in it. They run the drive motors, the lift mast, the battery pack, the bumper strips, the safety-rated stop circuit and the little LED ring that tells a warehouse worker what the robot is about to do. All of that firmware is written in Rust, and we want a new engineer to help us write more of it.</p><p>This is a junior role, and we mean it. New grads are welcome. If you spent three years on a university robotics team, wiring motor controllers at 2 a.m. before a competition, that counts as experience here and we want to hear about it. Same goes for a Rust side project you're proud of, a drone you built from parts, or a keyboard whose firmware you rewrote because the stock one annoyed you.</p><p>You'll join the firmware team: six engineers who sit next to the hardware lab, so the board you're debugging is never more than thirty feet away. Your manager is Priya, who wrote the first motor controller firmware on a breadboard in the garage.</p><p></p><h1>What you'll actually work on</h1><ul><li><p>Drivers and features for the boards in the lift and drive systems, written in embedded Rust with no standard library, on 32-bit microcontrollers running RTIC</p></li><li><p>The CAN bus protocol our boards use to talk to each other and to the main compute module, including the tooling that decodes it when something goes wrong</p></li><li><p>Hardware-in-the-loop tests: we run every firmware change against real boards on a rack in the lab before it goes near a robot</p></li><li><p>Over-the-air updates, so a fix can reach 900 robots in 41 buildings without a technician plugging in a cable</p></li><li><p>Your first month: you'll ship a small change to the LED ring firmware, ride along on a robot test in our practice warehouse, and pair with a senior engineer on a driver bug</p></li></ul><p></p><h1>What we're looking for</h1><ul><li><p>A degree in computer science, electrical or computer engineering, or something close, finished by summer 2027, or equivalent experience</p></li><li><p>You've written Rust, in class, at an internship or on your own time, and you want to write a lot more of it</p></li><li><p>You understand what an interrupt is, what a register is, and why you can't just allocate memory whenever you feel like it on a microcontroller</p></li><li><p>You're not afraid of a scope or a logic analyzer, even if you've only used one a few times</p></li><li><p>You ask questions when you're stuck instead of quietly losing a week</p></li></ul><p></p><h1>Nice to have</h1><ul><li><p>C or C++ on microcontrollers, since a couple of our older boards still run it</p></li><li><p>Experience with CAN, SPI, I2C or UART at the wire level</p></li><li><p>Any time on a competition robot: FIRST, a university rover, a combat robot, anything that had to work on the day</p></li></ul><p>This role is full-time and on-site at our shop in Pittsburgh's Strip District, Monday to Friday. We'll help with relocation if you're moving here after graduation.</p><p></p><h1>What we offer</h1><ul><li><p>Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents</p></li><li><p>401(k) with a 4% match that vests from day one</p></li><li><p>Stock options for every full-time employee</p></li><li><p>20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's</p></li><li><p>16 weeks of fully paid parental leave for every parent</p></li><li><p>Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend</p></li></ul><p>Mossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.</p>",
+      "descriptionPlain": "About Mossgrove Robotics\n\nMossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.\n\nWe started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.\n\nWe build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.\n\n\n\nThe job\n\nEvery Ox robot has eleven microcontrollers in it. They run the drive motors, the lift mast, the battery pack, the bumper strips, the safety-rated stop circuit and the little LED ring that tells a warehouse worker what the robot is about to do. All of that firmware is written in Rust, and we want a new engineer to help us write more of it.\n\nThis is a junior role, and we mean it. New grads are welcome. If you spent three years on a university robotics team, wiring motor controllers at 2 a.m. before a competition, that counts as experience here and we want to hear about it. Same goes for a Rust side project you're proud of, a drone you built from parts, or a keyboard whose firmware you rewrote because the stock one annoyed you.\n\nYou'll join the firmware team: six engineers who sit next to the hardware lab, so the board you're debugging is never more than thirty feet away. Your manager is Priya, who wrote the first motor controller firmware on a breadboard in the garage.\n\n\n\nWhat you'll actually work on\n\n - Drivers and features for the boards in the lift and drive systems, written in embedded Rust with no standard library, on 32-bit microcontrollers running RTIC\n\n - The CAN bus protocol our boards use to talk to each other and to the main compute module, including the tooling that decodes it when something goes wrong\n\n - Hardware-in-the-loop tests: we run every firmware change against real boards on a rack in the lab before it goes near a robot\n\n - Over-the-air updates, so a fix can reach 900 robots in 41 buildings without a technician plugging in a cable\n\n - Your first month: you'll ship a small change to the LED ring firmware, ride along on a robot test in our practice warehouse, and pair with a senior engineer on a driver bug\n\n\n\nWhat we're looking for\n\n - A degree in computer science, electrical or computer engineering, or something close, finished by summer 2027, or equivalent experience\n\n - You've written Rust, in class, at an internship or on your own time, and you want to write a lot more of it\n\n - You understand what an interrupt is, what a register is, and why you can't just allocate memory whenever you feel like it on a microcontroller\n\n - You're not afraid of a scope or a logic analyzer, even if you've only used one a few times\n\n - You ask questions when you're stuck instead of quietly losing a week\n\n\n\nNice to have\n\n - C or C++ on microcontrollers, since a couple of our older boards still run it\n\n - Experience with CAN, SPI, I2C or UART at the wire level\n\n - Any time on a competition robot: FIRST, a university rover, a combat robot, anything that had to work on the day\n\nThis role is full-time and on-site at our shop in Pittsburgh's Strip District, Monday to Friday. We'll help with relocation if you're moving here after graduation.\n\n\n\nWhat we offer\n\n - Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents\n\n - 401(k) with a 4% match that vests from day one\n\n - Stock options for every full-time employee\n\n - 20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's\n\n - 16 weeks of fully paid parental leave for every parent\n\n - Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend\n\nMossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.",
+      "compensation": {
+        "compensationTierSummary": "$95K – $115K • Offers Equity",
+        "scrapeableCompensationSalarySummary": "$95K - $115K",
+        "compensationTiers": [
+          {
+            "id": "6bb3f1ed-29eb-4f71-9142-a0f873d62bce",
+            "tierSummary": "$95K – $115K • Offers Equity",
+            "title": "Pittsburgh",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "5e56f636-6b6a-4c93-9e4d-9bf0aae8d56f",
+                "summary": "$95K – $115K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 95000,
+                "maxValue": 115000
+              },
+              {
+                "id": "20f81ac2-14d4-4cf9-8ce4-827156076194",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": 95000,
+            "maxValue": 115000
+          },
+          {
+            "compensationType": "EquityPercentage",
+            "interval": "NONE",
+            "currencyCode": null,
+            "minValue": null,
+            "maxValue": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "61b21a1c-a85c-440b-9b70-49c235156a5f",
+      "title": "Robotics Software Intern (Summer 2027)",
+      "department": "Engineering",
+      "team": "Autonomy",
+      "employmentType": "Intern",
+      "location": "Pittsburgh, PA",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-24T21:25:09.178+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Pennsylvania",
+          "addressCountry": "United States",
+          "addressLocality": "Pittsburgh"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/Mossgrove%20Robotics/61b21a1c-a85c-440b-9b70-49c235156a5f",
+      "applyUrl": "https://jobs.example.com/Mossgrove%20Robotics/61b21a1c-a85c-440b-9b70-49c235156a5f/application",
+      "descriptionHtml": "<h1>About Mossgrove Robotics</h1><p>Mossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.</p><p>We started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.</p><p>We build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.</p><p></p><h1>Summer 2027 at Mossgrove</h1><p>Our interns don't get a sandbox project that gets thrown away in August. Last summer, one intern rewrote how Ox robots queue at a congested dock door, and that code now runs in 30 buildings. Another built the tool our field techs use to replay a robot's sensor data from a tablet. We'd like you to do something like that.</p><p>The internship runs for twelve weeks, from early June to late August, on-site at our Pittsburgh shop. You'll be paired with a mentor on one of our software teams (autonomy, perception, fleet or firmware, depending on what you want and what you're good at), and you'll own a real project with a real deadline.</p><p></p><h1>The kind of work you could do</h1><ul><li><p>Write ROS 2 nodes in C++ or Rust that run on the robot's main compute module</p></li><li><p>Build a simulation scenario that reproduces a bug a robot hit in a real warehouse, then fix the bug</p></li><li><p>Improve the tooling we use to record, replay and label sensor logs from the fleet</p></li><li><p>Port a C++ component to Rust, which is where we're slowly moving the parts of the stack that run close to the hardware</p></li><li><p>Test your code on a real robot in our 20,000-square-foot practice warehouse, with real pallets, before the end of the summer</p></li></ul><p></p><h1>Who we're looking for</h1><ul><li><p>You're working toward a bachelor's or master's degree in computer science, robotics, electrical engineering, mechanical engineering or a related field, and you'll be returning to school in the fall of 2027</p></li><li><p>You've written a meaningful amount of code in C++ or Rust; ideally both, but one is fine</p></li><li><p>You've worked with robots in some way: a university robotics team, a research lab, a class project with ROS 2, or a robot you built in your basement</p></li><li><p>You're comfortable on Linux and with a command line</p></li><li><p>You can tell us, in plain words, about a bug that took you a long time to find</p></li></ul><p></p><h1>Pay and perks</h1><p>We pay $38 to $45 an hour depending on your year and experience, for 40 hours a week. Interns who are moving to Pittsburgh for the summer get a $3,000 housing stipend and a round-trip travel reimbursement. You'll get the same catered lunches as everyone else, a mentor who has blocked time for you every day, and a seat at our end-of-summer demo day, where interns show their work to the whole company. Many of our full-time engineers started as interns.</p><p></p><h1>How to apply</h1><p>Send us a resume and, if you have one, a link to something you built: a repository, a video of your team's robot, a write-up of a project. A short note about why robots and why Mossgrove helps us more than a formal cover letter. The process is a 30-minute call with a recruiter, one technical interview with two engineers (we'll write code together and talk through a robotics problem, no trick questions), and a final conversation with your future mentor. The whole thing usually takes about three weeks.</p><p>Applications open in September 2026 and we interview on a rolling basis through January, so applying early helps.</p>",
+      "descriptionPlain": "About Mossgrove Robotics\n\nMossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.\n\nWe started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.\n\nWe build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.\n\n\n\nSummer 2027 at Mossgrove\n\nOur interns don't get a sandbox project that gets thrown away in August. Last summer, one intern rewrote how Ox robots queue at a congested dock door, and that code now runs in 30 buildings. Another built the tool our field techs use to replay a robot's sensor data from a tablet. We'd like you to do something like that.\n\nThe internship runs for twelve weeks, from early June to late August, on-site at our Pittsburgh shop. You'll be paired with a mentor on one of our software teams (autonomy, perception, fleet or firmware, depending on what you want and what you're good at), and you'll own a real project with a real deadline.\n\n\n\nThe kind of work you could do\n\n - Write ROS 2 nodes in C++ or Rust that run on the robot's main compute module\n\n - Build a simulation scenario that reproduces a bug a robot hit in a real warehouse, then fix the bug\n\n - Improve the tooling we use to record, replay and label sensor logs from the fleet\n\n - Port a C++ component to Rust, which is where we're slowly moving the parts of the stack that run close to the hardware\n\n - Test your code on a real robot in our 20,000-square-foot practice warehouse, with real pallets, before the end of the summer\n\n\n\nWho we're looking for\n\n - You're working toward a bachelor's or master's degree in computer science, robotics, electrical engineering, mechanical engineering or a related field, and you'll be returning to school in the fall of 2027\n\n - You've written a meaningful amount of code in C++ or Rust; ideally both, but one is fine\n\n - You've worked with robots in some way: a university robotics team, a research lab, a class project with ROS 2, or a robot you built in your basement\n\n - You're comfortable on Linux and with a command line\n\n - You can tell us, in plain words, about a bug that took you a long time to find\n\n\n\nPay and perks\n\nWe pay $38 to $45 an hour depending on your year and experience, for 40 hours a week. Interns who are moving to Pittsburgh for the summer get a $3,000 housing stipend and a round-trip travel reimbursement. You'll get the same catered lunches as everyone else, a mentor who has blocked time for you every day, and a seat at our end-of-summer demo day, where interns show their work to the whole company. Many of our full-time engineers started as interns.\n\n\n\nHow to apply\n\nSend us a resume and, if you have one, a link to something you built: a repository, a video of your team's robot, a write-up of a project. A short note about why robots and why Mossgrove helps us more than a formal cover letter. The process is a 30-minute call with a recruiter, one technical interview with two engineers (we'll write code together and talk through a robotics problem, no trick questions), and a final conversation with your future mentor. The whole thing usually takes about three weeks.\n\nApplications open in September 2026 and we interview on a rolling basis through January, so applying early helps.",
+      "compensation": {
+        "compensationTierSummary": "$38 – $45 per hour",
+        "scrapeableCompensationSalarySummary": "$38 - $45 per hour",
+        "compensationTiers": [
+          {
+            "id": "a8a0cad0-cf93-46fa-ad11-e50e08d93f2a",
+            "tierSummary": "$38 – $45 per hour",
+            "title": "Intern",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "860447a5-8645-43bb-a145-b3e01a85b090",
+                "summary": "$38 – $45 per hour",
+                "compensationType": "Salary",
+                "interval": "1 HOUR",
+                "currencyCode": "USD",
+                "minValue": 38,
+                "maxValue": 45
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 HOUR",
+            "currencyCode": "USD",
+            "minValue": 38,
+            "maxValue": 45
+          }
+        ]
+      }
+    },
+    {
+      "id": "2f9d5c72-da2b-40cf-a2df-1e6cdc79c89d",
+      "title": "Senior Perception Engineer",
+      "department": "Engineering",
+      "team": "Perception",
+      "employmentType": "FullTime",
+      "location": "Pittsburgh, PA",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-08-18T17:47:22.168+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Pennsylvania",
+          "addressCountry": "United States",
+          "addressLocality": "Pittsburgh"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/Mossgrove%20Robotics/2f9d5c72-da2b-40cf-a2df-1e6cdc79c89d",
+      "applyUrl": "https://jobs.example.com/Mossgrove%20Robotics/2f9d5c72-da2b-40cf-a2df-1e6cdc79c89d/application",
+      "descriptionHtml": "<h1>About Mossgrove Robotics</h1><p>Mossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.</p><p>We started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.</p><p>We build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.</p><p></p><h1>The problem</h1><p>A warehouse looks tidy in a brochure. In real life it is a mess, and our robots have to see through the mess. Pallets come in wrapped in torn black stretch film that swallows lidar returns. Fork pockets are half blocked by a broken deck board. A worker in a reflective vest walks out from behind a rack two meters in front of the robot. The dock door opens and the afternoon sun blows out every camera on that side. In cold storage, the lenses fog every time a robot drives out of the freezer into the warm staging area.</p><p>Our perception stack handles all of that today, across more than 900 robots, well enough that customers trust Ox robots to work next to their people on every shift. It doesn't handle it well enough for where we're going next: trailer loading, which means picking pallets out of the back of a 53-foot trailer where the light is bad, the floor is sloped and the pallets are jammed in against each other.</p><p>We're looking for a senior perception engineer to lead a big part of that work.</p><p></p><h1>What you'll own</h1><ul><li><p>Pallet and fork-pocket detection from fused lidar and stereo camera data, including the long tail of damaged, wrapped, overhanging and double-stacked loads</p></li><li><p>Estimating the 6-DoF pose of a pallet precisely enough to put the forks in on the first try, with a margin of about two centimeters on each side</p></li><li><p>People and obstacle detection that feeds our safety layer, where a missed detection is not acceptable and a false positive stops a robot and costs a customer throughput</p></li><li><p>The datasets: deciding what to log from the fleet, what to label, and how to measure whether a model is better before it ships to a single robot</p></li><li><p>Running models on the robot's onboard compute, which has a fixed power budget and has to keep the full stack at 20 Hz</p></li></ul><p></p><h1>The team</h1><p>You'll join a perception team of seven, split between classical geometry people and learning people, and you'll be the person who makes sure those two halves agree. Our team lead, Marcus, came from a self-driving truck program; our newest engineer came straight out of a PhD on point-cloud segmentation. We work hand in hand with the motion planning team, because how confident perception is changes how carefully a robot should approach a pallet.</p><p>Engineering at Mossgrove is on-site. That's not a policy for its own sake: our practice warehouse is down the hall, and the fastest way to understand a perception failure is to stand next to the robot that had it. Most perception engineers spend part of most days on the test floor.</p><p></p><h1>What we're looking for</h1><ul><li><p>Six or more years building perception systems that ran on real robots or vehicles, not only on benchmarks</p></li><li><p>Strong C++, plus Python for the training and evaluation side</p></li><li><p>Deep experience with point clouds and camera data: calibration, registration, segmentation, and fusing sensors that disagree</p></li><li><p>You've trained and deployed neural networks on constrained hardware, and you know what to cut when a model doesn't fit</p></li><li><p>You think about failure cases first. When you look at a new detector, your first question is where it breaks</p></li><li><p>You can mentor: we have two mid-level engineers who would learn a lot from you</p></li></ul><p></p><h1>Bonus points</h1><ul><li><p>Experience with safety-rated systems, or with standards like ISO 3691-4 for driverless industrial trucks</p></li><li><p>ROS 2 in production</p></li><li><p>Time spent in warehouses, ports, mines or farms, anywhere sensors get dirty</p></li></ul><p></p><h1>How we interview</h1><p>A call with Marcus, a technical deep dive into a perception system you've built (bring your own slides, or none), a coding session in C++, and an on-site day in Pittsburgh where you meet the team and watch the robots run. We pay for your travel and your hotel, and we try to make a decision within a week of your on-site visit.</p><p></p><h1>Pay</h1><p>The base salary range for this role is $165,000 to $200,000, plus stock options. Where you land in that range depends on your experience; we don't negotiate based on your previous salary.</p><p></p><h1>What we offer</h1><ul><li><p>Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents</p></li><li><p>401(k) with a 4% match that vests from day one</p></li><li><p>Stock options for every full-time employee</p></li><li><p>20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's</p></li><li><p>16 weeks of fully paid parental leave for every parent</p></li><li><p>Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend</p></li></ul><p>Mossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.</p>",
+      "descriptionPlain": "About Mossgrove Robotics\n\nMossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.\n\nWe started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.\n\nWe build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.\n\n\n\nThe problem\n\nA warehouse looks tidy in a brochure. In real life it is a mess, and our robots have to see through the mess. Pallets come in wrapped in torn black stretch film that swallows lidar returns. Fork pockets are half blocked by a broken deck board. A worker in a reflective vest walks out from behind a rack two meters in front of the robot. The dock door opens and the afternoon sun blows out every camera on that side. In cold storage, the lenses fog every time a robot drives out of the freezer into the warm staging area.\n\nOur perception stack handles all of that today, across more than 900 robots, well enough that customers trust Ox robots to work next to their people on every shift. It doesn't handle it well enough for where we're going next: trailer loading, which means picking pallets out of the back of a 53-foot trailer where the light is bad, the floor is sloped and the pallets are jammed in against each other.\n\nWe're looking for a senior perception engineer to lead a big part of that work.\n\n\n\nWhat you'll own\n\n - Pallet and fork-pocket detection from fused lidar and stereo camera data, including the long tail of damaged, wrapped, overhanging and double-stacked loads\n\n - Estimating the 6-DoF pose of a pallet precisely enough to put the forks in on the first try, with a margin of about two centimeters on each side\n\n - People and obstacle detection that feeds our safety layer, where a missed detection is not acceptable and a false positive stops a robot and costs a customer throughput\n\n - The datasets: deciding what to log from the fleet, what to label, and how to measure whether a model is better before it ships to a single robot\n\n - Running models on the robot's onboard compute, which has a fixed power budget and has to keep the full stack at 20 Hz\n\n\n\nThe team\n\nYou'll join a perception team of seven, split between classical geometry people and learning people, and you'll be the person who makes sure those two halves agree. Our team lead, Marcus, came from a self-driving truck program; our newest engineer came straight out of a PhD on point-cloud segmentation. We work hand in hand with the motion planning team, because how confident perception is changes how carefully a robot should approach a pallet.\n\nEngineering at Mossgrove is on-site. That's not a policy for its own sake: our practice warehouse is down the hall, and the fastest way to understand a perception failure is to stand next to the robot that had it. Most perception engineers spend part of most days on the test floor.\n\n\n\nWhat we're looking for\n\n - Six or more years building perception systems that ran on real robots or vehicles, not only on benchmarks\n\n - Strong C++, plus Python for the training and evaluation side\n\n - Deep experience with point clouds and camera data: calibration, registration, segmentation, and fusing sensors that disagree\n\n - You've trained and deployed neural networks on constrained hardware, and you know what to cut when a model doesn't fit\n\n - You think about failure cases first. When you look at a new detector, your first question is where it breaks\n\n - You can mentor: we have two mid-level engineers who would learn a lot from you\n\n\n\nBonus points\n\n - Experience with safety-rated systems, or with standards like ISO 3691-4 for driverless industrial trucks\n\n - ROS 2 in production\n\n - Time spent in warehouses, ports, mines or farms, anywhere sensors get dirty\n\n\n\nHow we interview\n\nA call with Marcus, a technical deep dive into a perception system you've built (bring your own slides, or none), a coding session in C++, and an on-site day in Pittsburgh where you meet the team and watch the robots run. We pay for your travel and your hotel, and we try to make a decision within a week of your on-site visit.\n\n\n\nPay\n\nThe base salary range for this role is $165,000 to $200,000, plus stock options. Where you land in that range depends on your experience; we don't negotiate based on your previous salary.\n\n\n\nWhat we offer\n\n - Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents\n\n - 401(k) with a 4% match that vests from day one\n\n - Stock options for every full-time employee\n\n - 20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's\n\n - 16 weeks of fully paid parental leave for every parent\n\n - Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend\n\nMossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.",
+      "compensation": {
+        "compensationTierSummary": "$165K – $200K • Offers Equity",
+        "scrapeableCompensationSalarySummary": "$165K - $200K",
+        "compensationTiers": [
+          {
+            "id": "31ebbc26-3530-4e44-9eed-497e33711cde",
+            "tierSummary": "$165K – $200K • Offers Equity",
+            "title": "Pittsburgh",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "85fbe5a9-c097-43d1-82e9-4e5e222cc44b",
+                "summary": "$165K – $200K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 165000,
+                "maxValue": 200000
+              },
+              {
+                "id": "e9b19f85-53a6-4f3c-a9e1-60ebe0e39220",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": 165000,
+            "maxValue": 200000
+          },
+          {
+            "compensationType": "EquityPercentage",
+            "interval": "NONE",
+            "currencyCode": null,
+            "minValue": null,
+            "maxValue": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "cd129e3d-12bc-459a-b5da-8bc505aed04c",
+      "title": "Motion Planning Engineer",
+      "department": "Engineering",
+      "team": "Autonomy",
+      "employmentType": "FullTime",
+      "location": "Pittsburgh, PA",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2025-11-06T06:43:34.707+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Pennsylvania",
+          "addressCountry": "United States",
+          "addressLocality": "Pittsburgh"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/Mossgrove%20Robotics/cd129e3d-12bc-459a-b5da-8bc505aed04c",
+      "applyUrl": "https://jobs.example.com/Mossgrove%20Robotics/cd129e3d-12bc-459a-b5da-8bc505aed04c/application",
+      "descriptionHtml": "<h1>About Mossgrove Robotics</h1><p>Mossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.</p><p>We started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.</p><p>We build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.</p><p></p><h1>Why this job is hard (and fun)</h1><p>An Ox robot is two and a half meters long with its forks out, it weighs about a ton and a half empty, and it carries up to 3,000 pounds on forks that stick out in front of it like a pair of lances. It has to drive that load through aisles that are sometimes only 30 centimeters wider than the robot, around a person who just stepped off a pick ladder, past another robot coming the other way, and into a rack slot with a few centimeters to spare on either side. Then it has to do it again, about 400 times a shift, without ever tipping a load. And it has to be fast about it, because our customers pay us per pallet moved, and a robot that creeps politely around every obstacle is a robot nobody renews.</p><p>That is the motion planning team's job. We write the code that decides where every robot goes and how it gets there, from the long route across the building down to the last 30 centimeters of a fork insertion.</p><p></p><h1>What you'll work on</h1><ul><li><p>Our lattice-based global planner, which plans routes through a building map for robots with a fork-first, rear-steer kinematic model that does not behave like a car</p></li><li><p>The local planner and controller, an MPC that tracks the planned path while respecting load-dependent limits on acceleration and turning so a tall pallet stays upright</p></li><li><p>Precision docking: the last approach to a pallet or rack slot, where perception's estimate of the pallet keeps updating as the robot gets closer and the plan has to update with it</p></li><li><p>Multi-robot traffic: right of way at intersections, reservation of narrow aisles, and keeping 40 robots in one building from deadlocking at a single dock door</p></li><li><p>Simulation and regression testing, because every planner change runs against thousands of recorded scenarios before it reaches a robot</p></li><li><p>Debugging real incidents from the fleet: when a robot hesitates for twelve seconds in an aisle in Ohio, you'll replay the logs and figure out why</p></li></ul><p></p><h1>What a week looks like</h1><p>Mondays we look at the past week's fleet data: where robots stopped, where they slowed down, where an operator had to step in. Most of the week is design and code. At least once a week you'll be on the test floor with a laptop on a cart, watching a robot try your change on real pallets. Every few months you'll visit a customer site to see the planner working in a building you didn't design.</p><p></p><h1>You're probably a fit if</h1><ul><li><p>You have four or more years of experience in motion planning or controls for mobile robots, vehicles, drones or manipulators</p></li><li><p>You write production C++ and you care about real-time performance: our planning loop has a hard 50-millisecond budget</p></li><li><p>You know search-based and optimization-based planning well enough to choose between them for a given problem, and to explain why</p></li><li><p>You're comfortable with the math: kinematics, dynamics, numerical optimization, a little probability</p></li><li><p>You've had code of yours run on a physical robot and you've learned to be humble about it</p></li></ul><p></p><h1>Extra credit</h1><ul><li><p>Experience with multi-agent path finding or fleet coordination</p></li><li><p>Non-holonomic or articulated vehicles: forklifts, tractor-trailers, tuggers</p></li><li><p>Rust, which we use more and more in the parts of the stack that run close to the hardware</p></li></ul><p></p><h1>Where and how</h1><p>This role is on-site in Pittsburgh, five days a week, with occasional travel to customer sites (around four trips a year). You'll report to Danielle, our autonomy lead, and work alongside four other planning engineers.</p><p>We pay $140,000 to $175,000 base, plus stock options, depending on your experience. The interview process has four steps: an intro call, a planning design discussion, a C++ coding exercise, and an on-site visit to Pittsburgh where you'll meet the team and see a robot run your favorite edge case, if you have one.</p><p></p><h1>What we offer</h1><ul><li><p>Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents</p></li><li><p>401(k) with a 4% match that vests from day one</p></li><li><p>Stock options for every full-time employee</p></li><li><p>20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's</p></li><li><p>16 weeks of fully paid parental leave for every parent</p></li><li><p>Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend</p></li></ul><p>Mossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.</p>",
+      "descriptionPlain": "About Mossgrove Robotics\n\nMossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.\n\nWe started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.\n\nWe build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.\n\n\n\nWhy this job is hard (and fun)\n\nAn Ox robot is two and a half meters long with its forks out, it weighs about a ton and a half empty, and it carries up to 3,000 pounds on forks that stick out in front of it like a pair of lances. It has to drive that load through aisles that are sometimes only 30 centimeters wider than the robot, around a person who just stepped off a pick ladder, past another robot coming the other way, and into a rack slot with a few centimeters to spare on either side. Then it has to do it again, about 400 times a shift, without ever tipping a load. And it has to be fast about it, because our customers pay us per pallet moved, and a robot that creeps politely around every obstacle is a robot nobody renews.\n\nThat is the motion planning team's job. We write the code that decides where every robot goes and how it gets there, from the long route across the building down to the last 30 centimeters of a fork insertion.\n\n\n\nWhat you'll work on\n\n - Our lattice-based global planner, which plans routes through a building map for robots with a fork-first, rear-steer kinematic model that does not behave like a car\n\n - The local planner and controller, an MPC that tracks the planned path while respecting load-dependent limits on acceleration and turning so a tall pallet stays upright\n\n - Precision docking: the last approach to a pallet or rack slot, where perception's estimate of the pallet keeps updating as the robot gets closer and the plan has to update with it\n\n - Multi-robot traffic: right of way at intersections, reservation of narrow aisles, and keeping 40 robots in one building from deadlocking at a single dock door\n\n - Simulation and regression testing, because every planner change runs against thousands of recorded scenarios before it reaches a robot\n\n - Debugging real incidents from the fleet: when a robot hesitates for twelve seconds in an aisle in Ohio, you'll replay the logs and figure out why\n\n\n\nWhat a week looks like\n\nMondays we look at the past week's fleet data: where robots stopped, where they slowed down, where an operator had to step in. Most of the week is design and code. At least once a week you'll be on the test floor with a laptop on a cart, watching a robot try your change on real pallets. Every few months you'll visit a customer site to see the planner working in a building you didn't design.\n\n\n\nYou're probably a fit if\n\n - You have four or more years of experience in motion planning or controls for mobile robots, vehicles, drones or manipulators\n\n - You write production C++ and you care about real-time performance: our planning loop has a hard 50-millisecond budget\n\n - You know search-based and optimization-based planning well enough to choose between them for a given problem, and to explain why\n\n - You're comfortable with the math: kinematics, dynamics, numerical optimization, a little probability\n\n - You've had code of yours run on a physical robot and you've learned to be humble about it\n\n\n\nExtra credit\n\n - Experience with multi-agent path finding or fleet coordination\n\n - Non-holonomic or articulated vehicles: forklifts, tractor-trailers, tuggers\n\n - Rust, which we use more and more in the parts of the stack that run close to the hardware\n\n\n\nWhere and how\n\nThis role is on-site in Pittsburgh, five days a week, with occasional travel to customer sites (around four trips a year). You'll report to Danielle, our autonomy lead, and work alongside four other planning engineers.\n\nWe pay $140,000 to $175,000 base, plus stock options, depending on your experience. The interview process has four steps: an intro call, a planning design discussion, a C++ coding exercise, and an on-site visit to Pittsburgh where you'll meet the team and see a robot run your favorite edge case, if you have one.\n\n\n\nWhat we offer\n\n - Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents\n\n - 401(k) with a 4% match that vests from day one\n\n - Stock options for every full-time employee\n\n - 20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's\n\n - 16 weeks of fully paid parental leave for every parent\n\n - Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend\n\nMossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.",
+      "compensation": {
+        "compensationTierSummary": "$140K – $175K • Offers Equity",
+        "scrapeableCompensationSalarySummary": "$140K - $175K",
+        "compensationTiers": [
+          {
+            "id": "127b614e-4855-4526-bad7-8865e190b9c4",
+            "tierSummary": "$140K – $175K • Offers Equity",
+            "title": "Pittsburgh",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "afefa920-5f3f-467c-84c4-61b2d00d4a70",
+                "summary": "$140K – $175K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 140000,
+                "maxValue": 175000
+              },
+              {
+                "id": "d6fe9b0f-68dc-466c-8e77-a239624957e2",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": 140000,
+            "maxValue": 175000
+          },
+          {
+            "compensationType": "EquityPercentage",
+            "interval": "NONE",
+            "currencyCode": null,
+            "minValue": null,
+            "maxValue": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "92848fc6-50b8-4ef3-9993-b967934a5a2c",
+      "title": "Field Service Technician",
+      "department": "Field Operations",
+      "team": "Service",
+      "employmentType": "FullTime",
+      "location": "Reno, NV",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [
+        {
+          "location": "Columbus, OH",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Ohio",
+              "addressCountry": "United States",
+              "addressLocality": "Columbus"
+            }
+          }
+        },
+        {
+          "location": "Memphis, TN",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Tennessee",
+              "addressCountry": "United States",
+              "addressLocality": "Memphis"
+            }
+          }
+        }
+      ],
+      "publishedAt": "2026-11-07T00:14:47.741+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Nevada",
+          "addressCountry": "United States",
+          "addressLocality": "Reno"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/Mossgrove%20Robotics/92848fc6-50b8-4ef3-9993-b967934a5a2c",
+      "applyUrl": "https://jobs.example.com/Mossgrove%20Robotics/92848fc6-50b8-4ef3-9993-b967934a5a2c/application",
+      "descriptionHtml": "<h1>About Mossgrove Robotics</h1><p>Mossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.</p><p>We started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.</p><p>We build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.</p><p></p><h1>Keep the robots running</h1><p>Our field service technicians are the reason customers trust us. When an Ox robot throws a fault at a distribution center, you're the person who walks out onto the floor, figures out what's wrong and gets it back to work, often while a shift supervisor watches the clock.</p><p>We're hiring technicians in three of our busiest hubs: Reno, Nevada; Columbus, Ohio; and Memphis, Tennessee. Each hub covers between four and eight customer sites within about a two-hour drive. You'll be based at one hub and spend most days at customer sites, with a company van, tools and a laptop.</p><p></p><h1>What you'll do</h1><ul><li><p>Diagnose and repair Ox robots on site: drive units, lift masts, hydraulics, batteries, sensors, bumpers and wiring harnesses</p></li><li><p>Run preventive maintenance on a schedule, so problems get caught on a Tuesday afternoon instead of during the peak shift</p></li><li><p>Swap modules, calibrate sensors and load firmware updates, following our procedures and using our diagnostics software</p></li><li><p>Write clear service reports: what failed, what you did, and what you think caused it, because our engineers in Pittsburgh read every one</p></li><li><p>Train customer staff on how to work safely around the robots and how to handle the simple stuff themselves</p></li><li><p>Take your turn on the on-call rotation, about one week in five, for after-hours calls</p></li></ul><p></p><h1>What you bring</h1><ul><li><p>Two or more years fixing industrial equipment: forklifts, conveyors, packaging lines, automated storage systems, or similar</p></li><li><p>Solid electrical and mechanical troubleshooting skills, including reading schematics and using a multimeter without thinking twice</p></li><li><p>Comfort with laptops and software tools; you don't need to code, but you'll connect to a robot and read its logs</p></li><li><p>A valid driver's license and a clean driving record</p></li><li><p>Able to lift 50 pounds, work on your feet for a full shift, and work in cold storage facilities that run at -10°F</p></li><li><p>A technical certificate, an associate's degree, or military maintenance experience is a plus, not a requirement</p></li></ul><p></p><h1>The details</h1><p>Pay is $30 to $38 an hour, depending on experience, with time and a half for overtime and a $250 weekly stipend when you're on call. Most weeks are 40 hours, Monday through Friday, with occasional weekend work during customer go-lives. You'll start with two weeks of paid training at our Pittsburgh shop, where you'll take an Ox apart and put it back together, then shadow a senior tech in your hub for a month.</p><p></p><h1>What we offer</h1><ul><li><p>Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents</p></li><li><p>401(k) with a 4% match that vests from day one</p></li><li><p>Stock options for every full-time employee</p></li><li><p>20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's</p></li><li><p>16 weeks of fully paid parental leave for every parent</p></li><li><p>Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend</p></li></ul><p>Mossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.</p>",
+      "descriptionPlain": "About Mossgrove Robotics\n\nMossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.\n\nWe started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.\n\nWe build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.\n\n\n\nKeep the robots running\n\nOur field service technicians are the reason customers trust us. When an Ox robot throws a fault at a distribution center, you're the person who walks out onto the floor, figures out what's wrong and gets it back to work, often while a shift supervisor watches the clock.\n\nWe're hiring technicians in three of our busiest hubs: Reno, Nevada; Columbus, Ohio; and Memphis, Tennessee. Each hub covers between four and eight customer sites within about a two-hour drive. You'll be based at one hub and spend most days at customer sites, with a company van, tools and a laptop.\n\n\n\nWhat you'll do\n\n - Diagnose and repair Ox robots on site: drive units, lift masts, hydraulics, batteries, sensors, bumpers and wiring harnesses\n\n - Run preventive maintenance on a schedule, so problems get caught on a Tuesday afternoon instead of during the peak shift\n\n - Swap modules, calibrate sensors and load firmware updates, following our procedures and using our diagnostics software\n\n - Write clear service reports: what failed, what you did, and what you think caused it, because our engineers in Pittsburgh read every one\n\n - Train customer staff on how to work safely around the robots and how to handle the simple stuff themselves\n\n - Take your turn on the on-call rotation, about one week in five, for after-hours calls\n\n\n\nWhat you bring\n\n - Two or more years fixing industrial equipment: forklifts, conveyors, packaging lines, automated storage systems, or similar\n\n - Solid electrical and mechanical troubleshooting skills, including reading schematics and using a multimeter without thinking twice\n\n - Comfort with laptops and software tools; you don't need to code, but you'll connect to a robot and read its logs\n\n - A valid driver's license and a clean driving record\n\n - Able to lift 50 pounds, work on your feet for a full shift, and work in cold storage facilities that run at -10°F\n\n - A technical certificate, an associate's degree, or military maintenance experience is a plus, not a requirement\n\n\n\nThe details\n\nPay is $30 to $38 an hour, depending on experience, with time and a half for overtime and a $250 weekly stipend when you're on call. Most weeks are 40 hours, Monday through Friday, with occasional weekend work during customer go-lives. You'll start with two weeks of paid training at our Pittsburgh shop, where you'll take an Ox apart and put it back together, then shadow a senior tech in your hub for a month.\n\n\n\nWhat we offer\n\n - Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents\n\n - 401(k) with a 4% match that vests from day one\n\n - Stock options for every full-time employee\n\n - 20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's\n\n - 16 weeks of fully paid parental leave for every parent\n\n - Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend\n\nMossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.",
+      "compensation": {
+        "compensationTierSummary": "$30 – $38 per hour",
+        "scrapeableCompensationSalarySummary": "$30 - $38 per hour",
+        "compensationTiers": [
+          {
+            "id": "4d0fa074-b417-48bc-826a-67d7d88b35ba",
+            "tierSummary": "$30 – $38 per hour",
+            "title": "Hourly",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "14d17fa0-b463-4fa9-9c22-b5e62f13298f",
+                "summary": "$30 – $38 per hour",
+                "compensationType": "Salary",
+                "interval": "1 HOUR",
+                "currencyCode": "USD",
+                "minValue": 30,
+                "maxValue": 38
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 HOUR",
+            "currencyCode": "USD",
+            "minValue": 30,
+            "maxValue": 38
+          }
+        ]
+      }
+    },
+    {
+      "id": "0df0ef0d-d574-4e16-af7a-4042e6fe4d7b",
+      "title": "Hardware Test Engineer",
+      "department": "Engineering",
+      "team": "Hardware",
+      "employmentType": "FullTime",
+      "location": "Pittsburgh, PA",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-09T16:43:29.679+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Pennsylvania",
+          "addressCountry": "United States",
+          "addressLocality": "Pittsburgh"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/Mossgrove%20Robotics/0df0ef0d-d574-4e16-af7a-4042e6fe4d7b",
+      "applyUrl": "https://jobs.example.com/Mossgrove%20Robotics/0df0ef0d-d574-4e16-af7a-4042e6fe4d7b/application",
+      "descriptionHtml": "<h1>About Mossgrove Robotics</h1><p>Mossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.</p><p>We started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.</p><p>We build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.</p><p></p><h1>Break it here, not in the field</h1><p>Before a new part goes into an Ox robot, somebody has to try very hard to break it. That's you.</p><p>Our robots work two or three shifts a day, seven days a week, in buildings that range from 105°F summer cross-docks in Phoenix to frozen-food warehouses at -10°F. They hit dock plates, get clipped by forklifts driven by people, and get pressure-washed by customers who were told not to. Every failure we find in our lab is one a customer never sees. We'd like to find a lot more of them.</p><p></p><h1>What you'll do</h1><ul><li><p>Plan and run test campaigns for new hardware: drive units, lift masts, battery packs, sensor mounts, enclosures and harnesses</p></li><li><p>Run environmental testing in our thermal chamber, plus vibration, shock, ingress and drop tests</p></li><li><p>Build accelerated life tests that put a year of warehouse duty cycles on a component in six weeks</p></li><li><p>Design and build test fixtures and rigs, with the mechanical and electrical engineers who designed the part</p></li><li><p>Write test procedures and reports that are short, specific and readable by someone who wasn't in the room</p></li><li><p>Take apart failed parts that come back from the field, find the root cause, and push for the design change</p></li></ul><p></p><h1>What we're looking for</h1><ul><li><p>A degree in mechanical, electrical or mechatronics engineering, and three or more years of hardware testing or validation</p></li><li><p>Hands-on skills: you can wire up a data acquisition system, mount a strain gauge and use a torque wrench properly</p></li><li><p>Python, enough to automate a test rig and make sense of the data it produces</p></li><li><p>Familiarity with reliability methods like DFMEA, HALT/HASS or Weibull analysis</p></li><li><p>Strong opinions, loosely held, about what a test actually proves</p></li></ul><p></p><h1>Nice extras</h1><ul><li><p>Experience with lithium-ion battery testing or abuse testing</p></li><li><p>Familiarity with UL, IEC or ISO standards for industrial vehicles</p></li><li><p>Time spent in a heavy-equipment, automotive or aerospace test lab</p></li></ul><p></p><h1>Where you'll work</h1><p>This job is on-site in our Pittsburgh lab, full time. The lab has a walk-in thermal chamber that goes from -40°F to 160°F, a shaker table big enough for a full drive unit, and a ramp we built to drop robots off a simulated dock plate. You'll report to Kenji, our hardware lead. The salary range is $105,000 to $125,000.</p><p></p><h1>What we offer</h1><ul><li><p>Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents</p></li><li><p>401(k) with a 4% match that vests from day one</p></li><li><p>Stock options for every full-time employee</p></li><li><p>20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's</p></li><li><p>16 weeks of fully paid parental leave for every parent</p></li><li><p>Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend</p></li></ul><p>Mossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.</p>",
+      "descriptionPlain": "About Mossgrove Robotics\n\nMossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.\n\nWe started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.\n\nWe build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.\n\n\n\nBreak it here, not in the field\n\nBefore a new part goes into an Ox robot, somebody has to try very hard to break it. That's you.\n\nOur robots work two or three shifts a day, seven days a week, in buildings that range from 105°F summer cross-docks in Phoenix to frozen-food warehouses at -10°F. They hit dock plates, get clipped by forklifts driven by people, and get pressure-washed by customers who were told not to. Every failure we find in our lab is one a customer never sees. We'd like to find a lot more of them.\n\n\n\nWhat you'll do\n\n - Plan and run test campaigns for new hardware: drive units, lift masts, battery packs, sensor mounts, enclosures and harnesses\n\n - Run environmental testing in our thermal chamber, plus vibration, shock, ingress and drop tests\n\n - Build accelerated life tests that put a year of warehouse duty cycles on a component in six weeks\n\n - Design and build test fixtures and rigs, with the mechanical and electrical engineers who designed the part\n\n - Write test procedures and reports that are short, specific and readable by someone who wasn't in the room\n\n - Take apart failed parts that come back from the field, find the root cause, and push for the design change\n\n\n\nWhat we're looking for\n\n - A degree in mechanical, electrical or mechatronics engineering, and three or more years of hardware testing or validation\n\n - Hands-on skills: you can wire up a data acquisition system, mount a strain gauge and use a torque wrench properly\n\n - Python, enough to automate a test rig and make sense of the data it produces\n\n - Familiarity with reliability methods like DFMEA, HALT/HASS or Weibull analysis\n\n - Strong opinions, loosely held, about what a test actually proves\n\n\n\nNice extras\n\n - Experience with lithium-ion battery testing or abuse testing\n\n - Familiarity with UL, IEC or ISO standards for industrial vehicles\n\n - Time spent in a heavy-equipment, automotive or aerospace test lab\n\n\n\nWhere you'll work\n\nThis job is on-site in our Pittsburgh lab, full time. The lab has a walk-in thermal chamber that goes from -40°F to 160°F, a shaker table big enough for a full drive unit, and a ramp we built to drop robots off a simulated dock plate. You'll report to Kenji, our hardware lead. The salary range is $105,000 to $125,000.\n\n\n\nWhat we offer\n\n - Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents\n\n - 401(k) with a 4% match that vests from day one\n\n - Stock options for every full-time employee\n\n - 20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's\n\n - 16 weeks of fully paid parental leave for every parent\n\n - Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend\n\nMossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "746f6282-df3a-4ac8-a1bd-27c3ac2f00e6",
+      "title": "Deployment Project Manager",
+      "department": "Field Operations",
+      "team": "Deployments",
+      "employmentType": "FullTime",
+      "location": "Remote (US)",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-02-07T20:57:29.870+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "",
+          "addressCountry": "United States",
+          "addressLocality": ""
+        }
+      },
+      "jobUrl": "https://jobs.example.com/Mossgrove%20Robotics/746f6282-df3a-4ac8-a1bd-27c3ac2f00e6",
+      "applyUrl": "https://jobs.example.com/Mossgrove%20Robotics/746f6282-df3a-4ac8-a1bd-27c3ac2f00e6/application",
+      "descriptionHtml": "<h1>About Mossgrove Robotics</h1><p>Mossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.</p><p>We started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.</p><p>We build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.</p><p></p><h1>Bringing a new building to life</h1><p>From the day a customer signs to the day 30 Ox robots are moving pallets on their night shift, there are about 14 weeks of work. Somebody has to run all of it: the site survey, the building map, the network, the safety review, the charger installation, the training, the first shaky week of live operations. That person is a deployment project manager.</p><p>We're hiring a deployment PM to lead several of those launches at once. You'll work from home anywhere in the continental US and travel about 50% of the time, usually for a few days at a stretch and more heavily during go-live weeks.</p><p></p><h1>What you'll do</h1><ul><li><p>Own the deployment plan for each site, from kickoff to handoff to our customer success team</p></li><li><p>Be the customer's main point of contact during deployment: their operations director, their IT team, their safety manager and their facilities crew</p></li><li><p>Coordinate our people: field technicians, the mapping crew, software engineers tuning the site, and trainers</p></li><li><p>Spot what will go wrong before it does: late charger electrical work, a Wi-Fi survey nobody booked, a rack layout change nobody told us about</p></li><li><p>Run go-live weeks on site, which sometimes means being in a warehouse at 4 a.m. when the first shift starts</p></li><li><p>Send what you learned back to Pittsburgh, so the next deployment goes smoother than the last one</p></li></ul><p></p><h1>You might be a fit if</h1><ul><li><p>You've managed three or more years of complex, on-site projects: warehouse automation, material handling, construction, manufacturing lines, or industrial IT</p></li><li><p>You can keep five customers, twenty internal people and a hundred open tasks straight without dropping one</p></li><li><p>You're calm with a frustrated customer and direct with your own team</p></li><li><p>You're comfortable around industrial equipment and warehouse operations, and you understand what a shift change or a peak season means to a customer</p></li><li><p>You can travel half the time, including occasional weekends</p></li></ul><p></p><h1>Bonus</h1><ul><li><p>PMP certification or similar</p></li><li><p>Experience deploying robots, AGVs, conveyors or automated storage systems</p></li><li><p>Basic networking knowledge: you know enough about Wi-Fi coverage to ask the right questions</p></li></ul><p>Base salary for this role is $110,000 to $130,000. Travel is fully covered, and you'll get a company card, airline and hotel status within about a year, and a quiet hotel room more often than you'd think.</p><p></p><h1>What we offer</h1><ul><li><p>Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents</p></li><li><p>401(k) with a 4% match that vests from day one</p></li><li><p>Stock options for every full-time employee</p></li><li><p>20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's</p></li><li><p>16 weeks of fully paid parental leave for every parent</p></li><li><p>Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend</p></li></ul><p>Mossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.</p>",
+      "descriptionPlain": "About Mossgrove Robotics\n\nMossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.\n\nWe started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.\n\nWe build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.\n\n\n\nBringing a new building to life\n\nFrom the day a customer signs to the day 30 Ox robots are moving pallets on their night shift, there are about 14 weeks of work. Somebody has to run all of it: the site survey, the building map, the network, the safety review, the charger installation, the training, the first shaky week of live operations. That person is a deployment project manager.\n\nWe're hiring a deployment PM to lead several of those launches at once. You'll work from home anywhere in the continental US and travel about 50% of the time, usually for a few days at a stretch and more heavily during go-live weeks.\n\n\n\nWhat you'll do\n\n - Own the deployment plan for each site, from kickoff to handoff to our customer success team\n\n - Be the customer's main point of contact during deployment: their operations director, their IT team, their safety manager and their facilities crew\n\n - Coordinate our people: field technicians, the mapping crew, software engineers tuning the site, and trainers\n\n - Spot what will go wrong before it does: late charger electrical work, a Wi-Fi survey nobody booked, a rack layout change nobody told us about\n\n - Run go-live weeks on site, which sometimes means being in a warehouse at 4 a.m. when the first shift starts\n\n - Send what you learned back to Pittsburgh, so the next deployment goes smoother than the last one\n\n\n\nYou might be a fit if\n\n - You've managed three or more years of complex, on-site projects: warehouse automation, material handling, construction, manufacturing lines, or industrial IT\n\n - You can keep five customers, twenty internal people and a hundred open tasks straight without dropping one\n\n - You're calm with a frustrated customer and direct with your own team\n\n - You're comfortable around industrial equipment and warehouse operations, and you understand what a shift change or a peak season means to a customer\n\n - You can travel half the time, including occasional weekends\n\n\n\nBonus\n\n - PMP certification or similar\n\n - Experience deploying robots, AGVs, conveyors or automated storage systems\n\n - Basic networking knowledge: you know enough about Wi-Fi coverage to ask the right questions\n\nBase salary for this role is $110,000 to $130,000. Travel is fully covered, and you'll get a company card, airline and hotel status within about a year, and a quiet hotel room more often than you'd think.\n\n\n\nWhat we offer\n\n - Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents\n\n - 401(k) with a 4% match that vests from day one\n\n - Stock options for every full-time employee\n\n - 20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's\n\n - 16 weeks of fully paid parental leave for every parent\n\n - Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend\n\nMossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.",
+      "compensation": {
+        "compensationTierSummary": "$110K – $130K",
+        "scrapeableCompensationSalarySummary": "$110K - $130K",
+        "compensationTiers": [
+          {
+            "id": "1a2bff75-4b8f-4c4c-a029-e48b879764f1",
+            "tierSummary": "$110K – $130K",
+            "title": "US",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "7b1e011c-8506-40de-a88e-8d248363b30a",
+                "summary": "$110K – $130K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 110000,
+                "maxValue": 130000
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": 110000,
+            "maxValue": 130000
+          }
+        ]
+      }
+    },
+    {
+      "id": "24641ade-8076-4077-adb8-dad6351e767f",
+      "title": "Enterprise Account Executive, Logistics",
+      "department": "Sales",
+      "team": "Enterprise",
+      "employmentType": "FullTime",
+      "location": "Chicago, IL",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-10-13T08:50:00.407+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Illinois",
+          "addressCountry": "United States",
+          "addressLocality": "Chicago"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/Mossgrove%20Robotics/24641ade-8076-4077-adb8-dad6351e767f",
+      "applyUrl": "https://jobs.example.com/Mossgrove%20Robotics/24641ade-8076-4077-adb8-dad6351e767f/application",
+      "descriptionHtml": "<h1>About Mossgrove Robotics</h1><p>Mossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.</p><p>We started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.</p><p>We build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.</p><p></p><h1>Sell robots to the people who move America's freight</h1><p>Third-party logistics providers run some of the biggest warehouses in the country, and they're under constant pressure: tighter margins, shorter contracts, and a hard time hiring forklift drivers for night shifts. Mossgrove robots help them with all three. We need an enterprise account executive who can bring that to the top 3PLs and large shippers in the Midwest.</p><p>You'll be based in our Chicago office, a sales hub of eight people in the West Loop, in the office Tuesday through Thursday and on the road or at home the rest of the week. You'll report to our VP of Sales, Ray.</p><p></p><h1>The role</h1><ul><li><p>Own a territory of about 60 named enterprise accounts across Illinois, Indiana, Wisconsin, Ohio and Michigan</p></li><li><p>Run complex sales cycles, typically six to twelve months, that start with a single site pilot and grow into multi-site rollouts</p></li><li><p>Sell to operations VPs, CFOs and heads of engineering at the same time, each of whom cares about something different</p></li><li><p>Build ROI cases with our solutions engineers using real data from the customer's building: pallet moves per hour, labor costs, damage rates</p></li><li><p>Bring customers to see robots running in a live building, and host them at our Pittsburgh shop</p></li><li><p>Negotiate robots-as-a-service contracts with multi-year terms and per-pallet pricing</p></li></ul><p></p><h1>Who you are</h1><ul><li><p>Seven or more years of enterprise sales experience, with at least three selling into logistics, supply chain or manufacturing operations</p></li><li><p>A track record of closing six- and seven-figure deals and building them into larger accounts</p></li><li><p>Comfortable on a warehouse floor in steel-toe boots, and equally comfortable in a boardroom</p></li><li><p>You know how 3PL contracts work and why a customer's contract renewal date matters to your deal</p></li><li><p>Willing to travel about 40% of the time</p></li></ul><p></p><h1>Compensation</h1><p>On-target earnings for this role are $250,000 to $300,000, split 50/50 between base salary and commission, with no cap on commission. You'll also get stock options and the full Mossgrove benefits package. Your first quarter comes with a guaranteed draw while you build pipeline, because nobody closes a robot deal in their first ninety days.</p><p></p><h1>What we offer</h1><ul><li><p>Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents</p></li><li><p>401(k) with a 4% match that vests from day one</p></li><li><p>Stock options for every full-time employee</p></li><li><p>20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's</p></li><li><p>16 weeks of fully paid parental leave for every parent</p></li><li><p>Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend</p></li></ul><p>Mossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.</p>",
+      "descriptionPlain": "About Mossgrove Robotics\n\nMossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.\n\nWe started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.\n\nWe build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.\n\n\n\nSell robots to the people who move America's freight\n\nThird-party logistics providers run some of the biggest warehouses in the country, and they're under constant pressure: tighter margins, shorter contracts, and a hard time hiring forklift drivers for night shifts. Mossgrove robots help them with all three. We need an enterprise account executive who can bring that to the top 3PLs and large shippers in the Midwest.\n\nYou'll be based in our Chicago office, a sales hub of eight people in the West Loop, in the office Tuesday through Thursday and on the road or at home the rest of the week. You'll report to our VP of Sales, Ray.\n\n\n\nThe role\n\n - Own a territory of about 60 named enterprise accounts across Illinois, Indiana, Wisconsin, Ohio and Michigan\n\n - Run complex sales cycles, typically six to twelve months, that start with a single site pilot and grow into multi-site rollouts\n\n - Sell to operations VPs, CFOs and heads of engineering at the same time, each of whom cares about something different\n\n - Build ROI cases with our solutions engineers using real data from the customer's building: pallet moves per hour, labor costs, damage rates\n\n - Bring customers to see robots running in a live building, and host them at our Pittsburgh shop\n\n - Negotiate robots-as-a-service contracts with multi-year terms and per-pallet pricing\n\n\n\nWho you are\n\n - Seven or more years of enterprise sales experience, with at least three selling into logistics, supply chain or manufacturing operations\n\n - A track record of closing six- and seven-figure deals and building them into larger accounts\n\n - Comfortable on a warehouse floor in steel-toe boots, and equally comfortable in a boardroom\n\n - You know how 3PL contracts work and why a customer's contract renewal date matters to your deal\n\n - Willing to travel about 40% of the time\n\n\n\nCompensation\n\nOn-target earnings for this role are $250,000 to $300,000, split 50/50 between base salary and commission, with no cap on commission. You'll also get stock options and the full Mossgrove benefits package. Your first quarter comes with a guaranteed draw while you build pipeline, because nobody closes a robot deal in their first ninety days.\n\n\n\nWhat we offer\n\n - Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents\n\n - 401(k) with a 4% match that vests from day one\n\n - Stock options for every full-time employee\n\n - 20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's\n\n - 16 weeks of fully paid parental leave for every parent\n\n - Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend\n\nMossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.",
+      "compensation": {
+        "compensationTierSummary": "OTE $250K – $300K • Offers Commission",
+        "scrapeableCompensationSalarySummary": "$250K - $300K",
+        "compensationTiers": [
+          {
+            "id": "25bba7eb-4473-43cd-bad8-f3eb6233afcd",
+            "tierSummary": "OTE $250K – $300K • Offers Commission",
+            "title": "OTE",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "9e175971-b579-4189-8b6c-81f38a50a361",
+                "summary": "OTE $250K – $300K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 250000,
+                "maxValue": 300000
+              },
+              {
+                "id": "5ea9cdf5-1780-4cb5-9fc0-1913c9eb2501",
+                "summary": "Offers Commission",
+                "compensationType": "Commission",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": 250000,
+            "maxValue": 300000
+          },
+          {
+            "compensationType": "Commission",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": null,
+            "maxValue": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "3f52442d-df82-46ac-a7e6-ab60f1f36bbf",
+      "title": "Solutions Engineer",
+      "department": "Sales",
+      "team": "Solutions",
+      "employmentType": "FullTime",
+      "location": "Chicago, IL",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-04T02:02:28.461+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Illinois",
+          "addressCountry": "United States",
+          "addressLocality": "Chicago"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/Mossgrove%20Robotics/3f52442d-df82-46ac-a7e6-ab60f1f36bbf",
+      "applyUrl": "https://jobs.example.com/Mossgrove%20Robotics/3f52442d-df82-46ac-a7e6-ab60f1f36bbf/application",
+      "descriptionHtml": "<h1>About Mossgrove Robotics</h1><p>Mossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.</p><p>We started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.</p><p>We build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.</p><p></p><h1>The engineer in the sales room</h1><p>When a warehouse operator asks &quot;Can your robots handle our building?&quot;, the answer has to be true. Our solutions engineers make sure it is. You'll be the technical partner to our account executives, turning a customer's floor plan, throughput targets and messy reality into a robot deployment that works, and a proposal that's honest about what it will take.</p><p>This role sits in our Chicago office with the sales team. We work hybrid, three days a week in the office, and you'll be on the road roughly a third of the time for site visits.</p><p></p><h1>What you'll do</h1><ul><li><p>Visit customer warehouses to walk the floor, measure aisles, look at the racking, check the floor condition and watch how pallets actually flow</p></li><li><p>Build simulations of how many Ox robots a site needs, where the chargers go and what throughput the customer can expect</p></li><li><p>Write the technical sections of proposals and answer the long security, IT and safety questionnaires that enterprise buyers send</p></li><li><p>Run demos, both at customer sites and at our Pittsburgh practice warehouse</p></li><li><p>Bring what customers ask for back to product and engineering, with enough detail that they can act on it</p></li><li><p>Hand off cleanly to the deployment team once a deal closes, so nobody has to rediscover what you learned</p></li></ul><p></p><h1>What we're looking for</h1><ul><li><p>Four or more years in a technical customer-facing role: solutions engineering, sales engineering or applications engineering, ideally in warehouse automation, material handling or industrial equipment</p></li><li><p>An engineering degree or equivalent hands-on experience</p></li><li><p>You can read a CAD floor plan and spot the problem before the customer does</p></li><li><p>You're comfortable with numbers: throughput models, cycle times, ROI</p></li><li><p>You explain technical constraints clearly to people who aren't engineers and don't want to be</p></li><li><p>Some scripting skill (Python or similar) is a plus, since our simulation tools are scriptable</p></li></ul><p></p><h1>Why this job</h1><p>You'll see more warehouses in a year than most people see in a career, and you'll be the person who decides whether a site is ready for robots. Solutions engineers here have a direct line to the autonomy and fleet teams in Pittsburgh, and several of the product's best features started as a note from one of them.</p><p></p><h1>What we offer</h1><ul><li><p>Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents</p></li><li><p>401(k) with a 4% match that vests from day one</p></li><li><p>Stock options for every full-time employee</p></li><li><p>20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's</p></li><li><p>16 weeks of fully paid parental leave for every parent</p></li><li><p>Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend</p></li></ul><p>Mossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.</p>",
+      "descriptionPlain": "About Mossgrove Robotics\n\nMossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.\n\nWe started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.\n\nWe build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.\n\n\n\nThe engineer in the sales room\n\nWhen a warehouse operator asks \"Can your robots handle our building?\", the answer has to be true. Our solutions engineers make sure it is. You'll be the technical partner to our account executives, turning a customer's floor plan, throughput targets and messy reality into a robot deployment that works, and a proposal that's honest about what it will take.\n\nThis role sits in our Chicago office with the sales team. We work hybrid, three days a week in the office, and you'll be on the road roughly a third of the time for site visits.\n\n\n\nWhat you'll do\n\n - Visit customer warehouses to walk the floor, measure aisles, look at the racking, check the floor condition and watch how pallets actually flow\n\n - Build simulations of how many Ox robots a site needs, where the chargers go and what throughput the customer can expect\n\n - Write the technical sections of proposals and answer the long security, IT and safety questionnaires that enterprise buyers send\n\n - Run demos, both at customer sites and at our Pittsburgh practice warehouse\n\n - Bring what customers ask for back to product and engineering, with enough detail that they can act on it\n\n - Hand off cleanly to the deployment team once a deal closes, so nobody has to rediscover what you learned\n\n\n\nWhat we're looking for\n\n - Four or more years in a technical customer-facing role: solutions engineering, sales engineering or applications engineering, ideally in warehouse automation, material handling or industrial equipment\n\n - An engineering degree or equivalent hands-on experience\n\n - You can read a CAD floor plan and spot the problem before the customer does\n\n - You're comfortable with numbers: throughput models, cycle times, ROI\n\n - You explain technical constraints clearly to people who aren't engineers and don't want to be\n\n - Some scripting skill (Python or similar) is a plus, since our simulation tools are scriptable\n\n\n\nWhy this job\n\nYou'll see more warehouses in a year than most people see in a career, and you'll be the person who decides whether a site is ready for robots. Solutions engineers here have a direct line to the autonomy and fleet teams in Pittsburgh, and several of the product's best features started as a note from one of them.\n\n\n\nWhat we offer\n\n - Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents\n\n - 401(k) with a 4% match that vests from day one\n\n - Stock options for every full-time employee\n\n - 20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's\n\n - 16 weeks of fully paid parental leave for every parent\n\n - Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend\n\nMossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "020a02a2-d7cc-4b96-911c-858313fad549",
+      "title": "Mechanical Engineer II",
+      "department": "Engineering",
+      "team": "Hardware",
+      "employmentType": "FullTime",
+      "location": "Pittsburgh, PA",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-09-27T15:54:33.747+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Pennsylvania",
+          "addressCountry": "United States",
+          "addressLocality": "Pittsburgh"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/Mossgrove%20Robotics/020a02a2-d7cc-4b96-911c-858313fad549",
+      "applyUrl": "https://jobs.example.com/Mossgrove%20Robotics/020a02a2-d7cc-4b96-911c-858313fad549/application",
+      "descriptionHtml": "<h1>About Mossgrove Robotics</h1><p>Mossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.</p><p>We started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.</p><p>We build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.</p><p></p><h1>About the team</h1><p>The mechanical team designs everything on an Ox you can touch: the steel chassis, the lift mast, the forks, the drive wheel assemblies, the sensor mounts and the bumpers that keep everyone safe. There are nine of us. We design in-house, build prototypes in our own machine shop, and test them on the floor right next to our desks.</p><p>We're working on the next generation of Ox, which will lift pallets higher, carry them faster and cost less to build. We need another mechanical engineer to help us get there.</p><p></p><h1>What you'll be doing</h1><ul><li><p>Design mechanical parts and assemblies in CAD, from early concepts to drawings ready for production</p></li><li><p>Run hand calculations and FEA on structural parts, especially the mast and forks, which carry heavy loads with large safety margins</p></li><li><p>Design for manufacturing: sheet metal, weldments, machined parts and castings, working closely with our suppliers</p></li><li><p>Build and test prototypes, usually with your own hands in the shop</p></li><li><p>Investigate failures from the field and fix them in the design</p></li><li><p>Own a subsystem of the next-generation robot from design review to production release</p></li></ul><p></p><h1>What you bring</h1><ul><li><p>A bachelor's degree in mechanical engineering and two to five years of experience designing hardware that got built and shipped</p></li><li><p>Strong CAD skills and GD&amp;T fluency</p></li><li><p>Experience with structural analysis and FEA, plus the judgment to know when a hand calculation is enough</p></li><li><p>Comfort in a machine shop: you've run a mill or a lathe, or at least spent enough time with the people who do to understand what's hard to make</p></li><li><p>Clear, honest communication in design reviews</p></li></ul><p></p><h1>Nice to have</h1><ul><li><p>Experience with vehicles, material handling equipment or heavy machinery</p></li><li><p>Hydraulics or linear motion design</p></li><li><p>Experience moving a product from prototype to volume production</p></li></ul><p></p><h1>The fine print</h1><p>This is an on-site role in Pittsburgh, paying $100,000 to $120,000 a year depending on experience. You'll report to Ana, who leads the mechanical team, and you'll get a real bench in the shop on your first day, not a shared one. Interviews include a design review of a part you've worked on, so pick one you know inside out, warts included.</p><p></p><h1>What we offer</h1><ul><li><p>Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents</p></li><li><p>401(k) with a 4% match that vests from day one</p></li><li><p>Stock options for every full-time employee</p></li><li><p>20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's</p></li><li><p>16 weeks of fully paid parental leave for every parent</p></li><li><p>Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend</p></li></ul><p>Mossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.</p>",
+      "descriptionPlain": "About Mossgrove Robotics\n\nMossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.\n\nWe started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.\n\nWe build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.\n\n\n\nAbout the team\n\nThe mechanical team designs everything on an Ox you can touch: the steel chassis, the lift mast, the forks, the drive wheel assemblies, the sensor mounts and the bumpers that keep everyone safe. There are nine of us. We design in-house, build prototypes in our own machine shop, and test them on the floor right next to our desks.\n\nWe're working on the next generation of Ox, which will lift pallets higher, carry them faster and cost less to build. We need another mechanical engineer to help us get there.\n\n\n\nWhat you'll be doing\n\n - Design mechanical parts and assemblies in CAD, from early concepts to drawings ready for production\n\n - Run hand calculations and FEA on structural parts, especially the mast and forks, which carry heavy loads with large safety margins\n\n - Design for manufacturing: sheet metal, weldments, machined parts and castings, working closely with our suppliers\n\n - Build and test prototypes, usually with your own hands in the shop\n\n - Investigate failures from the field and fix them in the design\n\n - Own a subsystem of the next-generation robot from design review to production release\n\n\n\nWhat you bring\n\n - A bachelor's degree in mechanical engineering and two to five years of experience designing hardware that got built and shipped\n\n - Strong CAD skills and GD&T fluency\n\n - Experience with structural analysis and FEA, plus the judgment to know when a hand calculation is enough\n\n - Comfort in a machine shop: you've run a mill or a lathe, or at least spent enough time with the people who do to understand what's hard to make\n\n - Clear, honest communication in design reviews\n\n\n\nNice to have\n\n - Experience with vehicles, material handling equipment or heavy machinery\n\n - Hydraulics or linear motion design\n\n - Experience moving a product from prototype to volume production\n\n\n\nThe fine print\n\nThis is an on-site role in Pittsburgh, paying $100,000 to $120,000 a year depending on experience. You'll report to Ana, who leads the mechanical team, and you'll get a real bench in the shop on your first day, not a shared one. Interviews include a design review of a part you've worked on, so pick one you know inside out, warts included.\n\n\n\nWhat we offer\n\n - Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents\n\n - 401(k) with a 4% match that vests from day one\n\n - Stock options for every full-time employee\n\n - 20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's\n\n - 16 weeks of fully paid parental leave for every parent\n\n - Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend\n\nMossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "2da2d0fa-a380-4f81-b2c1-8787a3272335",
+      "title": "Technical Writer",
+      "department": "Field Operations",
+      "team": "Documentation",
+      "employmentType": "FullTime",
+      "location": "Pittsburgh, PA",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-10-29T06:26:33.255+00:00",
+      "isListed": true,
+      "isRemote": null,
+      "workplaceType": null,
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Pennsylvania",
+          "addressCountry": "United States",
+          "addressLocality": "Pittsburgh"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/Mossgrove%20Robotics/2da2d0fa-a380-4f81-b2c1-8787a3272335",
+      "applyUrl": "https://jobs.example.com/Mossgrove%20Robotics/2da2d0fa-a380-4f81-b2c1-8787a3272335/application",
+      "descriptionHtml": "<h1>About Mossgrove Robotics</h1><p>Mossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.</p><p>We started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.</p><p>We build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.</p><p></p><h1>Write the manual people actually read</h1><p>Field technicians, warehouse supervisors and customer safety managers all depend on our documentation, often while standing next to a robot that isn't doing what they expected. We need a technical writer to make our manuals, repair procedures and training materials clear enough to use with gloves on.</p><p>You'll work with engineers and field technicians to write service procedures, operator guides and safety documentation, and keep them up to date as the robot changes. You'll spend time on the test floor and the occasional customer site, because you can't write a good repair procedure without doing the repair yourself at least once.</p><p>We're looking for someone with three or more years of technical writing for hardware, industrial equipment or machinery, who is comfortable with structured documentation and illustration tools and can turn an engineer's rough notes into steps anyone can follow.</p><p></p><h1>What we offer</h1><ul><li><p>Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents</p></li><li><p>401(k) with a 4% match that vests from day one</p></li><li><p>Stock options for every full-time employee</p></li><li><p>20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's</p></li><li><p>16 weeks of fully paid parental leave for every parent</p></li><li><p>Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend</p></li></ul><p>Mossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.</p>",
+      "descriptionPlain": "About Mossgrove Robotics\n\nMossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.\n\nWe started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.\n\nWe build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.\n\n\n\nWrite the manual people actually read\n\nField technicians, warehouse supervisors and customer safety managers all depend on our documentation, often while standing next to a robot that isn't doing what they expected. We need a technical writer to make our manuals, repair procedures and training materials clear enough to use with gloves on.\n\nYou'll work with engineers and field technicians to write service procedures, operator guides and safety documentation, and keep them up to date as the robot changes. You'll spend time on the test floor and the occasional customer site, because you can't write a good repair procedure without doing the repair yourself at least once.\n\nWe're looking for someone with three or more years of technical writing for hardware, industrial equipment or machinery, who is comfortable with structured documentation and illustration tools and can turn an engineer's rough notes into steps anyone can follow.\n\n\n\nWhat we offer\n\n - Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents\n\n - 401(k) with a 4% match that vests from day one\n\n - Stock options for every full-time employee\n\n - 20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's\n\n - 16 weeks of fully paid parental leave for every parent\n\n - Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend\n\nMossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "1d7811cf-b1e3-42b3-b008-1cb3d0779090",
+      "title": "Technical Recruiter",
+      "department": "People",
+      "team": "Talent",
+      "employmentType": "FullTime",
+      "location": "Pittsburgh, PA",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-08-15T17:23:34.929+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Pennsylvania",
+          "addressCountry": "United States",
+          "addressLocality": "Pittsburgh"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/Mossgrove%20Robotics/1d7811cf-b1e3-42b3-b008-1cb3d0779090",
+      "applyUrl": "https://jobs.example.com/Mossgrove%20Robotics/1d7811cf-b1e3-42b3-b008-1cb3d0779090/application",
+      "descriptionHtml": "<h1>About Mossgrove Robotics</h1><p>Mossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.</p><p>We started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.</p><p>We build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.</p><p></p><h1>Help us hire the people who build robots</h1><p>We plan to hire about 40 engineers over the next year: perception, planning, firmware, mechanical and electrical engineers, plus a lot of field technicians. We need a technical recruiter who can find them, convince them, and give every candidate a good experience, even the ones we don't hire.</p><p>You'll own searches from kickoff to offer, partner closely with hiring managers, and source candidates who aren't looking yet. You'll work hybrid from our Pittsburgh office, three days a week.</p><p>You should have three or more years of technical recruiting experience, ideally for hardware or robotics teams, and enough curiosity about the technology to understand the difference between a perception engineer and a controls engineer. The salary range is $80,000 to $95,000.</p><p></p><h1>What we offer</h1><ul><li><p>Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents</p></li><li><p>401(k) with a 4% match that vests from day one</p></li><li><p>Stock options for every full-time employee</p></li><li><p>20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's</p></li><li><p>16 weeks of fully paid parental leave for every parent</p></li><li><p>Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend</p></li></ul><p>Mossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.</p>",
+      "descriptionPlain": "About Mossgrove Robotics\n\nMossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.\n\nWe started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.\n\nWe build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.\n\n\n\nHelp us hire the people who build robots\n\nWe plan to hire about 40 engineers over the next year: perception, planning, firmware, mechanical and electrical engineers, plus a lot of field technicians. We need a technical recruiter who can find them, convince them, and give every candidate a good experience, even the ones we don't hire.\n\nYou'll own searches from kickoff to offer, partner closely with hiring managers, and source candidates who aren't looking yet. You'll work hybrid from our Pittsburgh office, three days a week.\n\nYou should have three or more years of technical recruiting experience, ideally for hardware or robotics teams, and enough curiosity about the technology to understand the difference between a perception engineer and a controls engineer. The salary range is $80,000 to $95,000.\n\n\n\nWhat we offer\n\n - Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents\n\n - 401(k) with a 4% match that vests from day one\n\n - Stock options for every full-time employee\n\n - 20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's\n\n - 16 weeks of fully paid parental leave for every parent\n\n - Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend\n\nMossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "45b13a5f-56f3-4347-a777-addf5d127262",
+      "title": "Supply Chain Manager",
+      "department": "Operations",
+      "team": "Manufacturing",
+      "employmentType": "FullTime",
+      "location": "Pittsburgh, PA",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-11T15:19:17.818+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Pennsylvania",
+          "addressCountry": "United States",
+          "addressLocality": "Pittsburgh"
+        }
+      },
+      "jobUrl": "https://jobs.example.com/Mossgrove%20Robotics/45b13a5f-56f3-4347-a777-addf5d127262",
+      "applyUrl": "https://jobs.example.com/Mossgrove%20Robotics/45b13a5f-56f3-4347-a777-addf5d127262/application",
+      "descriptionHtml": "<h1>About Mossgrove Robotics</h1><p>Mossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.</p><p>We started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.</p><p>We build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.</p><p></p><h1>Building robots at scale</h1><p>We build Ox robots in our own assembly facility in Pittsburgh, about 25 a month today, and we're planning to triple that over the next 18 months. Every robot has more than 1,400 parts from about 120 suppliers: steel weldments from Ohio, motors from Germany, lidar units from Asia, and battery cells that everyone in the world wants at the same time.</p><p>We're looking for a supply chain manager to make sure the right parts show up at the right time, at the right price, as we scale up.</p><p></p><h1>What you'll own</h1><ul><li><p>Supplier management for our most critical components, including negotiating contracts, managing performance and building relationships that hold up when things get tight</p></li><li><p>Demand and supply planning, turning our production plan into purchase orders and making sure we never stop a line for a missing part</p></li><li><p>Risk: identifying single-source parts and long lead times, finding second sources, and deciding what to stock ahead</p></li><li><p>Cost reduction, working with engineering on design changes and with suppliers on volume pricing</p></li><li><p>Building the systems and processes, because some of today's planning still lives in spreadsheets that one person understands</p></li><li><p>Growing a small team of two buyers and a planner</p></li></ul><p></p><h1>What you bring</h1><ul><li><p>Six or more years in supply chain, procurement or materials management for a hardware manufacturer, ideally automotive, industrial equipment or robotics</p></li><li><p>Experience scaling production from low volume to high volume</p></li><li><p>Strong negotiation skills, and the patience to build supplier relationships over years</p></li><li><p>Comfort with ERP systems and data; you'll build the planning models yourself if you need to</p></li><li><p>Familiarity with tariffs, import compliance and global logistics</p></li><li><p>APICS or ISM certification is a plus</p></li></ul><p></p><h1>How you'll work</h1><p>This is an on-site role at our Pittsburgh facility, because the job is easier when you can walk out to the assembly line and look at the parts. You'll report to our VP of Operations, Teresa, and travel to supplier sites a few times a year, in the US and abroad. If you've ever chartered a plane to get a pallet of connectors to a factory before Monday, we'd love to hear that story.</p><p></p><h1>What we offer</h1><ul><li><p>Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents</p></li><li><p>401(k) with a 4% match that vests from day one</p></li><li><p>Stock options for every full-time employee</p></li><li><p>20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's</p></li><li><p>16 weeks of fully paid parental leave for every parent</p></li><li><p>Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend</p></li></ul><p>Mossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.</p>",
+      "descriptionPlain": "About Mossgrove Robotics\n\nMossgrove builds robots that move pallets, so people don't have to spend eight hours a shift driving a forklift in circles. Our Ox robots pick up a standard 48-by-40 pallet at a dock door, carry up to 3,000 pounds across a busy warehouse floor, and set it down in a rack slot or a staging lane without anyone touching a joystick.\n\nWe started in a garage in Lawrenceville in 2019. Today we're about 150 people. Engineering works together in a converted steel-fabrication building on the Allegheny River, and our field crews are spread across the country. More than 900 Ox robots run in 41 distribution centers in the US, and last year they moved 38 million pallets. We think that number should be a billion.\n\nWe build the whole stack ourselves: chassis, sensors, firmware, autonomy and fleet software. When a robot stops at 3 a.m. in a freezer in Memphis, it's our problem, and we like it that way.\n\n\n\nBuilding robots at scale\n\nWe build Ox robots in our own assembly facility in Pittsburgh, about 25 a month today, and we're planning to triple that over the next 18 months. Every robot has more than 1,400 parts from about 120 suppliers: steel weldments from Ohio, motors from Germany, lidar units from Asia, and battery cells that everyone in the world wants at the same time.\n\nWe're looking for a supply chain manager to make sure the right parts show up at the right time, at the right price, as we scale up.\n\n\n\nWhat you'll own\n\n - Supplier management for our most critical components, including negotiating contracts, managing performance and building relationships that hold up when things get tight\n\n - Demand and supply planning, turning our production plan into purchase orders and making sure we never stop a line for a missing part\n\n - Risk: identifying single-source parts and long lead times, finding second sources, and deciding what to stock ahead\n\n - Cost reduction, working with engineering on design changes and with suppliers on volume pricing\n\n - Building the systems and processes, because some of today's planning still lives in spreadsheets that one person understands\n\n - Growing a small team of two buyers and a planner\n\n\n\nWhat you bring\n\n - Six or more years in supply chain, procurement or materials management for a hardware manufacturer, ideally automotive, industrial equipment or robotics\n\n - Experience scaling production from low volume to high volume\n\n - Strong negotiation skills, and the patience to build supplier relationships over years\n\n - Comfort with ERP systems and data; you'll build the planning models yourself if you need to\n\n - Familiarity with tariffs, import compliance and global logistics\n\n - APICS or ISM certification is a plus\n\n\n\nHow you'll work\n\nThis is an on-site role at our Pittsburgh facility, because the job is easier when you can walk out to the assembly line and look at the parts. You'll report to our VP of Operations, Teresa, and travel to supplier sites a few times a year, in the US and abroad. If you've ever chartered a plane to get a pallet of connectors to a factory before Monday, we'd love to hear that story.\n\n\n\nWhat we offer\n\n - Medical, dental and vision insurance: we pay 100% of premiums for you and 80% for your dependents\n\n - 401(k) with a 4% match that vests from day one\n\n - Stock options for every full-time employee\n\n - 20 days of PTO, 11 company holidays, and the whole office closes between Christmas and New Year's\n\n - 16 weeks of fully paid parental leave for every parent\n\n - Catered lunch three days a week at the Pittsburgh shop, and a $100 monthly transit or parking stipend\n\nMossgrove Robotics is an equal opportunity employer. We consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status. If you need an accommodation at any point while you interview, tell your recruiter and we'll make it happen.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    }
+  ]
+}
