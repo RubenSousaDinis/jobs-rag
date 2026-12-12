@@ -1,0 +1,459 @@
+// The crawl: fetch every board, diff by hash, write, then delete behind a guard. PR 3; lesson 01;
+// spec §5.3, §5.5, §5.6.
+//
+// Takedowns come first: every job of a `blocked` board is deleted before any fetch, in its own
+// transaction, on its own 20% guard (spec §5.6: a takedown acts within one crawl, whatever
+// happens to the rest of the run). Then two phases, because the 20% guard (spec §5.5) must see
+// the whole run's deletions before any of them is applied:
+//   1. Per board, in its own transaction: inserts, updates, `last_seen_at`, the company row.
+//      Deletions are only collected. A board with deletions keeps its old ETag for now.
+//   2. Once, after every board: if the run would delete more than 20% of all jobs, delete nothing
+//      and mark the run `aborted`. Else delete, and store the held-back ETags, in one transaction.
+// A run that stops anywhere before phase 2 (crash, guard, 10 skips) has deleted nothing, and every
+// board with pending deletions still has its old ETag, so the next run sees those boards in full
+// and finds the same deletions again. No resume state.
+//
+// Embedding is passed in (`embed`). With it, vectors are fetched before the board's transaction
+// opens, and an embedder failure leaves that board untouched. Without it (no key), chunks are
+// written with `embedding = null` and counted as pending; PR 4b's backfill fills them.
+
+import type { Sql } from "postgres";
+import { fetchBoard, type Clock, type FetchBoardResult } from "../ashby/client";
+import { EMBEDDING_MODEL_LABEL } from "../embedding-config";
+import { boardCompanyName, prettifyCompanyName } from "../normalise/company-name";
+import { normaliseJob } from "../normalise/job";
+import {
+  decideOutcome,
+  deletionGuard,
+  diffJobs,
+  MAX_CONSECUTIVE_SKIPS,
+  MAX_DELETE_SHARE,
+  nextCompanyState,
+  planBoardChunks,
+  planJobChunks,
+  type CompanyState,
+} from "./decide";
+import { createPacer, MAX_IN_FLIGHT, MIN_GAP_MS, pacedFetch } from "./pacer";
+import {
+  applyDeletions,
+  applyTakedowns,
+  countJobs,
+  finishRun,
+  loadBlockedWithJobs,
+  loadCompanies,
+  loadCompaniesToFetch,
+  loadEmbeddedHashes,
+  loadExistingChunks,
+  loadJobIds,
+  loadStoredJobs,
+  markInterruptedRuns,
+  startRun,
+  tryLock,
+  writeBoard,
+  writeCompanyOnly,
+  type DeferredEtag,
+  type RunCounters,
+} from "./store";
+
+/** Embeds document inputs, in order. PR 4b passes the Voyage client; tests pass a fake. */
+export type Embedder = (inputs: string[]) => Promise<{ embeddings: number[][]; tokens: number }>;
+
+export interface CrawlDeps {
+  sql: Sql;
+  fetch: typeof globalThis.fetch;
+  clock: Clock;
+  embed?: Embedder;
+  log?: (line: string) => void;
+}
+
+export interface CrawlOptions {
+  /** At most this many boards, in md5(slug) order. */
+  limit?: number | null;
+  /** Plan and print; write nothing, call no embedder. */
+  dryRun?: boolean;
+  /**
+   * Crawl exactly these boards (fixture runs: one per file). Boards missing from `companies` are
+   * created with `source = 'seed'`. Without it, every non-blocked company is crawled.
+   */
+  slugs?: readonly string[] | null;
+  /** Spacing between request starts. Fixture runs pass 0: there is no server to be polite to. */
+  minGapMs?: number;
+  model?: string;
+}
+
+export type BoardAction = "not_modified" | "ok" | "not_found" | "error" | "embed_failed" | "write_failed" | "blocked";
+
+export interface BoardReport {
+  slug: string;
+  action: BoardAction;
+  httpStatus: number | null;
+  listed: number;
+  inserts: number;
+  updates: number;
+  unchanged: number;
+  deletes: number;
+  chunksInsert: number;
+  chunksEmbed: number;
+  chunksReuse: number;
+  chunksDelete: number;
+  ms: number;
+  error: string | null;
+}
+
+export interface CrawlSummary {
+  runId: number | null;
+  status: "ok" | "failed" | "aborted";
+  error: string | null;
+  counters: RunCounters;
+  /** Chunks written with no vector this run (no embedder, nothing to reuse). */
+  chunksPending: number;
+  /** HTTP requests made, retries included. */
+  requests: number;
+  totalJobsAtStart: number;
+  deletionsPlanned: number;
+  deleteShare: number;
+  boards: BoardReport[];
+}
+
+const emptyCounters = (): RunCounters => ({
+  tenants: 0,
+  ok: 0,
+  notModified: 0,
+  failed: 0,
+  jobsAdded: 0,
+  jobsUpdated: 0,
+  jobsDeleted: 0,
+  chunksEmbedded: 0,
+  embedTokens: 0,
+});
+
+function emptyReport(slug: string, result: FetchBoardResult | null): BoardReport {
+  return {
+    slug,
+    action: "ok",
+    httpStatus: result?.httpStatus ?? null,
+    listed: 0,
+    inserts: 0,
+    updates: 0,
+    unchanged: 0,
+    deletes: 0,
+    chunksInsert: 0,
+    chunksEmbed: 0,
+    chunksReuse: 0,
+    chunksDelete: 0,
+    ms: result?.ms ?? 0,
+    error: result?.error ?? null,
+  };
+}
+
+export function formatReport(r: BoardReport): string {
+  const head = `${r.slug} ${r.action}${r.httpStatus !== null ? ` (${r.httpStatus})` : ""}`;
+  if (r.action === "ok" || r.action === "embed_failed" || r.action === "write_failed") {
+    return (
+      `${head} listed=${r.listed} jobs +${r.inserts} ~${r.updates} =${r.unchanged} -${r.deletes}` +
+      ` chunks +${r.chunksInsert} embed=${r.chunksEmbed} reuse=${r.chunksReuse} -${r.chunksDelete}` +
+      ` ${r.ms}ms${r.error ? ` error: ${r.error}` : ""}`
+    );
+  }
+  return `${head}${r.deletes ? ` -${r.deletes} jobs` : ""} ${r.ms}ms${r.error ? ` error: ${r.error}` : ""}`;
+}
+
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Promise<CrawlSummary> {
+  const { sql, clock } = deps;
+  const log = deps.log ?? (() => {});
+  const dryRun = options.dryRun ?? false;
+  const model = options.model ?? EMBEDDING_MODEL_LABEL;
+  const fixtureSlugs = options.slugs ?? null;
+  const source = fixtureSlugs ? "seed" : "openroles";
+
+  const counters = emptyCounters();
+  const summary: CrawlSummary = {
+    runId: null,
+    status: "ok",
+    error: null,
+    counters,
+    chunksPending: 0,
+    requests: 0,
+    totalJobsAtStart: 0,
+    deletionsPlanned: 0,
+    deleteShare: 0,
+    boards: [],
+  };
+
+  // A dry run writes nothing, so it can't collide with a real run and takes no lock.
+  const unlock = dryRun ? null : await tryLock(sql);
+  if (!dryRun && !unlock) {
+    return { ...summary, status: "failed", error: "another crawl holds the lock" };
+  }
+
+  try {
+    if (!dryRun) {
+      // Holding the lock, so any row still `running` belongs to a run that was killed.
+      const interrupted = await markInterruptedRuns(sql);
+      if (interrupted > 0) log(`marked ${interrupted} interrupted run(s) as failed`);
+      summary.runId = await startRun(sql);
+    }
+    await crawlBody();
+  } catch (err) {
+    summary.status = "failed";
+    summary.error = message(err);
+  } finally {
+    try {
+      if (summary.runId !== null) {
+        await finishRun(sql, summary.runId, summary.status, counters, summary.error);
+      }
+    } finally {
+      await unlock?.();
+    }
+  }
+  return summary;
+
+  async function crawlBody(): Promise<void> {
+    summary.totalJobsAtStart = await countJobs(sql);
+
+    // Boards to fetch. Fixture runs may name slugs with no company row yet: they start empty.
+    let companies: CompanyState[];
+    if (fixtureSlugs) {
+      const known = new Map((await loadCompanies(sql, fixtureSlugs)).map((c) => [c.slug, c]));
+      companies = fixtureSlugs
+        .map((slug) => known.get(slug) ?? { slug, status: "live" as const, name: null, etag: null, consecutiveFailures: 0 })
+        .filter((c) => c.status !== "blocked")
+        .slice(0, options.limit ?? undefined);
+    } else {
+      companies = await loadCompaniesToFetch(sql, { limit: options.limit ?? null });
+    }
+    counters.tenants = companies.length;
+    log(
+      `${dryRun ? "DRY RUN: " : ""}crawling ${companies.length} boards; ${summary.totalJobsAtStart} jobs stored; ` +
+        `embedder: ${deps.embed ? "yes" : "none (chunks stay pending)"}`,
+    );
+
+    // Takedowns first (spec §5.6): a blocked board's jobs go within one crawl, so they must not
+    // wait behind the crawl's guard or a skip abort. They have their own guard, so a mistaken mass
+    // block can't wipe the corpus either.
+    const blocked = await loadBlockedWithJobs(sql, fixtureSlugs);
+    let takedownJobs = 0;
+    for (const slug of blocked) {
+      const n = (await loadJobIds(sql, slug)).length;
+      takedownJobs += n;
+      const report = { ...emptyReport(slug, null), action: "blocked" as const, deletes: n };
+      summary.boards.push(report);
+      log(formatReport(report));
+    }
+    const takedownGuard = deletionGuard(takedownJobs, summary.totalJobsAtStart);
+    const takedownShare = `${takedownJobs} of ${summary.totalJobsAtStart} jobs (${(takedownGuard.share * 100).toFixed(1)}%)`;
+    if (!takedownGuard.ok) {
+      summary.status = "aborted";
+      summary.error = `takedowns would delete ${takedownShare}, over the ${MAX_DELETE_SHARE * 100}% guard; nothing deleted, nothing fetched`;
+      log(`ABORTED: ${summary.error}`);
+      return;
+    }
+    if (blocked.length > 0) {
+      if (dryRun) {
+        counters.jobsDeleted += takedownJobs;
+        log(`DRY RUN: takedowns would delete ${takedownShare}`);
+      } else {
+        counters.jobsDeleted += await applyTakedowns(sql, blocked);
+        log(`takedowns: deleted ${takedownShare} from ${blocked.length} blocked boards`);
+      }
+    }
+    // The crawl's own guard is measured against what is left.
+    const jobsForGuard = summary.totalJobsAtStart - takedownJobs;
+
+    const deleteIds = new Set<string>();
+    const deferredEtags: DeferredEtag[] = [];
+    const affectedSlugs = new Set<string>();
+    const deadSlugs = new Set<string>();
+    const collect = (slug: string, ids: readonly string[]) => {
+      for (const id of ids) deleteIds.add(id);
+      if (ids.length > 0) affectedSlugs.add(slug);
+    };
+
+    const pacer = createPacer(clock, options.minGapMs ?? MIN_GAP_MS);
+    const fetchFn = pacedFetch(deps.fetch, pacer);
+    // Shared by both workers. An object, so TypeScript doesn't narrow it across the awaits.
+    const state = { consecutiveSkips: 0, abortReason: null as string | null, done: 0 };
+    const skipped = (what: string) => {
+      state.consecutiveSkips++;
+      if (state.consecutiveSkips >= MAX_CONSECUTIVE_SKIPS && !state.abortReason) {
+        state.abortReason = `${MAX_CONSECUTIVE_SKIPS} boards skipped in a row (last: ${what})`;
+      }
+    };
+
+    const processBoard = async (company: CompanyState): Promise<void> => {
+      const result = await fetchBoard(company.slug, company.etag, { fetch: fetchFn, clock });
+      summary.requests += result.attempts;
+      const outcome = decideOutcome(company, result);
+      const report = emptyReport(company.slug, result);
+      report.action = outcome.kind;
+
+      // Counters move only after the board's writes succeed; a throw lands in the catch below,
+      // which counts the board once as failed.
+      try {
+        if (outcome.kind === "error") {
+          if (!dryRun) await writeCompanyOnly(sql, company.slug, source, nextCompanyState(company, outcome));
+          counters.failed++;
+          skipped(`${company.slug}: ${outcome.error}`);
+          return;
+        }
+
+        if (outcome.kind === "not_modified") {
+          if (!dryRun) await writeCompanyOnly(sql, company.slug, source, nextCompanyState(company, outcome));
+          counters.notModified++;
+          state.consecutiveSkips = 0;
+          return;
+        }
+
+        if (outcome.kind === "not_found") {
+          const ids = outcome.deleteAllJobs ? await loadJobIds(sql, company.slug) : [];
+          if (!dryRun) await writeCompanyOnly(sql, company.slug, source, nextCompanyState(company, outcome));
+          counters.failed++;
+          state.consecutiveSkips = 0;
+          report.deletes = ids.length;
+          collect(company.slug, ids);
+          // Its ETag is cleared together with the deletion (applyDeletions).
+          if (outcome.deleteAllJobs) deadSlugs.add(company.slug);
+          return;
+        }
+
+        // 200: diff the listed jobs against the stored ones.
+        const normalised = result.jobs.map((job) => normaliseJob(job, company.slug));
+        const name =
+          normalised.length > 0
+            ? boardCompanyName(normalised.map((n) => n.row.jobUrl), company.slug)
+            : (company.name ?? prettifyCompanyName(company.slug));
+        // The name is in every chunk heading: if it changed, every chunk of the board did.
+        const replanAll = company.name !== null && company.name !== name;
+        const stored = await loadStoredJobs(sql, company.slug);
+        const jobs = diffJobs(normalised, stored, replanAll);
+
+        const toPlan = [...jobs.inserts, ...jobs.changed].map((job) => ({ job, chunks: planJobChunks(job, name) }));
+        const existing = await loadExistingChunks(sql, jobs.changed.map((j) => j.row.id));
+        const embedded = await loadEmbeddedHashes(sql, [...new Set(toPlan.flatMap((p) => p.chunks.map((c) => c.hash)))], model);
+        const chunkPlan = planBoardChunks(toPlan, existing, model, embedded);
+
+        Object.assign(report, {
+          listed: jobs.inserts.length + jobs.changed.length + jobs.unchanged.length,
+          inserts: jobs.inserts.length,
+          updates: jobs.changed.length,
+          unchanged: jobs.unchanged.length,
+          deletes: jobs.deletes.length,
+          chunksInsert: chunkPlan.chunksToInsert,
+          chunksEmbed: chunkPlan.toEmbed.length,
+          chunksReuse: chunkPlan.reused,
+          chunksDelete: chunkPlan.chunksToDelete,
+        });
+
+        if (dryRun) {
+          state.consecutiveSkips = 0;
+          counters.ok++;
+          counters.jobsAdded += jobs.inserts.length;
+          counters.jobsUpdated += jobs.changed.length;
+          collect(company.slug, jobs.deletes);
+          return;
+        }
+
+        // Vectors before the transaction: if the embedder fails, the board is left exactly as it
+        // was (ETag included) and the next run tries again (spec §5.3, §5.5).
+        const vectors = new Map<string, number[]>();
+        let tokens = 0;
+        if (deps.embed && chunkPlan.toEmbed.length > 0) {
+          try {
+            const out = await deps.embed(chunkPlan.toEmbed.map((c) => c.input));
+            if (out.embeddings.length !== chunkPlan.toEmbed.length) {
+              throw new Error(`embedder returned ${out.embeddings.length} vectors for ${chunkPlan.toEmbed.length} inputs`);
+            }
+            chunkPlan.toEmbed.forEach((c, i) => vectors.set(c.hash, out.embeddings[i] as number[]));
+            tokens = out.tokens;
+          } catch (err) {
+            // Not a skip for the 10-in-a-row limit: with Voyage down, 304 boards and deletions
+            // must still go through (spec §5.5).
+            counters.failed++;
+            report.action = "embed_failed";
+            report.error = message(err);
+            return;
+          }
+        }
+
+        const hasDeletes = jobs.deletes.length > 0;
+        const write = await writeBoard(sql, {
+          slug: company.slug,
+          source,
+          company: nextCompanyState(company, outcome, { name, deferEtag: hasDeletes }),
+          inserts: jobs.inserts,
+          changed: jobs.changed,
+          unchangedIds: jobs.unchanged,
+          chunkPlans: chunkPlan.jobs,
+          vectors,
+          model,
+        });
+
+        // Counted only after the commit: a rolled-back board added nothing.
+        state.consecutiveSkips = 0;
+        counters.ok++;
+        counters.jobsAdded += jobs.inserts.length;
+        counters.jobsUpdated += jobs.changed.length;
+        counters.chunksEmbedded += vectors.size;
+        counters.embedTokens += tokens;
+        summary.chunksPending += write.chunksPending;
+        collect(company.slug, jobs.deletes);
+        if (hasDeletes) deferredEtags.push({ slug: company.slug, etag: outcome.etag });
+      } catch (err) {
+        // A database error on one board (a constraint, a dropped connection) costs that board,
+        // which keeps its old state. A broken database fails every board, and the skip limit stops it.
+        counters.failed++;
+        skipped(`${company.slug}: ${message(err)}`);
+        report.action = "write_failed";
+        report.error = message(err);
+      } finally {
+        state.done++;
+        summary.boards.push(report);
+        log(`[${state.done}/${companies.length}] ${formatReport(report)}`);
+      }
+    };
+
+    // MAX_IN_FLIGHT workers, one request each at a time: never more than 2 in flight (spec §5.6).
+    const queue = [...companies];
+    const worker = async () => {
+      for (;;) {
+        if (state.abortReason) return;
+        const next = queue.shift();
+        if (!next) return;
+        await processBoard(next);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(MAX_IN_FLIGHT, queue.length) }, worker));
+
+    summary.deletionsPlanned = deleteIds.size;
+    const guard = deletionGuard(deleteIds.size, jobsForGuard);
+    summary.deleteShare = guard.share;
+    const takedownNote = takedownJobs > 0 && !dryRun ? ` (the ${takedownJobs} takedown deletions were applied)` : "";
+
+    if (state.abortReason) {
+      summary.status = "aborted";
+      summary.error = `${state.abortReason}; ${deleteIds.size} deletions not applied${takedownNote}`;
+      log(`ABORTED: ${summary.error}`);
+      return;
+    }
+
+    const share = `${deleteIds.size} of ${jobsForGuard} jobs (${(guard.share * 100).toFixed(1)}%)`;
+    if (!guard.ok) {
+      summary.status = "aborted";
+      summary.error = `would delete ${share}, over the ${MAX_DELETE_SHARE * 100}% guard; nothing deleted${takedownNote}`;
+      log(`ABORTED: ${summary.error}`);
+      return;
+    }
+
+    if (dryRun) {
+      counters.jobsDeleted += deleteIds.size;
+      log(`DRY RUN: would delete ${share}; nothing written`);
+      return;
+    }
+
+    const deleted = await applyDeletions(sql, [...deleteIds], deferredEtags, [...deadSlugs], [...affectedSlugs]);
+    counters.jobsDeleted += deleted;
+    log(`deleted ${deleted} jobs (${share} planned)`);
+  }
+}

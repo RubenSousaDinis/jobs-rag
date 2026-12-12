@@ -18,7 +18,10 @@
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:check": "tsx scripts/check-schema-drift.ts",
-    "db:migrate": "tsx scripts/migrate.ts"
+    "db:migrate": "tsx scripts/migrate.ts",
+    "tenants:sync": "tsx scripts/tenants-sync.ts",
+    "crawl": "tsx scripts/crawl.ts",
+    "storage:report": "tsx scripts/storage-report.ts"
   },
   "dependencies": {
     "domhandler": "6",

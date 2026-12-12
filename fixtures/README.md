@@ -6,7 +6,7 @@ and never enter git.
 
 | Folder | What | Committed | Written by |
 |---|---|---|---|
-| `synthetic/` | A few small boards that the unit tests read (PR 2a) | Yes | Hand-written |
+| `synthetic/` | A few small boards that the unit tests and `pnpm crawl --fixtures fixtures/synthetic` read (PR 2a, PR 3) | Yes | Hand-written |
 | `corpus/` | The ~200-ad synthetic corpus for the no-keys path and the eval (PR 2b) | Yes | Hand-written |
 | `real/` | Real responses fetched while developing, to check the shape and the rule coverage | **No** (git-ignored, CI fails if tracked) | `scripts/fetch-real-sample.ts`, `scripts/live-check.ts` |
 
@@ -25,6 +25,12 @@ and never enter git.
   (URL-encoded if it has spaces: `Vale%20de%20Lumen`).
 - `id` is a UUID, unique across the corpus.
 - No real company, person, or ad text, not even paraphrased.
+
+## Crawling from files
+
+`pnpm crawl --fixtures <dir>` answers each board from `<dir>/<slug>.json` through the same code as a
+live crawl. The ETag is the file's hash: an unchanged file answers `304`, an edited one `200`, a
+missing one `404`. Add `--dry-run` to see the plan without writing.
 
 ## Fetching real responses
 

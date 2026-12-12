@@ -1,0 +1,7 @@
+# Extra Ashby board slugs, added by hand (spec §5.1). One slug per line; `#` starts a comment.
+#
+# `pnpm tenants:sync` inserts these into `companies` with source = 'seed', next to openroles'
+# list. A slug already present is left as it is. Removing a line here deletes nothing: only the
+# crawl deletes, behind its guard. To take a board down, set companies.status = 'blocked'.
+#
+# Empty on purpose: which slugs go here is decided by the CTO with Rúben.

@@ -27,11 +27,12 @@ You need Docker, Node 22.11+ and pnpm 9. No `.env` file and no API keys.
 pnpm install
 docker compose up -d db   # Postgres 17 + pgvector on localhost:55432
 pnpm db:migrate           # creates every table and index
-pnpm test                 # unit tests + a schema test against that database
+pnpm test                 # unit tests + database tests (each makes its own database)
+pnpm crawl --fixtures fixtures/synthetic   # crawl three synthetic boards from files, no network
 pnpm dev                  # http://localhost:3000 (a placeholder page for now)
 ```
 
-Today this gives you an empty database with the full schema. Loading the synthetic job corpus and
+Today this gives you the full schema and a few synthetic jobs and chunks (no vectors yet). Loading the synthetic job corpus and
 its committed embeddings (`pnpm dev:setup`) arrives with PR 4.
 
 Port 55432, not 5432, so it doesn't collide with a Postgres already installed on your machine. To
@@ -44,7 +45,7 @@ it. None is written yet; links and tags appear as the PRs land.
 
 | # | Lesson | Built in PR | Runs with no keys | Status |
 |---|---|---|---|---|
-| 01 | [Getting the data: a public API, politely (ETag, diff by hash, safe deletes)](docs/lessons/01-getting-the-data.md) | 2a–3 | Yes | Draft, first half (PR 2a); PR 3 completes it and tags `lesson-01` |
+| 01 | [Getting the data: a public API, politely (ETag, diff by hash, safe deletes)](docs/lessons/01-getting-the-data.md) | 2a–3 | Yes | Draft · tag `lesson-01` |
 | 02 | [Chunking: size, overlap, headings](docs/lessons/02-chunking.md) | 4a | Yes | Draft · tag `lesson-02` |
 | 03 | Embeddings in Postgres: document vs query, dimensions, `halfvec`, HNSW | 4 | Yes | Not written |
 | 04 | Vector search with filters, and the query that returns 0 rows | 5 | Yes | Not written |
