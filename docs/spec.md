@@ -32,23 +32,41 @@ Neon Free is **1 GB per project (D, neon.com/pricing, 2026-12-08)**, and going o
 - store descriptions once (no duplicated text in chunks), with chunks as offsets.
 Pick by measured recall and size, and record the decision in this section.
 
-**Status (CTO, 2026-12-12): the text side is measured (below); the pick waits for vector sizes
-from PR 4b.**
+**Decided (CTO, 2026-12-12): the full corpus goes to the self-hosted fallback of decision 6.
+How the public app reaches that database is with Rúben (it changes §14).**
 
-- **Measured on the pilot (M)**, 200 boards, after PR 3, no vectors yet: 4,191 jobs at 179 boards,
-  33,625 chunks. Chunks per job: mean 8.0, median 8, p90 11, max 22 (the estimate below assumed
-  about 4.3). Chunk text: median 627 characters, 12.9% under 200. `chunks` is 89 MB in total (heap
-  44 MB, the `tsv` GIN index 12 MB, the two b-tree indexes 9 MB); `jobs` is 3.7 MB. That is about
-  21 MB per 1,000 jobs before any vector.
-- **Extrapolated (E)** to every board (about 3,560): ~75,000 jobs, ~600,000 chunks, ~1.6 GB of
-  text side alone. With 512-dimension vectors and HNSW, about 3 GB; with 256 dimensions and small
-  sibling sections merged, still about 1.3 GB.
-- **So "every job" does not fit Neon Free's 1 GB in any layout measured so far.** The live options
-  are the self-hosted fallback (decision 6) with the full corpus, or Neon Free with about a third
-  of the boards. The CTO expects to recommend the fallback at the PR 4b review, once vector and
-  HNSW sizes are measured instead of estimated.
-- Chunks per job are double the estimate because a chunk never crosses a heading. Merging small
-  sibling sections is a measured experiment for PR 4b or PR 6, not a default.
+- **Measured on the pilot (M)**, 200 boards, after PR 3: 4,191 jobs at 179 boards, 33,625 chunks.
+  Chunks per job: mean 8.0, median 8, p90 11, max 22 (the first sizing below assumed about 4.3).
+  Chunk text: median 627 characters, 12.9% under 200. `chunks` is 89 MB in total (heap 44 MB, the
+  `tsv` GIN index 12 MB, the two b-tree indexes 9 MB); `jobs` is 3.7 MB. About 22 MB per 1,000 jobs.
+- **Vectors, measured with stand-ins (M):** 33,625 random `halfvec` rows in a scratch database,
+  because there is no Voyage key yet. An HNSW index's size follows the row count, the dimension and
+  `m`, not the values, so this is close; PR 4c confirms it with real vectors.
+
+  | Dimensions | Vector heap | HNSW index | Per 1,000 jobs |
+  |---|---|---|---|
+  | 512 | 38.0 MB | 43.8 MB | 19.5 MB |
+  | 256 | 19.0 MB | 26.7 MB | 10.9 MB |
+
+- **Extrapolated (E)** to every board (about 3,560, ~75,000 jobs, ~600,000 chunks):
+
+  | Layout | Text side | Vectors + HNSW | Total | Jobs that fit in 1 GB |
+  |---|---|---|---|---|
+  | 512-dim `halfvec` (§4 as built) | ~1.65 GB | ~1.45 GB | **~3.1 GB** | ~24,000 (a third) |
+  | 256-dim `halfvec` | ~1.65 GB | ~0.8 GB | ~2.5 GB | ~30,000 |
+
+- **Why the fallback:** the text side alone is over 1 GB, so no vector layout brings "every job"
+  (decision 2) under Neon Free. Decision 3 rules out a paid plan; decision 6 allows the fallback.
+- **Dimensions stay at 512.** Halving them saves 0.65 GB of 3.1 GB and no longer decides where the
+  data lives. The eval (PR 6) may still compare 256 against 512 for recall.
+- **What the fallback needs (E):** about 3–4 GB of memory for Postgres (the HNSW index, ~1.3 GB,
+  should stay cached) and ~10 GB of disk. Parallel index builds in Docker need a larger `shm_size`
+  than the default 64 MB (M: the build failed until workers were set to 0).
+- **If the fallback can't be used:** Neon Free with about a third of the boards, chosen by a fixed
+  rule (for example the first by `md5(slug)`), and the site says so.
+- Chunks per job are double the first estimate because a chunk never crosses a heading. Merging
+  small sibling sections is measured in PR 4b and decided before the first real embedding run,
+  because it changes every chunk hash.
 
 The first sizing, kept for the record:
 
@@ -467,6 +485,7 @@ The answer model is an env var; `llm_usage` records which model actually answere
 | Action | Per IP | Global | Past the limit |
 |---|---|---|---|
 | Search with LLM parsing | 30 / hour | 1,500 / day | Search still runs, with manual chips |
+| Search (query embedding) | 120 / hour | 20,000 / day | Search still runs, text-only (CTO, 2026-12-12: protects the free Voyage tokens from a bot) |
 | CV match | 3 / day | 30 / day | "Today's matches are used up" |
 | Any page | Vercel's DDoS mitigation + up to 3 WAF rules on Hobby **(D)** | | |
 
@@ -577,19 +596,22 @@ the sample's jobs), so treat these as ±40%.
 
 ## 14. Hosting
 
-| | Home server (as vagas) | **Vercel Hobby + Neon** (recommended) | Small VPS + the vagas compose file |
+| | Self-hosted (decision 6) | **Vercel Hobby + Neon** (first recommendation) | Small VPS + the vagas compose file |
 |---|---|---|---|
 | Monthly cost | $0 | Vercel $0; Neon Free: 1 GB/project, 100 CU-hours/month, scale to zero after 5 min (D, 2026-12-08) | ~€5 (E, not checked) |
-[line removed before the repo went public]
-| Uptime for a recruiter's click | Home power and ISP | Managed | Good |
-| Database fit | `vagas-db` is capped at 384 MB of RAM (M, compose file); a ~0.4 GB HNSW index plus 1.5 GB of data doesn't fit that budget | Autoscaling compute; 1 GB free tier is enough for the pilot, paid for the full corpus (D) | 4 GB of RAM is enough (E) |
+| Abuse exposure | A flood lands on hardware Rúben owns unless an edge in front absorbs it | Vercel's edge takes it; nothing self-hosted is reachable | Isolated; the box is his to patch |
+| Uptime for a recruiter's click | Its own power and connection | Managed | Good |
+| Database fit | Needs ~3–4 GB of memory and ~10 GB of disk for the full corpus (E, §0) | 1 GB free tier holds about a third of the corpus (M + E, §0); the rest is paid | 4 GB of RAM is enough (E) |
 | Cold start | None | Neon suspends after 5 idle minutes (D): first query ~0.5–1 s to wake plus a cold index (E, **to measure**) | None |
-| Daily crawl | Container cron or the Mac's launchd | **GitHub Actions** schedule. Vercel Hobby cron is daily-only, ±59 min, 300 s max (D): too short for a 30-min crawl | Cron on the box |
+| Daily crawl | A scheduled job next to the database | **GitHub Actions** schedule. Vercel Hobby cron is daily-only, ±59 min, 300 s max (D): too short for a 30-min crawl | Cron on the box |
 | Hard cost stop | n/a | Hobby can't bill; over its limits the project **pauses for up to 30 days** (D) | Fixed price |
-| Deploy effort | `deploy.sh` exists | `git push` | Port `deploy.sh` (~half a day) |
+| Deploy effort | A deploy script exists for vagas | `git push` | Port that script (~half a day) |
 
-**Recommendation: Vercel Hobby + Neon, crawl on GitHub Actions.** A public anonymous endpoint
-doesn't belong on the home network, and the index doesn't fit the server's memory budget.
+**First recommendation (before the pilot): Vercel Hobby + Neon, crawl on GitHub Actions.** The
+pilot's sizes (§0) overturned the database half of it: the full corpus is ~3.1 GB and Neon Free
+holds 1 GB. The database for the full corpus is self-hosted (decision 6). Where the app itself runs,
+and how it reaches that database, is open with Rúben and settled in PR 1b. No address, host name,
+port or service name of the self-hosted machine is ever written in this repository.
 
 - Keep it portable: plain Postgres, the vagas Dockerfile kept working, no Vercel-only APIs.
 - **Switch trigger:** if a cold first search takes > 3 s at p95, or Neon costs > $15/month, move to
@@ -597,7 +619,7 @@ doesn't belong on the home network, and the index doesn't fit the server's memor
 - Caveats: Vercel's Hobby plan is for non-commercial use; this has no ads or payments, but the
   exact definition wasn't verified (Q3). Hobby's 4 active-CPU-hours a month (D) is the limit to watch.
 
-**Storage (E)**
+**Storage (E, the first estimate; §0 has the measured numbers, about double)**
 
 | Layout | Vectors + HNSW | Text, tsvector, GIN, jobs | Total |
 |---|---|---|---|

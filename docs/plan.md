@@ -29,10 +29,12 @@ Updated 2026-12-12.
 | Design 07: search UI mocks (feeds PR 7) | designer | **Merged** 2026-12-12 (GitHub #5). The pick of a direction is with Rúben (CTO recommends A plus B's per-card rank readout); the handoff follows the pick |
 | 2a Ashby client and normalisation | backend-engineer | **Merged** 2026-12-12 (GitHub #7) |
 | 4a Chunking | ai-engineer | **Merged** 2026-12-12 (GitHub #4), tag `lesson-02` |
-| 2b Synthetic fixture corpus | ai-engineer | In review (GitHub #10) |
+| 2b Synthetic fixture corpus | ai-engineer | **Merged** 2026-12-12 (GitHub #10) |
 | 3 Crawl, diff, delete | backend-engineer | **Merged** 2026-12-12 (GitHub #9), tag `lesson-01`. Pilot of 200 boards crawled into the local database |
-| 4b Embed | ai-engineer | After 2b. **Blocked on a Voyage key from Rúben** |
-| 1b Hosting | CTO, with Rúben for account steps | Before PR 7; the database target waits for the storage decision (spec §0) |
+| 4b Embed, the code | ai-engineer | In progress (no key needed) |
+| 4c First embedding run | ai-engineer | After 4b. **Blocked on a Voyage key from Rúben.** Pilot and fixtures embedded, fixture vectors committed, lesson 03 |
+| 8 Limits and budget | backend-engineer | In progress (pulled forward: it needs no key and nothing after PR 1) |
+| 1b Hosting | CTO, with Rúben for account steps | Before PR 7. The database is self-hosted (spec §0); where the app runs is with Rúben |
 
 Changes to the plan as first written, and why:
 
@@ -51,6 +53,15 @@ Changes to the plan as first written, and why:
   wires the real Voyage client, adds the backfill, `term_stats`, the fixture embeddings and
   `pnpm dev:setup`. The pilot's text-side sizes arrive with PR 3, a PR earlier than planned.
 - **The designer starts now**, in parallel, so the mocks are chosen before PR 7 starts.
+- **PR 4b is split again, into 4b and 4c.** There is no Voyage key yet. 4b is every line of code,
+  proven with a fake: the crawl's real embedder, the `pnpm embed` backfill with a token cap,
+  `term_stats`, the fixture-vector format and `pnpm dev:setup`. 4c is the first real run, the
+  committed fixture vectors and lesson 03, one command once the key exists.
+- **PR 8 is pulled forward** while 4c waits: limits and budget depend on nothing after PR 1.
+- **Voyage budget (E):** the pilot is 23.8 M characters of embedding input for 200 boards, so the
+  full corpus is about 100 M tokens, half of the 200 M free allowance. One full pass fits; a second
+  does not. Anything that changes chunk hashes (chunk rules, the heading, the company-name
+  prettifier) must be settled before PR 11's full run.
 
 ## Milestones
 
@@ -392,7 +403,7 @@ regression test); the rule that no real ad text enters git.
 | `src/lib/rag/eval.ts`, `scripts/eval.ts` | Ported; targets are job ids |
 | `src/lib/rag/context.ts` | Not ported (tied in vagas PR 9) |
 | `scripts/index-rag.ts` | Idea only: the indexer becomes the crawl's embed step |
-| `scripts/deploy.sh`, `scripts/nas/compose.yaml`, `Dockerfile` | Dockerfile kept working as the exit path from Vercel; the rest unused unless the §14 switch trigger fires |
+| vagas' deploy script, compose file and `Dockerfile` | Dockerfile kept working as the exit path from Vercel; the rest unused unless the §14 switch trigger fires |
 
 ## Verification left open at launch
 
