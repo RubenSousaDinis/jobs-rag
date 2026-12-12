@@ -21,7 +21,9 @@
     "db:migrate": "tsx scripts/migrate.ts"
   },
   "dependencies": {
+    "domhandler": "6",
     "drizzle-orm": "0.45.4",
+    "htmlparser2": "12.0.0",
     "next": "16.5.1",
     "postgres": "4.3.0",
     "react": "19.3.1",
