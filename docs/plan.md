@@ -1,0 +1,350 @@
+# jobs-rag — build plan
+
+Written 2026-12-12, re-planned the same day for goal 3 (the repo as a learning resource, spec §20). Specification: [spec.md](spec.md). Section numbers (§) point there.
+
+## Brief
+
+**Goal.** Ship a public, anonymous web app over open jobs from companies on Ashby: plain-words
+search with editable filter chips, a "paste your CV" match with reasons cited from the ad, and a
+retrieval eval on a public page. The repository is public at launch and teaches the build in
+order. Acceptance: public URL live by **2027-01-15**; daily crawl green for 3 days running; eval
+row for the shipped configuration on `/eval`; LLM spend capped at $40/month; no CV text stored
+anywhere; a fresh clone runs lessons 01–07 with no keys; no real ad text anywhere in git history.
+
+**Blocking questions.** Four, at the top of spec.md §0 (Ashby posture, corpus scope, hosting and
+spend, lessons vs the dates). PRs 1–2 don't depend on the answers; PR 3 onward assumes the defaults.
+
+**Assumptions.** A1–A8 in spec.md §18. The plan checks each one at a named PR (column "Proves").
+
+**Scope left out on purpose.** Chat follow-up, accounts, alerts, other ATSs, CV upload, rerank,
+contextual retrieval (§2).
+
+## Milestones
+
+| Date | Milestone | PRs | Lessons |
+|---|---|---|---|
+| Mon 2026-12-14 | Blocking questions answered; repo (private), Neon and Vercel projects created | — | |
+| Fri 2026-12-18 | **M1: pilot data.** 200 boards crawled; synthetic fixture corpus; a fresh clone sets up with no keys | 1–3 | 01 |
+| Wed 2026-12-30 | **M2: retrieval measured.** Pilot embedded; committed fixture embeddings; snapshot and fixture gold sets; first eval rows | 4–6 | 02–07 |
+| 12-24 → 12-27, 12-31 → 01-01 | Off | | |
+| Tue 2027-01-05 | **M3: private search UI** with the "under the hood" panel | 7 | 08 draft |
+| Thu 2027-01-07 | **M4: plain-words search.** Limits and budget in place, query → filters live | 8–9 | 09–10 drafts |
+| Mon 2027-01-11 | **M5: CV match** on the private URL | 10 | 11 draft |
+| Wed 2027-01-13 | **M6: full corpus.** All boards, daily cron, eval and about pages | 11–12 | 12 draft |
+| Fri 2027-01-15 | **M7: public launch.** App public, **repository public**, README final | 13 | 01–07 final |
+| 01-16 → 01-25 | **Buffer**: slips first; then the edit pass on lessons 08–12; then the CV match panel | 15b | 08–12 final |
+| Tue 2027-01-26 | Ashby reapplication window opens | | |
+| After 01-26 | Citation-support eval, compare modes, lesson 13, appendix A, PRs 15–17 | 14–18 | 13, A |
+
+### What goal 3 costs, honestly
+
+All estimated, in working days.
+
+| | Before goal 3 | With goal 3 |
+|---|---|---|
+| Work before launch (PRs 1–13) | ~13 | **~16.5** (15.5 in the PR table + ~1 for Rúben's edit pass on lessons 01–07) |
+| Weekdays available, 12-14 → 01-15 (holidays out) | 21 | 21 |
+| Work placed in the buffer | 0 (buffer was slack + cuttables) | ~1.25 |
+| Work after 01-26 | 0 | ~1 + PR 14 |
+
+- **December is near full-time:** ~10 days of work in 11 weekdays (PRs 1–6 at 8.75, plus the edit pass on lessons 01–07).
+- **January carries more than before:** the search UI moved out of December, so 01-04 → 01-15 holds
+  ~6.75 days of work in 10 weekdays, next to the contract.
+- **What moved:** M2 from 12-23 to 12-30; M3 from 12-30 to 01-05; M4 from 01-06 to 01-07. M5–M7 hold.
+- **What no longer fits before 01-26:** the citation-support eval (PR 14) and its lesson. It was
+  cuttable before; now it is expected to land after the Ashby window. The spec's plan for it stays.
+- **What the buffer still protects:** the launch date. Lessons 08–12 take buffer days only after
+  slips are absorbed. If the buffer is gone, they stay as drafts (marked "draft") past 01-26.
+
+## The PRs
+
+Risk levels follow `~/.claude/CLAUDE.md`: 🔴 read line by line, 🟡 read the diff and tests,
+🟢 skim. Days are estimates.
+
+| # | PR | Delivers | Risk | Days | Proves | Lesson |
+|---|---|---|---|---|---|---|
+| 1 | Scaffold and schema | Next.js 16, TypeScript, drizzle, vitest, pnpm, eslint, CI; migration 0001 with every table and index of §4; protected Vercel deploy; Neon dev and prod branches; **README skeleton, `LICENSE` (MIT), `LICENSE-docs` (CC BY 4.0), `NOTICE`, Docker Postgres, the lesson template, the git-ignored `fixtures/real/` with its CI check** | 🟡 | 1.25 | A8 | — |
+| 2 | Ashby client and normalisation | Typed, zod-validated board fetch (ETag, gzip, backoff); pure normalisers for salary, location, workplace, seniority, function; content hash; **the synthetic fixture corpus (~200 ads, ~20 invented companies)** | 🟡 | 2 | — | 01 (part) |
+| 3 | Crawl, diff, delete | `pnpm tenants:sync`, `pnpm crawl`; insert/update/delete per board; `crawl_runs`; the 404 streak and the 20% delete guard | 🔴 | 1.5 | A1 (partly) | 01 |
+| 4 | Chunk and embed | HTML → markdown; vagas chunker, planner and Voyage client ported; facts chunk; embed only new hashes; vector reuse; HNSW, GIN, `term_stats`; **committed fixture embeddings and `pnpm dev:setup`** | 🟡 | 1.25 | A2 | 02, 03 |
+| 5 | Retrieval | Filters + vector + text + RRF + group by job; `pnpm search` CLI; strict iterative scan; exact-scan path for small candidate sets | 🟡 | 1 | A4 (pilot) | 04, 05, 06 |
+| 6 | Eval | Frozen snapshot in schema `eval` + its manifest; ~30 gold queries; `pnpm eval --save`; first rows; **fixture gold set (~15 queries) running in CI with no keys** | 🟡 | 1.75 | A2 | 07 |
+| 7 | Search UI, no LLM | Home, results, manual chips, job cards with excerpts and Ashby links, collapse of multi-location copies, degraded states; **"under the hood" panel for search** | 🟡 | 1.5 | — | 08 |
+| 8 | Limits and budget | `rate_limits`, `llm_usage`, per-IP and global windows, daily and monthly budget stop, one wrapper every LLM call must go through | 🔴 | 0.5 | — | 09 |
+| 9 | Query → filters | Haiku 5.5 structured output, cache, fallback to unfiltered, chips prefilled from the model, filter eval; **replay fixtures** | 🟡 | 1.25 | A5 | 10 |
+| 10 | CV match | `/match`: redaction, profile, multi-query retrieval, Opus 5.5 answer with `search_result` citations and server-side fallbacks, per-job sections, failure path; nothing stored; **one recorded match for replay** | 🔴 | 1.75 | A6 | 11 |
+| 11 | Full crawl and daily cron | GitHub Actions schedule; first full crawl and index; storage, crawl time and query latency measured at full size | 🔴 | 0.5 | A1, A3, A4, A7 | 12 |
+| 12 | Eval and about pages | `/eval` from `eval/results.json`, both series, each metric explained with a worked example; `/about` with data source, non-affiliation, privacy, takedown contact | 🟢 | 0.5 | — | — |
+| 13 | Launch | Domain, protection off, `noindex` on results, footer disclaimer, **repository made public, README final**, launch checklist run | 🟡 | 0.75 | — | — |
+| 14 | Citation-support eval ✂ | 20 synthetic CVs, deterministic checks, Haiku judge, 30 hand labels, Opus vs Sonnet row on `/eval` | 🟡 | 1 | — | 13 |
+| 15 | Streaming CV answer ✂ | Stream the answer so the first job shows in ~3 s | 🟡 | 0.5 | — | — |
+| 15b | CV match panel ✂ | "Under the hood" for the match: jobs and chunks sent, extracted profile, prompt outline, model, tokens, cost | 🟡 | 0.25 | — | 11 (adds to) |
+| 16 | `function` by Haiku ✂ | Batch-classify jobs the rules file under `other` (~$2 one-off, estimated) | 🟡 | 0.5 | — | — |
+| 17 | Turnstile on `/match` ✂ | Bot check before the CV match | 🟡 | 0.5 | — | — |
+| 18 | Compare modes ✂ | Vector, text and hybrid side by side for one query, loaded on demand | 🟡 | 0.5 | — | 08 (adds to) |
+
+Days include each PR's lesson draft, which starts as the PR description's Lesson section. Rúben's edit pass (~0.2 per lesson) is counted separately in the cost table above. Every PR that completes a lesson also adds
+the tag `lesson-NN` on its merge commit.
+
+✂ = cuttable. None of 14–18 is needed for launch.
+
+### If time runs short, cut in this order
+
+1. PRs 15, 16, 17, 18 and appendix A: never started.
+2. PR 14 and lesson 13: after 01-26. The spec keeps the plan for it (§10), which meets the "at
+   least a plan" bar.
+3. PR 15b (CV match panel).
+4. The edit pass on lessons 08–12: they stay in the repo as drafts, marked as such.
+5. Replay mode for lessons 10–11: those lessons then need an Anthropic key (~$0.01 with Haiku).
+6. PR 11's scale: launch on ~1,000 boards (fits Neon's free 1 GB) and grow after launch.
+7. The edit pass on lessons 02–07 (drafts ship).
+8. PR 9: launch with manual chips only. This drops "plain words", so it is the last resort.
+
+**Never cut:** PR 8 (budget) before any LLM endpoint is public; PR 6 (the eval is goals 1 and 3);
+the delete guard in PR 3; the synthetic fixture corpus and the no-keys setup (it is also the CI
+regression test); the rule that no real ad text enters git.
+
+### Rules that hold for every PR (goal 3)
+
+- The PR description's **Lesson** section is committed as `docs/lessons/NN-topic.md` in the same
+  PR, in the template of spec §20.1. Until Rúben has edited it, its first line says "Draft".
+- Fixtures in git are synthetic. Real responses used while developing go in `fixtures/real/`
+  (git-ignored; CI fails if a file under it is committed).
+- Code follows spec §20.8: comments say why and cite the measurement, pure functions with
+  table-driven tests, a header on each module naming its lesson.
+- Numbers in lessons are copied from command output and marked measured or estimated.
+
+## Per-PR detail
+
+### PR 1 — Scaffold and schema 🟡
+
+- **Acceptance**
+  - `pnpm test`, `pnpm typecheck`, `pnpm lint` pass locally and in CI.
+  - `pnpm db:migrate` creates every table and index of §4 on an empty Postgres 17 with pgvector ≥ 0.8.
+  - A placeholder page is reachable on the Vercel URL only with Vercel Authentication.
+  - No secret in the repo; `.env.example` lists `DATABASE_URL`, `VOYAGE_API_KEY`, `ANTHROPIC_API_KEY`, `LLM_MODE`.
+  - `LICENSE` (MIT), `LICENSE-docs` (CC BY 4.0) and `NOTICE` (openroles credit) exist; the README
+    has the seven sections of spec §20.2, with placeholders where the content comes later.
+  - `docker compose up -d db && pnpm db:migrate` works on a fresh clone with no `.env` secrets.
+  - CI fails if any file under `fixtures/real/` is tracked.
+- **Verify:** the three commands' output; `\d+ chunks` showing `halfvec(512)` and the HNSW index;
+  `select extversion from pg_extension where extname = 'vector'`; an anonymous `curl` of the URL returns 401.
+- **Decision to record:** drizzle + postgres.js as in vagas. On Vercel, postgres.js goes through
+  Neon's pooled connection string; Neon's HTTP driver was not chosen, to keep one driver in the
+  app, the scripts and the tests.
+- **Risk note:** migrations are 🔴 in the risk map when they rewrite data. This one creates tables
+  in an empty database, so the PR is 🟡. Every later migration that alters `chunks` is 🔴.
+
+### PR 2 — Ashby client and normalisation 🟡
+
+- **Acceptance**
+  - Fixtures: the synthetic corpus in `fixtures/corpus/`: ~200 ads across ~20 invented companies in
+    the exact API shape, covering the awkward cases listed in spec §20.3. Written in-session, no
+    API spend. Real responses used to check the shape stay in the git-ignored `fixtures/real/`.
+  - `fetchBoard(slug, etag)` returns `{ status: 'ok' | 'not_modified' | 'not_found' | 'error', jobs, etag }`,
+    sends `If-None-Match` and `Accept-Encoding: gzip`, honours `Retry-After`.
+  - Normalisers are pure, with table-driven tests: hourly/weekly/monthly salary → EUR/year; "Remote -
+    European Union" → `regions: ['EU']`; `workplaceType` null + `isRemote` true → `remote`; ≥ 30
+    title → seniority cases; ≥ 40 title/department → function cases taken from the sample.
+  - A schema-invalid job is dropped and counted, never thrown.
+- **Verify:** `pnpm test`; `pnpm tsx scripts/probe.ts ashby` prints the normalised rows for one live board.
+- **Not verified:** rule coverage beyond the sample's 940 jobs; how far the synthetic ads differ
+  from real ones (the two eval series will show it).
+
+### PR 3 — Crawl, diff, delete 🔴
+
+- **Acceptance**
+  - `pnpm tenants:sync` upserts the openroles list plus `seeds/ashby-extra.txt`; running it twice changes nothing.
+  - `pnpm crawl --limit 200` fills `jobs` for 200 boards; an immediate second run reports ~all `not_modified` and writes 0 rows.
+  - Tests against a real Postgres: a job missing from a `200` response is deleted; one 404 deletes
+    nothing, three do; a run that would delete > 20% aborts with nothing deleted; a job changing
+    only its location updates the row and plans 0 embeddings.
+  - At most 2 requests in flight, ≥ 250 ms apart (asserted with a fake clock).
+  - `--dry-run` prints the plan and writes nothing.
+- **Verify:** tests; two real runs with the `crawl_runs` rows pasted into the PR; `--dry-run` output.
+- **Not verified:** behaviour at 3,600 boards (PR 11).
+- **Lesson 01** (getting the data), tag `lesson-01`. Exercise: change one fixture ad's salary and
+  one's description, run the crawl against the fixtures, predict then check how many chunks get re-embedded.
+
+### PR 4 — Chunk and embed 🟡
+
+- **Ported from vagas:** `chunk.ts` and its tests (unchanged); `plan.ts` (the hash and diff logic,
+  with `Source` becoming a job); `voyage.ts` (plus `output_dimension`). **Not ported:** `context.ts`
+  (contextual retrieval tied).
+- **Acceptance**
+  - HTML → markdown keeps headings and lists; bold-only lines become headings; tests on 5 fixture ads.
+  - `fixtures/embeddings/` holds the fixture chunks' vectors and ~40 query vectors; `pnpm dev:setup`
+    loads them; with no `VOYAGE_API_KEY`, vector search on a cached query works and any other query
+    falls back to text with a message.
+  - Every chunk's heading starts with `Company — Title`; every job has one facts chunk.
+  - Re-running the embed step on unchanged jobs calls Voyage 0 times; editing one paragraph embeds 1–2 chunks.
+  - Identical text in two jobs is embedded once.
+  - `term_stats` is rebuilt at the end of the run.
+- **Verify:** tests with a fake Voyage; one real run over the pilot with tokens used and chunk
+  count pasted (the first Voyage spend: free tier).
+- **Stop and say so if:** `voyage-4` rejects `output_dimension: 512` (A2). Then 1,024-dim `halfvec`.
+  Also if Voyage's terms forbid committing embeddings (spec Q8): then `pnpm dev:setup` embeds the
+  fixtures with the learner's free key.
+- **Lessons 02** (chunking) and **03** (embeddings in Postgres), tags `lesson-02`, `lesson-03`.
+
+### PR 5 — Retrieval 🟡
+
+- **Ported from vagas:** `search.ts` (vector, text, hybrid), `fuse.ts`, `query-cache.ts`.
+  **Changed:** `ts_stat` per query → `term_stats`; `kind` filter → the filter set of §7; group by job
+  after fusion. **Not ported:** `rerankSearch`.
+- **Acceptance**
+  - `pnpm search "staff backend engineer payments" --remote --region EU --salary 120000` prints 20
+    jobs, one line each, with the best chunk and both ranks.
+  - Test: with the HNSW index forced and a filter matching < 1% of chunks, the search returns k rows (the vagas PR 4 case).
+  - Test: a board with 50 near-identical jobs occupies at most 1 card after the `dedupe_key` collapse.
+  - `--mode vector|text|hybrid` all work; `text` works with no Voyage key.
+- **Verify:** tests; `EXPLAIN ANALYZE` of the filtered vector query on the pilot; p50 and p95 over 50 queries.
+- **Lessons 04** (filtered vector search), **05** (keyword and hybrid), **06** (grouping by job),
+  tags `lesson-04` to `lesson-06`. Each exercise runs on the fixtures with no keys, e.g. for 05:
+  set `MAX_DF` to 1 and watch which gold query drops.
+
+### PR 6 — Eval 🟡
+
+- **Ported from vagas:** `eval.ts` scoring (`matches` becomes a job-id match), the `scripts/eval.ts`
+  shape, the results-file convention.
+- **Acceptance**
+  - `pnpm eval:snapshot` freezes ~300 boards into schema `eval` (run once; the command refuses to overwrite).
+  - `eval/gold.ts`: ~30 queries in the four groups of §10, labelled by pooling **before** any tuning.
+  - `pnpm eval --save` appends a row to `eval/results.json` and `docs/eval-results.md`.
+  - Rows committed: vector, text, hybrid, best-chunk vs top-3-sum grouping, 512 vs 1,024.
+  - `eval/snapshot-manifest.json` (slug, job id, URL, content hash, capture date) is committed; the
+    ads' text is not. `pnpm eval:snapshot --from-manifest` rebuilds what is still open.
+  - `pnpm eval --corpus fixture` runs with no keys and in CI; a drop in fixture recall fails the build.
+- **Verify:** the results table in the PR; scoring unit tests.
+- **Not verified:** answer quality (PR 14).
+- **Needs Rúben:** ~2 hours of labelling the snapshot gold set. No one else can do it.
+- **Lesson 07** (measuring retrieval), tag `lesson-07`.
+
+### PR 7 — Search UI, no LLM 🟡
+
+- **Acceptance:** the screens of §3.1 with manual chips; shareable URLs; each degraded state
+  reachable by a flag; cards link to `jobUrl` and `applyUrl`; keyboard-usable; works at 375 px wide.
+  The "under the hood" panel shows the launch list of spec §20.5 from data the request already
+  has (no extra query); model output in it is rendered as escaped text.
+- **Verify:** Playwright screenshots (desktop, mobile, one degraded state, the panel open) in the
+  PR; one component test for chip → URL → query; one test that a `<script>` in a parsed filter value
+  renders as text.
+- **Lesson 08** draft, tag `lesson-08`.
+
+### PR 8 — Limits and budget 🔴
+
+- **Acceptance**
+  - `withBudget(kind, fn)` is the only path to the Anthropic client (an eslint rule forbids importing the SDK elsewhere).
+  - Tests: the 31st parse in an hour from one IP hash is refused; the call that would pass $2/day is
+    refused **before** it is sent; windows roll over; two concurrent requests can't both take the last slot.
+  - IPs are stored only as an HMAC with a salt that rotates daily.
+  - A refused call returns a typed result the UI turns into the messages of §11.
+- **Verify:** tests against a real Postgres, including the concurrency one; the console spend limit
+  on the dedicated workspace shown in a screenshot.
+- **Lesson 09** draft, tag `lesson-09`.
+
+### PR 9 — Query → filters 🟡
+
+- **Acceptance**
+  - `parseQuery` returns the §8 schema, validated by zod; unknown enum values are dropped, not passed to SQL.
+  - Cached by normalised query: the second identical search makes 0 Anthropic calls.
+  - Refusal, timeout (2.5 s) and invalid output each fall back to unfiltered search with the page saying so (three tests with a fake client).
+  - Filter eval on the gold queries: exact match per field reported. Target ≥ 90% of fields, not a gate.
+  - Chips are prefilled from the parse; editing them makes no LLM call.
+- **Verify:** tests; the filter-eval table; 10 real queries with latency and cost from `llm_usage`.
+- **Stop and say so if:** Haiku 5.5 rejects structured output (A5).
+- **Replay:** `LLM_MODE=replay` serves recorded responses for the README's example queries through
+  the same client interface. **Lesson 10** draft, tag `lesson-10`.
+
+### PR 10 — CV match 🔴
+
+- **Ported from vagas:** `answer.ts` (`answerRequest`, `parseAnswer`, `costOf`, the fallback beta
+  and `fallbacks: "default"`), with one `search_result` per **job** instead of per chunk.
+- **Acceptance**
+  - Tests with a fake client: citations map to the right job and chunk; a section for a job id that
+    wasn't sent is dropped; a `fallback` block is surfaced as "answered by …"; a final refusal shows
+    the retrieved jobs without reasons.
+  - E-mail addresses, phone numbers and URLs are removed before any external call (tested on synthetic CVs).
+  - A test greps the database and the logs after a match for a marker string placed in the CV: 0 hits.
+  - Input over 15,000 characters is refused before any call.
+  - 3 per IP per day and 30 per day globally, through PR 8's wrapper.
+  - Five real runs on synthetic CVs: cost, latency and token counts pasted.
+- **Verify:** tests; the five runs; screenshots of a result with citations expanded.
+- **Not verified:** answer quality beyond reading those five (PR 14).
+- **Replay:** one recorded match on a synthetic CV over the fixture corpus. **Lesson 11** draft,
+  tag `lesson-11`.
+
+### PR 11 — Full crawl and daily cron 🔴
+
+- **Acceptance**
+  - `.github/workflows/crawl.yml` runs `pnpm crawl` daily and fails loudly on an aborted run.
+  - First full crawl and index complete. Measured and written into spec §13–14 replacing the
+    estimates: boards, jobs, chunks, embed tokens, database size, crawl minutes, 304 share on day 2.
+  - Search p95 on the full corpus for the 30 gold queries, filtered and unfiltered.
+  - Cold start: first query after 10 idle minutes, 5 samples.
+- **Verify:** the `crawl_runs` rows for three consecutive days; the measurements table.
+- **Lesson 12** draft (what changed at full size: the estimates of spec §13–14 beside the measured values), tag `lesson-12`.
+- **Stop and say so if:** Ashby returns 429s (A1); the database passes 3 GB (A3); p95 > 1 s (A4);
+  cold first search > 3 s (§14 switch trigger).
+
+### PR 12 — Eval and about pages 🟢
+
+- **Acceptance:** `/eval` renders `eval/results.json` with the latest per-query ranks and the "what
+  didn't work" section; `/about` carries the data source, non-affiliation, the privacy table of §11
+  and the takedown contact.
+- **Verify:** screenshots; the two pages build with no database connection.
+
+### PR 13 — Launch 🟡
+
+- **Checklist**
+  - [ ] Blocking question 1 resolved; if "tell first", the note was sent ≥ 5 days ago with no objection.
+  - [ ] Budget and rate limits verified in production with a throwaway key at a $0.10 daily limit.
+  - [ ] Three consecutive green crawls.
+  - [ ] Results pages `noindex`; footer disclaimer on every page.
+  - [ ] Domain live; protection off; the 4 example queries and one CV match checked by hand on a phone.
+  - [ ] No real ad text in any commit: `git log -p` searched for three marker phrases taken from real ads in `fixtures/real/`.
+  - [ ] No secret in history (a secret scanner run over the whole history).
+  - [ ] Fresh clone on a clean machine: the README's no-keys commands run; `pnpm eval --corpus fixture` reproduces the committed row.
+  - [ ] Lessons 01–07 edited; 08–12 present and marked "Draft"; tags `lesson-01` to `lesson-12` pushed.
+  - [ ] Repository switched to public (Rúben does this himself).
+- **Verify:** the checklist with a link or screenshot per line.
+
+### PR 14 — Citation-support eval ✂ 🟡
+
+- **Acceptance:** §10's five steps; a row on `/eval` per model (Opus 5.5, Sonnet 5.5): % supported,
+  % uncited, judge-vs-human agreement on 30 pairs; total cost reported.
+- **Verify:** the table; the 30 hand labels committed.
+- **Outcome it decides:** whether the CV answer stays on Opus 5.5 or moves to Sonnet 5.5.
+
+### PRs 15–18 ✂
+
+- **15 Streaming:** first job section visible in ≤ 4 s on 5 runs; citations still map correctly when parsed from a stream.
+- **16 Function by Haiku:** share of jobs under `other` before and after; 50 hand-checked.
+- **17 Turnstile:** a match without a valid token is refused server-side.
+- **15b CV match panel:** shows what spec §20.5 lists; the CV-derived profile appears only in the
+  response to the visitor who sent the CV (test: nothing of it in the database or logs).
+- **18 Compare modes:** loads only on click; counts against the search rate limit.
+
+## What gets reused from vagas
+
+| vagas file | Fate here |
+|---|---|
+| `src/lib/rag/chunk.ts` (+ tests) | Ported unchanged |
+| `src/lib/rag/plan.ts` | Ported: hash, diff, `embeddingInput`; the source is a job, not a file |
+| `src/lib/rag/voyage.ts` | Ported; adds `output_dimension`; rerank call left out |
+| `src/lib/rag/search.ts`, `fuse.ts` | Ported; filters, `term_stats`, grouping by job added; rerank dropped |
+| `src/lib/rag/query-cache.ts` | Ported; also caches the parsed filters |
+| `src/lib/rag/answer.ts` | Ported; one `search_result` per job; new system prompt |
+| `src/lib/rag/eval.ts`, `scripts/eval.ts` | Ported; targets are job ids |
+| `src/lib/rag/context.ts` | Not ported (tied in vagas PR 9) |
+| `scripts/index-rag.ts` | Idea only: the indexer becomes the crawl's embed step |
+| `scripts/deploy.sh`, `scripts/nas/compose.yaml`, `Dockerfile` | Dockerfile kept working as the exit path from Vercel; the rest unused unless the §14 switch trigger fires |
+
+## Verification left open at launch
+
+- Answer quality, unless PR 14 ships.
+- Location correctness beyond the gold set's filter-heavy queries.
+- Behaviour under real abuse: limits are tested, not attacked.
+- Ashby's view of the product, until they answer.
+- Whether a stranger can follow the lessons: nobody outside has tried them at launch.
+- The snapshot eval numbers can't be reproduced by a reader; only the fixture series can.
