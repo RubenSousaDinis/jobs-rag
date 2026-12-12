@@ -177,3 +177,44 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
   20,000/day, so a bot can't drain the Voyage tokens through query embeddings.
 - **Voyage budget (E):** ~100 M tokens for the first full index, half the free allowance.
 
+## 2026-12-12: PR 4b, embed, the part that needs no key (GitHub #14)
+
+- **Agent:** ai-engineer. ~20 min (92 tool calls, ~262k tokens). **Review rounds:** 1, merged.
+- **What it is:** the crawl's real Voyage embedder, `pnpm embed` (backfill with a mandatory token
+  cap, resumable, one input per distinct hash), `term_stats`, the fixture-vector format (raw
+  float16 plus a manifest, 1.5 MB for 1,402 vectors) and `pnpm dev:setup`. No Voyage call was made.
+- **Why it passed:** the CTO re-ran 646 tests and the dry run on the pilot (32,072 hashes,
+  ~5.95 M tokens), confirmed the pilot was untouched (0 vectors, no scratch database left), and
+  ran three mutations: ignoring the token cap, not reserving the crawl's estimate before awaiting,
+  never copying a stored vector. Each failed a test.
+- **The finding that changes the plan:** the rate limit. Without a card, ~10 hours for the pilot
+  and ~7 days for the full corpus. Checked against Voyage's pages: the card-less limits are not
+  documented; with a card it is 2,000 requests and 8M tokens a minute and the free tokens still
+  apply. Escalated to Rúben.
+- **Measured for later decisions:** `MAX_BOLD_HEADING_CHARS = 100` holds (all 334 longer bold
+  lines are sentences). Packing sibling sections up to 1,500 characters gives 22% fewer chunks
+  (6.3 per job) and saves under 2% of tokens; its effect on recall is unknown, so it is decided on
+  PR 6's eval, before the full-corpus run.
+- **Brief vs result:** the brief asked for a real run "as one command"; it is, but at ~10 hours.
+  The CTO's 100 M token estimate for the full corpus stands (5.95 M for 200 boards).
+- **Escalations:** the Voyage card. **Spend:** $0 API, 0 Voyage tokens.
+- **Wall clock:** ~20 min for the agent, ~15 min of review.
+
+## 2026-12-12: PR 8 round 1 sent back; design round 3 started; a usage limit
+
+- **PR 8 (limits and budget, GitHub #13), round 1:** ~18 min (83 tool calls, ~283k tokens). The
+  budget code held: prices matched the official page (fetched independently), two of the CTO's
+  mutations were caught. **Sent back** for a missing test: letting a refused request keep the
+  windows it had already taken passed all 66 limiter tests, and that property is what stops one
+  visitor at their own CV-match limit from draining the global 30 a day. Also: an unverified
+  billing assumption written as fact, and silent worst-case accounting if the API answers with a
+  dated model ID.
+- **Design 07, round 3:** Rúben asked for "a really good UI based on the latest websites that are
+  great" and left the brief to the CTO. The designer researches 12–15 current sites, then builds
+  three directions. Rounds 1–2 optimised for coverage of states; the brief never set a visual bar.
+  That was the CTO's brief again. The two existing directions were published to Rúben as an
+  artifact with the live mocks.
+- **Usage limit:** with the designer and two engineers running at once, the subscription's 5-hour
+  limit was hit and all three agents stopped mid-task. Nothing was lost (work is saved per agent
+  and each was resumed), but about an hour was. From here: at most two agents at a time.
+

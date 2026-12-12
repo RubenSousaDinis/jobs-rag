@@ -31,9 +31,11 @@ Updated 2026-12-12.
 | 4a Chunking | ai-engineer | **Merged** 2026-12-12 (GitHub #4), tag `lesson-02` |
 | 2b Synthetic fixture corpus | ai-engineer | **Merged** 2026-12-12 (GitHub #10) |
 | 3 Crawl, diff, delete | backend-engineer | **Merged** 2026-12-12 (GitHub #9), tag `lesson-01`. Pilot of 200 boards crawled into the local database |
-| 4b Embed, the code | ai-engineer | In progress (no key needed) |
+| 4b Embed, the code | ai-engineer | **Merged** 2026-12-12 (GitHub #14) |
 | 4c First embedding run | ai-engineer | After 4b. **Blocked on a Voyage key from Rúben.** Pilot and fixtures embedded, fixture vectors committed, lesson 03 |
-| 8 Limits and budget | backend-engineer | In progress (pulled forward: it needs no key and nothing after PR 1) |
+| 8 Limits and budget | backend-engineer | In review (GitHub #13), round 2 |
+| 5 Retrieval | ai-engineer | In progress. Text mode on the pilot and the fixtures; vector and hybrid with synthetic vectors until 4c |
+| Design 07, round 3 | designer | In progress: three directions at the level of today's best sites, at Rúben's request |
 | 1b Hosting | CTO, with Rúben for account steps | Before PR 7. The database is self-hosted (spec §0); where the app runs is with Rúben |
 
 Changes to the plan as first written, and why:
@@ -58,6 +60,15 @@ Changes to the plan as first written, and why:
   `term_stats`, the fixture-vector format and `pnpm dev:setup`. 4c is the first real run, the
   committed fixture vectors and lesson 03, one command once the key exists.
 - **PR 8 is pulled forward** while 4c waits: limits and budget depend on nothing after PR 1.
+- **PR 5 starts before 4c**, for the same reason. The query embedder is injected, so text search is
+  proven on real data now and the vector side on synthetic vectors; the real-vector numbers and the
+  lesson tags follow the first embedding run.
+- **Voyage's rate limit, not its token allowance, sets the pace (PR 4b).** Without a payment method
+  the limits are about 3 requests and 10k tokens a minute (vagas' measurement; Voyage's page gives
+  no figure for that tier): ~10 hours for the pilot, ~7 days for the full corpus. With one, the
+  page says 2,000 requests and 8M tokens a minute, and that the free tokens still apply. Adding a
+  card is Rúben's call. PR 11's daily crawl also spends from the one-time allowance and needs a
+  measured daily cap.
 - **Voyage budget (E):** the pilot is 23.8 M characters of embedding input for 200 boards, so the
   full corpus is about 100 M tokens, half of the 200 M free allowance. One full pass fits; a second
   does not. Anything that changes chunk hashes (chunk rules, the heading, the company-name
