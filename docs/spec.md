@@ -32,7 +32,25 @@ Neon Free is **1 GB per project (D, neon.com/pricing, 2026-12-08)**, and going o
 - store descriptions once (no duplicated text in chunks), with chunks as offsets.
 Pick by measured recall and size, and record the decision in this section.
 
-**Status (CTO, 2026-12-12): open, waiting for the pilot's measured sizes.**
+**Status (CTO, 2026-12-12): the text side is measured (below); the pick waits for vector sizes
+from PR 4b.**
+
+- **Measured on the pilot (M)**, 200 boards, after PR 3, no vectors yet: 4,191 jobs at 179 boards,
+  33,625 chunks. Chunks per job: mean 8.0, median 8, p90 11, max 22 (the estimate below assumed
+  about 4.3). Chunk text: median 627 characters, 12.9% under 200. `chunks` is 89 MB in total (heap
+  44 MB, the `tsv` GIN index 12 MB, the two b-tree indexes 9 MB); `jobs` is 3.7 MB. That is about
+  21 MB per 1,000 jobs before any vector.
+- **Extrapolated (E)** to every board (about 3,560): ~75,000 jobs, ~600,000 chunks, ~1.6 GB of
+  text side alone. With 512-dimension vectors and HNSW, about 3 GB; with 256 dimensions and small
+  sibling sections merged, still about 1.3 GB.
+- **So "every job" does not fit Neon Free's 1 GB in any layout measured so far.** The live options
+  are the self-hosted fallback (decision 6) with the full corpus, or Neon Free with about a third
+  of the boards. The CTO expects to recommend the fallback at the PR 4b review, once vector and
+  HNSW sizes are measured instead of estimated.
+- Chunks per job are double the estimate because a chunk never crosses a heading. Merging small
+  sibling sections is a measured experiment for PR 4b or PR 6, not a default.
+
+The first sizing, kept for the record:
 
 - First sizing, by arithmetic **(E)**: at the upper estimate of 285k chunks, going from 512 to 256
   dimensions only takes vectors + HNSW from ~0.7 GB to ~0.35 GB. The text side (~0.9 GB: chunk text,

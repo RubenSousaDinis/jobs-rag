@@ -29,9 +29,9 @@ Updated 2026-12-12.
 | Design 07: search UI mocks (feeds PR 7) | designer | **Merged** 2026-12-12 (GitHub #5). The pick of a direction is with Rúben (CTO recommends A plus B's per-card rank readout); the handoff follows the pick |
 | 2a Ashby client and normalisation | backend-engineer | **Merged** 2026-12-12 (GitHub #7) |
 | 4a Chunking | ai-engineer | **Merged** 2026-12-12 (GitHub #4), tag `lesson-02` |
-| 2b Synthetic fixture corpus | ai-engineer | In progress |
-| 3 Crawl, diff, delete | backend-engineer | In progress |
-| 4b Embed | ai-engineer | After PR 3 and 2b. Needs a Voyage key from Rúben |
+| 2b Synthetic fixture corpus | ai-engineer | In review (GitHub #10) |
+| 3 Crawl, diff, delete | backend-engineer | **Merged** 2026-12-12 (GitHub #9), tag `lesson-01`. Pilot of 200 boards crawled into the local database |
+| 4b Embed | ai-engineer | After 2b. **Blocked on a Voyage key from Rúben** |
 | 1b Hosting | CTO, with Rúben for account steps | Before PR 7; the database target waits for the storage decision (spec §0) |
 
 Changes to the plan as first written, and why:

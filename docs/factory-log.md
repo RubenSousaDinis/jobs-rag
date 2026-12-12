@@ -99,3 +99,39 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
 - **Requests to Ashby:** 27 (25 boards, 1 unknown slug, 1 conditional), sequential, no 429.
 - **Escalations:** none. **Spend:** $0 API, 0 Voyage tokens.
 - **Wall clock:** ~25 min for the agent (130 tool calls, ~265k tokens), ~12 min of review.
+
+## 2026-12-12: PR 3, crawl, diff, delete (GitHub #9), round 1: sent back
+
+- **Agent:** backend-engineer. ~27 min (107 tool calls, ~282k tokens).
+- **Scope change before the brief:** the plan had PR 3 write jobs only. A `304` has no body and
+  the ad text lives only in chunks, so PR 4b would have had to refetch every board. PR 3 now
+  writes chunks too, with the embedder passed in; without one, `embedding` stays null.
+- **Rejected, two defects found reading the 🔴 code:**
+  1. A dead or blocked board kept its ETag after its jobs were deleted. If it came back unchanged
+     it would answer `304` and stay empty for good.
+  2. Takedowns were collected behind the crawl's 20% guard and the 10-skip abort, so one bad run
+     could hold back a removal an employer asked for (spec §5.6 says within one crawl).
+- **Also asked for:** mark `running` rows of killed runs as failed; document the board-rename case.
+- **What went wrong on the way (from the PR):** the tests passed and the first real run failed on
+  every board. The scripts connect through drizzle, which replaces postgres.js's date handling; the
+  tests used a bare client. The tests now use the same `connect()`.
+
+## 2026-12-12: PR 3, round 2: merged
+
+- ~5 more minutes (34 tool calls). Both defects fixed with tests, both extras done. 534 tests.
+- **Why it passed:** the CTO re-ran tests, typecheck, lint, the drift check and the real-fixtures
+  check on the head commit, then removed the two `set etag = null` statements: exactly the two new
+  tests failed. Tag `lesson-01` is on the merge commit.
+- **The pilot (re-checked by the CTO in the database):** first 200 boards by `md5(slug)`. Run 1:
+  56 s, 199 × `200` and 1 × `404`, 4,191 jobs at 179 boards, 33,625 chunks. Run 2: 50 s,
+  199 × `304`, 0 rows written. No `429` or `5xx`.
+- **Sizes:** 8.0 chunks per job (estimate was ~4.3), ~21 MB of text side per 1,000 jobs, so about
+  1.6 GB for every board before vectors. Neon Free's 1 GB is out for the full corpus (spec §0).
+- **Requests:** 400 to Ashby (two runs of 200). 2 to GitHub for the tenant list; one was an
+  accidental extra `curl` by the agent, reported by the agent.
+- **Carried forward:** board rename fails the new board until the old one is dead (3 runs); dead
+  boards are still fetched daily; the advisory lock needs a direct connection, not a transaction
+  pooler; `429`/`5xx` paths are tested with fakes only.
+- **Escalations:** none new. **Spend:** $0 API, 0 Voyage tokens.
+- **Wall clock:** ~32 min for the agent over two rounds, ~25 min of review.
+
