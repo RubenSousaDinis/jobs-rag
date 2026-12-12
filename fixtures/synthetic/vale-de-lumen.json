@@ -1,0 +1,72 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "9f6fc241-9c81-4a4b-9b17-56b9d49a9912",
+      "title": "Estágio em Engenharia de Software",
+      "department": "Engenharia",
+      "team": "",
+      "employmentType": "Intern",
+      "location": "Porto, Portugal",
+      "secondaryLocations": [],
+      "publishedAt": "2026-12-05T09:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": { "postalAddress": { "addressCountry": "Portugal", "addressLocality": "Porto" } },
+      "jobUrl": "https://jobs.ashbyhq.com/Vale%20de%20Lumen/9f6fc241-9c81-4a4b-9b17-56b9d49a9912",
+      "applyUrl": "https://jobs.ashbyhq.com/Vale%20de%20Lumen/9f6fc241-9c81-4a4b-9b17-56b9d49a9912/application",
+      "descriptionHtml": "<p>A Vale de Lumen é uma empresa inventada. Procuramos uma pessoa que queira aprender connosco e que goste de resolver problemas com o nosso produto. Não é preciso ter experiência, mas é importante ter curiosidade e vontade de crescer com a equipa.</p>",
+      "descriptionPlain": "A Vale de Lumen é uma empresa inventada. Procuramos uma pessoa que queira aprender connosco e que goste de resolver problemas com o nosso produto. Não é preciso ter experiência, mas é importante ter curiosidade e vontade de crescer com a equipa.",
+      "compensation": {
+        "compensationTierSummary": "€1.2K per month",
+        "summaryComponents": [
+          { "compensationType": "Salary", "interval": "1 MONTH", "currencyCode": "EUR", "minValue": 1200, "maxValue": 1200 }
+        ]
+      }
+    },
+    {
+      "id": "a9af83cb-9dc4-424b-8133-4fe42aef1f2a",
+      "title": "Head of Partnerships",
+      "department": null,
+      "employmentType": "FullTime",
+      "location": "Remote | Worldwide",
+      "secondaryLocations": [
+        { "location": "Remote - Canada", "address": { "postalAddress": { "addressCountry": "Canada" } } }
+      ],
+      "publishedAt": "2026-09-30T16:45:00.000+00:00",
+      "isListed": true,
+      "isRemote": null,
+      "workplaceType": null,
+      "address": null,
+      "jobUrl": "https://jobs.ashbyhq.com/Vale%20de%20Lumen/a9af83cb-9dc4-424b-8133-4fe42aef1f2a",
+      "applyUrl": "https://jobs.ashbyhq.com/Vale%20de%20Lumen/a9af83cb-9dc4-424b-8133-4fe42aef1f2a/application",
+      "descriptionHtml": "<p>Build the partner programme of an invented company. You will work with our team to find the partners that matter, and you will own the plan for the year.</p>",
+      "descriptionPlain": "Build the partner programme of an invented company. You will work with our team to find the partners that matter, and you will own the plan for the year.",
+      "compensation": {
+        "compensationTierSummary": "CA$140K – CA$170K",
+        "summaryComponents": [
+          { "compensationType": "Salary", "interval": "1 YEAR", "currencyCode": "CAD", "minValue": 140000, "maxValue": 170000 }
+        ]
+      }
+    },
+    {
+      "id": "27ba43d1-527d-4f73-a183-3198c42bdb1c",
+      "title": "Head of Partnerships",
+      "department": null,
+      "employmentType": "FullTime",
+      "location": "New York, NY",
+      "secondaryLocations": [],
+      "publishedAt": "2026-09-30T16:45:00.000+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "Hybrid",
+      "address": { "postalAddress": { "addressRegion": "New York", "addressLocality": "New York" } },
+      "jobUrl": "https://jobs.ashbyhq.com/Vale%20de%20Lumen/27ba43d1-527d-4f73-a183-3198c42bdb1c",
+      "applyUrl": "https://jobs.ashbyhq.com/Vale%20de%20Lumen/27ba43d1-527d-4f73-a183-3198c42bdb1c/application",
+      "descriptionHtml": "<p>Build the partner programme of an invented company. You will work with our team to find the partners that matter, and you will own the plan for the year.</p>",
+      "descriptionPlain": "Build the partner programme of an invented company. You will work with our team to find the partners that matter,\n and you will own the plan for the year.",
+      "compensation": null
+    }
+  ]
+}

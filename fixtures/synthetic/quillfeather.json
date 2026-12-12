@@ -1,0 +1,125 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "6bb6183f-fb24-41f1-9008-3e1bec424177",
+      "title": "Senior Backend Engineer",
+      "department": "Engineering",
+      "team": "Platform",
+      "employmentType": "FullTime",
+      "location": "Remote - European Union",
+      "secondaryLocations": [
+        {
+          "location": "Lisbon",
+          "address": { "postalAddress": { "addressCountry": "Portugal", "addressRegion": "Lisbon", "addressLocality": "Lisbon" } }
+        },
+        {
+          "location": "Germany",
+          "address": { "postalAddress": { "addressCountry": "Germany" } }
+        }
+      ],
+      "publishedAt": "2026-11-20T09:15:00.000+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": { "postalAddress": { "addressCountry": "European Union", "addressRegion": "", "addressLocality": "" } },
+      "jobUrl": "https://jobs.ashbyhq.com/Quillfeather/6bb6183f-fb24-41f1-9008-3e1bec424177",
+      "applyUrl": "https://jobs.ashbyhq.com/Quillfeather/6bb6183f-fb24-41f1-9008-3e1bec424177/application",
+      "descriptionHtml": "<h2>About the role</h2><p>Quillfeather makes invented notebooks for invented people. You will build the services behind them.</p><h2>What you will do</h2><ul><li>Design APIs in TypeScript</li><li>Run Postgres in production</li></ul>",
+      "descriptionPlain": "About the role\n\nQuillfeather makes invented notebooks for invented people. You will build the services behind them.\n\nWhat you will do\n\n- Design APIs in TypeScript\n- Run Postgres in production",
+      "compensation": {
+        "compensationTierSummary": "€90K – €120K • Offers Equity",
+        "summaryComponents": [
+          { "compensationType": "Salary", "interval": "1 YEAR", "currencyCode": "EUR", "minValue": 90000, "maxValue": 120000 },
+          { "compensationType": "EquityPercentage", "interval": "NONE", "currencyCode": null, "minValue": null, "maxValue": null }
+        ]
+      }
+    },
+    {
+      "id": "9beca89e-badf-4edb-9a31-1709265bff51",
+      "title": "Product Designer",
+      "department": "Design",
+      "team": null,
+      "employmentType": "FullTime",
+      "location": "Lisbon, Portugal",
+      "secondaryLocations": [],
+      "publishedAt": "2026-10-02T14:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "Hybrid",
+      "address": { "postalAddress": { "addressCountry": "Portugal", "addressRegion": "Lisbon", "addressLocality": "Lisbon" } },
+      "jobUrl": "https://jobs.ashbyhq.com/Quillfeather/9beca89e-badf-4edb-9a31-1709265bff51",
+      "applyUrl": "https://jobs.ashbyhq.com/Quillfeather/9beca89e-badf-4edb-9a31-1709265bff51/application",
+      "descriptionHtml": "<p>Design the paper-feel of an invented app, three days a week in the office.</p>",
+      "descriptionPlain": "Design the paper-feel of an invented app, three days a week in the office.",
+      "compensation": { "compensationTierSummary": null, "summaryComponents": [] }
+    },
+    {
+      "id": "a4aa9417-1aeb-4aad-8cb3-dcbc787d0be5",
+      "title": "Customer Support Specialist (Part-time)",
+      "department": "Customer Experience",
+      "team": "Support",
+      "employmentType": "PartTime",
+      "location": "London, United Kingdom",
+      "secondaryLocations": [],
+      "publishedAt": "2026-12-01T08:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": { "postalAddress": { "addressCountry": "United Kingdom", "addressRegion": "England", "addressLocality": "London" } },
+      "jobUrl": "https://jobs.ashbyhq.com/Quillfeather/a4aa9417-1aeb-4aad-8cb3-dcbc787d0be5",
+      "applyUrl": "https://jobs.ashbyhq.com/Quillfeather/a4aa9417-1aeb-4aad-8cb3-dcbc787d0be5/application",
+      "descriptionHtml": "<p>Answer questions from people who bought invented notebooks.</p>",
+      "descriptionPlain": "Answer questions from people who bought invented notebooks.",
+      "compensation": {
+        "compensationTierSummary": "£15 – £18 per hour",
+        "summaryComponents": [
+          { "compensationType": "Salary", "interval": "1 HOUR", "currencyCode": "GBP", "minValue": 15, "maxValue": 18 }
+        ]
+      }
+    },
+    {
+      "id": "6c1fba99-4b06-4c1f-8129-7f1c9e5b2a01",
+      "title": "Staff Data Scientist",
+      "department": "Data",
+      "team": "Analytics",
+      "employmentType": "FullTime",
+      "location": "Remote (USA)",
+      "secondaryLocations": [],
+      "publishedAt": "2026-06-15T12:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "address": { "postalAddress": { "addressCountry": "United States" } },
+      "jobUrl": "https://jobs.ashbyhq.com/Quillfeather/6c1fba99-4b06-4c1f-8129-7f1c9e5b2a01",
+      "applyUrl": "https://jobs.ashbyhq.com/Quillfeather/6c1fba99-4b06-4c1f-8129-7f1c9e5b2a01/application",
+      "descriptionHtml": "<p>Measure how invented people use invented notebooks.</p>",
+      "descriptionPlain": "Measure how invented people use invented notebooks.",
+      "compensation": {
+        "compensationTierSummary": "$3K – $3.5K per week • Offers Bonus",
+        "summaryComponents": [
+          { "compensationType": "Salary", "interval": "1 WEEK", "currencyCode": "USD", "minValue": 3000, "maxValue": 3500 },
+          { "compensationType": "Bonus", "interval": "1 TIME", "currencyCode": "USD", "minValue": 10000, "maxValue": 10000 }
+        ]
+      }
+    },
+    {
+      "id": "20dc101a-a714-4160-a26e-213b664ef1a1",
+      "title": "Office Manager",
+      "department": "Operations",
+      "team": null,
+      "employmentType": "Contract",
+      "location": "Lisbon",
+      "secondaryLocations": [],
+      "publishedAt": "2026-12-10T10:30:00.000+00:00",
+      "isListed": false,
+      "isRemote": false,
+      "workplaceType": null,
+      "address": { "postalAddress": { "addressCountry": "Portugal", "addressLocality": "Lisbon" } },
+      "jobUrl": "https://jobs.ashbyhq.com/Quillfeather/20dc101a-a714-4160-a26e-213b664ef1a1",
+      "applyUrl": "https://jobs.ashbyhq.com/Quillfeather/20dc101a-a714-4160-a26e-213b664ef1a1/application",
+      "descriptionHtml": "<p>Keep an invented office running. Unlisted: direct link only.</p>",
+      "descriptionPlain": "Keep an invented office running. Unlisted: direct link only.",
+      "compensation": null
+    }
+  ]
+}
