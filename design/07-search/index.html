@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Design 07: search UI mocks</title>
+<style>
+:root{color-scheme:light dark}
+body{max-width:60rem;margin:0 auto;padding:1.5rem 1rem 3rem;font:400 1rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1{font-size:1.5rem;margin:0 0 .5rem}
+p{margin:.5rem 0;max-width:44rem}
+table{width:100%;border-collapse:collapse;margin-top:1.5rem}
+th,td{padding:.5rem .75rem .5rem 0;border-bottom:1px solid color-mix(in srgb,currentColor 25%,transparent);text-align:left;vertical-align:top}
+td a{display:inline-flex;align-items:center;min-height:2.75rem;min-width:2.75rem;font-weight:600}
+</style>
+</head>
+<body>
+<h1>Design 07: search UI mocks</h1>
+<p>Two directions for the search screens of spec §3.1. Each file holds every state, and the URL hash picks the one shown. Resize the window for phone and desktop; switch the system appearance for light and dark.</p>
+<p><strong>A, “Page”</strong>: one reading column; the typeface says whose words you are reading (serif for the ad, sans for the site, mono for the machine); retrieval internals in one panel under the results.<br>
+<strong>B, “Bench”</strong>: cards on a canvas with facts in aligned columns; filters in a popover or a sheet; each job carries its own rank readout when the panel is open.</p>
+<table>
+<thead><tr><th scope="col">State</th><th scope="col">A</th><th scope="col">B</th></tr></thead>
+<tbody>
+<tr><td>Home: text box, five example sentences, the CV link, the corpus line</td><td><a href="direction-a.html#home">A</a></td><td><a href="direction-b.html#home">B</a></td></tr>
+<tr><td>Results: chips, toggles, the "not filtered" line, six card patterns, footer line, panel closed</td><td><a href="direction-a.html#results">A</a></td><td><a href="direction-b.html#results">B</a></td></tr>
+<tr><td>Results with "Under the hood" open</td><td><a href="direction-a.html#results-hood">A</a></td><td><a href="direction-b.html#results-hood">B</a></td></tr>
+<tr><td>The salary chip being edited (B: popover on desktop, filter sheet on phone)</td><td><a href="direction-a.html#chip-edit">A</a></td><td><a href="direction-b.html#chip-edit">B</a></td></tr>
+<tr><td>A only: every editor, as reference</td><td><a href="direction-a.html#editors">A</a></td><td></td></tr>
+<tr><td>Degraded: filters not read, unfiltered results, "Add filter" open</td><td><a href="direction-a.html#filters-not-parsed">A</a></td><td><a href="direction-b.html#filters-not-parsed">B</a></td></tr>
+<tr><td>Degraded: embeddings unavailable, text-only search</td><td><a href="direction-a.html#text-only">A</a></td><td><a href="direction-b.html#text-only">B</a></td></tr>
+<tr><td>Degraded: daily budget spent, manual chips only</td><td><a href="direction-a.html#budget">A</a></td><td><a href="direction-b.html#budget">B</a></td></tr>
+<tr><td>Degraded: the visitor reached 30 parsed searches this hour</td><td><a href="direction-a.html#ip-limit">A</a></td><td><a href="direction-b.html#ip-limit">B</a></td></tr>
+<tr><td>Loading</td><td><a href="direction-a.html#loading">A</a></td><td><a href="direction-b.html#loading">B</a></td></tr>
+<tr><td>Empty: 0 jobs matched, with ways out</td><td><a href="direction-a.html#empty">A</a></td><td><a href="direction-b.html#empty">B</a></td></tr>
+<tr><td>Error: the search did not run</td><td><a href="direction-a.html#error">A</a></td><td><a href="direction-b.html#error">B</a></td></tr>
+<tr><td>Reference: the panel in each search mode, and escaping of model output</td><td><a href="direction-a.html#panel-variants">A</a></td><td><a href="direction-b.html#panel-variants">B</a></td></tr>
+</tbody>
+</table>
+</body>
+</html>

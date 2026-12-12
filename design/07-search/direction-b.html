@@ -1,0 +1,2043 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>jobs-rag search, direction B (Bench) · design 07</title>
+<!--
+  Design task 07, search UI. Direction B, "Bench". Static mock: no script, no build step, no network.
+  Every screen is a <div class="screen" id="..."> and only the one named in the URL hash shows:
+    #home #results #results-hood #chip-edit #filters-not-parsed #budget #ip-limit #text-only
+    #loading #empty #error #panel-variants
+  Light and dark follow the system setting (prefers-color-scheme). All data is synthetic.
+  The working name "jobs-rag" appears only in .wordmark and <title>.
+-->
+<style>
+/* ---------- tokens shared by both directions: type, space, shape ---------- */
+:root{
+  color-scheme:light dark;
+  --font-ui:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,sans-serif;
+  --font-ad:Charter,"Bitstream Charter","Sitka Text",Cambria,"Noto Serif",Georgia,serif;
+  --font-code:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
+  --text-xs:.8125rem;   /* 13px: data in the panel, labels */
+  --text-sm:.875rem;    /* 14px: secondary text */
+  --text-md:1rem;       /* 16px: body, controls */
+  --text-lg:1.1875rem;  /* 19px */
+  --text-xl:1.375rem;   /* 22px: job titles */
+  --text-2xl:2rem;      /* 32px: home heading */
+  --leading:1.5;
+  --leading-tight:1.25;
+  --space-1:.25rem; --space-2:.5rem; --space-3:.75rem; --space-4:1rem;
+  --space-5:1.5rem; --space-6:2rem; --space-7:3rem;
+  --tap:2.75rem;        /* 44px: smallest tap target */
+  --radius-sm:4px; --radius:8px; --radius-pill:999px;
+}
+/* ---------- reset ---------- */
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--c-bg);color:var(--c-ink);font:400 var(--text-md)/var(--leading) var(--font-ui)}
+h1,h2,h3,p,ul,ol,dl,dd,blockquote,pre,fieldset{margin:0;padding:0}
+ul,ol{list-style:none}
+fieldset{border:0;min-width:0}
+legend{padding:0}
+a{color:inherit;text-underline-offset:.2em}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+main:focus{outline:none}
+/* One mid-tone blue: at least 3:1 against the page, raised surfaces and solid ink buttons, in both themes. */
+:focus-visible{outline:3px solid var(--c-focus);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:absolute;left:var(--space-4);top:-5rem;z-index:10;background:var(--c-ink);color:var(--c-bg);padding:var(--space-3) var(--space-4);border-radius:var(--radius);font-weight:600}
+.skip:focus{top:var(--space-2)}
+/* ---------- mock plumbing: one screen per #hash, no script ---------- */
+.screen{display:none;position:relative}
+.screen:target,.screen:has(:target){display:block}
+body:not(:has(.screen:target,.screen :target)) #home{display:block}
+.mock-note{margin-block:var(--space-4);padding:var(--space-3);border:1px dashed var(--c-control);border-radius:var(--radius);font-size:var(--text-sm);color:var(--c-ink-2)}
+/* ---------- shared components ---------- */
+.wordmark{display:inline-flex;align-items:center;min-height:var(--tap);font:700 var(--text-lg)/1 var(--font-code);letter-spacing:-.02em;text-decoration:none}
+.nav-link{display:inline-flex;align-items:center;min-height:var(--tap);font-weight:600}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--tap);min-width:var(--tap);padding:0 var(--space-4);border:1px solid var(--c-control);border-radius:var(--radius);background:transparent;color:var(--c-ink);font-weight:600;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--c-ink)}
+.btn-primary{background:var(--c-ink);border-color:var(--c-ink);color:var(--c-bg)}
+.link-btn{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap);min-width:var(--tap);padding:0 var(--space-2);font-size:var(--text-sm);font-weight:600}
+.search-field{width:100%;min-height:var(--tap);padding:.5625rem var(--space-3);border:1px solid var(--c-control);border-radius:var(--radius);background:var(--c-field);line-height:1.5;resize:none;field-sizing:content}
+.search-field::placeholder,.field input::placeholder{color:var(--c-ink-2);opacity:1}
+.search-label{font-weight:600}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.chip{position:relative;display:inline-flex;align-items:stretch;border:1px solid var(--c-control);border-radius:var(--radius-chip);background:var(--c-chip)}
+.chip-edit{min-width:var(--tap);min-height:var(--tap);padding:0 var(--space-1) 0 var(--space-4);border:0;border-radius:var(--radius-chip) 0 0 var(--radius-chip);background:none;font-weight:600;white-space:nowrap}
+.chip-x{display:inline-flex;align-items:center;justify-content:center;width:var(--tap);min-height:var(--tap);border:0;border-radius:0 var(--radius-chip) var(--radius-chip) 0;background:none}
+.chip[data-editing]{background:var(--c-ink);border-color:var(--c-ink);color:var(--c-bg)}
+.chip-add{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--tap);padding:0 var(--space-4);border:1px dashed var(--c-control);border-radius:var(--radius-chip);background:none;font-weight:600;white-space:nowrap}
+.chip-add-li{position:relative}
+.chip-clear{min-height:var(--tap);min-width:var(--tap);padding:0 var(--space-2);border:0;background:none;font-size:var(--text-sm);font-weight:600;text-decoration:underline;text-underline-offset:.2em}
+.filters-lead{margin-bottom:var(--space-2);font-size:var(--text-sm);color:var(--c-ink-2)}
+.toggles{margin-top:var(--space-3)}
+.toggles legend{font-size:var(--text-sm);color:var(--c-ink-2)}
+.check{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--tap);font-size:var(--text-sm)}
+.check input{flex:none;width:1.25rem;height:1.25rem;margin:0;accent-color:var(--c-ink)}
+.not-filtered{margin-top:var(--space-1);font-size:var(--text-sm);color:var(--c-ink-2);overflow-wrap:anywhere}
+.editor,.popover{display:grid;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--c-control);border-radius:var(--radius);background:var(--c-raised);color:var(--c-ink)}
+.editor{margin-top:var(--space-3)}
+.editor h3,.popover h3{font-size:var(--text-md)}
+.opts{display:flex;flex-wrap:wrap;column-gap:var(--space-5)}
+.opts--cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr))}
+.fs legend{font-size:var(--text-sm);font-weight:600}
+.field{display:grid;gap:var(--space-1);flex:1;min-width:0}
+.field--narrow{flex:none;width:6.5rem}
+.field-row{display:flex;gap:var(--space-3);align-items:end}
+.field label{font-size:var(--text-sm);font-weight:600}
+.field input,.field select{width:100%;min-height:var(--tap);padding:0 var(--space-3);border:1px solid var(--c-control);border-radius:var(--radius);background:var(--c-field)}
+.hint{font-size:var(--text-sm);color:var(--c-ink-2)}
+.editor-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.addmenu-list{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.banner{display:grid;gap:var(--space-1);justify-items:start;padding:var(--space-3) var(--space-4);border:1px solid var(--c-control);border-left:4px solid var(--c-notice);border-radius:var(--radius);background:var(--c-raised)}
+.banner--error{border-left-color:var(--c-error)}
+.banner h2{font-size:var(--text-md);line-height:var(--leading-tight)}
+.banner p{font-size:var(--text-sm);max-width:42rem}
+.banner .btn{margin-top:var(--space-2)}
+.summary h1{font-size:var(--text-lg);line-height:var(--leading-tight)}
+.summary p{font-size:var(--text-sm);color:var(--c-ink-2)}
+.job-title{font-size:var(--text-xl);line-height:var(--leading-tight);text-wrap:balance}
+.facts dt{font-size:var(--text-sm);color:var(--c-ink-2)}
+.ours{display:inline-block;font-size:var(--text-sm);color:var(--c-ink-2)}
+.tag{display:inline-block;padding:.0625rem var(--space-2);border:1px solid var(--c-control);border-radius:var(--radius-pill);font:600 var(--text-xs)/1.4 var(--font-ui);white-space:nowrap;vertical-align:.08em}
+.tag--unknown{border-style:dashed;font-weight:400}
+mark{padding:0 .15em;border-radius:2px;background:var(--c-mark);color:var(--c-mark-ink)}
+.excerpt footer{margin-top:var(--space-1);font-size:var(--text-xs);color:var(--c-ink-2)}
+.actions{display:flex;gap:var(--space-2)}
+.ext{flex:none}
+.locations{border:1px solid var(--c-line);border-radius:var(--radius)}
+.locations h3{padding:var(--space-2) var(--space-3);font-size:var(--text-sm)}
+.locations li{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);min-height:var(--tap);padding-left:var(--space-3);border-top:1px solid var(--c-line)}
+.loc-links{display:flex;flex:none}
+.result-footer{font-size:var(--text-sm);color:var(--c-ink-2)}
+.empty{display:grid;gap:var(--space-3)}
+.empty h1{font-size:var(--text-lg);line-height:var(--leading-tight)}
+.empty>p{max-width:38rem}
+.ways-out{display:grid;gap:var(--space-2)}
+.ways-out li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3)}
+.ways-out span{font-size:var(--text-sm);color:var(--c-ink-2)}
+.sk{display:block;border-radius:var(--radius-sm);background:var(--c-skeleton)}
+.sk-chip{width:5.5rem;height:var(--tap);border-radius:var(--radius-chip)}
+.sk-job{display:grid;gap:var(--space-3)}
+.sk-title{width:70%;height:1.5rem}
+.sk-line{height:.875rem}
+.sk-block{height:4.5rem}
+@media (prefers-reduced-motion:no-preference){.sk{animation:sk 1.4s ease-in-out infinite alternate}}
+@keyframes sk{to{opacity:.55}}
+/* ---------- under the hood: shared internals ---------- */
+.hood>summary{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-3);min-height:var(--tap);padding:var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) + 1.25rem);position:relative;cursor:pointer;list-style:none}
+.hood>summary::-webkit-details-marker{display:none}
+.hood>summary::before{content:"";position:absolute;left:var(--space-4);top:1.25rem;width:.5rem;height:.5rem;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg)}
+.hood[open]>summary::before{transform:rotate(45deg);top:1.125rem}
+.hood-title{font-weight:700}
+.hood-sub{font-size:var(--text-sm);color:var(--c-ink-2)}
+.hood-body{display:grid;gap:var(--space-5);padding:var(--space-2) var(--space-4) var(--space-4);min-width:0}
+.hood-body>section{display:grid;gap:var(--space-2);min-width:0}
+.hood h3{font-size:var(--text-md)}
+.hood-mode{font-size:var(--text-sm)}
+.hood-note{font-size:var(--text-sm);color:var(--c-ink-2);max-width:42rem}
+.kv{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-4);font:var(--text-xs)/1.5 var(--font-code)}
+.kv dt{display:inline;margin-right:.4em;color:var(--c-ink-2)}
+.kv dt::after{content:":"}
+.kv dd{display:inline;font-weight:700;overflow-wrap:anywhere}
+.json{padding:var(--space-3);border:1px solid var(--c-line);border-radius:var(--radius);background:var(--c-code);font:var(--text-xs)/1.55 var(--font-code);white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
+.kw{width:100%;border-collapse:collapse;font:var(--text-xs)/1.4 var(--font-code)}
+.kw th,.kw td{padding:var(--space-2) var(--space-3) var(--space-2) 0;border-bottom:1px solid var(--c-line);text-align:left;vertical-align:baseline}
+.kw thead th{font-family:var(--font-ui);font-weight:600;color:var(--c-ink-2)}
+.kw .num{text-align:right;font-variant-numeric:tabular-nums}
+.kw tbody th{font-weight:700}
+.dropped{color:var(--c-ink-2)}
+.timings{display:grid;gap:var(--space-1);font:var(--text-xs)/1.2 var(--font-code)}
+.timings li{display:grid;grid-template-columns:3.5rem minmax(2rem,1fr) auto;align-items:center;gap:var(--space-2);min-height:1.5rem}
+.t-bar{display:block;height:.625rem}
+.t-bar i{display:block;height:100%;min-width:2px;border-radius:0 4px 4px 0;background:var(--c-bar)}
+.t-bar i[style="width:0%"]{min-width:0}
+.t-val{font-variant-numeric:tabular-nums;white-space:nowrap}
+.variant{display:grid;gap:var(--space-2);margin-top:var(--space-5)}
+.variant h2{font-size:var(--text-md)}
+
+/* ================= Direction B, "Bench" =================
+   A tool surface: cards on a grey canvas, facts in aligned columns, the
+   retrieval internals next to the thing they explain. Colour is kept for
+   one meaning: blue = vector search, amber = text search. */
+:root{
+  --radius-chip:var(--radius);
+  --c-bg:#F2F3F5; --c-surface:#FFFFFF; --c-raised:#FFFFFF; --c-field:#FFFFFF; --c-chip:#FFFFFF; --c-code:#F2F3F5;
+  --c-ink:#12151B; --c-ink-2:#4A5160;
+  --c-line:#D3D7DE; --c-control:#7A8291;
+  --c-vector:#2A6FDB; --c-textsearch:#B45F06;
+  --c-mark:#FBE3BF; --c-mark-ink:#12151B;
+  --c-focus:#2E6FF2; --c-notice:#8A5A00; --c-error:#B3261E;
+  --c-bar:#4A5160; --c-skeleton:#E3E6EB;
+  --shadow:0 8px 24px rgb(18 21 27 / .16);
+}
+@media (prefers-color-scheme:dark){:root{
+  --c-bg:#0E1014; --c-surface:#171A20; --c-raised:#171A20; --c-field:#0E1014; --c-chip:#171A20; --c-code:#0E1014;
+  --c-ink:#E8EAEF; --c-ink-2:#A3AAB8;
+  --c-line:#2B3039; --c-control:#6F7787;
+  --c-vector:#5B95EE; --c-textsearch:#D4883A;
+  --c-mark:#4A3312; --c-mark-ink:#FFDDB0;
+  --c-focus:#2E6FF2; --c-notice:#E0A93B; --c-error:#FF8A80;
+  --c-bar:#A3AAB8; --c-skeleton:#242830;
+  --shadow:0 8px 24px rgb(0 0 0 / .5);
+}}
+.bar{background:var(--c-surface);border-bottom:1px solid var(--c-line)}
+.bar-in,.layout,.home,.foot-in{max-width:75rem;margin-inline:auto;padding-inline:var(--space-4)}
+.top{display:grid;grid-template-columns:1fr auto;grid-template-areas:"mark nav" "search search";align-items:center;column-gap:var(--space-4);padding-block:var(--space-1)}
+.top .wordmark{grid-area:mark}
+.top nav{grid-area:nav;justify-self:end}
+.top .search{grid-area:search;margin-bottom:var(--space-2)}
+.search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-2)}
+.search--compact .search-btn{padding:0;width:var(--tap)}
+.search--compact .search-btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.search--home{grid-template-columns:minmax(0,1fr)}
+.only-desk{display:none}
+/* filter bar */
+.filterbar .bar-in{padding-block:var(--space-3)}
+.notice-row{padding-block:var(--space-3)}
+.notice-row+.filterbar{border-top:1px solid var(--c-line)}
+.filter-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 var(--space-3);align-items:center;width:100%;min-height:var(--tap);padding:var(--space-2) var(--space-3);border:1px solid var(--c-control);border-radius:var(--radius);background:var(--c-field);text-align:left}
+.fs-count{font-weight:700}
+.fs-list{grid-column:1;font-size:var(--text-sm);color:var(--c-ink-2)}
+.fs-edit{grid-column:2;grid-row:1/3;font-weight:600;text-decoration:underline;text-underline-offset:.2em}
+.popover{position:absolute;z-index:5;top:calc(100% + var(--space-2));left:0;width:22rem;box-shadow:var(--shadow);white-space:normal}
+/* home */
+.home{display:grid;gap:var(--space-5);padding-block:var(--space-5)}
+.home h1{font-size:var(--text-2xl);line-height:1.12;letter-spacing:-.02em}
+.lede{max-width:34rem;margin-top:var(--space-2);color:var(--c-ink-2)}
+.home .search{margin-top:var(--space-5)}
+.search--home .search-field{min-height:3.25rem;font-size:var(--text-lg)}
+.search--home .search-btn{min-height:3.25rem}
+.corpus{margin-top:var(--space-3);font:var(--text-xs)/1.5 var(--font-code);color:var(--c-ink-2)}
+.examples{margin-top:var(--space-6)}
+.examples h2{font-size:var(--text-md)}
+.examples ul{margin-top:var(--space-2);border:1px solid var(--c-line);border-radius:var(--radius);background:var(--c-surface)}
+.examples li{display:grid;gap:var(--space-1);padding:var(--space-1) var(--space-4) var(--space-3)}
+.examples li+li{border-top:1px solid var(--c-line)}
+.examples a{display:flex;align-items:center;min-height:var(--tap);font-weight:600}
+.ex-tags{display:flex;flex-wrap:wrap;gap:var(--space-1)}
+.ex-none{font-size:var(--text-sm);color:var(--c-ink-2)}
+.cv{display:grid;gap:var(--space-2);justify-items:start;align-self:start;padding:var(--space-4);border:1px solid var(--c-line);border-radius:var(--radius);background:var(--c-surface)}
+.cv h2{font-size:var(--text-md)}
+.cv p{font-size:var(--text-sm)}
+/* results */
+.layout{display:grid;gap:var(--space-5);padding-block:var(--space-4) var(--space-6)}
+.layout>main{display:grid;gap:var(--space-3);align-content:start;min-width:0}
+.layout>aside{min-width:0}
+.jobs{display:grid;gap:var(--space-3)}
+.job{display:grid;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--c-line);border-radius:var(--radius);background:var(--c-surface)}
+.job-title{font-weight:700;letter-spacing:-.01em}
+.job-company{color:var(--c-ink-2)}
+.facts{display:grid;gap:var(--space-1)}
+.facts>div{display:grid;grid-template-columns:4.5rem minmax(0,1fr);gap:var(--space-3);align-items:baseline}
+.excerpts{display:grid;gap:var(--space-2)}
+.excerpt{padding:var(--space-3);border-radius:var(--radius-sm);background:var(--c-bg)}
+.excerpt footer{font-family:var(--font-code)}
+.banner,.empty,.hood{border-radius:var(--radius);background:var(--c-surface)}
+.empty{padding:var(--space-4);border:1px solid var(--c-line)}
+.hood{border:1px solid var(--c-line)}
+.hood--static .hood-body{padding-top:var(--space-4)}
+.variants{max-width:46rem}
+/* rank readout on each card */
+.readout{display:grid;gap:var(--space-2);padding-top:var(--space-3);border-top:1px dashed var(--c-control);font:var(--text-xs)/1.4 var(--font-code)}
+.readout--legend{padding-top:0;border-top:0}
+.lanes{display:grid;gap:var(--space-1)}
+.lane,.axis{display:grid;grid-template-columns:5.75rem 1.5rem minmax(0,1fr);align-items:center;column-gap:var(--space-2)}
+.lane dt{color:var(--c-ink-2)}
+.lane dd{display:contents}
+.lane-n{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.lane-miss{color:var(--c-ink-2)}
+.track{position:relative;height:1rem;margin-inline:.375rem;
+  background:
+    linear-gradient(var(--c-control),var(--c-control)) 0 50%/1px .5rem no-repeat,
+    linear-gradient(var(--c-control),var(--c-control)) 43.5% 50%/1px .5rem no-repeat,
+    linear-gradient(var(--c-control),var(--c-control)) 73.8% 50%/1px .5rem no-repeat,
+    linear-gradient(var(--c-control),var(--c-control)) 100% 50%/1px .5rem no-repeat,
+    linear-gradient(var(--c-line),var(--c-line)) 0 50%/100% 1px no-repeat}
+.track i{position:absolute;top:50%;width:.625rem;height:.625rem;margin:-.3125rem 0 0 -.3125rem;border-radius:50%;background:var(--c-vector);box-shadow:0 0 0 2px var(--c-surface)}
+.lane-t .track i{border-radius:1px;background:var(--c-textsearch);transform:rotate(45deg)}
+.axis-scale{grid-column:3;position:relative;height:1.125rem;margin-inline:.375rem;color:var(--c-ink-2)}
+.axis-scale span{position:absolute;transform:translateX(-50%)}
+.foot{margin-top:var(--space-5);border-top:1px solid var(--c-line);background:var(--c-surface);font-size:var(--text-sm);color:var(--c-ink-2)}
+.foot-in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-1) var(--space-5);padding-block:var(--space-3) var(--space-5)}
+.foot nav{display:flex;gap:var(--space-4)}
+.foot a{display:inline-flex;align-items:center;min-height:var(--tap);min-width:var(--tap);color:var(--c-ink);font-weight:600}
+/* phone filter sheet */
+.sheet{display:flex;flex-direction:column;min-height:100vh;background:var(--c-surface)}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:var(--space-2) var(--space-4);border-bottom:1px solid var(--c-line)}
+.sheet-head h2{font-size:var(--text-lg)}
+.sheet-body{display:grid;gap:var(--space-5);padding:var(--space-4)}
+.sheet-group{display:grid;gap:var(--space-2)}
+.sheet-group>legend{font-weight:700}
+.sheet-foot{position:sticky;bottom:0;display:grid;grid-template-columns:auto 1fr;gap:var(--space-2);padding:var(--space-3) var(--space-4);border-top:1px solid var(--c-line);background:var(--c-surface)}
+@media (max-width:47.99rem){
+  .actions .btn{flex:1}
+}
+@media (min-width:48rem){
+  .only-phone{display:none}
+  .only-desk{display:block}
+  .top{grid-template-columns:auto minmax(0,40rem) 1fr;grid-template-areas:"mark search nav";padding-block:var(--space-2)}
+  .top .search{margin-bottom:0}
+  .search--home{grid-template-columns:minmax(0,1fr) auto}
+  .search--home .search-label{grid-column:1/-1}
+  .search--compact .search-btn{width:auto;padding:0 var(--space-4)}
+  .search--compact .search-btn span{position:static;width:auto;height:auto;clip-path:none}
+  .home{padding-block:var(--space-7)}
+  .home h1{font-size:2.5rem}
+  .examples li{grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:var(--space-4);padding-block:var(--space-1)}
+  .ex-tags{justify-content:flex-end}
+  .job{grid-template-columns:minmax(0,1fr) auto;column-gap:var(--space-4);padding:var(--space-5)}
+  .job>*{grid-column:1/-1}
+  .job>.job-head{grid-column:1;grid-row:1}
+  .job>.actions{grid-column:2;grid-row:1;align-self:start}
+  .facts{grid-template-columns:minmax(0,1.1fr) minmax(0,1.5fr) minmax(0,.6fr);gap:var(--space-4);padding-block:var(--space-3);border-block:1px solid var(--c-line)}
+  .facts>div{display:block}
+  .lane,.axis{grid-template-columns:5.75rem 1.5rem minmax(0,24rem)}
+}
+@media (min-width:64rem){
+  .home{grid-template-columns:minmax(0,1fr) 23rem;column-gap:var(--space-6)}
+  .layout{grid-template-columns:minmax(0,1fr) 23rem;align-items:start}
+  .layout--single{grid-template-columns:minmax(0,48.5rem)}
+}
+</style>
+</head>
+<body>
+  <div class="screen" id="home">
+    <a class="skip" href="#home-main">Skip to search</a>
+    <header class="bar"><div class="top bar-in">
+      <a class="wordmark" href="#home">jobs-rag</a>
+      
+      <nav aria-label="Main"><a class="nav-link" href="/match">Match my CV</a></nav>
+    </div></header>
+    <main class="home" id="home-main" tabindex="-1">
+      <div class="home-main">
+        <h1>Search open jobs in plain words</h1>
+        <p class="lede">Your sentence becomes filters you can edit, and every result quotes the ad.</p>
+        <form class="search search--home" role="search" action="/search">
+        <label class="search-label" for="q-home">Describe the job you want</label>
+        <input class="search-field" id="q-home" name="q" type="search" maxlength="300" placeholder="remote staff backend in the EU, €120k+" value="">
+        <button class="btn btn-primary search-btn" type="submit"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Search jobs</span></button>
+      </form>
+        <p class="corpus">52,318 jobs at 3,214 companies · updated <time datetime="2026-12-12T03:41Z">5 hours ago</time></p>
+        <section class="examples" aria-labelledby="ex-title-b">
+          <h2 id="ex-title-b">What a sentence becomes</h2>
+          <ul>
+            <li><a href="#results" data-route="/search?q=remote%20staff%20backend%20in%20the%20EU%2C%20%E2%82%AC120k%2B">remote staff backend in the EU, €120k+</a><span class="ex-tags"><span class="tag">Remote</span><span class="tag">EU</span><span class="tag">€120k+</span><span class="tag">Staff</span><span class="tag">Engineering</span></span></li>
+            <li><a href="#results" data-route="/search?q=product%20designer%2C%20hybrid%20in%20Portugal%20or%20Spain">product designer, hybrid in Portugal or Spain</a><span class="ex-tags"><span class="tag">Hybrid</span><span class="tag">Portugal</span><span class="tag">Spain</span><span class="tag">Design</span></span></li>
+            <li><a href="#results" data-route="/search?q=junior%20data%20analyst%2C%20posted%20this%20week">junior data analyst, posted this week</a><span class="ex-tags"><span class="tag">Junior</span><span class="tag">Data and ML</span><span class="tag">Last 7 days</span></span></li>
+            <li><a href="#results" data-route="/search?q=help%20small%20businesses%20get%20paid%20faster">help small businesses get paid faster</a><span class="ex-tags"><span class="ex-none">No filters: searched by meaning</span></span></li>
+            <li><a href="#results" data-route="/search?q=Rust%20or%20Go%2C%20infrastructure%2C%20fully%20remote">Rust or Go, infrastructure, fully remote</a><span class="ex-tags"><span class="tag">Remote</span><span class="tag">Engineering</span></span></li>
+          </ul>
+        </section>
+      </div>
+      <section class="cv" aria-labelledby="cv-title-b">
+        <h2 id="cv-title-b">Have a CV?</h2>
+        <p>Paste it and see which open jobs fit, with each reason quoted from the ad. Your CV is not stored.</p>
+        <a class="btn" href="/match">Match my CV</a>
+      </section>
+    </main>
+    <footer class="foot"><div class="foot-in"><p>Jobs come from public job boards hosted on Ashby. Not affiliated with or endorsed by Ashby.</p>
+      <nav aria-label="About this site"><a href="/about">About</a><a href="/eval">How well search works</a></nav></div></footer>
+  </div>
+
+  <div class="screen" id="results">
+    <a class="skip" href="#results-main">Skip to results</a>
+    <header class="bar"><div class="top bar-in">
+      <a class="wordmark" href="#home">jobs-rag</a>
+      <form class="search search--compact" role="search" action="/search">
+        <label class="sr-only" for="q-results">Describe the job you want</label>
+        <input class="search-field" id="q-results" name="q" type="search" maxlength="300" placeholder="remote staff backend in the EU, €120k+" value="staff backend engineer, Rust, remote in the EU, over €120k, posted this month, visa sponsorship">
+        <button class="btn btn-primary search-btn" type="submit"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Search</span></button>
+      </form>
+      <nav aria-label="Main"><a class="nav-link" href="/match">Match my CV</a></nav>
+    </div></header>
+    
+    <section class="bar filterbar" aria-label="Filters"><div class="bar-in">
+        <div class="only-desk">
+        <p class="filters-lead">Filters read from your sentence:</p>
+        <ul class="chips">
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Workplace: </span>Remote<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Workplace: Remote"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Location: </span>EU<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Location: EU"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Salary: </span>€120k+<span class="sr-only"> (at least €120,000 a year). Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Salary: €120k+"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Seniority: </span>Staff<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Seniority: Staff"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Function: </span>Engineering<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Function: Engineering"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Posted: </span>Last 30 days<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Posted: Last 30 days"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip-add-li"><button type="button" class="chip-add" aria-expanded="false"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>Add filter</button></li>
+          <li><button type="button" class="chip-clear">Clear all</button></li>
+        </ul>
+        <fieldset class="toggles">
+          <legend>Also include jobs with</legend>
+          <div class="opts">
+          <label class="check"><input type="checkbox" checked> no salary</label>
+          <label class="check"><input type="checkbox"> unknown workplace</label>
+          </div>
+        </fieldset>
+        </div>
+        <button type="button" class="filter-summary only-phone" aria-haspopup="dialog">
+          <span class="fs-count">6 filters</span>
+          <span class="fs-list">Remote · EU · €120k+ · Staff · Engineering · Last 30 days · no-salary jobs included</span>
+          <span class="fs-edit">Edit</span>
+        </button>
+        <p class="not-filtered">Not filtered: visa sponsorship. No filter covers this, so check each ad.</p>
+      </div></section>
+    <div class="layout">
+      <main id="results-main" tabindex="-1">
+      <div class="summary"><h1>37 jobs match your filters</h1><p>Showing the 20 best matches for “staff backend engineer Rust”.</p></div>
+      <ol class="jobs">
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Backend Engineer, Payments Platform</h2>
+              <p class="job-company">Lumenfold</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Remote, European Union</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">$165,000 – $210,000 a year</span> <span class="ours">≈ €152k – €193k a year</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-12-06">6 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… You have run <mark>backend</mark> services that move money, and you know what a double-entry ledger is for. Most of our payment core is written in <mark>Rust</mark>: you can read it on day one and ship it by week three. …</p><footer>From the ad, section “What you’ll bring”</footer></blockquote>
+              <blockquote class="excerpt"><p>… We are 140 people in nine EU countries and have been remote since the first hire. Teams overlap between 10:00 and 15:00 CET, and we write things down. …</p><footer>From the ad, section “How we work”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Backend Engineer, Payments Platform at Lumenfold (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Backend Engineer, Payments Platform at Lumenfold (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            
+          </article>
+        </li>
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Software Engineer, Storage</h2>
+              <p class="job-company">Kestrelbyte</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Remote (EU)</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">€125,000 – €150,000 a year</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-12-10">2 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… You will own the write path of our storage engine, a <mark>Rust</mark> codebase of about 180,000 lines that answers 40 billion requests a day. <mark>Backend</mark> experience at this scale matters more to us than the language you got it in. …</p><footer>From the ad, section “The role”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Software Engineer, Storage at Kestrelbyte (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Software Engineer, Storage at Kestrelbyte (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            
+          </article>
+        </li>
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Backend Engineer, Invoicing</h2>
+              <p class="job-company">Tallyhop</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ours">4 locations, listed below</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">€130,000 – €155,000 a year</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-12-01">11 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… Our <mark>backend</mark> is a set of <mark>Rust</mark> services behind one GraphQL gateway. As a staff engineer you set the technical direction for invoicing, the product small businesses use to get paid on time. …</p><footer>From the ad, section “About the job”</footer></blockquote>
+            </div>
+            <div class="locations">
+              <h3>Same job in 4 locations</h3>
+              <ul>
+                <li><span class="ad">Remote, Portugal</span><span class="loc-links"><a class="link-btn" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Backend Engineer, Invoicing at Tallyhop, Remote, Portugal (opens in a new tab)">View<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="link-btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Backend Engineer, Invoicing at Tallyhop, Remote, Portugal (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span></li>
+                <li><span class="ad">Remote, Spain</span><span class="loc-links"><a class="link-btn" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Backend Engineer, Invoicing at Tallyhop, Remote, Spain (opens in a new tab)">View<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="link-btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Backend Engineer, Invoicing at Tallyhop, Remote, Spain (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span></li>
+                <li><span class="ad">Remote, Germany</span><span class="loc-links"><a class="link-btn" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Backend Engineer, Invoicing at Tallyhop, Remote, Germany (opens in a new tab)">View<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="link-btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Backend Engineer, Invoicing at Tallyhop, Remote, Germany (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span></li>
+                <li><span class="ad">Remote, Netherlands</span><span class="loc-links"><a class="link-btn" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Backend Engineer, Invoicing at Tallyhop, Remote, Netherlands (opens in a new tab)">View<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="link-btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Backend Engineer, Invoicing at Tallyhop, Remote, Netherlands (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span></li>
+              </ul>
+            </div>
+            
+          </article>
+        </li>
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Engineer, Ledger Infrastructure</h2>
+              <p class="job-company">Oddmark</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Remote, Europe</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ours">Not published in the ad</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-11-23">19 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… Design the ledger every other team builds on. You will write <mark>Rust</mark>, review designs across four <mark>backend</mark> teams, and decide what we do not build. …</p><footer>From the ad, section “What you will do”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Engineer, Ledger Infrastructure at Oddmark (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Engineer, Ledger Infrastructure at Oddmark (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            
+          </article>
+        </li>
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Backend Engineer, Data Plane (12-month contract)</h2>
+              <p class="job-company">Mossgate Systems</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Remote, EU time zones</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">$95 – $120 an hour</span> <span class="ours">≈ €182k – €230k a year, at 2,080 hours</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-11-15">27 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… Eight or more years building <mark>backend</mark> systems, at least two of them in <mark>Rust</mark> or C++. You have been on call for something that mattered. …</p><footer>From the ad, section “Requirements”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Backend Engineer, Data Plane (12-month contract) at Mossgate Systems (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Backend Engineer, Data Plane (12-month contract) at Mossgate Systems (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            
+          </article>
+        </li>
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Platform Engineer</h2>
+              <p class="job-company">Driftwell Health</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Remote, Ireland</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">£120,000 – £145,000 a year</span> <span class="ours">≈ €140k – €170k a year</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-11-28">14 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… The platform group keeps the services behind 600 clinics running. You will lead the move from one Postgres primary to a sharded setup, and mentor four senior engineers. …</p><footer>From the ad, section “The team”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Platform Engineer at Driftwell Health (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Platform Engineer at Driftwell Health (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            
+          </article>
+        </li>
+      </ol>
+      <p class="mock-note"><strong>Mock note, not UI.</strong> Cards 7 to 20 repeat the six patterns above: converted salary, salary already in euros, several locations, no salary, hourly pay, and a job found by meaning only (no marked words).</p>
+      <p class="result-footer">37 jobs matched the filters · hybrid search · 481 ms</p>
+      </main>
+      <aside aria-label="Under the hood"><details class="hood">
+          <summary><span class="hood-title">Under the hood</span><span class="hood-sub">How these results were produced: filters, keywords, ranks, timings, cost</span></summary>
+          <div class="hood-body">
+          <section>
+            <h3>Search mode</h3>
+            <p class="hood-mode"><strong>Hybrid.</strong> Vector search and text search ran with the same filters. Their two lists were fused with reciprocal rank fusion (k = 60), then grouped by job.</p>
+          </section>
+          <section>
+            <h3>Filters read from your sentence</h3>
+            <dl class="kv"><div><dt>Filters</dt><dd>read by the model</dd></div><div><dt>Cache</dt><dd>miss</dd></div><div><dt>Model</dt><dd>claude-haiku-5-5</dd></div><div><dt>Tokens</dt><dd>812 in · 143 out</dd></div><div><dt>Cost</dt><dd>$0.00015</dd></div><div><dt>Time</dt><dd>412 ms</dd></div></dl>
+            
+            <pre class="json" tabindex="0" aria-label="Filters as JSON"><code>{
+  "semantic_query": "staff backend engineer Rust",
+  "keywords": ["Rust"],
+  "filters": {
+    "workplace": ["remote"],
+    "countries": [],
+    "regions": ["EU"],
+    "salary_min": {
+      "amount": 120000,
+      "currency": "EUR"
+    },
+    "seniority": ["staff"],
+    "function": ["engineering"],
+    "employment_type": [],
+    "posted_within_days": 30,
+    "companies": []
+  },
+  "not_filterable": ["visa sponsorship"]
+}</code></pre>
+            <p class="hood-note">Model output, shown as plain text. It is never rendered as HTML, markdown or links.</p>
+          </section>
+          <section>
+            <h3>Keyword query</h3>
+            <table class="kw">
+              <thead><tr><th scope="col">Word</th><th scope="col" class="num">Chunks with it</th><th scope="col" class="num">Share</th><th scope="col">Text query</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">rust</th><td class="num">2,412</td><td class="num">0.9%</td><td>kept</td></tr>
+                <tr><th scope="row">backend</th><td class="num">17,154</td><td class="num">6.4%</td><td>kept</td></tr>
+                <tr><th scope="row">staff</th><td class="num">31,628</td><td class="num">11.8%</td><td><span class="dropped">dropped</span></td></tr>
+                <tr><th scope="row">engineer</th><td class="num">83,627</td><td class="num">31.2%</td><td><span class="dropped">dropped</span></td></tr>
+              </tbody>
+            </table>
+            <p class="hood-note">Out of 268,034 chunks. A word found in more than 10% of them is dropped (MAX_DF = 0.1): it matches almost everything, and Postgres full-text search has no IDF to discount it.</p>
+          </section>
+          
+          <section>
+            <h3>Reading the rank lanes on each job</h3>
+            <div class="readout readout--legend">
+              <dl class="lanes">
+                <div class="lane lane-v"><dt>Vector rank</dt><dd><span class="lane-n">3</span><span class="track"><i style="left:20.7%"></i></span></dd></div>
+                <div class="lane lane-t"><dt>Text rank</dt><dd><span class="lane-n">40</span><span class="track"><i style="left:69.6%"></i></span></dd></div>
+              </dl>
+              <div class="axis" aria-hidden="true"><span class="axis-scale"><span style="left:0">1</span><span style="left:43.5%">10</span><span style="left:73.8%">50</span><span style="left:100%">200</span></span></div>
+            </div>
+            <p class="hood-note">The round marker is where vector search ranked the job’s best chunk; the diamond is where text search ranked it. Left is rank 1, right is rank 200, on a log scale. Markers close together mean both searches agree. A dash means that search did not find the job in its top 200. RRF score = 1 ∕ (60 + vector rank) + 1 ∕ (60 + text rank).</p>
+          </section>
+          <section>
+            <h3>Stage timings</h3>
+            <ol class="timings">
+              <li><span class="t-name">parse</span><span class="t-bar"><i style="width:100.0%"></i></span><span class="t-val">412 ms</span></li>
+              <li><span class="t-name">embed</span><span class="t-bar"><i style="width:82.0%"></i></span><span class="t-val">338 ms</span></li>
+              <li><span class="t-name">vector</span><span class="t-bar"><i style="width:10.0%"></i></span><span class="t-val">41 ms</span></li>
+              <li><span class="t-name">text</span><span class="t-bar"><i style="width:2.9%"></i></span><span class="t-val">12 ms</span></li>
+              <li><span class="t-name">fuse</span><span class="t-bar"><i style="width:1.0%"></i></span><span class="t-val">2 ms</span></li>
+            </ol>
+            <p class="hood-note"><strong>Total 481 ms.</strong> Parse and embed run at the same time, so the total is less than the sum of the rows.</p>
+          </section>
+          </div>
+        </details></aside>
+    </div>
+    <footer class="foot"><div class="foot-in"><p>Jobs come from public job boards hosted on Ashby. Not affiliated with or endorsed by Ashby.</p>
+      <nav aria-label="About this site"><a href="/about">About</a><a href="/eval">How well search works</a></nav></div></footer>
+  </div>
+
+  <div class="screen" id="results-hood">
+    <a class="skip" href="#results-hood-main">Skip to results</a>
+    <header class="bar"><div class="top bar-in">
+      <a class="wordmark" href="#home">jobs-rag</a>
+      <form class="search search--compact" role="search" action="/search">
+        <label class="sr-only" for="q-results-hood">Describe the job you want</label>
+        <input class="search-field" id="q-results-hood" name="q" type="search" maxlength="300" placeholder="remote staff backend in the EU, €120k+" value="staff backend engineer, Rust, remote in the EU, over €120k, posted this month, visa sponsorship">
+        <button class="btn btn-primary search-btn" type="submit"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Search</span></button>
+      </form>
+      <nav aria-label="Main"><a class="nav-link" href="/match">Match my CV</a></nav>
+    </div></header>
+    
+    <section class="bar filterbar" aria-label="Filters"><div class="bar-in">
+        <div class="only-desk">
+        <p class="filters-lead">Filters read from your sentence:</p>
+        <ul class="chips">
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Workplace: </span>Remote<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Workplace: Remote"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Location: </span>EU<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Location: EU"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Salary: </span>€120k+<span class="sr-only"> (at least €120,000 a year). Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Salary: €120k+"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Seniority: </span>Staff<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Seniority: Staff"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Function: </span>Engineering<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Function: Engineering"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Posted: </span>Last 30 days<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Posted: Last 30 days"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip-add-li"><button type="button" class="chip-add" aria-expanded="false"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>Add filter</button></li>
+          <li><button type="button" class="chip-clear">Clear all</button></li>
+        </ul>
+        <fieldset class="toggles">
+          <legend>Also include jobs with</legend>
+          <div class="opts">
+          <label class="check"><input type="checkbox" checked> no salary</label>
+          <label class="check"><input type="checkbox"> unknown workplace</label>
+          </div>
+        </fieldset>
+        </div>
+        <button type="button" class="filter-summary only-phone" aria-haspopup="dialog">
+          <span class="fs-count">6 filters</span>
+          <span class="fs-list">Remote · EU · €120k+ · Staff · Engineering · Last 30 days · no-salary jobs included</span>
+          <span class="fs-edit">Edit</span>
+        </button>
+        <p class="not-filtered">Not filtered: visa sponsorship. No filter covers this, so check each ad.</p>
+      </div></section>
+    <div class="layout">
+      <main id="results-hood-main" tabindex="-1">
+      <div class="summary"><h1>37 jobs match your filters</h1><p>Showing the 20 best matches for “staff backend engineer Rust”.</p></div>
+      <ol class="jobs">
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Backend Engineer, Payments Platform</h2>
+              <p class="job-company">Lumenfold</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Remote, European Union</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">$165,000 – $210,000 a year</span> <span class="ours">≈ €152k – €193k a year</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-12-06">6 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… You have run <mark>backend</mark> services that move money, and you know what a double-entry ledger is for. Most of our payment core is written in <mark>Rust</mark>: you can read it on day one and ship it by week three. …</p><footer>From the ad, section “What you’ll bring”</footer></blockquote>
+              <blockquote class="excerpt"><p>… We are 140 people in nine EU countries and have been remote since the first hire. Teams overlap between 10:00 and 15:00 CET, and we write things down. …</p><footer>From the ad, section “How we work”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Backend Engineer, Payments Platform at Lumenfold (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Backend Engineer, Payments Platform at Lumenfold (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            <div class="readout">
+              <h3 class="sr-only">How this job ranked</h3>
+              <dl class="lanes">
+                <div class="lane lane-v"><dt>Vector rank</dt><dd><span class="lane-n">1</span><span class="track"><i style="left:0.0%"></i></span></dd></div>
+                <div class="lane lane-t"><dt>Text rank</dt><dd><span class="lane-n">2</span><span class="track"><i style="left:13.1%"></i></span></dd></div>
+              </dl>
+              <dl class="kv">
+                <div><dt>Position</dt><dd>1</dd></div>
+                <div><dt>RRF score</dt><dd>0.0325</dd></div>
+                <div><dt>Chunks matched</dt><dd>4</dd></div>
+                <div><dt>Winning chunk</dt><dd>What you’ll bring</dd></div>
+              </dl>
+            </div>
+          </article>
+        </li>
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Software Engineer, Storage</h2>
+              <p class="job-company">Kestrelbyte</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Remote (EU)</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">€125,000 – €150,000 a year</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-12-10">2 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… You will own the write path of our storage engine, a <mark>Rust</mark> codebase of about 180,000 lines that answers 40 billion requests a day. <mark>Backend</mark> experience at this scale matters more to us than the language you got it in. …</p><footer>From the ad, section “The role”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Software Engineer, Storage at Kestrelbyte (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Software Engineer, Storage at Kestrelbyte (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            <div class="readout">
+              <h3 class="sr-only">How this job ranked</h3>
+              <dl class="lanes">
+                <div class="lane lane-v"><dt>Vector rank</dt><dd><span class="lane-n">3</span><span class="track"><i style="left:20.7%"></i></span></dd></div>
+                <div class="lane lane-t"><dt>Text rank</dt><dd><span class="lane-n">1</span><span class="track"><i style="left:0.0%"></i></span></dd></div>
+              </dl>
+              <dl class="kv">
+                <div><dt>Position</dt><dd>2</dd></div>
+                <div><dt>RRF score</dt><dd>0.0323</dd></div>
+                <div><dt>Chunks matched</dt><dd>5</dd></div>
+                <div><dt>Winning chunk</dt><dd>The role</dd></div>
+              </dl>
+            </div>
+          </article>
+        </li>
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Backend Engineer, Invoicing</h2>
+              <p class="job-company">Tallyhop</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ours">4 locations, listed below</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">€130,000 – €155,000 a year</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-12-01">11 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… Our <mark>backend</mark> is a set of <mark>Rust</mark> services behind one GraphQL gateway. As a staff engineer you set the technical direction for invoicing, the product small businesses use to get paid on time. …</p><footer>From the ad, section “About the job”</footer></blockquote>
+            </div>
+            <div class="locations">
+              <h3>Same job in 4 locations</h3>
+              <ul>
+                <li><span class="ad">Remote, Portugal</span><span class="loc-links"><a class="link-btn" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Backend Engineer, Invoicing at Tallyhop, Remote, Portugal (opens in a new tab)">View<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="link-btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Backend Engineer, Invoicing at Tallyhop, Remote, Portugal (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span></li>
+                <li><span class="ad">Remote, Spain</span><span class="loc-links"><a class="link-btn" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Backend Engineer, Invoicing at Tallyhop, Remote, Spain (opens in a new tab)">View<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="link-btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Backend Engineer, Invoicing at Tallyhop, Remote, Spain (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span></li>
+                <li><span class="ad">Remote, Germany</span><span class="loc-links"><a class="link-btn" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Backend Engineer, Invoicing at Tallyhop, Remote, Germany (opens in a new tab)">View<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="link-btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Backend Engineer, Invoicing at Tallyhop, Remote, Germany (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span></li>
+                <li><span class="ad">Remote, Netherlands</span><span class="loc-links"><a class="link-btn" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Backend Engineer, Invoicing at Tallyhop, Remote, Netherlands (opens in a new tab)">View<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="link-btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Backend Engineer, Invoicing at Tallyhop, Remote, Netherlands (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span></li>
+              </ul>
+            </div>
+            <div class="readout">
+              <h3 class="sr-only">How this job ranked</h3>
+              <dl class="lanes">
+                <div class="lane lane-v"><dt>Vector rank</dt><dd><span class="lane-n">2</span><span class="track"><i style="left:13.1%"></i></span></dd></div>
+                <div class="lane lane-t"><dt>Text rank</dt><dd><span class="lane-n">6</span><span class="track"><i style="left:33.8%"></i></span></dd></div>
+              </dl>
+              <dl class="kv">
+                <div><dt>Position</dt><dd>3</dd></div>
+                <div><dt>RRF score</dt><dd>0.0313</dd></div>
+                <div><dt>Chunks matched</dt><dd>3</dd></div>
+                <div><dt>Winning chunk</dt><dd>About the job</dd></div>
+              </dl>
+            </div>
+          </article>
+        </li>
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Engineer, Ledger Infrastructure</h2>
+              <p class="job-company">Oddmark</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Remote, Europe</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ours">Not published in the ad</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-11-23">19 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… Design the ledger every other team builds on. You will write <mark>Rust</mark>, review designs across four <mark>backend</mark> teams, and decide what we do not build. …</p><footer>From the ad, section “What you will do”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Engineer, Ledger Infrastructure at Oddmark (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Engineer, Ledger Infrastructure at Oddmark (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            <div class="readout">
+              <h3 class="sr-only">How this job ranked</h3>
+              <dl class="lanes">
+                <div class="lane lane-v"><dt>Vector rank</dt><dd><span class="lane-n">5</span><span class="track"><i style="left:30.4%"></i></span></dd></div>
+                <div class="lane lane-t"><dt>Text rank</dt><dd><span class="lane-n">4</span><span class="track"><i style="left:26.2%"></i></span></dd></div>
+              </dl>
+              <dl class="kv">
+                <div><dt>Position</dt><dd>4</dd></div>
+                <div><dt>RRF score</dt><dd>0.0310</dd></div>
+                <div><dt>Chunks matched</dt><dd>2</dd></div>
+                <div><dt>Winning chunk</dt><dd>What you will do</dd></div>
+              </dl>
+            </div>
+          </article>
+        </li>
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Backend Engineer, Data Plane (12-month contract)</h2>
+              <p class="job-company">Mossgate Systems</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Remote, EU time zones</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">$95 – $120 an hour</span> <span class="ours">≈ €182k – €230k a year, at 2,080 hours</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-11-15">27 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… Eight or more years building <mark>backend</mark> systems, at least two of them in <mark>Rust</mark> or C++. You have been on call for something that mattered. …</p><footer>From the ad, section “Requirements”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Backend Engineer, Data Plane (12-month contract) at Mossgate Systems (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Backend Engineer, Data Plane (12-month contract) at Mossgate Systems (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            <div class="readout">
+              <h3 class="sr-only">How this job ranked</h3>
+              <dl class="lanes">
+                <div class="lane lane-v"><dt>Vector rank</dt><dd><span class="lane-n">4</span><span class="track"><i style="left:26.2%"></i></span></dd></div>
+                <div class="lane lane-t"><dt>Text rank</dt><dd><span class="lane-n">11</span><span class="track"><i style="left:45.3%"></i></span></dd></div>
+              </dl>
+              <dl class="kv">
+                <div><dt>Position</dt><dd>5</dd></div>
+                <div><dt>RRF score</dt><dd>0.0297</dd></div>
+                <div><dt>Chunks matched</dt><dd>2</dd></div>
+                <div><dt>Winning chunk</dt><dd>Requirements</dd></div>
+              </dl>
+            </div>
+          </article>
+        </li>
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Platform Engineer</h2>
+              <p class="job-company">Driftwell Health</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Remote, Ireland</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">£120,000 – £145,000 a year</span> <span class="ours">≈ €140k – €170k a year</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-11-28">14 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… The platform group keeps the services behind 600 clinics running. You will lead the move from one Postgres primary to a sharded setup, and mentor four senior engineers. …</p><footer>From the ad, section “The team”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Platform Engineer at Driftwell Health (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Platform Engineer at Driftwell Health (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            <div class="readout">
+              <h3 class="sr-only">How this job ranked</h3>
+              <dl class="lanes">
+                <div class="lane lane-v"><dt>Vector rank</dt><dd><span class="lane-n">7</span><span class="track"><i style="left:36.7%"></i></span></dd></div>
+                <div class="lane lane-t"><dt>Text rank</dt><dd><span class="lane-n">—</span><span class="lane-miss">not in the top 200</span></dd></div>
+              </dl>
+              <dl class="kv">
+                <div><dt>Position</dt><dd>6</dd></div>
+                <div><dt>RRF score</dt><dd>0.0149</dd></div>
+                <div><dt>Chunks matched</dt><dd>1</dd></div>
+                <div><dt>Winning chunk</dt><dd>The team</dd></div>
+              </dl>
+            </div>
+          </article>
+        </li>
+      </ol>
+      <p class="mock-note"><strong>Mock note, not UI.</strong> Cards 7 to 20 repeat the six patterns above: converted salary, salary already in euros, several locations, no salary, hourly pay, and a job found by meaning only (no marked words).</p>
+      <p class="result-footer">37 jobs matched the filters · hybrid search · 481 ms</p>
+      </main>
+      <aside aria-label="Under the hood"><details class="hood" open>
+          <summary><span class="hood-title">Under the hood</span><span class="hood-sub">How these results were produced: filters, keywords, ranks, timings, cost</span></summary>
+          <div class="hood-body">
+          <section>
+            <h3>Search mode</h3>
+            <p class="hood-mode"><strong>Hybrid.</strong> Vector search and text search ran with the same filters. Their two lists were fused with reciprocal rank fusion (k = 60), then grouped by job.</p>
+          </section>
+          <section>
+            <h3>Filters read from your sentence</h3>
+            <dl class="kv"><div><dt>Filters</dt><dd>read by the model</dd></div><div><dt>Cache</dt><dd>miss</dd></div><div><dt>Model</dt><dd>claude-haiku-5-5</dd></div><div><dt>Tokens</dt><dd>812 in · 143 out</dd></div><div><dt>Cost</dt><dd>$0.00015</dd></div><div><dt>Time</dt><dd>412 ms</dd></div></dl>
+            
+            <pre class="json" tabindex="0" aria-label="Filters as JSON"><code>{
+  "semantic_query": "staff backend engineer Rust",
+  "keywords": ["Rust"],
+  "filters": {
+    "workplace": ["remote"],
+    "countries": [],
+    "regions": ["EU"],
+    "salary_min": {
+      "amount": 120000,
+      "currency": "EUR"
+    },
+    "seniority": ["staff"],
+    "function": ["engineering"],
+    "employment_type": [],
+    "posted_within_days": 30,
+    "companies": []
+  },
+  "not_filterable": ["visa sponsorship"]
+}</code></pre>
+            <p class="hood-note">Model output, shown as plain text. It is never rendered as HTML, markdown or links.</p>
+          </section>
+          <section>
+            <h3>Keyword query</h3>
+            <table class="kw">
+              <thead><tr><th scope="col">Word</th><th scope="col" class="num">Chunks with it</th><th scope="col" class="num">Share</th><th scope="col">Text query</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">rust</th><td class="num">2,412</td><td class="num">0.9%</td><td>kept</td></tr>
+                <tr><th scope="row">backend</th><td class="num">17,154</td><td class="num">6.4%</td><td>kept</td></tr>
+                <tr><th scope="row">staff</th><td class="num">31,628</td><td class="num">11.8%</td><td><span class="dropped">dropped</span></td></tr>
+                <tr><th scope="row">engineer</th><td class="num">83,627</td><td class="num">31.2%</td><td><span class="dropped">dropped</span></td></tr>
+              </tbody>
+            </table>
+            <p class="hood-note">Out of 268,034 chunks. A word found in more than 10% of them is dropped (MAX_DF = 0.1): it matches almost everything, and Postgres full-text search has no IDF to discount it.</p>
+          </section>
+          
+          <section>
+            <h3>Reading the rank lanes on each job</h3>
+            <div class="readout readout--legend">
+              <dl class="lanes">
+                <div class="lane lane-v"><dt>Vector rank</dt><dd><span class="lane-n">3</span><span class="track"><i style="left:20.7%"></i></span></dd></div>
+                <div class="lane lane-t"><dt>Text rank</dt><dd><span class="lane-n">40</span><span class="track"><i style="left:69.6%"></i></span></dd></div>
+              </dl>
+              <div class="axis" aria-hidden="true"><span class="axis-scale"><span style="left:0">1</span><span style="left:43.5%">10</span><span style="left:73.8%">50</span><span style="left:100%">200</span></span></div>
+            </div>
+            <p class="hood-note">The round marker is where vector search ranked the job’s best chunk; the diamond is where text search ranked it. Left is rank 1, right is rank 200, on a log scale. Markers close together mean both searches agree. A dash means that search did not find the job in its top 200. RRF score = 1 ∕ (60 + vector rank) + 1 ∕ (60 + text rank).</p>
+          </section>
+          <section>
+            <h3>Stage timings</h3>
+            <ol class="timings">
+              <li><span class="t-name">parse</span><span class="t-bar"><i style="width:100.0%"></i></span><span class="t-val">412 ms</span></li>
+              <li><span class="t-name">embed</span><span class="t-bar"><i style="width:82.0%"></i></span><span class="t-val">338 ms</span></li>
+              <li><span class="t-name">vector</span><span class="t-bar"><i style="width:10.0%"></i></span><span class="t-val">41 ms</span></li>
+              <li><span class="t-name">text</span><span class="t-bar"><i style="width:2.9%"></i></span><span class="t-val">12 ms</span></li>
+              <li><span class="t-name">fuse</span><span class="t-bar"><i style="width:1.0%"></i></span><span class="t-val">2 ms</span></li>
+            </ol>
+            <p class="hood-note"><strong>Total 481 ms.</strong> Parse and embed run at the same time, so the total is less than the sum of the rows.</p>
+          </section>
+          </div>
+        </details></aside>
+    </div>
+    <footer class="foot"><div class="foot-in"><p>Jobs come from public job boards hosted on Ashby. Not affiliated with or endorsed by Ashby.</p>
+      <nav aria-label="About this site"><a href="/about">About</a><a href="/eval">How well search works</a></nav></div></footer>
+  </div>
+
+  <div class="screen" id="chip-edit">
+    <div class="sheet only-phone" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <header class="sheet-head"><h2 id="sheet-title">Filters</h2><button type="button" class="btn">Close</button></header>
+      <div class="sheet-body">
+        <fieldset class="sheet-group"><legend>Workplace</legend><div class="opts"><label class="check"><input type="checkbox" checked> Remote</label><label class="check"><input type="checkbox"> Hybrid</label><label class="check"><input type="checkbox"> On-site</label></div>
+            <p class="hint">Jobs whose ad does not state a workplace are left out. The checkbox “Include jobs with unknown workplace” brings them back.</p><label class="check"><input type="checkbox"> Include jobs with unknown workplace</label></fieldset>
+        <fieldset class="sheet-group"><legend>Location</legend><fieldset class="fs"><legend>Regions</legend><div class="opts"><label class="check"><input type="checkbox" checked> EU</label><label class="check"><input type="checkbox"> Europe</label><label class="check"><input type="checkbox"> EMEA</label><label class="check"><input type="checkbox"> UK</label><label class="check"><input type="checkbox"> US</label><label class="check"><input type="checkbox"> Americas</label><label class="check"><input type="checkbox"> APAC</label><label class="check"><input type="checkbox"> Worldwide</label></div></fieldset>
+            <div class="field"><label for="sheet-location-country">Add a country</label><input id="sheet-location-country" type="text" list="sheet-location-countries" autocomplete="off" placeholder="Portugal"><datalist id="sheet-location-countries"><option>Portugal</option><option>Spain</option><option>Germany</option><option>Netherlands</option><option>Ireland</option></datalist></div>
+            <p class="hint">A job passes when any of its locations matches any region or country here. Jobs tagged Worldwide match every region.</p></fieldset>
+        <fieldset class="sheet-group"><legend>Salary floor</legend><div class="field-row">
+              <div class="field"><label for="sheet-salary-amount">At least, a year</label><input id="sheet-salary-amount" type="text" inputmode="numeric" value="120,000"></div>
+              <div class="field field--narrow"><label for="sheet-salary-cur">Currency</label><select id="sheet-salary-cur"><option selected>EUR</option><option>USD</option><option>GBP</option></select></div>
+            </div>
+            <p class="hint">A job passes when the top of its published range, converted to euros a year, is at least this.</p><label class="check"><input type="checkbox" checked> Include jobs with no salary</label></fieldset>
+        <fieldset class="sheet-group"><legend>Seniority</legend><div class="opts opts--cols"><label class="check"><input type="checkbox"> Intern</label><label class="check"><input type="checkbox"> Junior</label><label class="check"><input type="checkbox"> Mid</label><label class="check"><input type="checkbox"> Senior</label><label class="check"><input type="checkbox" checked> Staff</label><label class="check"><input type="checkbox"> Principal</label><label class="check"><input type="checkbox"> Lead</label><label class="check"><input type="checkbox"> Manager</label><label class="check"><input type="checkbox"> Director</label><label class="check"><input type="checkbox"> Executive</label></div>
+            <p class="hint">Read from the job title. Most titles do not say, and those jobs are left out when a level is picked.</p></fieldset>
+        <fieldset class="sheet-group"><legend>Function</legend><div class="opts opts--cols"><label class="check"><input type="checkbox" checked> Engineering</label><label class="check"><input type="checkbox"> Data and ML</label><label class="check"><input type="checkbox"> Product</label><label class="check"><input type="checkbox"> Design</label><label class="check"><input type="checkbox"> Sales</label><label class="check"><input type="checkbox"> Marketing</label><label class="check"><input type="checkbox"> Customer</label><label class="check"><input type="checkbox"> Operations</label><label class="check"><input type="checkbox"> Finance</label><label class="check"><input type="checkbox"> People</label><label class="check"><input type="checkbox"> Legal</label><label class="check"><input type="checkbox"> Healthcare</label><label class="check"><input type="checkbox"> Retail</label><label class="check"><input type="checkbox"> Other</label></div></fieldset>
+        <fieldset class="sheet-group"><legend>Posted within</legend><div class="opts"><label class="check"><input type="radio" name="sheet-posted-posted"> Last 24 hours</label><label class="check"><input type="radio" name="sheet-posted-posted"> Last 7 days</label><label class="check"><input type="radio" name="sheet-posted-posted" checked> Last 30 days</label><label class="check"><input type="radio" name="sheet-posted-posted"> Last 90 days</label><label class="check"><input type="radio" name="sheet-posted-posted"> Any time</label></div></fieldset>
+        <fieldset class="sheet-group"><legend>Employment type</legend><div class="opts"><label class="check"><input type="checkbox"> Full-time</label><label class="check"><input type="checkbox"> Part-time</label><label class="check"><input type="checkbox"> Contract</label><label class="check"><input type="checkbox"> Internship</label><label class="check"><input type="checkbox"> Temporary</label></div></fieldset>
+        <fieldset class="sheet-group"><legend>Company</legend><div class="field"><label for="sheet-company-company">Company name</label><input id="sheet-company-company" type="text" list="sheet-company-companies" autocomplete="off" placeholder="Lumenfold"><datalist id="sheet-company-companies"><option>Lumenfold</option><option>Kestrelbyte</option><option>Tallyhop</option></datalist></div>
+            <p class="hint">Only jobs at the companies you add.</p></fieldset>
+      </div>
+      <footer class="sheet-foot"><button type="button" class="btn">Clear all</button><button type="button" class="btn btn-primary">Show results</button></footer>
+    </div>
+    <div class="only-desk">
+    <a class="skip" href="#chip-edit-main">Skip to results</a>
+    <header class="bar"><div class="top bar-in">
+      <a class="wordmark" href="#home">jobs-rag</a>
+      <form class="search search--compact" role="search" action="/search">
+        <label class="sr-only" for="q-chip-edit">Describe the job you want</label>
+        <input class="search-field" id="q-chip-edit" name="q" type="search" maxlength="300" placeholder="remote staff backend in the EU, €120k+" value="staff backend engineer, Rust, remote in the EU, over €120k, posted this month, visa sponsorship">
+        <button class="btn btn-primary search-btn" type="submit"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Search</span></button>
+      </form>
+      <nav aria-label="Main"><a class="nav-link" href="/match">Match my CV</a></nav>
+    </div></header>
+    
+    <section class="bar filterbar" aria-label="Filters"><div class="bar-in">
+        <div class="only-desk">
+        <p class="filters-lead">Filters read from your sentence:</p>
+        <ul class="chips">
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Workplace: </span>Remote<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Workplace: Remote"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Location: </span>EU<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Location: EU"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip" data-editing="true">
+            <button type="button" class="chip-edit" aria-expanded="true"><span class="sr-only">Salary: </span>€120k+<span class="sr-only"> (at least €120,000 a year). Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Salary: €120k+"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button><div class="popover" role="group" aria-labelledby="chip-edit-pop-title">
+            <h3 id="chip-edit-pop-title">Salary floor</h3>
+            <div class="field-row">
+              <div class="field"><label for="chip-edit-pop-amount">At least, a year</label><input id="chip-edit-pop-amount" type="text" inputmode="numeric" value="120,000"></div>
+              <div class="field field--narrow"><label for="chip-edit-pop-cur">Currency</label><select id="chip-edit-pop-cur"><option selected>EUR</option><option>USD</option><option>GBP</option></select></div>
+            </div>
+            <p class="hint">A job passes when the top of its published range, converted to euros a year, is at least this.</p>
+            <div class="editor-actions">
+              <button type="button" class="btn btn-primary">Update results</button>
+              <button type="button" class="btn">Cancel</button>
+            </div>
+          </div>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Seniority: </span>Staff<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Seniority: Staff"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Function: </span>Engineering<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Function: Engineering"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Posted: </span>Last 30 days<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Posted: Last 30 days"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip-add-li"><button type="button" class="chip-add" aria-expanded="false"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>Add filter</button></li>
+          <li><button type="button" class="chip-clear">Clear all</button></li>
+        </ul>
+        <fieldset class="toggles">
+          <legend>Also include jobs with</legend>
+          <div class="opts">
+          <label class="check"><input type="checkbox" checked> no salary</label>
+          <label class="check"><input type="checkbox"> unknown workplace</label>
+          </div>
+        </fieldset>
+        </div>
+        <button type="button" class="filter-summary only-phone" aria-haspopup="dialog">
+          <span class="fs-count">6 filters</span>
+          <span class="fs-list">Remote · EU · €120k+ · Staff · Engineering · Last 30 days · no-salary jobs included</span>
+          <span class="fs-edit">Edit</span>
+        </button>
+        <p class="not-filtered">Not filtered: visa sponsorship. No filter covers this, so check each ad.</p>
+      </div></section>
+    <div class="layout">
+      <main id="chip-edit-main" tabindex="-1">
+      <div class="summary"><h1>37 jobs match your filters</h1><p>Showing the 20 best matches for “staff backend engineer Rust”.</p></div>
+      <ol class="jobs"><li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Backend Engineer, Payments Platform</h2>
+              <p class="job-company">Lumenfold</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Remote, European Union</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">$165,000 – $210,000 a year</span> <span class="ours">≈ €152k – €193k a year</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-12-06">6 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… You have run <mark>backend</mark> services that move money, and you know what a double-entry ledger is for. Most of our payment core is written in <mark>Rust</mark>: you can read it on day one and ship it by week three. …</p><footer>From the ad, section “What you’ll bring”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Backend Engineer, Payments Platform at Lumenfold (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Backend Engineer, Payments Platform at Lumenfold (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            
+          </article>
+        </li></ol>
+      <p class="mock-note"><strong>Mock note, not UI.</strong> The list continues as on the results screen.</p>
+      </main>
+      <aside aria-label="Under the hood"><details class="hood">
+          <summary><span class="hood-title">Under the hood</span><span class="hood-sub">How these results were produced: filters, keywords, ranks, timings, cost</span></summary>
+          <div class="hood-body">
+          <section>
+            <h3>Search mode</h3>
+            <p class="hood-mode"><strong>Hybrid.</strong> Vector search and text search ran with the same filters. Their two lists were fused with reciprocal rank fusion (k = 60), then grouped by job.</p>
+          </section>
+          <section>
+            <h3>Filters read from your sentence</h3>
+            <dl class="kv"><div><dt>Filters</dt><dd>read by the model</dd></div><div><dt>Cache</dt><dd>miss</dd></div><div><dt>Model</dt><dd>claude-haiku-5-5</dd></div><div><dt>Tokens</dt><dd>812 in · 143 out</dd></div><div><dt>Cost</dt><dd>$0.00015</dd></div><div><dt>Time</dt><dd>412 ms</dd></div></dl>
+            
+            <pre class="json" tabindex="0" aria-label="Filters as JSON"><code>{
+  "semantic_query": "staff backend engineer Rust",
+  "keywords": ["Rust"],
+  "filters": {
+    "workplace": ["remote"],
+    "countries": [],
+    "regions": ["EU"],
+    "salary_min": {
+      "amount": 120000,
+      "currency": "EUR"
+    },
+    "seniority": ["staff"],
+    "function": ["engineering"],
+    "employment_type": [],
+    "posted_within_days": 30,
+    "companies": []
+  },
+  "not_filterable": ["visa sponsorship"]
+}</code></pre>
+            <p class="hood-note">Model output, shown as plain text. It is never rendered as HTML, markdown or links.</p>
+          </section>
+          <section>
+            <h3>Keyword query</h3>
+            <table class="kw">
+              <thead><tr><th scope="col">Word</th><th scope="col" class="num">Chunks with it</th><th scope="col" class="num">Share</th><th scope="col">Text query</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">rust</th><td class="num">2,412</td><td class="num">0.9%</td><td>kept</td></tr>
+                <tr><th scope="row">backend</th><td class="num">17,154</td><td class="num">6.4%</td><td>kept</td></tr>
+                <tr><th scope="row">staff</th><td class="num">31,628</td><td class="num">11.8%</td><td><span class="dropped">dropped</span></td></tr>
+                <tr><th scope="row">engineer</th><td class="num">83,627</td><td class="num">31.2%</td><td><span class="dropped">dropped</span></td></tr>
+              </tbody>
+            </table>
+            <p class="hood-note">Out of 268,034 chunks. A word found in more than 10% of them is dropped (MAX_DF = 0.1): it matches almost everything, and Postgres full-text search has no IDF to discount it.</p>
+          </section>
+          
+          
+          <section>
+            <h3>Stage timings</h3>
+            <ol class="timings">
+              <li><span class="t-name">parse</span><span class="t-bar"><i style="width:100.0%"></i></span><span class="t-val">412 ms</span></li>
+              <li><span class="t-name">embed</span><span class="t-bar"><i style="width:82.0%"></i></span><span class="t-val">338 ms</span></li>
+              <li><span class="t-name">vector</span><span class="t-bar"><i style="width:10.0%"></i></span><span class="t-val">41 ms</span></li>
+              <li><span class="t-name">text</span><span class="t-bar"><i style="width:2.9%"></i></span><span class="t-val">12 ms</span></li>
+              <li><span class="t-name">fuse</span><span class="t-bar"><i style="width:1.0%"></i></span><span class="t-val">2 ms</span></li>
+            </ol>
+            <p class="hood-note"><strong>Total 481 ms.</strong> Parse and embed run at the same time, so the total is less than the sum of the rows.</p>
+          </section>
+          </div>
+        </details></aside>
+    </div>
+    <footer class="foot"><div class="foot-in"><p>Jobs come from public job boards hosted on Ashby. Not affiliated with or endorsed by Ashby.</p>
+      <nav aria-label="About this site"><a href="/about">About</a><a href="/eval">How well search works</a></nav></div></footer>
+    </div>
+  </div>
+
+  <div class="screen" id="filters-not-parsed">
+    <a class="skip" href="#filters-not-parsed-main">Skip to results</a>
+    <header class="bar"><div class="top bar-in">
+      <a class="wordmark" href="#home">jobs-rag</a>
+      <form class="search search--compact" role="search" action="/search">
+        <label class="sr-only" for="q-filters-not-parsed">Describe the job you want</label>
+        <input class="search-field" id="q-filters-not-parsed" name="q" type="search" maxlength="300" placeholder="remote staff backend in the EU, €120k+" value="staff backend engineer, Rust, remote in the EU, over €120k, posted this month, visa sponsorship">
+        <button class="btn btn-primary search-btn" type="submit"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Search</span></button>
+      </form>
+      <nav aria-label="Main"><a class="nav-link" href="/match">Match my CV</a></nav>
+    </div></header>
+    <div class="notice-row bar-in">
+      <section class="banner banner--notice" role="status">
+        <h2>Filters were not read from your sentence</h2>
+        <p>The step that turns your words into filters did not answer in time. This search ran on your whole sentence with no filters. Add filters yourself below, or search again.</p>
+      </section>
+    </div>
+    <section class="bar filterbar" aria-label="Filters"><div class="bar-in">
+        <div class="only-desk">
+        <p class="filters-lead">No filters applied.</p>
+        <ul class="chips">
+          
+          <li class="chip-add-li"><button type="button" class="chip-add" aria-expanded="true"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>Add filter</button><div class="popover addmenu" role="group" aria-label="Add a filter">
+            <h3>Add a filter</h3>
+            <ul class="addmenu-list"><li><button type="button" class="btn">Workplace</button></li><li><button type="button" class="btn">Location</button></li><li><button type="button" class="btn">Salary floor</button></li><li><button type="button" class="btn">Seniority</button></li><li><button type="button" class="btn">Function</button></li><li><button type="button" class="btn">Posted within</button></li><li><button type="button" class="btn">Employment type</button></li><li><button type="button" class="btn">Company</button></li></ul>
+          </div></li>
+          
+        </ul>
+        
+        </div>
+        <button type="button" class="filter-summary only-phone" aria-haspopup="dialog">
+          <span class="fs-count">No filters applied</span>
+          <span class="fs-list">Add filters</span>
+          <span class="fs-edit">Add</span>
+        </button>
+        
+      </div></section>
+    <div class="layout">
+      <main id="filters-not-parsed-main" tabindex="-1">
+      <div class="summary"><h1>The 20 best matches, unfiltered</h1><p>Matched against your whole sentence.</p></div>
+      <ol class="jobs">
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Senior Backend Engineer</h2>
+              <p class="job-company">Fennick</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Berlin, Germany</span> <span class="tag tag--unknown">Workplace not stated</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">€95,000 – €115,000 a year</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-11-01">41 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… Five years of <mark>backend</mark> work in Go or <mark>Rust</mark>, and an opinion about how to test a payment flow without touching a bank. …</p><footer>From the ad, section “What we are looking for”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Senior Backend Engineer at Fennick (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Senior Backend Engineer at Fennick (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            
+          </article>
+        </li>
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Backend Engineer, Payments Platform</h2>
+              <p class="job-company">Lumenfold</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Remote, European Union</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">$165,000 – $210,000 a year</span> <span class="ours">≈ €152k – €193k a year</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-12-06">6 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… You have run <mark>backend</mark> services that move money, and you know what a double-entry ledger is for. Most of our payment core is written in <mark>Rust</mark>: you can read it on day one and ship it by week three. …</p><footer>From the ad, section “What you’ll bring”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Backend Engineer, Payments Platform at Lumenfold (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Backend Engineer, Payments Platform at Lumenfold (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            
+          </article>
+        </li>
+      </ol>
+      <p class="mock-note"><strong>Mock note, not UI.</strong> Unfiltered results: the first card is on-site-or-unknown, below the salary floor and older than 30 days, which the parsed filters would have removed. The list continues to 20.</p>
+      <p class="result-footer">No filters applied · hybrid search · 2,634 ms</p>
+      </main>
+      <aside aria-label="Under the hood"><details class="hood">
+          <summary><span class="hood-title">Under the hood</span><span class="hood-sub">How these results were produced: filters, keywords, ranks, timings, cost</span></summary>
+          <div class="hood-body">
+          <section>
+            <h3>Search mode</h3>
+            <p class="hood-mode"><strong>Hybrid, unfiltered.</strong> The filter step failed, so no filters were applied and the whole sentence went to both searches.</p>
+          </section>
+          <section>
+            <h3>Filters read from your sentence</h3>
+            <dl class="kv"><div><dt>Filters</dt><dd>not read</dd></div><div><dt>Reason</dt><dd>timed out after 2,500 ms</dd></div><div><dt>Model</dt><dd>claude-haiku-5-5</dd></div><div><dt>Tokens</dt><dd>none reported</dd></div><div><dt>Cost</dt><dd>none recorded</dd></div><div><dt>Time</dt><dd>2,500 ms</dd></div></dl>
+            <p class="hood-note">Reason is one of: timed out after 2,500 ms · the model declined (stop_reason: refusal) · the output did not match the schema.</p>
+            
+          </section>
+          <section>
+            <h3>Keyword query</h3>
+            <table class="kw">
+              <thead><tr><th scope="col">Word</th><th scope="col" class="num">Chunks with it</th><th scope="col" class="num">Share</th><th scope="col">Text query</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">rust</th><td class="num">2,412</td><td class="num">0.9%</td><td>kept</td></tr>
+                <tr><th scope="row">backend</th><td class="num">17,154</td><td class="num">6.4%</td><td>kept</td></tr>
+                <tr><th scope="row">eu</th><td class="num">8,309</td><td class="num">3.1%</td><td>kept</td></tr>
+                <tr><th scope="row">120k</th><td class="num">536</td><td class="num">0.2%</td><td>kept</td></tr>
+                <tr><th scope="row">posted</th><td class="num">3,752</td><td class="num">1.4%</td><td>kept</td></tr>
+                <tr><th scope="row">month</th><td class="num">20,639</td><td class="num">7.7%</td><td>kept</td></tr>
+                <tr><th scope="row">visa</th><td class="num">6,969</td><td class="num">2.6%</td><td>kept</td></tr>
+                <tr><th scope="row">sponsorship</th><td class="num">7,773</td><td class="num">2.9%</td><td>kept</td></tr>
+                <tr><th scope="row">staff</th><td class="num">31,628</td><td class="num">11.8%</td><td><span class="dropped">dropped</span></td></tr>
+                <tr><th scope="row">remote</th><td class="num">60,308</td><td class="num">22.5%</td><td><span class="dropped">dropped</span></td></tr>
+                <tr><th scope="row">engineer</th><td class="num">83,627</td><td class="num">31.2%</td><td><span class="dropped">dropped</span></td></tr>
+              </tbody>
+            </table>
+            <p class="hood-note">Out of 268,034 chunks. A word found in more than 10% of them is dropped (MAX_DF = 0.1): it matches almost everything, and Postgres full-text search has no IDF to discount it.</p>
+          </section>
+          
+          
+          <section>
+            <h3>Stage timings</h3>
+            <ol class="timings">
+              <li><span class="t-name">parse</span><span class="t-bar"><i style="width:100.0%"></i></span><span class="t-val">2,500 ms · timed out</span></li>
+              <li><span class="t-name">embed</span><span class="t-bar"><i style="width:13.6%"></i></span><span class="t-val">341 ms</span></li>
+              <li><span class="t-name">vector</span><span class="t-bar"><i style="width:3.5%"></i></span><span class="t-val">88 ms</span></li>
+              <li><span class="t-name">text</span><span class="t-bar"><i style="width:1.2%"></i></span><span class="t-val">31 ms</span></li>
+              <li><span class="t-name">fuse</span><span class="t-bar"><i style="width:1.0%"></i></span><span class="t-val">2 ms</span></li>
+            </ol>
+            <p class="hood-note"><strong>Total 2,634 ms.</strong> </p>
+          </section>
+          </div>
+        </details></aside>
+    </div>
+    <footer class="foot"><div class="foot-in"><p>Jobs come from public job boards hosted on Ashby. Not affiliated with or endorsed by Ashby.</p>
+      <nav aria-label="About this site"><a href="/about">About</a><a href="/eval">How well search works</a></nav></div></footer>
+  </div>
+
+  <div class="screen" id="budget">
+    <a class="skip" href="#budget-main">Skip to results</a>
+    <header class="bar"><div class="top bar-in">
+      <a class="wordmark" href="#home">jobs-rag</a>
+      <form class="search search--compact" role="search" action="/search">
+        <label class="sr-only" for="q-budget">Describe the job you want</label>
+        <input class="search-field" id="q-budget" name="q" type="search" maxlength="300" placeholder="remote staff backend in the EU, €120k+" value="staff backend engineer, Rust, remote in the EU, over €120k, posted this month, visa sponsorship">
+        <button class="btn btn-primary search-btn" type="submit"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Search</span></button>
+      </form>
+      <nav aria-label="Main"><a class="nav-link" href="/match">Match my CV</a></nav>
+    </div></header>
+    <div class="notice-row bar-in">
+      <section class="banner banner--notice" role="status">
+        <h2>Automatic filters are paused until tomorrow</h2>
+        <p>This site has a small daily budget for reading filters from sentences, and today’s is spent. This search ran on your whole sentence with no filters. Add filters yourself below. Automatic filters come back at 00:00 UTC.</p>
+      </section>
+    </div>
+    <section class="bar filterbar" aria-label="Filters"><div class="bar-in">
+        <div class="only-desk">
+        <p class="filters-lead">No filters applied.</p>
+        <ul class="chips">
+          
+          <li class="chip-add-li"><button type="button" class="chip-add" aria-expanded="false"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>Add filter</button></li>
+          
+        </ul>
+        
+        </div>
+        <button type="button" class="filter-summary only-phone" aria-haspopup="dialog">
+          <span class="fs-count">No filters applied</span>
+          <span class="fs-list">Add filters</span>
+          <span class="fs-edit">Add</span>
+        </button>
+        
+      </div></section>
+    <div class="layout">
+      <main id="budget-main" tabindex="-1">
+      <div class="summary"><h1>The 20 best matches, unfiltered</h1><p>Matched against your whole sentence.</p></div>
+      <ol class="jobs">
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Senior Backend Engineer</h2>
+              <p class="job-company">Fennick</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Berlin, Germany</span> <span class="tag tag--unknown">Workplace not stated</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">€95,000 – €115,000 a year</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-11-01">41 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… Five years of <mark>backend</mark> work in Go or <mark>Rust</mark>, and an opinion about how to test a payment flow without touching a bank. …</p><footer>From the ad, section “What we are looking for”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Senior Backend Engineer at Fennick (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Senior Backend Engineer at Fennick (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            
+          </article>
+        </li>
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Backend Engineer, Payments Platform</h2>
+              <p class="job-company">Lumenfold</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Remote, European Union</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">$165,000 – $210,000 a year</span> <span class="ours">≈ €152k – €193k a year</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-12-06">6 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… You have run <mark>backend</mark> services that move money, and you know what a double-entry ledger is for. Most of our payment core is written in <mark>Rust</mark>: you can read it on day one and ship it by week three. …</p><footer>From the ad, section “What you’ll bring”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Backend Engineer, Payments Platform at Lumenfold (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Backend Engineer, Payments Platform at Lumenfold (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            
+          </article>
+        </li>
+      </ol>
+      <p class="mock-note"><strong>Mock note, not UI.</strong> Unfiltered results: the first card is on-site-or-unknown, below the salary floor and older than 30 days, which the parsed filters would have removed. The list continues to 20.</p>
+      <p class="result-footer">No filters applied · hybrid search · 462 ms</p>
+      </main>
+      <aside aria-label="Under the hood"><details class="hood">
+          <summary><span class="hood-title">Under the hood</span><span class="hood-sub">How these results were produced: filters, keywords, ranks, timings, cost</span></summary>
+          <div class="hood-body">
+          <section>
+            <h3>Search mode</h3>
+            <p class="hood-mode"><strong>Hybrid, unfiltered.</strong> The filter step was skipped, so no filters were applied and the whole sentence went to both searches.</p>
+          </section>
+          <section>
+            <h3>Filters read from your sentence</h3>
+            <dl class="kv"><div><dt>Filters</dt><dd>not read</dd></div><div><dt>Reason</dt><dd>daily budget reached ($2.00 of $2.00)</dd></div><div><dt>Model</dt><dd>none called</dd></div><div><dt>Tokens</dt><dd>0</dd></div><div><dt>Cost</dt><dd>$0</dd></div><div><dt>Time</dt><dd>0 ms</dd></div></dl>
+            <p class="hood-note">The same panel serves the site-wide limit of 1,500 parsed searches a day, with the reason "daily limit reached (1,500 of 1,500)".</p>
+            
+          </section>
+          
+          
+          
+          <section>
+            <h3>Stage timings</h3>
+            <ol class="timings">
+              <li><span class="t-name">parse</span><span class="t-bar"><i style="width:0%"></i></span><span class="t-val">skipped</span></li>
+              <li><span class="t-name">embed</span><span class="t-bar"><i style="width:100.0%"></i></span><span class="t-val">329 ms</span></li>
+              <li><span class="t-name">vector</span><span class="t-bar"><i style="width:28.0%"></i></span><span class="t-val">92 ms</span></li>
+              <li><span class="t-name">text</span><span class="t-bar"><i style="width:8.2%"></i></span><span class="t-val">27 ms</span></li>
+              <li><span class="t-name">fuse</span><span class="t-bar"><i style="width:1.0%"></i></span><span class="t-val">2 ms</span></li>
+            </ol>
+            <p class="hood-note"><strong>Total 462 ms.</strong> </p>
+          </section>
+          </div>
+        </details></aside>
+    </div>
+    <footer class="foot"><div class="foot-in"><p>Jobs come from public job boards hosted on Ashby. Not affiliated with or endorsed by Ashby.</p>
+      <nav aria-label="About this site"><a href="/about">About</a><a href="/eval">How well search works</a></nav></div></footer>
+  </div>
+
+  <div class="screen" id="ip-limit">
+    <a class="skip" href="#ip-limit-main">Skip to results</a>
+    <header class="bar"><div class="top bar-in">
+      <a class="wordmark" href="#home">jobs-rag</a>
+      <form class="search search--compact" role="search" action="/search">
+        <label class="sr-only" for="q-ip-limit">Describe the job you want</label>
+        <input class="search-field" id="q-ip-limit" name="q" type="search" maxlength="300" placeholder="remote staff backend in the EU, €120k+" value="staff backend engineer, Rust, remote in the EU, over €120k, posted this month, visa sponsorship">
+        <button class="btn btn-primary search-btn" type="submit"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Search</span></button>
+      </form>
+      <nav aria-label="Main"><a class="nav-link" href="/match">Match my CV</a></nav>
+    </div></header>
+    <div class="notice-row bar-in">
+      <section class="banner banner--notice" role="status">
+        <h2>You have reached this hour’s limit for automatic filters</h2>
+        <p>Filters are read from a sentence up to 30 times an hour for each visitor. This search ran on your whole sentence with no filters. Add filters yourself below, or search again after 15:00.</p>
+      </section>
+    </div>
+    <section class="bar filterbar" aria-label="Filters"><div class="bar-in">
+        <div class="only-desk">
+        <p class="filters-lead">No filters applied.</p>
+        <ul class="chips">
+          
+          <li class="chip-add-li"><button type="button" class="chip-add" aria-expanded="false"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>Add filter</button></li>
+          
+        </ul>
+        
+        </div>
+        <button type="button" class="filter-summary only-phone" aria-haspopup="dialog">
+          <span class="fs-count">No filters applied</span>
+          <span class="fs-list">Add filters</span>
+          <span class="fs-edit">Add</span>
+        </button>
+        
+      </div></section>
+    <div class="layout">
+      <main id="ip-limit-main" tabindex="-1">
+      <div class="summary"><h1>The 20 best matches, unfiltered</h1><p>Matched against your whole sentence.</p></div>
+      <ol class="jobs">
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Senior Backend Engineer</h2>
+              <p class="job-company">Fennick</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Berlin, Germany</span> <span class="tag tag--unknown">Workplace not stated</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">€95,000 – €115,000 a year</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-11-01">41 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… Five years of <mark>backend</mark> work in Go or <mark>Rust</mark>, and an opinion about how to test a payment flow without touching a bank. …</p><footer>From the ad, section “What we are looking for”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Senior Backend Engineer at Fennick (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Senior Backend Engineer at Fennick (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            
+          </article>
+        </li>
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Backend Engineer, Payments Platform</h2>
+              <p class="job-company">Lumenfold</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Remote, European Union</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">$165,000 – $210,000 a year</span> <span class="ours">≈ €152k – €193k a year</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-12-06">6 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… You have run <mark>backend</mark> services that move money, and you know what a double-entry ledger is for. Most of our payment core is written in <mark>Rust</mark>: you can read it on day one and ship it by week three. …</p><footer>From the ad, section “What you’ll bring”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Backend Engineer, Payments Platform at Lumenfold (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Backend Engineer, Payments Platform at Lumenfold (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            
+          </article>
+        </li>
+      </ol>
+      <p class="mock-note"><strong>Mock note, not UI.</strong> Unfiltered results: the first card is on-site-or-unknown, below the salary floor and older than 30 days, which the parsed filters would have removed. The list continues to 20.</p>
+      <p class="result-footer">No filters applied · hybrid search · 134 ms</p>
+      </main>
+      <aside aria-label="Under the hood"><details class="hood">
+          <summary><span class="hood-title">Under the hood</span><span class="hood-sub">How these results were produced: filters, keywords, ranks, timings, cost</span></summary>
+          <div class="hood-body">
+          <section>
+            <h3>Search mode</h3>
+            <p class="hood-mode"><strong>Hybrid, unfiltered.</strong> The filter step was skipped, so no filters were applied and the whole sentence went to both searches.</p>
+          </section>
+          <section>
+            <h3>Filters read from your sentence</h3>
+            <dl class="kv"><div><dt>Filters</dt><dd>not read</dd></div><div><dt>Reason</dt><dd>hourly limit reached for this visitor (30 of 30)</dd></div><div><dt>Model</dt><dd>none called</dd></div><div><dt>Tokens</dt><dd>0</dd></div><div><dt>Cost</dt><dd>$0</dd></div><div><dt>Time</dt><dd>0 ms</dd></div></dl>
+            
+            
+          </section>
+          
+          
+          
+          <section>
+            <h3>Stage timings</h3>
+            <ol class="timings">
+              <li><span class="t-name">parse</span><span class="t-bar"><i style="width:0%"></i></span><span class="t-val">skipped</span></li>
+              <li><span class="t-name">embed</span><span class="t-bar"><i style="width:2.2%"></i></span><span class="t-val">2 ms · cache</span></li>
+              <li><span class="t-name">vector</span><span class="t-bar"><i style="width:100.0%"></i></span><span class="t-val">90 ms</span></li>
+              <li><span class="t-name">text</span><span class="t-bar"><i style="width:28.9%"></i></span><span class="t-val">26 ms</span></li>
+              <li><span class="t-name">fuse</span><span class="t-bar"><i style="width:2.2%"></i></span><span class="t-val">2 ms</span></li>
+            </ol>
+            <p class="hood-note"><strong>Total 134 ms.</strong> </p>
+          </section>
+          </div>
+        </details></aside>
+    </div>
+    <footer class="foot"><div class="foot-in"><p>Jobs come from public job boards hosted on Ashby. Not affiliated with or endorsed by Ashby.</p>
+      <nav aria-label="About this site"><a href="/about">About</a><a href="/eval">How well search works</a></nav></div></footer>
+  </div>
+
+  <div class="screen" id="text-only">
+    <a class="skip" href="#text-only-main">Skip to results</a>
+    <header class="bar"><div class="top bar-in">
+      <a class="wordmark" href="#home">jobs-rag</a>
+      <form class="search search--compact" role="search" action="/search">
+        <label class="sr-only" for="q-text-only">Describe the job you want</label>
+        <input class="search-field" id="q-text-only" name="q" type="search" maxlength="300" placeholder="remote staff backend in the EU, €120k+" value="staff backend engineer, Rust, remote in the EU, over €120k, posted this month, visa sponsorship">
+        <button class="btn btn-primary search-btn" type="submit"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Search</span></button>
+      </form>
+      <nav aria-label="Main"><a class="nav-link" href="/match">Match my CV</a></nav>
+    </div></header>
+    <div class="notice-row bar-in">
+      <section class="banner banner--notice" role="status">
+        <h2>Text-only search</h2>
+        <p>Search by meaning is unavailable right now. These results contain your words (rust, backend) and may miss jobs that say the same thing differently. Your filters still apply.</p>
+      </section>
+    </div>
+    <section class="bar filterbar" aria-label="Filters"><div class="bar-in">
+        <div class="only-desk">
+        <p class="filters-lead">Filters read from your sentence:</p>
+        <ul class="chips">
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Workplace: </span>Remote<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Workplace: Remote"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Location: </span>EU<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Location: EU"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Salary: </span>€120k+<span class="sr-only"> (at least €120,000 a year). Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Salary: €120k+"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Seniority: </span>Staff<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Seniority: Staff"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Function: </span>Engineering<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Function: Engineering"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Posted: </span>Last 30 days<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Posted: Last 30 days"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip-add-li"><button type="button" class="chip-add" aria-expanded="false"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>Add filter</button></li>
+          <li><button type="button" class="chip-clear">Clear all</button></li>
+        </ul>
+        <fieldset class="toggles">
+          <legend>Also include jobs with</legend>
+          <div class="opts">
+          <label class="check"><input type="checkbox" checked> no salary</label>
+          <label class="check"><input type="checkbox"> unknown workplace</label>
+          </div>
+        </fieldset>
+        </div>
+        <button type="button" class="filter-summary only-phone" aria-haspopup="dialog">
+          <span class="fs-count">6 filters</span>
+          <span class="fs-list">Remote · EU · €120k+ · Staff · Engineering · Last 30 days · no-salary jobs included</span>
+          <span class="fs-edit">Edit</span>
+        </button>
+        <p class="not-filtered">Not filtered: visa sponsorship. No filter covers this, so check each ad.</p>
+      </div></section>
+    <div class="layout">
+      <main id="text-only-main" tabindex="-1">
+      <div class="summary"><h1>37 jobs match your filters</h1><p>Showing the 20 with the best word matches for “staff backend engineer Rust”.</p></div>
+      <ol class="jobs">
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Software Engineer, Storage</h2>
+              <p class="job-company">Kestrelbyte</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Remote (EU)</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">€125,000 – €150,000 a year</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-12-10">2 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… You will own the write path of our storage engine, a <mark>Rust</mark> codebase of about 180,000 lines that answers 40 billion requests a day. <mark>Backend</mark> experience at this scale matters more to us than the language you got it in. …</p><footer>From the ad, section “The role”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Software Engineer, Storage at Kestrelbyte (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Software Engineer, Storage at Kestrelbyte (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            
+          </article>
+        </li>
+        <li>
+          <article class="job">
+            <div class="job-head">
+              <h2 class="job-title">Staff Backend Engineer, Payments Platform</h2>
+              <p class="job-company">Lumenfold</p>
+            </div>
+            <dl class="facts">
+              <div><dt>Location</dt><dd><span class="ad">Remote, European Union</span> <span class="tag">Remote</span></dd></div>
+              <div><dt>Salary</dt><dd><span class="ad">$165,000 – $210,000 a year</span> <span class="ours">≈ €152k – €193k a year</span></dd></div>
+              <div><dt>Posted</dt><dd><time datetime="2026-12-06">6 days ago</time></dd></div>
+            </dl>
+            <div class="excerpts">
+              <blockquote class="excerpt"><p>… You have run <mark>backend</mark> services that move money, and you know what a double-entry ledger is for. Most of our payment core is written in <mark>Rust</mark>: you can read it on day one and ship it by week three. …</p><footer>From the ad, section “What you’ll bring”</footer></blockquote>
+            </div>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://example.invalid/job-url" target="_blank" rel="noopener noreferrer" aria-label="View Staff Backend Engineer, Payments Platform at Lumenfold (opens in a new tab)">View on Ashby<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a class="btn" href="https://example.invalid/apply-url" target="_blank" rel="noopener noreferrer" aria-label="Apply for Staff Backend Engineer, Payments Platform at Lumenfold (opens in a new tab)">Apply<svg class="ext" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+            
+          </article>
+        </li>
+      </ol>
+      <p class="mock-note"><strong>Mock note, not UI.</strong> The list continues to 20. A job found only by meaning (card 6 on the results screen) cannot appear in this mode.</p>
+      <p class="result-footer">37 jobs matched the filters · text-only search · 96 ms</p>
+      </main>
+      <aside aria-label="Under the hood"><details class="hood">
+          <summary><span class="hood-title">Under the hood</span><span class="hood-sub">How these results were produced: filters, keywords, ranks, timings, cost</span></summary>
+          <div class="hood-body">
+          <section>
+            <h3>Search mode</h3>
+            <p class="hood-mode"><strong>Text-only.</strong> The embedding service did not answer, so vector search was skipped. Jobs are ranked by text search alone and nothing is fused.</p>
+          </section>
+          <section>
+            <h3>Filters read from your sentence</h3>
+            <dl class="kv"><div><dt>Filters</dt><dd>read from the cache</dd></div><div><dt>Cache</dt><dd>hit</dd></div><div><dt>Model</dt><dd>none called (first read by claude-haiku-5-5)</dd></div><div><dt>Tokens</dt><dd>0</dd></div><div><dt>Cost</dt><dd>$0</dd></div><div><dt>Time</dt><dd>3 ms</dd></div></dl>
+            
+            
+          </section>
+          
+          
+          
+          <section>
+            <h3>Stage timings</h3>
+            <ol class="timings">
+              <li><span class="t-name">parse</span><span class="t-bar"><i style="width:4.9%"></i></span><span class="t-val">3 ms · cache</span></li>
+              <li><span class="t-name">embed</span><span class="t-bar"><i style="width:100.0%"></i></span><span class="t-val">failed after 61 ms</span></li>
+              <li><span class="t-name">vector</span><span class="t-bar"><i style="width:0%"></i></span><span class="t-val">skipped</span></li>
+              <li><span class="t-name">text</span><span class="t-bar"><i style="width:23.0%"></i></span><span class="t-val">14 ms</span></li>
+              <li><span class="t-name">fuse</span><span class="t-bar"><i style="width:0%"></i></span><span class="t-val">skipped</span></li>
+            </ol>
+            <p class="hood-note"><strong>Total 96 ms.</strong> </p>
+          </section>
+          </div>
+        </details></aside>
+    </div>
+    <footer class="foot"><div class="foot-in"><p>Jobs come from public job boards hosted on Ashby. Not affiliated with or endorsed by Ashby.</p>
+      <nav aria-label="About this site"><a href="/about">About</a><a href="/eval">How well search works</a></nav></div></footer>
+  </div>
+
+  <div class="screen" id="loading">
+    <a class="skip" href="#loading-main">Skip to results</a>
+    <header class="bar"><div class="top bar-in">
+      <a class="wordmark" href="#home">jobs-rag</a>
+      <form class="search search--compact" role="search" action="/search">
+        <label class="sr-only" for="q-loading">Describe the job you want</label>
+        <input class="search-field" id="q-loading" name="q" type="search" maxlength="300" placeholder="remote staff backend in the EU, €120k+" value="staff backend engineer, Rust, remote in the EU, over €120k, posted this month, visa sponsorship">
+        <button class="btn btn-primary search-btn" type="submit"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Search</span></button>
+      </form>
+      <nav aria-label="Main"><a class="nav-link" href="/match">Match my CV</a></nav>
+    </div></header>
+    
+    <section class="bar filterbar" aria-label="Filters" aria-busy="true"><div class="bar-in"><p class="filters-lead">Reading filters from your sentence…</p><ul class="chips" aria-hidden="true"><li class="sk sk-chip"></li><li class="sk sk-chip" style="width:4.5rem"></li><li class="sk sk-chip" style="width:6.5rem"></li></ul></div></section>
+    <div class="layout layout--single">
+      <main id="loading-main" tabindex="-1">
+      <div class="summary" role="status"><h1>Searching 52,318 jobs…</h1><p>This usually takes about half a second.</p></div>
+      <ol class="jobs" aria-busy="true">
+        <li aria-hidden="true"><div class="job sk-job"><span class="sk sk-title"></span><span class="sk sk-line" style="width:30%"></span><span class="sk sk-line" style="width:62%"></span><span class="sk sk-line" style="width:48%"></span><span class="sk sk-block"></span></div></li>
+        <li aria-hidden="true"><div class="job sk-job"><span class="sk sk-title"></span><span class="sk sk-line" style="width:30%"></span><span class="sk sk-line" style="width:62%"></span><span class="sk sk-line" style="width:48%"></span><span class="sk sk-block"></span></div></li>
+        <li aria-hidden="true"><div class="job sk-job"><span class="sk sk-title"></span><span class="sk sk-line" style="width:30%"></span><span class="sk sk-line" style="width:62%"></span><span class="sk sk-line" style="width:48%"></span><span class="sk sk-block"></span></div></li>
+      </ol>
+      </main>
+      
+    </div>
+    <footer class="foot"><div class="foot-in"><p>Jobs come from public job boards hosted on Ashby. Not affiliated with or endorsed by Ashby.</p>
+      <nav aria-label="About this site"><a href="/about">About</a><a href="/eval">How well search works</a></nav></div></footer>
+  </div>
+
+  <div class="screen" id="empty">
+    <a class="skip" href="#empty-main">Skip to results</a>
+    <header class="bar"><div class="top bar-in">
+      <a class="wordmark" href="#home">jobs-rag</a>
+      <form class="search search--compact" role="search" action="/search">
+        <label class="sr-only" for="q-empty">Describe the job you want</label>
+        <input class="search-field" id="q-empty" name="q" type="search" maxlength="300" placeholder="remote staff backend in the EU, €120k+" value="principal backend engineer, remote in Portugal, over €200k, posted this week">
+        <button class="btn btn-primary search-btn" type="submit"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Search</span></button>
+      </form>
+      <nav aria-label="Main"><a class="nav-link" href="/match">Match my CV</a></nav>
+    </div></header>
+    
+    <section class="bar filterbar" aria-label="Filters"><div class="bar-in">
+        <div class="only-desk">
+        <p class="filters-lead">Filters read from your sentence:</p>
+        <ul class="chips">
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Workplace: </span>Remote<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Workplace: Remote"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Location: </span>Portugal<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Location: Portugal"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Salary: </span>€200k+<span class="sr-only"> (at least €200,000 a year). Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Salary: €200k+"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Seniority: </span>Principal<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Seniority: Principal"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Function: </span>Engineering<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Function: Engineering"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip">
+            <button type="button" class="chip-edit" aria-expanded="false"><span class="sr-only">Posted: </span>Last 7 days<span class="sr-only">. Edit filter</span></button>
+            <button type="button" class="chip-x" aria-label="Remove filter. Posted: Last 7 days"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </li>
+          <li class="chip-add-li"><button type="button" class="chip-add" aria-expanded="false"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>Add filter</button></li>
+          <li><button type="button" class="chip-clear">Clear all</button></li>
+        </ul>
+        <fieldset class="toggles">
+          <legend>Also include jobs with</legend>
+          <div class="opts">
+          <label class="check"><input type="checkbox"> no salary</label>
+          <label class="check"><input type="checkbox"> unknown workplace</label>
+          </div>
+        </fieldset>
+        </div>
+        <button type="button" class="filter-summary only-phone" aria-haspopup="dialog">
+          <span class="fs-count">6 filters</span>
+          <span class="fs-list">Remote · Portugal · €200k+ · Principal · Engineering · Last 7 days</span>
+          <span class="fs-edit">Edit</span>
+        </button>
+        
+      </div></section>
+    <div class="layout">
+      <main id="empty-main" tabindex="-1">
+      <section class="empty">
+        <h1>No jobs match these filters together</h1>
+        <p>Filters decide which jobs can appear. Your words only put them in order, so rewording the sentence will not help. Loosen one filter:</p>
+        <ul class="ways-out">
+          <li><button type="button" class="btn">Include jobs with no salary</button><span>More than half of the ads do not publish one.</span></li>
+          <li><button type="button" class="btn">Remove “€200k+”</button></li>
+          <li><button type="button" class="btn">Remove “Last 7 days”</button></li>
+          <li><button type="button" class="btn">Remove “Portugal”</button><span>Jobs open to the whole EU are tagged EU, not Portugal.</span></li>
+          <li><button type="button" class="btn">Clear all filters</button></li>
+        </ul>
+      </section>
+      <p class="mock-note"><strong>Mock note, not UI.</strong> Order of the suggestions: the “include” checkboxes that are off, then each chip, then clear all. No counts are shown, because a count per suggestion needs one more query each. In text-only mode the heading is “No job that passes the filters contains your words”, and the first suggestion is “Search again in a few minutes”.</p>
+      <p class="result-footer">0 jobs matched the filters · hybrid search · 212 ms</p>
+      </main>
+      <aside aria-label="Under the hood"><details class="hood">
+          <summary><span class="hood-title">Under the hood</span><span class="hood-sub">How these results were produced: filters, keywords, ranks, timings, cost</span></summary>
+          <div class="hood-body">
+          <section>
+            <h3>Search mode</h3>
+            <p class="hood-mode"><strong>Hybrid.</strong> Vector search and text search ran with the same filters. Their two lists were fused with reciprocal rank fusion (k = 60), then grouped by job.</p>
+          </section>
+          <section>
+            <h3>Filters read from your sentence</h3>
+            <dl class="kv"><div><dt>Filters</dt><dd>read from the cache</dd></div><div><dt>Cache</dt><dd>hit</dd></div><div><dt>Model</dt><dd>none called (first read by claude-haiku-5-5)</dd></div><div><dt>Tokens</dt><dd>0</dd></div><div><dt>Cost</dt><dd>$0</dd></div><div><dt>Time</dt><dd>3 ms</dd></div></dl>
+            
+            
+          </section>
+          
+          
+          
+          <section>
+            <h3>Stage timings</h3>
+            <ol class="timings">
+              <li><span class="t-name">parse</span><span class="t-bar"><i style="width:7.7%"></i></span><span class="t-val">3 ms · cache</span></li>
+              <li><span class="t-name">embed</span><span class="t-bar"><i style="width:5.1%"></i></span><span class="t-val">2 ms · cache</span></li>
+              <li><span class="t-name">vector</span><span class="t-bar"><i style="width:100.0%"></i></span><span class="t-val">39 ms</span></li>
+              <li><span class="t-name">text</span><span class="t-bar"><i style="width:33.3%"></i></span><span class="t-val">13 ms</span></li>
+              <li><span class="t-name">fuse</span><span class="t-bar"><i style="width:5.1%"></i></span><span class="t-val">2 ms</span></li>
+            </ol>
+            <p class="hood-note"><strong>Total 71 ms.</strong> </p>
+          </section>
+          </div>
+        </details></aside>
+    </div>
+    <footer class="foot"><div class="foot-in"><p>Jobs come from public job boards hosted on Ashby. Not affiliated with or endorsed by Ashby.</p>
+      <nav aria-label="About this site"><a href="/about">About</a><a href="/eval">How well search works</a></nav></div></footer>
+  </div>
+
+  <div class="screen" id="error">
+    <a class="skip" href="#error-main">Skip to results</a>
+    <header class="bar"><div class="top bar-in">
+      <a class="wordmark" href="#home">jobs-rag</a>
+      <form class="search search--compact" role="search" action="/search">
+        <label class="sr-only" for="q-error">Describe the job you want</label>
+        <input class="search-field" id="q-error" name="q" type="search" maxlength="300" placeholder="remote staff backend in the EU, €120k+" value="staff backend engineer, Rust, remote in the EU, over €120k, posted this month, visa sponsorship">
+        <button class="btn btn-primary search-btn" type="submit"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Search</span></button>
+      </form>
+      <nav aria-label="Main"><a class="nav-link" href="/match">Match my CV</a></nav>
+    </div></header>
+    
+    
+    <div class="layout layout--single">
+      <main id="error-main" tabindex="-1">
+      <section class="banner banner--error" role="alert">
+        <h2>Search did not run</h2>
+        <p>The search service did not answer (error 503). Your sentence is still in the box and nothing was lost. Try again in a moment.</p>
+        <button type="button" class="btn btn-primary">Try again</button>
+      </section>
+      <p class="mock-note"><strong>Mock note, not UI.</strong> Shown for a 5xx or a network failure. The heading is the page’s h1 in the build. If the address already carries filters, the chips stay visible above this message.</p>
+      </main>
+      
+    </div>
+    <footer class="foot"><div class="foot-in"><p>Jobs come from public job boards hosted on Ashby. Not affiliated with or endorsed by Ashby.</p>
+      <nav aria-label="About this site"><a href="/about">About</a><a href="/eval">How well search works</a></nav></div></footer>
+  </div>
+
+  <div class="screen" id="panel-variants">
+    <header class="bar"><div class="top bar-in">
+      <a class="wordmark" href="#home">jobs-rag</a>
+      
+      <nav aria-label="Main"><a class="nav-link" href="/match">Match my CV</a></nav>
+    </div></header>
+    <div class="layout layout--single"><main id="panel-variants-main" class="variants">
+      <p class="mock-note"><strong>Mock note, not UI.</strong> Reference, not a real screen: what the panel says in each search mode, and how model output is escaped. Sections that do not change (keyword table, rank lanes) are left out.</p>
+      <section class="variant">
+        <h2>Cache hit: the same sentence was searched before</h2>
+        <div class="hood hood--static"><div class="hood-body">
+          <section>
+            <h3>Search mode</h3>
+            <p class="hood-mode"><strong>Hybrid.</strong> Vector search and text search ran with the same filters. Their two lists were fused with reciprocal rank fusion (k = 60), then grouped by job.</p>
+          </section>
+          <section>
+            <h3>Filters read from your sentence</h3>
+            <dl class="kv"><div><dt>Filters</dt><dd>read from the cache</dd></div><div><dt>Cache</dt><dd>hit</dd></div><div><dt>Model</dt><dd>none called (first read by claude-haiku-5-5)</dd></div><div><dt>Tokens</dt><dd>0</dd></div><div><dt>Cost</dt><dd>$0</dd></div><div><dt>Time</dt><dd>3 ms</dd></div></dl>
+            
+            
+          </section>
+          
+          
+          
+          <section>
+            <h3>Stage timings</h3>
+            <ol class="timings">
+              <li><span class="t-name">parse</span><span class="t-bar"><i style="width:7.7%"></i></span><span class="t-val">3 ms · cache</span></li>
+              <li><span class="t-name">embed</span><span class="t-bar"><i style="width:5.1%"></i></span><span class="t-val">2 ms · cache</span></li>
+              <li><span class="t-name">vector</span><span class="t-bar"><i style="width:100.0%"></i></span><span class="t-val">39 ms</span></li>
+              <li><span class="t-name">text</span><span class="t-bar"><i style="width:33.3%"></i></span><span class="t-val">13 ms</span></li>
+              <li><span class="t-name">fuse</span><span class="t-bar"><i style="width:5.1%"></i></span><span class="t-val">2 ms</span></li>
+            </ol>
+            <p class="hood-note"><strong>Total 71 ms.</strong> </p>
+          </section>
+        </div></div>
+      </section>
+      <section class="variant">
+        <h2>Text-only: the embedding service is down</h2>
+        <div class="hood hood--static"><div class="hood-body">
+          <section>
+            <h3>Search mode</h3>
+            <p class="hood-mode"><strong>Text-only.</strong> The embedding service did not answer, so vector search was skipped. Jobs are ranked by text search alone and nothing is fused.</p>
+          </section>
+          <section>
+            <h3>Filters read from your sentence</h3>
+            <dl class="kv"><div><dt>Filters</dt><dd>read from the cache</dd></div><div><dt>Cache</dt><dd>hit</dd></div><div><dt>Model</dt><dd>none called (first read by claude-haiku-5-5)</dd></div><div><dt>Tokens</dt><dd>0</dd></div><div><dt>Cost</dt><dd>$0</dd></div><div><dt>Time</dt><dd>3 ms</dd></div></dl>
+            
+            
+          </section>
+          
+          
+          
+          <section>
+            <h3>Stage timings</h3>
+            <ol class="timings">
+              <li><span class="t-name">parse</span><span class="t-bar"><i style="width:4.9%"></i></span><span class="t-val">3 ms · cache</span></li>
+              <li><span class="t-name">embed</span><span class="t-bar"><i style="width:100.0%"></i></span><span class="t-val">failed after 61 ms</span></li>
+              <li><span class="t-name">vector</span><span class="t-bar"><i style="width:0%"></i></span><span class="t-val">skipped</span></li>
+              <li><span class="t-name">text</span><span class="t-bar"><i style="width:23.0%"></i></span><span class="t-val">14 ms</span></li>
+              <li><span class="t-name">fuse</span><span class="t-bar"><i style="width:0%"></i></span><span class="t-val">skipped</span></li>
+            </ol>
+            <p class="hood-note"><strong>Total 96 ms.</strong> </p>
+          </section>
+        </div></div>
+      </section>
+      <section class="variant">
+        <h2>Unfiltered: the filter step failed</h2>
+        <div class="hood hood--static"><div class="hood-body">
+          <section>
+            <h3>Search mode</h3>
+            <p class="hood-mode"><strong>Hybrid, unfiltered.</strong> The filter step failed, so no filters were applied and the whole sentence went to both searches.</p>
+          </section>
+          <section>
+            <h3>Filters read from your sentence</h3>
+            <dl class="kv"><div><dt>Filters</dt><dd>not read</dd></div><div><dt>Reason</dt><dd>timed out after 2,500 ms</dd></div><div><dt>Model</dt><dd>claude-haiku-5-5</dd></div><div><dt>Tokens</dt><dd>none reported</dd></div><div><dt>Cost</dt><dd>none recorded</dd></div><div><dt>Time</dt><dd>2,500 ms</dd></div></dl>
+            <p class="hood-note">Reason is one of: timed out after 2,500 ms · the model declined (stop_reason: refusal) · the output did not match the schema.</p>
+            
+          </section>
+          <section>
+            <h3>Keyword query</h3>
+            <table class="kw">
+              <thead><tr><th scope="col">Word</th><th scope="col" class="num">Chunks with it</th><th scope="col" class="num">Share</th><th scope="col">Text query</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">rust</th><td class="num">2,412</td><td class="num">0.9%</td><td>kept</td></tr>
+                <tr><th scope="row">backend</th><td class="num">17,154</td><td class="num">6.4%</td><td>kept</td></tr>
+                <tr><th scope="row">eu</th><td class="num">8,309</td><td class="num">3.1%</td><td>kept</td></tr>
+                <tr><th scope="row">120k</th><td class="num">536</td><td class="num">0.2%</td><td>kept</td></tr>
+                <tr><th scope="row">posted</th><td class="num">3,752</td><td class="num">1.4%</td><td>kept</td></tr>
+                <tr><th scope="row">month</th><td class="num">20,639</td><td class="num">7.7%</td><td>kept</td></tr>
+                <tr><th scope="row">visa</th><td class="num">6,969</td><td class="num">2.6%</td><td>kept</td></tr>
+                <tr><th scope="row">sponsorship</th><td class="num">7,773</td><td class="num">2.9%</td><td>kept</td></tr>
+                <tr><th scope="row">staff</th><td class="num">31,628</td><td class="num">11.8%</td><td><span class="dropped">dropped</span></td></tr>
+                <tr><th scope="row">remote</th><td class="num">60,308</td><td class="num">22.5%</td><td><span class="dropped">dropped</span></td></tr>
+                <tr><th scope="row">engineer</th><td class="num">83,627</td><td class="num">31.2%</td><td><span class="dropped">dropped</span></td></tr>
+              </tbody>
+            </table>
+            <p class="hood-note">Out of 268,034 chunks. A word found in more than 10% of them is dropped (MAX_DF = 0.1): it matches almost everything, and Postgres full-text search has no IDF to discount it.</p>
+          </section>
+          
+          
+          <section>
+            <h3>Stage timings</h3>
+            <ol class="timings">
+              <li><span class="t-name">parse</span><span class="t-bar"><i style="width:100.0%"></i></span><span class="t-val">2,500 ms · timed out</span></li>
+              <li><span class="t-name">embed</span><span class="t-bar"><i style="width:13.6%"></i></span><span class="t-val">341 ms</span></li>
+              <li><span class="t-name">vector</span><span class="t-bar"><i style="width:3.5%"></i></span><span class="t-val">88 ms</span></li>
+              <li><span class="t-name">text</span><span class="t-bar"><i style="width:1.2%"></i></span><span class="t-val">31 ms</span></li>
+              <li><span class="t-name">fuse</span><span class="t-bar"><i style="width:1.0%"></i></span><span class="t-val">2 ms</span></li>
+            </ol>
+            <p class="hood-note"><strong>Total 2,634 ms.</strong> </p>
+          </section>
+        </div></div>
+      </section>
+      <section class="variant">
+        <h2>Unfiltered: the daily budget is spent</h2>
+        <div class="hood hood--static"><div class="hood-body">
+          <section>
+            <h3>Search mode</h3>
+            <p class="hood-mode"><strong>Hybrid, unfiltered.</strong> The filter step was skipped, so no filters were applied and the whole sentence went to both searches.</p>
+          </section>
+          <section>
+            <h3>Filters read from your sentence</h3>
+            <dl class="kv"><div><dt>Filters</dt><dd>not read</dd></div><div><dt>Reason</dt><dd>daily budget reached ($2.00 of $2.00)</dd></div><div><dt>Model</dt><dd>none called</dd></div><div><dt>Tokens</dt><dd>0</dd></div><div><dt>Cost</dt><dd>$0</dd></div><div><dt>Time</dt><dd>0 ms</dd></div></dl>
+            <p class="hood-note">The same panel serves the site-wide limit of 1,500 parsed searches a day, with the reason "daily limit reached (1,500 of 1,500)".</p>
+            
+          </section>
+          
+          
+          
+          <section>
+            <h3>Stage timings</h3>
+            <ol class="timings">
+              <li><span class="t-name">parse</span><span class="t-bar"><i style="width:0%"></i></span><span class="t-val">skipped</span></li>
+              <li><span class="t-name">embed</span><span class="t-bar"><i style="width:100.0%"></i></span><span class="t-val">329 ms</span></li>
+              <li><span class="t-name">vector</span><span class="t-bar"><i style="width:28.0%"></i></span><span class="t-val">92 ms</span></li>
+              <li><span class="t-name">text</span><span class="t-bar"><i style="width:8.2%"></i></span><span class="t-val">27 ms</span></li>
+              <li><span class="t-name">fuse</span><span class="t-bar"><i style="width:1.0%"></i></span><span class="t-val">2 ms</span></li>
+            </ol>
+            <p class="hood-note"><strong>Total 462 ms.</strong> </p>
+          </section>
+        </div></div>
+      </section>
+      <section class="variant">
+        <h2>Unfiltered: this visitor reached the hourly limit</h2>
+        <div class="hood hood--static"><div class="hood-body">
+          <section>
+            <h3>Search mode</h3>
+            <p class="hood-mode"><strong>Hybrid, unfiltered.</strong> The filter step was skipped, so no filters were applied and the whole sentence went to both searches.</p>
+          </section>
+          <section>
+            <h3>Filters read from your sentence</h3>
+            <dl class="kv"><div><dt>Filters</dt><dd>not read</dd></div><div><dt>Reason</dt><dd>hourly limit reached for this visitor (30 of 30)</dd></div><div><dt>Model</dt><dd>none called</dd></div><div><dt>Tokens</dt><dd>0</dd></div><div><dt>Cost</dt><dd>$0</dd></div><div><dt>Time</dt><dd>0 ms</dd></div></dl>
+            
+            
+          </section>
+          
+          
+          
+          <section>
+            <h3>Stage timings</h3>
+            <ol class="timings">
+              <li><span class="t-name">parse</span><span class="t-bar"><i style="width:0%"></i></span><span class="t-val">skipped</span></li>
+              <li><span class="t-name">embed</span><span class="t-bar"><i style="width:2.2%"></i></span><span class="t-val">2 ms · cache</span></li>
+              <li><span class="t-name">vector</span><span class="t-bar"><i style="width:100.0%"></i></span><span class="t-val">90 ms</span></li>
+              <li><span class="t-name">text</span><span class="t-bar"><i style="width:28.9%"></i></span><span class="t-val">26 ms</span></li>
+              <li><span class="t-name">fuse</span><span class="t-bar"><i style="width:2.2%"></i></span><span class="t-val">2 ms</span></li>
+            </ol>
+            <p class="hood-note"><strong>Total 134 ms.</strong> </p>
+          </section>
+        </div></div>
+      </section>
+      <section class="variant">
+        <h2>Escaping: a sentence that tries to inject markup</h2>
+        <p class="not-filtered">Not filtered: &lt;a href="https://example.invalid"&gt;click here&lt;/a&gt;, **bold** [link](https://example.invalid). No filter covers this, so check each ad.</p>
+        <div class="hood hood--static"><div class="hood-body">
+          <section>
+            <h3>Filters read from your sentence</h3>
+            <pre class="json" tabindex="0" aria-label="Filters as JSON"><code>{
+  "semantic_query": "backend engineer",
+  "keywords": ["&lt;script&gt;alert(1)&lt;/script&gt;"],
+  "filters": {
+    "workplace": [],
+    "countries": [],
+    "regions": [],
+    "salary_min": null,
+    "seniority": [],
+    "function": [],
+    "employment_type": [],
+    "posted_within_days": null,
+    "companies": ["&lt;img src=x onerror=alert(1)&gt;"]
+  },
+  "not_filterable": [
+    "&lt;a href=\"https://example.invalid\"&gt;click here&lt;/a&gt;",
+    "**bold** [link](https://example.invalid)"
+  ]
+}</code></pre>
+            <p class="hood-note">Model output, shown as plain text. It is never rendered as HTML, markdown or links.</p>
+          </section>
+        </div></div>
+      </section>
+    </main></div>
+    <footer class="foot"><div class="foot-in"><p>Jobs come from public job boards hosted on Ashby. Not affiliated with or endorsed by Ashby.</p>
+      <nav aria-label="About this site"><a href="/about">About</a><a href="/eval">How well search works</a></nav></div></footer>
+  </div>
+</body>
+</html>
