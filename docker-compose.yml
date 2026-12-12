@@ -1,0 +1,24 @@
+# Local Postgres 17 with pgvector, for development and tests. PR 1.
+#   docker compose up -d db && pnpm db:migrate
+# Host port 55432 (not 5432, which a Postgres installed on the machine often holds). The default
+# DATABASE_URL in src/lib/db/config.ts points here. The credentials are local-only, not secrets.
+services:
+  db:
+    # Pinned: 0.8.x is the line the spec requires (halfvec, hnsw.iterative_scan). Bump deliberately.
+    image: pgvector/pgvector:0.8.7-pg17
+    environment:
+      POSTGRES_USER: jobsrag
+      POSTGRES_PASSWORD: jobsrag
+      POSTGRES_DB: jobsrag
+    ports:
+      - "55432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobsrag -d jobsrag"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:

@@ -6,3 +6,14 @@ node_modules/
 coverage/
 *.log
 .DS_Store
+
+# TypeScript / Next build artefacts
+*.tsbuildinfo
+next-env.d.ts
+
+# Real Ashby responses used while developing: employers' text, never committed (spec §20.6).
+# CI fails if anything under it is tracked (scripts/check-real-fixtures.sh).
+fixtures/real/
+
+# Agent worktrees
+.claude/worktrees/

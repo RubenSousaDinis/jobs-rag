@@ -1,0 +1,24 @@
+jobs-rag
+Copyright (c) 2026 Rúben Dinis
+
+Code: MIT (LICENSE). Lessons, docs and the synthetic fixture corpus: CC BY 4.0 (LICENSE-docs).
+
+Third-party data
+----------------
+
+Company list: datascry/openroles
+  https://github.com/datascry/openroles
+  Licence: MIT.
+  The list of public Ashby job boards (data/tenants/ashby.json) is fetched from this repository
+  at run time by `pnpm tenants:sync`. It is not copied into this repository.
+
+Job postings
+  Fetched at run time from each employer's public Ashby job board. The text of every job ad
+  belongs to the employer that wrote it. It is not stored in this repository and is not licensed
+  by it.
+
+Trademarks
+----------
+
+"Ashby" is a trademark of its owner. This project is not affiliated with, endorsed by, or
+sponsored by Ashby. The name is used only to describe where the public job data comes from.
