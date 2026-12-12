@@ -1,0 +1,1141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trace: jobs-rag, design 07 round 3</title>
+<!-- Extra non-text pairs for screenshot.cjs (WCAG 1.4.11): the rank marks, the selection edge, the timing bars. -->
+<meta name="mock:nontext" content="--c-glyph/--c-bg, --c-glyph/--c-surface, --c-glyph/--c-select, --c-select-edge/--c-select, --c-bar/--c-surface, --c-control/--c-select">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=Atkinson+Hyperlegible+Mono:wght@400;500;700&display=swap">
+<style>
+/* Direction "Trace": the search shown as an instrument. Dense rows, an inspector that is always on,
+   graphite neutrals and one accent (signal yellow) that is only ever a fill under ink.
+   Tokens: light first, then the OS dark preference, then the forced dark theme. */
+:root {
+  color-scheme: light;
+  /* colour */
+  --c-bg: #F5F6F7;            /* page */
+  --c-surface: #FFFFFF;       /* bars, rows, inspector */
+  --c-sunken: #ECEEF1;        /* code, tracks, skeleton */
+  --c-ink: #16181C;
+  --c-muted: #565D69;
+  --c-line: #DADDE2;          /* hairlines, decorative */
+  --c-control: #747D8B;       /* borders of inputs and chips: 3:1 on bg, surface and the selection tint */
+  --c-focus: #16181C;
+  --c-accent: #FFD400;        /* signal yellow: a fill, never text or a lone line on light */
+  --c-on-accent: #16181C;
+  --c-select: #FFF3B0;        /* the selected row and the winning passage */
+  --c-select-edge: #16181C;
+  --c-mark: #FFE14D;          /* matched words */
+  --c-on-mark: #16181C;
+  --c-glyph: #16181C;         /* rank marks */
+  --c-bar: #16181C;           /* timing bars */
+  --c-inverse: #16181C;       /* primary button, toast */
+  --c-on-inverse: #FFFFFF;
+  /* type */
+  --font-ui: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --text-label: 12px;         /* column labels, tags */
+  --text-meta: 14px;          /* second lines, notes */
+  --text-body: 15px;
+  --text-title: 16px;         /* job titles */
+  --text-h: 20px;
+  --text-display: 26px;
+  --lh-tight: 1.2;
+  --lh: 1.45;
+  --weight-strong: 600;
+  /* space: a 4 px grid */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --page-pad: 16px;
+  --tap: 44px;                /* minimum touch target */
+  --chip-h: 30px;             /* the visible chip inside its 44 px target */
+  --control-h: 44px;
+  --insp-w: 424px;
+  --measure: 62ch;
+  /* shape */
+  --radius-1: 2px; --radius-2: 4px; --radius-3: 6px;
+  --hair: 1px;
+  /* motion: selection is instant; only reveals move */
+  --dur-1: 90ms;
+  --dur-2: 130ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --c-bg: #131416; --c-surface: #1B1D20; --c-sunken: #101113; --c-ink: #ECEDEF; --c-muted: #A1A7B1; --c-line: #2C2F34;
+    --c-control: #7F8792; --c-focus: #FFD400; --c-accent: #FFD400; --c-on-accent: #16181C; --c-select: #2E2A0C; --c-select-edge: #FFD400;
+    --c-mark: #5A4B00; --c-on-mark: #FFF2B3; --c-glyph: #ECEDEF; --c-bar: #ECEDEF; --c-inverse: #ECEDEF; --c-on-inverse: #131416;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: #131416; --c-surface: #1B1D20; --c-sunken: #101113; --c-ink: #ECEDEF; --c-muted: #A1A7B1; --c-line: #2C2F34;
+  --c-control: #7F8792; --c-focus: #FFD400; --c-accent: #FFD400; --c-on-accent: #16181C; --c-select: #2E2A0C; --c-select-edge: #FFD400;
+  --c-mark: #5A4B00; --c-on-mark: #FFF2B3; --c-glyph: #ECEDEF; --c-bar: #ECEDEF; --c-inverse: #ECEDEF; --c-on-inverse: #131416;
+}
+/* Desktop is denser: the same tokens, smaller values. */
+@media (min-width: 1000px) {
+  :root { --text-meta: 13px; --text-body: 13.5px; --text-title: 14.5px; --text-display: 34px; --page-pad: 20px; --control-h: 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-1: 0ms; --dur-2: 0ms; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--c-bg); color: var(--c-ink); font: var(--text-body)/var(--lh) var(--font-ui); padding-bottom: calc(var(--tap) + var(--space-5)); }
+h1, h2, h3, p, ul, ol, dl, dd, blockquote, pre { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ico { width: 12px; height: 12px; flex: none; }
+.chev { transition: transform var(--dur-1) var(--ease); }
+[aria-expanded="true"] > .chev { transform: rotate(180deg); }
+.wide { display: none; }
+mark { background: var(--c-mark); color: var(--c-on-mark); padding: 0 2px; border-radius: var(--radius-1); }
+kbd { font: 500 var(--text-label)/1 var(--font-mono); background: var(--c-accent); color: var(--c-on-accent); border-radius: var(--radius-1); padding: 3px 5px; }
+.skip { position: absolute; left: var(--space-2); top: var(--space-2); z-index: 5; min-height: var(--tap); display: inline-flex; align-items: center; padding: 0 var(--space-4); background: var(--c-inverse); color: var(--c-on-inverse); border-radius: var(--radius-2); transform: translateY(-200%); }
+.skip:focus { transform: none; }
+
+/* ---- controls ---- */
+.btn { min-height: var(--tap); display: inline-flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-4); border: var(--hair) solid var(--c-control); border-radius: var(--radius-2); background: var(--c-surface); font-weight: var(--weight-strong); text-decoration: none; white-space: nowrap; transition: background var(--dur-1) var(--ease); }
+.btn:hover { background: var(--c-sunken); }
+.btn-primary { background: var(--c-inverse); color: var(--c-on-inverse); border-color: var(--c-inverse); }
+.btn-primary:hover { background: var(--c-inverse); }
+.btn[disabled] { background: none; border-style: dashed; color: var(--c-muted); cursor: not-allowed; }
+::placeholder { color: var(--c-muted); opacity: 1; }
+.lnk { min-height: var(--tap); min-width: var(--tap); display: inline-flex; align-items: center; gap: var(--space-1); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.tag { display: inline-block; font: 500 var(--text-label)/1 var(--font-mono); padding: 3px 5px; border: var(--hair) solid var(--c-control); border-radius: var(--radius-1); white-space: nowrap; vertical-align: 1px; }
+.tag-none { border-style: dashed; color: var(--c-muted); }
+.tag-win { background: var(--c-accent); color: var(--c-on-accent); border-color: var(--c-accent); }
+.lbl { display: block; font: 500 var(--text-label)/1.3 var(--font-mono); color: var(--c-muted); }
+
+/* ---- top bar ---- */
+.top { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: var(--space-3); padding: 0 var(--page-pad); background: var(--c-surface); border-bottom: var(--hair) solid var(--c-line); }
+.brand { min-height: var(--tap); display: inline-flex; align-items: center; gap: var(--space-2); font: 700 16px/1 var(--font-mono); letter-spacing: -0.02em; text-decoration: none; }
+.brand svg { width: 22px; height: 12px; fill: var(--c-glyph); }
+.top-nav { grid-column: -2; grid-row: 1; justify-self: end; display: flex; gap: var(--space-4); }
+.query { grid-column: 1 / -1; display: flex; gap: var(--space-2); padding-bottom: var(--space-3); }
+.field { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); background: var(--c-surface); border: var(--hair) solid var(--c-control); border-radius: var(--radius-2); }
+.field:focus-within { outline: 2px solid var(--c-focus); outline-offset: 1px; }
+.field textarea { flex: 1; min-width: 0; min-height: var(--tap); padding: 11px 0; border: 0; outline: 0; background: none; resize: none; line-height: 1.4; field-sizing: content; max-height: 5.6em; font-size: 16px; }
+.field kbd { display: none; }
+.query .btn { align-self: stretch; }
+.query .btn { width: var(--tap); padding: 0; justify-content: center; }
+.query .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.query .ico { width: 16px; height: 16px; }
+.home .query .btn { width: 54px; }
+
+/* ---- filters ---- */
+.filters { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-1); padding: var(--space-1) var(--page-pad) 0; }
+.chip { min-height: var(--tap); min-width: var(--tap); display: inline-flex; align-items: center; }
+.chip-face { height: var(--chip-h); display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: var(--hair) solid var(--c-ink); border-radius: var(--radius-2); background: var(--c-surface); font-weight: 500; white-space: nowrap; transition: background var(--dur-1) var(--ease); }
+.chip-kind { display: none; font: var(--text-label)/1 var(--font-mono); color: var(--c-muted); }
+.chip-box { width: 10px; height: 10px; border: 1.5px solid var(--c-ink); background: var(--c-ink); border-radius: var(--radius-1); }
+.chip[aria-pressed="false"] .chip-face { border-color: var(--c-control); border-style: dashed; background: none; color: var(--c-muted); text-decoration: line-through; }
+.chip[aria-pressed="false"] .chip-box { background: none; border-color: var(--c-control); }
+.chip-add .chip-face { border-color: var(--c-control); border-style: dashed; background: none; font-weight: 400; }
+.chip:hover .chip-face { background: var(--c-sunken); }
+.chip-opt[aria-pressed="false"] .chip-face { border-style: solid; color: var(--c-ink); text-decoration: none; }
+.chip[disabled] { cursor: not-allowed; }
+.chip-opt[disabled] .chip-face { border-style: dashed; color: var(--c-muted); }
+.adds[hidden] { display: none; }
+.adds { display: contents; }
+.filters .lnk { padding: 0 var(--space-2); }
+
+/* ---- the trace strip: this search's pipeline, always in view ---- */
+.strip { width: 100%; min-height: var(--tap); display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--page-pad); background: var(--c-surface); border-block: var(--hair) solid var(--c-line); font: var(--text-meta)/1.2 var(--font-mono); margin-top: var(--space-1); }
+button.strip:hover { background: var(--c-sunken); }
+.strip-idle { margin-top: 0; border-top: 0; padding-block: var(--space-2); font-size: var(--text-label); line-height: 1.5; color: var(--c-muted); }
+.strip-idle b { color: var(--c-ink); }
+.strip-name { font-weight: 700; }
+.strip-stages { display: none; }
+.strip-sum { flex: 1; min-width: 0; }
+.strip-sum b { font-weight: 700; }
+.strip-cta { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--c-muted); }
+.strip-cta span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.trace { background: var(--c-surface); border-bottom: var(--hair) solid var(--c-line); padding: var(--space-4) var(--page-pad) var(--space-5); display: grid; gap: var(--space-5); }
+.trace[hidden] { display: none; }
+.trace h3, .why h3 { font: 700 var(--text-label)/1.3 var(--font-mono); letter-spacing: 0.02em; margin-bottom: var(--space-2); }
+.trace p { font-size: var(--text-meta); color: var(--c-muted); max-width: var(--measure); }
+.trace p b { color: var(--c-ink); }
+.read { font-size: var(--text-title); line-height: 1.9; margin-bottom: var(--space-2); }
+.sp-filter { border-bottom: 2px solid var(--c-ink); padding-bottom: 1px; }
+.sp-keyword { background: var(--c-mark); color: var(--c-on-mark); padding: 1px 3px; border-radius: var(--radius-1); }
+.sp-meaning { border-bottom: 2px dotted var(--c-control); padding-bottom: 1px; }
+.sp-common { color: var(--c-muted); text-decoration: line-through; }
+.read-key { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--space-3); font-size: var(--text-meta); margin-bottom: var(--space-3); }
+.read-key dt { white-space: nowrap; }
+.read-key dd { color: var(--c-muted); }
+.json { font: var(--text-label)/1.55 var(--font-mono); background: var(--c-sunken); border: var(--hair) solid var(--c-line); border-radius: var(--radius-2); padding: var(--space-3); white-space: pre-wrap; overflow-wrap: anywhere; margin-top: var(--space-2); }
+.kw { width: 100%; border-collapse: collapse; font-size: var(--text-meta); margin-bottom: var(--space-2); }
+.kw th { font: 500 var(--text-label)/1.3 var(--font-mono); color: var(--c-muted); text-align: left; padding: 0 var(--space-2) var(--space-1) 0; }
+.kw td { padding: 5px var(--space-2) 5px 0; border-top: var(--hair) solid var(--c-line); }
+.kw .r { text-align: right; }
+.kw tr.dropped td:first-child { text-decoration: line-through; color: var(--c-muted); }
+.fall { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; column-gap: var(--space-3); row-gap: 2px; align-items: center; font: var(--text-meta)/1.3 var(--font-mono); }
+.fall-track { height: 10px; background: var(--c-sunken); border-radius: var(--radius-1); position: relative; }
+.fall-bar { position: absolute; top: 0; bottom: 0; min-width: 2px; background: var(--c-bar); border-radius: var(--radius-1); }
+.fall-ms { text-align: right; }
+.fall-note { grid-column: 2 / -1; font: var(--text-label)/1.35 var(--font-ui); color: var(--c-muted); margin-bottom: var(--space-2); }
+.fall-total { grid-column: 1 / -1; border-top: var(--hair) solid var(--c-line); padding-top: var(--space-2); font-weight: 700; display: flex; justify-content: space-between; }
+
+/* ---- workspace: rows left, inspector right ---- */
+.work { display: block; }
+.list-head { padding: 0 var(--page-pad); font: var(--text-label)/1.3 var(--font-mono); color: var(--c-muted); }
+.lh-main { min-height: var(--tap); display: flex; align-items: center; justify-content: space-between; column-gap: var(--space-3); }
+.lh-main p { font: var(--text-meta)/1.35 var(--font-ui); padding: var(--space-1) 0; }
+.lh-main b { color: var(--c-ink); font-weight: 700; }
+.lh-main .lnk { flex: none; color: var(--c-ink); font: var(--text-meta)/1.2 var(--font-ui); white-space: nowrap; }
+.legend svg, .mk svg { width: 9px; height: 9px; fill: var(--c-glyph); }
+.mk { display: inline-flex; align-items: center; gap: 4px; margin-right: var(--space-2); }
+.keys { display: none; }
+.notice { margin: var(--space-3) var(--page-pad) 0; padding: var(--space-3); border: var(--hair) solid var(--c-control); border-left: 4px solid var(--c-accent); border-radius: var(--radius-2); background: var(--c-surface); font-size: var(--text-meta); }
+.notice b { display: block; }
+.teach { margin: 0 var(--page-pad) var(--space-2); font-size: var(--text-meta); color: var(--c-muted); max-width: var(--measure); }
+.rows { background: var(--c-surface); border-block: var(--hair) solid var(--c-line); }
+.row { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: var(--space-2); padding: var(--space-3) var(--page-pad) 0; border-top: var(--hair) solid var(--c-line); position: relative; }
+.row:first-child { border-top: 0; }
+.row:focus-visible { outline-offset: -2px; }
+.row-pos { font: 700 var(--text-title)/var(--lh-tight) var(--font-mono); padding-top: 1px; }
+.row-main { min-width: 0; }
+.row-title { font: var(--weight-strong) var(--text-title)/var(--lh-tight) var(--font-ui); overflow-wrap: anywhere; }
+.row-meta { font-size: var(--text-meta); color: var(--c-muted); margin-top: 3px; overflow-wrap: anywhere; }
+.row-meta .co { color: var(--c-ink); }
+.row-facts { grid-column: 2; font: var(--text-meta)/1.4 var(--font-mono); margin-top: var(--space-1); overflow-wrap: anywhere; }
+.row-facts > * { display: block; }
+.row-facts small { font: var(--text-label)/1.5 var(--font-mono); color: var(--c-muted); }
+.fx small + small::before { content: " · "; }
+.unpub { color: var(--c-muted); font-family: var(--font-ui); }
+.quote { grid-column: 2; font-size: var(--text-meta); line-height: 1.5; margin-top: var(--space-2); padding-left: var(--space-3); border-left: 2px solid var(--c-line); overflow-wrap: anywhere; }
+.quote .src { font: var(--text-label)/1.3 var(--font-mono); color: var(--c-muted); display: flex; gap: var(--space-3); margin-bottom: 2px; }
+.row > .quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.row[data-open] > .quote { display: block; }
+.row-rank { display: flex; align-items: center; gap: var(--space-2); }
+.glyph { flex: none; }
+.g-axis { stroke: var(--c-line); stroke-width: 1; fill: none; }
+.g-tick { stroke: var(--c-line); stroke-width: 1; fill: none; }
+.g-mark { fill: var(--c-glyph); }
+.rk { display: flex; gap: var(--space-3); font: var(--text-label)/1 var(--font-mono); color: var(--c-muted); }
+.rk b { color: var(--c-ink); font-weight: 700; }
+.row-foot { grid-column: 2; display: grid; margin-top: var(--space-2); }
+.row-actions { display: flex; gap: var(--space-4); }
+.row-more { display: none; }
+.row-explain { grid-column: 1 / -1; }
+.row-explain:empty { display: none; }
+.row-explain > .why { border-top: var(--hair) dashed var(--c-control); margin: 0 calc(-1 * var(--page-pad)); padding: var(--space-4) var(--page-pad) var(--space-4); background: var(--c-bg); }
+.copies { grid-column: 2; }
+.copies-list { border-top: var(--hair) solid var(--c-line); }
+.copies-list li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; column-gap: var(--space-3); border-bottom: var(--hair) solid var(--c-line); font-size: var(--text-meta); }
+.copies-list .num { color: var(--c-muted); font-size: var(--text-label); }
+.row-note { grid-column: 2; font-size: var(--text-label); color: var(--c-muted); margin-top: var(--space-1); }
+.reveal { animation: reveal var(--dur-2) var(--ease); }
+@keyframes reveal { from { opacity: 0; transform: translateY(-3px); } }
+
+/* ---- the explanation: one result, why it ranked here (inspector on desktop, inline on phone) ---- */
+.insp { display: none; }
+.why { display: grid; gap: var(--space-4); font-size: var(--text-meta); }
+.why-head { display: grid; grid-template-columns: auto 1fr; column-gap: var(--space-3); align-items: start; padding-bottom: var(--space-3); border-bottom: var(--hair) solid var(--c-line); }
+.why-pos { font: 700 var(--text-display)/0.9 var(--font-mono); letter-spacing: -0.04em; }
+.why-head h2 { font: var(--weight-strong) var(--text-title)/var(--lh-tight) var(--font-ui); }
+.why-head p { color: var(--c-muted); margin-top: 2px; }
+.lanes { margin-bottom: var(--space-3); }
+.lane { display: grid; gap: 5px; margin-bottom: var(--space-3); }
+.lane-head { display: flex; align-items: baseline; gap: var(--space-2); }
+.lane-name { font-weight: var(--weight-strong); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.lane-name svg { width: 10px; height: 10px; fill: var(--c-glyph); }
+.lane-tech { font: var(--text-label)/1 var(--font-mono); color: var(--c-muted); }
+.lane-val { margin-left: auto; font-family: var(--font-mono); white-space: nowrap; }
+.lane-track { position: relative; height: 14px; margin: 0 6px; background: linear-gradient(var(--c-control), var(--c-control)) left center / 100% 1px no-repeat; }
+.lane-mark { position: absolute; top: 50%; width: 11px; height: 11px; background: var(--c-glyph); transform: translate(-50%, -50%); }
+.mk-dot { border-radius: 50%; }
+.mk-dia { width: 9px; height: 9px; transform: translate(-50%, -50%) rotate(45deg); }
+.lane-none { font: var(--text-label)/14px var(--font-mono); color: var(--c-muted); background: var(--c-surface); padding-right: var(--space-2); position: absolute; left: -6px; top: 0; }
+.row-explain .lane-none { background: var(--c-bg); }
+.lane-scale { position: relative; height: 16px; margin: -6px 6px 0; font: var(--text-label)/16px var(--font-mono); color: var(--c-muted); }
+.lane-scale span { position: absolute; transform: translateX(-50%); }
+.lane-scale span:first-child { transform: none; margin-left: -3px; }
+.lane-scale span:last-child { transform: translateX(-100%); margin-left: 6px; }
+.why-text { max-width: var(--measure); }
+.sum { font: var(--text-meta)/1.5 var(--font-mono); background: var(--c-sunken); border: var(--hair) solid var(--c-line); border-radius: var(--radius-2); padding: var(--space-2) var(--space-3); overflow-wrap: anywhere; }
+.sum small { display: block; font: var(--text-label)/1.4 var(--font-ui); color: var(--c-muted); }
+.psg { border-top: var(--hair) solid var(--c-line); padding: var(--space-2) 0; }
+.psg:last-child { padding-bottom: 0; }
+.psg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-2); font: var(--text-label)/1.4 var(--font-mono); }
+.psg-head .sec { font-weight: 700; }
+.psg-head .r { margin-left: auto; white-space: nowrap; display: inline-flex; align-items: center; }
+.psg-head .r b { font-weight: 700; }
+.psg-head .mk:last-of-type { margin-right: var(--space-3); }
+.psg p { margin-top: var(--space-1); color: var(--c-muted); line-height: 1.5; }
+.psg-win { background: var(--c-select); margin: 0 calc(-1 * var(--space-2)); padding: var(--space-2); border: 0; border-left: 3px solid var(--c-select-edge); border-radius: var(--radius-1); }
+.psg-win + .psg { border-top: 0; }
+.psg-win p { color: var(--c-ink); }
+.checks { display: grid; grid-template-columns: auto auto 1fr; gap: 6px var(--space-2); align-items: baseline; }
+.checks .ico { align-self: center; }
+.checks dt { font-weight: var(--weight-strong); white-space: nowrap; }
+.checks dd { color: var(--c-muted); }
+.why-links { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.insp-empty { color: var(--c-muted); font-size: var(--text-meta); }
+.insp-empty b { display: block; color: var(--c-ink); }
+
+/* ---- empty and loading ---- */
+.empty { padding: var(--space-5) var(--page-pad); background: var(--c-surface); border-block: var(--hair) solid var(--c-line); }
+.empty h2 { font: var(--weight-strong) var(--text-h)/var(--lh-tight) var(--font-ui); }
+.empty p { color: var(--c-muted); margin: var(--space-1) 0 var(--space-4); max-width: var(--measure); }
+.ways { display: grid; gap: var(--space-2); justify-items: start; }
+.skel { display: grid; grid-template-columns: 26px 1fr; column-gap: var(--space-2); padding: var(--space-4) var(--page-pad); border-top: var(--hair) solid var(--c-line); }
+.skel:first-child { border-top: 0; }
+.skel i { display: block; height: 12px; background: var(--c-sunken); border-radius: var(--radius-1); margin-bottom: var(--space-2); }
+.stage-line { padding: var(--space-3) var(--page-pad); font: var(--text-meta)/1.4 var(--font-mono); color: var(--c-muted); }
+.stage-line b { color: var(--c-ink); background: var(--c-accent); color: var(--c-on-accent); padding: 1px 5px; border-radius: var(--radius-1); font-weight: 500; }
+
+/* ---- home ---- */
+.home { padding: var(--space-6) var(--page-pad) var(--space-5); display: grid; gap: var(--space-6); }
+.home h1 { font: var(--weight-strong) var(--text-display)/1.12 var(--font-ui); letter-spacing: -0.02em; max-width: 21ch; }
+.home .query { padding: var(--space-5) 0 0; }
+.home .field textarea { min-height: 54px; padding: 15px 0; }
+.examples { margin-top: var(--space-5); }
+.examples li { border-top: var(--hair) solid var(--c-line); }
+.examples li:last-child { border-bottom: var(--hair) solid var(--c-line); }
+.ex { width: 100%; min-height: var(--tap); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; }
+.ex:hover { background: var(--c-surface); }
+.ex-kind { flex: none; width: 76px; font: var(--text-label)/1.2 var(--font-mono); color: var(--c-muted); }
+.ex-q { flex: 1; min-width: 0; }
+.home-foot { margin-top: var(--space-4); display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); font-size: var(--text-meta); color: var(--c-muted); }
+.home-foot .lnk { font: var(--weight-strong) var(--text-body)/1 var(--font-ui); color: var(--c-ink); }
+.sample { background: var(--c-surface); border: var(--hair) solid var(--c-line); border-radius: var(--radius-3); padding: var(--space-4); align-self: start; }
+.sample > .lbl { margin-bottom: var(--space-3); }
+
+/* ---- CV match ---- */
+.page { padding: var(--space-5) var(--page-pad); display: grid; gap: var(--space-5); }
+.page h1 { font: var(--weight-strong) var(--text-display)/1.12 var(--font-ui); letter-spacing: -0.02em; }
+.lede { color: var(--c-muted); margin-top: var(--space-1); max-width: var(--measure); }
+.cv { display: block; width: 100%; min-height: 260px; margin-top: var(--space-1); padding: var(--space-3); border: var(--hair) solid var(--c-control); border-radius: var(--radius-2); background: var(--c-surface); font: var(--text-meta)/1.5 var(--font-mono); resize: vertical; }
+.cv[disabled] { color: var(--c-muted); border-style: dashed; }
+.count { font: var(--text-label)/1.4 var(--font-mono); color: var(--c-muted); margin-top: var(--space-1); text-align: right; }
+.match-form .lbl { margin-top: var(--space-4); }
+.within { display: flex; flex-wrap: wrap; column-gap: var(--space-1); }
+.side { background: var(--c-surface); border: var(--hair) solid var(--c-line); border-radius: var(--radius-3); padding: var(--space-4); align-self: start; display: grid; gap: var(--space-4); }
+.side h2 { font: 700 var(--text-label)/1.3 var(--font-mono); letter-spacing: 0.02em; }
+.privacy { display: grid; gap: var(--space-3); }
+.privacy li { display: grid; gap: 3px; font-size: var(--text-meta); }
+.privacy .tag { justify-self: start; }
+.send { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.send .num { font-size: var(--text-label); color: var(--c-muted); }
+.steps { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); font: var(--text-meta)/1.4 var(--font-mono); color: var(--c-muted); }
+.steps b { background: var(--c-accent); color: var(--c-on-accent); padding: 1px 5px; border-radius: var(--radius-1); font-weight: 500; }
+.used { margin-top: var(--space-4); padding: var(--space-3) var(--space-3) 0; border: var(--hair) solid var(--c-control); border-left: 4px solid var(--c-accent); border-radius: var(--radius-2); background: var(--c-surface); max-width: var(--measure); }
+.used b { display: block; font-size: var(--text-body); }
+.used p { color: var(--c-muted); font-size: var(--text-meta); }
+.fits { background: var(--c-surface); border-block: var(--hair) solid var(--c-line); margin: 0 calc(-1 * var(--page-pad)); }
+.fit { padding: var(--space-4) var(--page-pad); border-top: var(--hair) solid var(--c-line); display: grid; gap: var(--space-3); }
+.fit:first-child { border-top: 0; }
+.fit-head { display: grid; gap: var(--space-2); justify-items: start; }
+.verdict { font: 700 var(--text-label)/1 var(--font-mono); padding: 5px 7px; border-radius: var(--radius-1); border: var(--hair) solid var(--c-ink); white-space: nowrap; }
+.verdict-strong { background: var(--c-accent); color: var(--c-on-accent); border-color: var(--c-accent); }
+.verdict-stretch { border-style: dashed; border-color: var(--c-control); color: var(--c-muted); }
+.fit h2 { font: var(--weight-strong) var(--text-title)/var(--lh-tight) var(--font-ui); }
+.fit-meta { font-size: var(--text-meta); color: var(--c-muted); margin-top: 2px; }
+.fit-line { max-width: var(--measure); }
+.pair { border-top: var(--hair) solid var(--c-line); padding: var(--space-2) 0; display: grid; gap: var(--space-1); font-size: var(--text-meta); }
+.pair-ad { min-width: 0; }
+.cite { min-height: var(--tap); display: inline-flex; align-items: center; gap: 6px; font: var(--text-label)/1.2 var(--font-mono); text-align: left; }
+.cite .n { background: var(--c-inverse); color: var(--c-on-inverse); padding: 3px 5px; border-radius: var(--radius-1); font-weight: 700; }
+.cite .s { text-decoration: underline; text-underline-offset: 3px; }
+.cited { border-left: 3px solid var(--c-select-edge); background: var(--c-select); padding: var(--space-2) var(--space-3); border-radius: var(--radius-1); line-height: 1.5; }
+.cited[hidden] { display: none; }
+.cited footer { font: var(--text-label)/1.4 var(--font-mono); color: var(--c-muted); margin-top: var(--space-1); }
+.uncited { font-size: var(--text-meta); border-top: var(--hair) solid var(--c-line); padding-top: var(--space-2); }
+.uncited small { display: block; font-size: var(--text-label); color: var(--c-muted); }
+.fit-links { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.made { font-size: var(--text-meta); }
+.made dl { display: grid; grid-template-columns: auto 1fr; gap: 4px var(--space-3); }
+.made dt { font: var(--text-label)/1.6 var(--font-mono); color: var(--c-muted); }
+.made dd { overflow-wrap: anywhere; }
+.made ol { counter-reset: q; display: grid; gap: 2px; font: var(--text-label)/1.5 var(--font-mono); }
+.answered { font: var(--text-label)/1.5 var(--font-mono); color: var(--c-muted); }
+
+/* ---- footer and mock chrome ---- */
+.foot { padding: var(--space-5) var(--page-pad) var(--space-4); font-size: var(--text-label); color: var(--c-muted); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 var(--space-5); }
+.foot nav { display: flex; gap: var(--space-4); }
+.foot .lnk { color: var(--c-ink); }
+.mockbar { position: fixed; inset: auto 0 0 0; z-index: 4; display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); background: var(--c-sunken); border-top: var(--hair) dashed var(--c-control); font: var(--text-label)/1 var(--font-mono); }
+.mockbar-tag { background: var(--c-inverse); color: var(--c-on-inverse); padding: 4px 6px; border-radius: var(--radius-1); font-weight: 700; }
+.mockbar-view { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-2); }
+.mockbar-view span { display: none; }
+.mockbar select { flex: 1; min-width: 0; max-width: 320px; height: var(--tap); background: none; border: 0; font: inherit; }
+.mockbar-theme { display: flex; }
+.mockbar-theme button { min-width: var(--tap); height: var(--tap); padding: 0 var(--space-2); text-align: center; color: var(--c-muted); }
+.mockbar-theme button[aria-pressed="true"] { color: var(--c-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.toast { position: fixed; left: var(--page-pad); right: var(--page-pad); bottom: calc(var(--tap) + var(--space-3)); z-index: 6; max-width: 440px; padding: var(--space-3) var(--space-4); background: var(--c-inverse); color: var(--c-on-inverse); border-radius: var(--radius-2); font-size: var(--text-meta); opacity: 0; visibility: hidden; transition: opacity var(--dur-2) var(--ease), visibility 0s linear var(--dur-2); }
+.toast[data-show] { opacity: 1; visibility: visible; transition-delay: 0s; }
+
+/* ---- 1000 px and up: the bench ---- */
+@media (min-width: 1000px) {
+  .wide { display: revert; }
+  .narrow { display: none; }
+  .top { grid-template-columns: auto minmax(0, 700px) 1fr; column-gap: var(--space-5); }
+  .top .query { grid-column: 2; grid-row: 1; padding: var(--space-2) 0; }
+  .top .field textarea { min-height: var(--control-h); padding: 7px 0; font-size: var(--text-title); }
+  .field kbd { display: inline-block; }
+  .btn { min-height: var(--control-h); padding: 0 var(--space-3); }
+  .filters { padding-top: var(--space-2); column-gap: var(--space-2); row-gap: var(--space-2); }
+  .filters .chip, .within .chip { min-height: var(--chip-h); }
+  .chip-kind { display: inline; }
+  .adds[hidden] { display: contents; }
+  .adds-toggle { display: none; }
+  .filters .lnk, .lh-main .lnk, .foot .lnk, .row .lnk { min-height: var(--chip-h); }
+  .query .btn, .home .query .btn { width: auto; padding: 0 var(--space-3); }
+  .home .query .btn { padding: 0 var(--space-4); }
+  .query .btn span { position: static; width: auto; height: auto; clip-path: none; }
+  .query .ico { width: 12px; height: 12px; }
+  .ways { display: flex; flex-wrap: wrap; }
+  .strip { min-height: 38px; margin-top: var(--space-2); font-size: var(--text-label); }
+  .strip-stages { display: flex; gap: var(--space-4); flex: 1; }
+  .strip-stages b { font-weight: 500; color: var(--c-muted); margin-right: 6px; }
+  .strip-sum { flex: none; }
+  .strip-cta span { position: static; width: auto; height: auto; clip-path: none; }
+  .trace { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 1fr); column-gap: var(--space-6); }
+  .work { display: grid; grid-template-columns: minmax(0, 1fr) var(--insp-w); align-items: start; }
+  .keys { display: flex; gap: var(--space-5); padding: var(--space-3) var(--page-pad); font: var(--text-label)/1.3 var(--font-mono); color: var(--c-muted); }
+  .list-head, .row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 180px 124px 28px; column-gap: var(--space-3); }
+  .list-head { align-items: center; min-height: 40px; }
+  .lh-main { grid-column: 2 / 4; min-height: 0; justify-content: flex-start; }
+  .lh-main p { padding: 0; }
+  .legend { display: inline-flex; align-items: center; gap: 5px; }
+  .rows { border-right: var(--hair) solid var(--c-line); }
+  .skel { grid-template-columns: 22px minmax(0, 1fr) 180px 124px 28px; column-gap: var(--space-3); }
+  .row { padding-bottom: var(--space-3); cursor: default; }
+  .row:hover { background: var(--c-bg); }
+  .row[data-selected] { background: var(--c-select); box-shadow: inset 3px 0 0 var(--c-select-edge); }
+  .row[data-selected] .quote { border-left-color: var(--c-control); }
+  .row[data-selected] .g-axis, .row[data-selected] .g-tick { stroke: var(--c-control); }
+  .row-pos, .row-main, .row-actions { grid-row: 1; }
+  .row-foot { display: contents; }
+  .row-facts { grid-column: 3; grid-row: 1 / span 2; margin-top: 0; }
+  .row-rank { grid-column: 4; grid-row: 1 / span 2; align-self: start; gap: 6px; }
+  .rk { flex-direction: column; gap: 5px; }
+  .rk i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .row-actions { grid-column: 5; margin: 0; align-self: start; }
+  .fx small { display: block; }
+  .fx small + small::before { content: none; }
+  .row-actions .btn-x { min-width: 0; width: 28px; height: 28px; min-height: 0; justify-content: center; border: var(--hair) solid var(--c-control); border-radius: var(--radius-2); }
+  .copies, .row-note, .row-more { grid-column: 2 / 5; }
+  .row > .quote { -webkit-line-clamp: 2; }
+  .row[data-open] .row-more { display: block; }
+  .row-more .quote { margin-top: var(--space-3); }
+  .row-explain { display: none; }
+  .copies-list:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--space-5); }
+  .insp { display: block; position: sticky; top: 0; max-height: calc(100vh - var(--tap)); overflow: auto; padding: var(--space-4) var(--page-pad) var(--space-5) var(--space-4); background: var(--c-surface); border-bottom: var(--hair) solid var(--c-line); border-top: var(--hair) solid var(--c-line); }
+  .home { grid-template-columns: minmax(0, 600px) minmax(0, var(--insp-w)); column-gap: var(--space-7); padding-top: var(--space-7); }
+  .page { grid-template-columns: minmax(0, 1fr) var(--insp-w); column-gap: var(--space-6); }
+  .page-head { grid-column: 1 / -1; }
+  .fits { margin: 0; border: var(--hair) solid var(--c-line); border-radius: var(--radius-3); }
+  .fit { grid-template-columns: 110px minmax(0, 1fr); column-gap: var(--space-4); padding: var(--space-4); }
+  .fit > * { grid-column: 2; }
+  .fit > .fit-head { grid-column: 1 / -1; grid-template-columns: 110px minmax(0, 1fr); column-gap: var(--space-4); align-items: start; }
+  .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); column-gap: var(--space-4); }
+  .cite { min-height: 26px; }
+  .side { position: sticky; top: var(--space-4); }
+  .mockbar-view span { display: inline; color: var(--c-muted); }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#app">Skip to content</a>
+<div id="app" tabindex="-1"></div>
+<script>
+/* === core:start ===
+   Shared by the three round-3 directions, byte for byte. It holds the synthetic data (from
+   fixtures/corpus, all invented), a small search engine that mimics spec §7 (filter, rank passages by
+   vector and by text, fuse with RRF k = 60, group by job, collapse copies) and the mock's plumbing
+   (views, keyboard, theme). Nothing below this block is shared: markup and CSS are per direction. */
+window.MOCK = (() => {
+  'use strict';
+  const CORPUS = { jobs: 199, companies: 19, chunks: 1592, updated: '10 Dec 2026, 06:10 UTC', date: '10 Dec 2026' };
+  const RRF_K = 60;
+
+  // Job: co, title, loc (as published), locs (secondary locations), wp, reg, regWhy, pay (as published),
+  // payNote, eur [min, max] in thousands a year, eurText, age (days), fn, dept, sen, copies, ch (passages).
+  // Passage: sec (the ad's section), x (text from the ad), v (cosine similarity), t (text score, 0 = no word matched).
+  const J = {
+    'ql-ledger': { co: 'Quarrylane', title: 'Senior Backend Engineer, Ledger', loc: 'Remote - European Union', wp: 'remote', reg: ['EU'], regWhy: 'location says “European Union”', pay: '€105K – €130K', payNote: 'Offers equity', eur: [105, 130], cur: 'EUR', age: 141, fn: 'engineering', dept: 'Engineering', sen: 'senior', ch: [
+      { sec: 'You’ll need', x: 'Six or more years of backend engineering, mostly in Python, with real production experience of Django', v: 0.742, t: 0.61 },
+      { sec: 'The job', x: 'The ledger is a double-entry system we built ourselves in Python and Django on PostgreSQL. It records around 1.8 million postings a day and it has not lost one yet.', v: 0.701, t: 0.55 },
+      { sec: 'Our stack', x: 'Python 3.12, Django, PostgreSQL 16, Celery with Redis, and a small amount of Go in the services that talk to banks.', v: 0.664, t: 0.48 },
+      { sec: 'What you’ll do', x: 'Review code that touches money with the attention it deserves, and teach the rest of engineering how to write it', v: 0.58, t: 0 }] },
+    'kl-platform': { co: 'Kelpline', title: 'Senior Platform Engineer', loc: 'Remote - European Union', wp: 'remote', reg: ['EU'], regWhy: 'location says “European Union”', pay: '€115K – €140K', eur: [115, 140], cur: 'EUR', age: 4, fn: 'engineering', dept: 'Engineering', sen: 'senior', ch: [
+      { sec: 'What we expect', x: 'Fluency in Go or another typed systems language; you can read Python, because the data team writes it', v: 0.655, t: 0.31 },
+      { sec: 'The position', x: 'We are seeking a senior platform engineer to own the path between those two points. The platform team is three engineers today; you would be the fourth and the most senior.', v: 0.62, t: 0 },
+      { sec: 'What the work looks like', x: 'Kafka topics per vessel, a deduplication step for data that arrives twice after a reconnect, and a backfill path for data that arrives three weeks late', v: 0.6, t: 0 }] },
+    'pl-storage': { co: 'Paperlantern', title: 'Systems Engineer, Storage', loc: 'Remote (Worldwide)', wp: 'remote', reg: ['WW'], regWhy: '“Worldwide” matches every region', pay: '$150K – $190K', payNote: 'Offers equity', eur: [138, 175], cur: 'USD', age: 103, fn: 'engineering', dept: 'Engineering', sen: null, ch: [
+      { sec: 'you’ll probably be good at this if', x: 'You’ve built or worked deep inside a storage engine, database, filesystem, message log or something similarly unforgiving', v: 0.612, t: 0 },
+      { sec: 'the short version', x: 'That log lives in our storage engine, which we wrote ourselves, in Zig, and which is the reason a single Wickframe node can sustain about 40,000 durable steps a second on a modest NVMe box.', v: 0.57, t: 0 }] },
+    'pl-compiler': { co: 'Paperlantern', title: 'Compiler Engineer, Workflow DSL', loc: 'Remote (Worldwide)', wp: 'remote', reg: ['WW'], regWhy: '“Worldwide” matches every region', pay: '$160K – $200K', payNote: 'Offers equity', eur: [147, 184], cur: 'USD', age: 11, fn: 'engineering', dept: 'Engineering', sen: null, ch: [
+      { sec: 'the problem', x: 'Most people write Wickframe workflows in Go, TypeScript or Python using our SDKs. That works, but durable execution puts a strange rule on your code: it has to be deterministic on replay.', v: 0.566, t: 0.27 },
+      { sec: 'what we’re looking for', x: 'You’ve worked on a real compiler, interpreter or type checker, professionally or as a serious open-source contributor', v: 0.52, t: 0 }] },
+    'kl-em': { co: 'Kelpline', title: 'Engineering Manager, Data Platform', loc: 'Remote - European Union', wp: 'remote', reg: ['EU'], regWhy: 'location says “European Union”', pay: '€110K – €130K', eur: [110, 130], cur: 'EUR', age: 116, fn: 'engineering', dept: 'Engineering', sen: 'manager', ch: [
+      { sec: 'Requirements', x: 'At least two years managing engineers, and before that several years as an engineer on data-intensive systems', v: 0.548, t: 0 },
+      { sec: 'The team', x: 'Data Platform is six engineers spread over five countries. They own everything between raw data and the numbers a customer sees.', v: 0.5, t: 0 }] },
+    'pl-docs': { co: 'Paperlantern', title: 'Documentation Engineer', loc: 'Remote (Worldwide)', wp: 'remote', reg: ['WW'], regWhy: '“Worldwide” matches every region', pay: null, eur: null, age: 398, fn: 'engineering', dept: 'Engineering', sen: null, ch: [
+      { sec: 'you’re probably', x: 'Comfortable in at least two of Go, TypeScript, Python and Java, enough to write samples people copy-paste into production', v: 0.53, t: 0.33 }] },
+    'ql-mobile': { co: 'Quarrylane', title: 'Mobile Engineer (React Native)', loc: 'Remote - European Union', wp: 'remote', reg: ['EU'], regWhy: 'location says “European Union”', pay: '€70K – €90K', payNote: 'Offers equity', eur: [70, 90], cur: 'EUR', age: 47, fn: 'engineering', dept: 'Engineering', sen: null, ch: [
+      { sec: 'What you’ll do', x: 'Work with the backend teams on APIs that are designed for mobile rather than borrowed from the web', v: 0.51, t: 0.22 }] },
+    'ql-feeds': { co: 'Quarrylane', title: 'Backend Engineer, Bank Feeds', loc: 'London', locs: ['Dublin', 'Amsterdam', 'Lisbon', 'Berlin'], wp: 'hybrid', reg: ['UK', 'EU'], regWhy: 'also open in Dublin, Amsterdam, Lisbon and Berlin, all in EU members', pay: '£70K – £88K in the UK · €75K – €95K in the EU', payNote: 'Offers equity', eur: [82, 103], cur: 'GBP', age: 10, fn: 'engineering', dept: 'Engineering', sen: null, ch: [
+      { sec: 'You’ll need', x: 'Three or more years building backend systems in Python, with Django in production', v: 0.735, t: 0.63 },
+      { sec: 'The job', x: 'We pull transactions from 34 banks through open banking APIs, match each one to the invoice it pays, and mark it settled before the customer has finished their coffee.', v: 0.6, t: 0 }] },
+    'cr-python': { co: 'Casa Ribeira', title: 'Senior Python Engineer', loc: 'Lisbon', wp: 'hybrid', reg: ['EU'], regWhy: 'Lisbon is in Portugal, an EU member', pay: '€60K – €75K', eur: [60, 75], cur: 'EUR', age: 4, fn: 'engineering', dept: 'Engineering', sen: 'senior', ch: [
+      { sec: 'You’ll feel at home here if', x: 'You’ve written Python professionally for six years or more, and typed, async Python with FastAPI or a similar framework feels natural', v: 0.69, t: 0.6 },
+      { sec: 'The short version', x: 'Maré’s booking engine is in Elixir, but everything around it that thinks about time is in Python: the scheduling service, the forecast importer, and the public API that partner hostels and travel agents use.', v: 0.71, t: 0.58 }] },
+    'ps-kotlin': { co: 'Pebblestack', title: 'Senior Backend Engineer (Kotlin)', loc: 'Berlin', locs: ['Madrid', 'Warsaw'], wp: 'hybrid', reg: ['EU'], regWhy: 'Berlin is in Germany, an EU member', pay: null, eur: null, payInText: true, age: 48, fn: 'engineering', dept: 'Engineering', sen: 'senior', ch: [
+      { sec: 'What you bring', x: 'Five or more years of backend development, with at least two in Kotlin or extensive Java experience and enthusiasm for Kotlin', v: 0.7, t: 0.35 }] },
+    'qn-backend': { co: 'Quillon', title: 'Senior Backend Engineer', loc: 'Remote - EMEA', wp: 'remote', reg: ['EMEA'], regWhy: 'location says “EMEA”, which is wider than the EU', pay: '£75K – £90K', eur: [88, 105], cur: 'GBP', age: 19, fn: 'engineering', dept: 'Engineering', sen: 'senior', ch: [
+      { sec: 'The role', x: 'The backend is a Ruby on Rails application on PostgreSQL, with a case engine that interprets branching clinical scenarios, a marking service that scores student decisions, and integrations with the virtual learning environments universities use.', v: 0.69, t: 0.36 }] },
+
+    'fh-audio': { co: 'Fernhollow', title: 'Audio Programmer', loc: 'Montréal, QC', wp: 'hybrid', reg: [], pay: 'CA$85K – CA$105K', eur: [57, 71], cur: 'CAD', age: 23, fn: 'engineering', dept: 'Development', sen: null, ch: [
+      { sec: 'The short version', x: 'Before we ship, a player who cannot see the screen at all should be able to cast off from Gullhaven, read the wind, find the lighthouse on Thimble Rock, deliver a letter to the right cottage and get home before the fog rolls in, guided entirely by what they hear.', v: 0.69, t: 0.12 },
+      { sec: 'Why this role exists', x: 'So we’re treating audio-only play as a first-class way to experience the game, not a menu option bolted on in the last month.', v: 0.66, t: 0.1 },
+      { sec: 'Nice to have', x: 'Experience designing for players with different abilities, in games or elsewhere', v: 0.64, t: 0.21 }] },
+    'fh-uiux': { co: 'Fernhollow', title: 'UI/UX Designer', loc: 'Montréal, QC', wp: 'hybrid', reg: [], pay: 'CA$70K – CA$85K', eur: [47, 57], cur: 'CAD', age: 34, fn: 'design', dept: 'Design', sen: null, ch: [
+      { sec: 'A map you’d want to frame', x: 'Everything has to feel like it belongs in a cozy boat cabin, read clearly on a TV from across the room, and work just as well with a controller as with a mouse.', v: 0.55, t: 0 },
+      { sec: 'Your role', x: 'Prototype interactions and test them with players at our monthly playtest evenings, then change them when the evidence says so', v: 0.52, t: 0.19 }] },
+    'fh-qa': { co: 'Fernhollow', title: 'QA Tester (6-month contract)', loc: 'Montréal, QC', wp: 'onsite', reg: [], pay: 'CA$22 – CA$25 per hour', eur: [31, 35], cur: 'CAD', hourly: true, age: 139, fn: 'engineering', dept: 'Development', sen: null, ch: [
+      { sec: 'Help us find the leaky bits', x: 'Tidepool Tinker, our little clockwork-crab puzzle game, goes into certification this spring. We need an extra pair of hands in the studio for six months, to play it to pieces: every puzzle, every save slot, every controller unplugged at the worst possible moment.', v: 0.43, t: 0.26 }] },
+    'fh-gameplay': { co: 'Fernhollow', title: 'Gameplay Programmer', loc: 'Montréal, QC', wp: 'hybrid', reg: [], pay: null, eur: null, age: 80, fn: 'engineering', dept: 'Development', sen: null, ch: [
+      { sec: 'What your weeks might look like', x: 'Tuning the sailing model with our designer Rosalie, so that tacking feels satisfying with a controller and a keyboard, and beginners never feel punished for not knowing what a jibe is', v: 0.5, t: 0 }] },
+    'fh-community': { co: 'Fernhollow', title: 'Community Manager', loc: 'Remote (Canada)', wp: 'remote', reg: [], pay: null, eur: null, age: 127, fn: 'marketing', dept: 'Publishing', sen: null, ch: [
+      { sec: 'Keeper of the harbour', x: 'You’ll moderate, answer questions, write our monthly devlog, run screenshot contests, and carry what players say back to the team without filtering', v: 0.41, t: 0.24 }] },
+    'cr-uxr': { co: 'Casa Ribeira', title: 'UX Researcher', loc: 'Porto', wp: 'hybrid', reg: ['EU'], pay: null, eur: null, age: 108, fn: 'design', dept: 'Design', sen: null, ch: [
+      { sec: 'Who we are', x: 'Half of what we make is for clients: a ferry operator, a chain of physiotherapy clinics, a regional bank that wanted an app its older customers could actually use, a museum whose audio guide finally stopped crashing.', v: 0.4, t: 0 }] },
+
+    'tp-driver': { co: 'Trundle & Pike', title: 'Delivery Driver (Cargo Bike & Van)', loc: '14 locations', wp: null, reg: ['US'], pay: null, eur: null, age: 7, fn: 'operations', dept: 'Operations', sen: null,
+      copies: [['Atlanta, GA', 7], ['Washington, DC', 19], ['Jersey City, NJ', 60], ['Philadelphia, PA', 66], ['Portland, OR', 90], ['Austin, TX', 95], ['Chicago, IL', 101], ['Boston, MA', 115], ['Seattle, WA', 121], ['Minneapolis, MN', 124], ['Queens, NY', 139], ['Brooklyn, NY', 149], ['Baltimore, MD', 196], ['Denver, CO', 415]], ch: [
+      { sec: 'The job', x: 'You take orders from local shops to their customers. Most days that means a cargo bike. On wet days, or when the load is heavy, it means one of our small electric vans. A normal shift is 25 to 40 drops, all within a few miles of your hub.', v: 0.78, t: 0.7 },
+      { sec: 'You’ll need', x: 'To be confident riding a bike in traffic. We teach you the cargo bike part', v: 0.7, t: 0.52 }] },
+    'tp-fleet': { co: 'Trundle & Pike', title: 'Fleet Maintenance Technician (E-bikes & Vans)', loc: 'Brooklyn, NY', wp: 'onsite', reg: ['US'], pay: '$26 – $30 per hour', eur: [50, 57], cur: 'USD', hourly: true, age: 177, fn: 'operations', dept: 'Operations', sen: null, ch: [
+      { sec: 'The job', x: 'Keep our New York fleet on the road. That’s about 130 electric cargo bikes and 16 small electric vans, spread across five hubs in Brooklyn and Queens.', v: 0.58, t: 0.44 }] },
+    'tp-lead': { co: 'Trundle & Pike', title: 'Hub Shift Lead', loc: '7 locations', wp: 'onsite', reg: ['UK'], pay: '£13.50 – £15 per hour', eur: [33, 37], cur: 'GBP', hourly: true, age: 13, fn: 'operations', dept: 'Operations', sen: null,
+      copies: [['Bristol', 13], ['Nottingham', 35], ['Birmingham', 46], ['Leeds', 78], ['Manchester', 83], ['Glasgow', 163], ['Liverpool', 165]], ch: [
+      { sec: 'What you’ll do', x: 'You run a shift at one of our hubs. That’s 8 to 20 riders and drivers, somewhere between 600 and 1,000 parcels, and a lot of small decisions made quickly.', v: 0.55, t: 0.3 }] },
+    'tp-lead-ldn': { co: 'Trundle & Pike', title: 'Hub Shift Lead', loc: 'London', wp: 'onsite', reg: ['UK'], pay: '£14.50 – £16 per hour', eur: [35, 39], cur: 'GBP', hourly: true, age: 179, fn: 'operations', dept: 'Operations', sen: null, note: 'Shown apart from the other Hub Shift Lead ads because its pay differs.', ch: [
+      { sec: 'What you’ll do', x: 'You run a shift at one of our hubs. That’s 8 to 20 riders and drivers, somewhere between 600 and 1,000 parcels, and a lot of small decisions made quickly.', v: 0.548, t: 0.29 }] },
+
+    'lf-parser': { co: 'Lumenfold', title: 'Senior Software Engineer, Clause Parser', loc: 'New York, NY', wp: 'hybrid', reg: ['US'], pay: '$185K – $215K', payNote: 'Offers equity and bonus', eur: [170, 198], cur: 'USD', age: 12, fn: 'engineering', dept: 'Engineering', sen: 'senior', ch: [
+      { sec: 'Why the Parser Is Written in OCaml', x: 'The parser is written in OCaml, and has been since our first engineer wrote it in 2021. Contract structure is a recursive, exception-riddled grammar, and algebraic data types with exhaustive pattern matching catch a remarkable number of our mistakes at compile time.', v: 0.74, t: 0.8 },
+      { sec: 'Why the Parser Is Written in OCaml', x: 'We do not require prior OCaml experience. We do require that you have written serious code in a statically typed functional language.', v: 0.7, t: 0.66 }] },
+    'pl-compiler-o': { alias: 'pl-compiler', ch: [
+      { sec: 'why OCaml', x: 'Because pattern matching over ASTs is the whole job and OCaml is very good at it; because the native compiler is fast enough that our CLI type-checks a 2,000-line project in under 300 ms; and because the person who started it had written one before.', v: 0.72, t: 0.74 },
+      { sec: 'the problem', x: 'The compiler is written in OCaml. About 38,000 lines: a hand-written parser, Hindley-Milner inference with an effect system bolted on, a middle-end that lowers to our graph IR.', v: 0.69, t: 0.6 }] },
+    'pl-storage-o': { alias: 'pl-storage', ch: [
+      { sec: 'why Zig, since you’re going to ask', x: 'You need to be very good at one systems language (C, C++, Rust, whatever) and curious enough to pick up another in a few weeks.', v: 0.48, t: 0 }] },
+  };
+  for (const [id, j] of Object.entries(J)) { if (j.alias) J[id] = { ...J[j.alias], ch: j.ch }; J[id].id = id; }
+
+  const QUERIES = {
+    hero: {
+      text: 'backend engineer, Python, remote in the EU, over €100k',
+      // How the sentence was read, span by span: role is filter | keyword | meaning | common (dropped from the text query).
+      spans: [['backend', 'meaning', 'kept for both searches'], [' ', ''], ['engineer', 'common', 'meaning only: too common for the word search'], [', ', ''], ['Python', 'keyword', 'must-match word'], [', ', ''], ['remote', 'filter', 'Workplace: Remote'], [' ', ''], ['in the EU', 'filter', 'Region: EU'], [', ', ''], ['over €100k', 'filter', 'Salary: €100k or more']],
+      semantic: 'backend engineer Python', terms: ['python', 'backend'], pool: ['ql-ledger', 'kl-platform', 'pl-storage', 'pl-compiler', 'kl-em', 'pl-docs', 'ql-mobile', 'ql-feeds', 'cr-python', 'ps-kotlin', 'qn-backend'],
+      chips: [{ id: 'wp', kind: 'Workplace', label: 'Remote', span: 'remote' }, { id: 'reg', kind: 'Region', label: 'EU', span: 'in the EU' }, { id: 'pay', kind: 'Salary', label: '€100k+', span: 'over €100k' }, { id: 'fn', kind: 'Function', label: 'Engineering', span: 'engineer' }],
+      addable: [{ id: 'sen', kind: 'Seniority', label: 'Senior' }, { id: 'new', kind: 'Posted', label: 'Last 30 days' }],
+      floor: 100,
+      json: { semantic_query: 'backend engineer Python', keywords: ['Python'], filters: { workplace: ['remote'], countries: [], regions: ['EU'], salary_min: { amount: 100000, currency: 'EUR' }, seniority: [], function: ['engineering'], employment_type: [], posted_within_days: null, companies: [] }, not_filterable: [] },
+      keywords: [['python', 49, true], ['backend', 94, true], ['engineer', 391, false]],
+      parse: { model: 'claude-haiku-5-5', cache: 'miss', tokensIn: 812, tokensOut: 143, cost: '$0.00015', ms: 412 }, embedMs: 338,
+    },
+    meaning: {
+      text: 'making video games accessible to blind players',
+      spans: [['making', 'common', 'meaning only: too common for the word search'], [' ', ''], ['video games', 'meaning', 'kept for both searches'], [' ', ''], ['accessible', 'meaning', 'kept for both searches'], [' to ', ''], ['blind', 'meaning', 'kept for both searches'], [' ', ''], ['players', 'meaning', 'kept for both searches']],
+      semantic: 'making video games accessible to blind players', terms: ['game', 'games', 'player', 'players', 'video', 'accessible', 'blind'], pool: ['fh-audio', 'fh-uiux', 'fh-qa', 'fh-gameplay', 'fh-community', 'cr-uxr'],
+      chips: [], addable: [{ id: 'wp', kind: 'Workplace', label: 'Remote' }, { id: 'reg', kind: 'Region', label: 'EU' }], floor: null,
+      json: { semantic_query: 'making video games accessible to blind players', keywords: [], filters: { workplace: [], countries: [], regions: [], salary_min: null, seniority: [], function: [], employment_type: [], posted_within_days: null, companies: [] }, not_filterable: [] },
+      keywords: [['game', 61, true], ['player', 22, true], ['video', 9, true], ['accessible', 4, true], ['blind', 0, true], ['making', 208, false]],
+      parse: { model: 'claude-haiku-5-5', cache: 'hit', tokensIn: 0, tokensOut: 0, cost: '$0', ms: 3 }, embedMs: 341,
+      note: 'The first ad never says “accessible” or “blind”. Vector search found it by meaning; the word search only matched “player” and “game”.',
+    },
+    copies: {
+      text: 'delivery driver, cargo bike',
+      spans: [['delivery driver', 'meaning', 'kept for both searches'], [', ', ''], ['cargo bike', 'meaning', 'kept for both searches']],
+      semantic: 'delivery driver cargo bike', terms: ['delivery', 'driver', 'drivers', 'cargo', 'bike', 'bikes'], pool: ['tp-driver', 'tp-fleet', 'tp-lead', 'tp-lead-ldn'],
+      chips: [], addable: [{ id: 'wp', kind: 'Workplace', label: 'On-site' }], floor: null,
+      json: { semantic_query: 'delivery driver cargo bike', keywords: [], filters: { workplace: [], countries: [], regions: [], salary_min: null, seniority: [], function: [], employment_type: [], posted_within_days: null, companies: [] }, not_filterable: [] },
+      keywords: [['cargo', 38, true], ['bike', 44, true], ['driver', 57, true], ['delivery', 71, true]],
+      parse: { model: 'claude-haiku-5-5', cache: 'miss', tokensIn: 806, tokensOut: 96, cost: '$0.00013', ms: 388 }, embedMs: 329,
+      note: '23 ads matched. 21 of them are one job posted once per city, so they show as two cards.',
+    },
+    term: {
+      text: 'OCaml',
+      spans: [['OCaml', 'keyword', 'must-match word']],
+      semantic: 'OCaml', terms: ['ocaml'], pool: ['lf-parser', 'pl-compiler-o', 'pl-storage-o'],
+      chips: [], addable: [{ id: 'wp', kind: 'Workplace', label: 'Remote' }], floor: null,
+      json: { semantic_query: 'OCaml', keywords: ['OCaml'], filters: { workplace: [], countries: [], regions: [], salary_min: null, seniority: [], function: [], employment_type: [], posted_within_days: null, companies: [] }, not_filterable: [] },
+      keywords: [['ocaml', 7, true]],
+      parse: { model: 'claude-haiku-5-5', cache: 'miss', tokensIn: 801, tokensOut: 88, cost: '$0.00012', ms: 371 }, embedMs: 322,
+    },
+  };
+  const EXAMPLES = [['hero', QUERIES.hero.text], ['meaning', QUERIES.meaning.text], ['term', 'OCaml'], ['copies', QUERIES.copies.text]];
+
+  // CV match (spec §3.2, §9). The CV is synthetic and names no person and no employer.
+  const MATCH = {
+    cv: 'Backend engineer, 7 years, mostly Python and Django on PostgreSQL.\n\n2021–now · Senior backend engineer, billing team, at a meal-kit subscription company of about 200 people. Rebuilt the invoicing ledger as double-entry postings and cut month-end reconciliation from two days to an hour. On call one week in five.\n\n2018–2021 · Backend engineer at a ticketing start-up. Payment-provider integrations, idempotent webhooks, Celery workers.\n\nLooking for remote or hybrid work in the EU. Based in Porto. English and Portuguese.',
+    limit: { perDay: 3, left: 2, globalPerDay: 30, cost: '$0.10', resets: '00:00 UTC' },
+    profile: { titles: ['Senior Backend Engineer'], seniority: 'senior', skills: ['Python', 'Django', 'PostgreSQL', 'Celery', 'double-entry ledgers', 'payment integrations'], domains: ['billing', 'payments'], years: 7, languages: ['English', 'Portuguese'], search_queries: ['senior backend engineer Python Django ledger billing', 'payments reconciliation engineer PostgreSQL', 'remote backend engineer fintech EU'] },
+    answeredBy: 'claude-opus-5-5', seconds: 14.2, cost: '$0.09', searched: 199, shown: 4, of: 8,
+    // verdict: strong | possible | stretch. A reason pairs a CV fact with a quote from the ad; uncited text is marked.
+    results: [
+      { job: 'ql-ledger', verdict: 'strong', line: 'Seven years of Python and Django, and you have already rebuilt a ledger.',
+        reasons: [
+          { cv: '7 years, mostly Python and Django on PostgreSQL', quote: 'Six or more years of backend engineering, mostly in Python, with real production experience of Django', sec: 'You’ll need' },
+          { cv: 'Rebuilt the invoicing ledger as double-entry postings', quote: 'To have built or run something where being wrong cost money: a billing system, a payments flow, a ledger, a wallet, an exchange.', sec: 'You’ll need' },
+          { cv: 'Looking for remote work in the EU, based in Porto', quote: 'You can live anywhere in the European Union. The team meets in person twice a year, usually in Lisbon, sometimes in London, travel paid.', sec: 'The job' }],
+        gaps: [{ text: 'The CV shows idempotent webhooks but no property-based tests.', quote: 'Habits that make correctness cheap: idempotency keys, property-based tests, migrations that can be rolled back', sec: 'You’ll need' }] },
+      { job: 'ql-feeds', verdict: 'strong', line: 'The same stack, and your payment integrations are the daily work here.',
+        reasons: [
+          { cv: '7 years, mostly Python and Django', quote: 'Three or more years building backend systems in Python, with Django in production', sec: 'You’ll need' },
+          { cv: 'Payment-provider integrations, idempotent webhooks', quote: 'Build and maintain connectors to banks’ open banking APIs, including the ones that rate-limit you for asking politely', sec: 'What you’ll do' },
+          { cv: 'Based in Porto', quote: '£70,000 to £88,000 in the UK, or €75,000 to €95,000 if you’re in Ireland, the Netherlands, Portugal or Germany.', sec: 'The numbers' }],
+        gaps: [{ text: 'No open banking work in the CV. The ad lists it as useful, not essential.', quote: 'Prior work with open banking, PSD2 or account information services', sec: 'Useful, not essential' }],
+        uncited: 'The role is probably a step down in seniority from your current one.' },
+      { job: 'cr-python', verdict: 'possible', line: 'The years of Python fit. The framework and the city are open questions.',
+        reasons: [
+          { cv: '7 years, mostly Python', quote: 'You’ve written Python professionally for six years or more, and typed, async Python with FastAPI or a similar framework feels natural', sec: 'You’ll feel at home here if' }],
+        gaps: [
+          { text: 'The CV shows Django and Celery, not async Python or FastAPI.', quote: 'typed, async Python with FastAPI or a similar framework feels natural', sec: 'You’ll feel at home here if' },
+          { text: 'You are based in Porto and the team is in the Lisbon studio two days a week.', quote: 'We come to the Santos studio on Tuesdays and Thursdays; the other days are yours.', sec: 'Practicalities' }] },
+      { job: 'kl-platform', verdict: 'stretch', line: 'You know PostgreSQL in production. The job is mostly Go, Kafka and Kubernetes.',
+        reasons: [
+          { cv: 'Python and Django on PostgreSQL, on call one week in five', quote: 'You have operated PostgreSQL under load and know what VACUUM does and when it does not', sec: 'What we expect' }],
+        gaps: [
+          { text: 'The CV names no typed systems language.', quote: 'Fluency in Go or another typed systems language; you can read Python, because the data team writes it', sec: 'What we expect' },
+          { text: 'No event streaming in the CV.', quote: 'Experience with event streaming at volume: partitioning, consumer lag, exactly-once claims and why to distrust them', sec: 'What we expect' }] },
+    ],
+  };
+
+  const VIEWS = [['home', 'Home'], ['results', 'Results'], ['explain', 'Results, explained'], ['results-meaning', 'Results: found by meaning'], ['results-copies', 'Results: copies collapsed'], ['loading', 'State: loading'], ['empty', 'State: no results'], ['text-only', 'State: vector search unavailable'], ['match', 'CV match: entry'], ['match-result', 'CV match: result'], ['match-used-up', 'State: matches used up']];
+  const PRESET = {
+    home: {}, results: { q: 'hero' }, explain: { q: 'hero', open: ['ql-ledger'], hood: true }, 'results-meaning': { q: 'meaning' }, 'results-copies': { q: 'copies' },
+    loading: { q: 'hero' }, empty: { q: 'hero', floor: 200 }, 'text-only': { q: 'hero', textOnly: true }, match: {}, 'match-result': {}, 'match-used-up': {},
+  };
+  const fresh = (view) => {
+    const p = PRESET[view] || {}; const q = QUERIES[p.q || 'hero'];
+    return { view, q: p.q || 'hero', typed: q.text, chips: Object.fromEntries(q.chips.map((c) => [c.id, true])), added: [], floor: p.floor || q.floor, noSalary: false, textOnly: !!p.textOnly, edited: false, open: new Set(p.open || []), hood: !!p.hood, sel: 0 };
+  };
+  let state = fresh('home');
+  let theme = 'auto';
+  let hooks = { render() {} };
+
+  const TESTS = {
+    wp: (j, c) => { const want = c.label === 'On-site' ? 'onsite' : c.label.toLowerCase(); return { pass: j.wp === want, why: j.wp ? `workplace: ${j.wp === 'onsite' ? 'On-site' : j.wp[0].toUpperCase() + j.wp.slice(1)}` : 'workplace not stated in the ad' }; },
+    reg: (j) => ({ pass: j.reg.includes('EU') || j.reg.includes('WW'), why: j.regWhy || `location says “${j.loc}”` }),
+    pay: (j, c, s) => (j.eur ? { pass: j.eur[1] >= s.floor, why: `top of the range ${j.cur === 'EUR' ? '' : '≈ '}€${j.eur[1]}k ${j.eur[1] >= s.floor ? '≥' : '<'} €${s.floor}k` } : { pass: s.noSalary, why: s.noSalary ? 'no salary published; included because you asked' : 'no salary published' }),
+    fn: (j) => ({ pass: j.fn === 'engineering', why: `department: ${j.dept}` }),
+    sen: (j) => ({ pass: j.sen === 'senior', why: j.sen === 'senior' ? 'title says “Senior”' : j.sen ? `title reads as ${j.sen}` : 'no seniority in the title' }),
+    new: (j) => ({ pass: j.age <= 30, why: `posted ${j.age} days ago` }),
+  };
+
+  /** Runs the mock search for the current state. Pure: same state in, same result out. */
+  function search(s = state) {
+    const q = QUERIES[s.q];
+    const chips = [...q.chips, ...q.addable.filter((c) => s.added.includes(c.id))].map((c) => ({ ...c, on: s.chips[c.id] !== false, added: s.added.includes(c.id), label: c.id === 'pay' ? `€${s.floor}k+` : c.label }));
+    const active = chips.filter((c) => c.on);
+    const jobs = q.pool.map((id) => J[id]);
+    const checked = jobs.map((job) => ({ job, checks: active.map((c) => ({ id: c.id, label: c.label, kind: c.kind, ...TESTS[c.id](job, c, s) })) }));
+    const passing = checked.filter((r) => r.checks.every((c) => c.pass));
+    const payOn = active.some((c) => c.id === 'pay');
+    const hiddenNoSalary = payOn && !s.noSalary ? checked.filter((r) => !r.job.eur && r.checks.every((c) => c.pass || c.id === 'pay')).length : 0;
+    const mode = s.textOnly ? 'text' : 'hybrid';
+
+    const passages = passing.flatMap((r) => r.job.ch.map((c, i) => ({ ...c, job: r.job.id, i })));
+    const vector = mode === 'text' ? [] : [...passages].sort((a, b) => b.v - a.v);
+    const text = passages.filter((p) => p.t > 0).sort((a, b) => b.t - a.t);
+    const rank = (list, p) => { const n = list.findIndex((x) => x.job === p.job && x.i === p.i); return n < 0 ? null : n + 1; };
+    const results = passing.map((r) => {
+      const chunks = r.job.ch.map((c, i) => {
+        const vr = rank(vector, { job: r.job.id, i }), tr = rank(text, { job: r.job.id, i });
+        return { sec: c.sec, text: c.x, vr, tr, rrf: (vr ? 1 / (RRF_K + vr) : 0) + (tr ? 1 / (RRF_K + tr) : 0) };
+      }).filter((c) => c.rrf > 0).sort((a, b) => b.rrf - a.rrf);
+      if (!chunks.length) return null;
+      chunks[0].win = true;
+      return { job: r.job, checks: r.checks, chunks, win: chunks[0], vr: chunks[0].vr, tr: chunks[0].tr, rrf: chunks[0].rrf, nMatched: chunks.length, nChunks: r.job.ch.length + 5 };
+    }).filter(Boolean).sort((a, b) => b.rrf - a.rrf);
+    results.forEach((r, i) => { r.pos = i + 1; });
+    const order = (key) => results.filter((r) => r.chunks.some((c) => c[key])).map((r) => ({ id: r.job.id, title: r.job.title, co: r.job.co, rank: Math.min(...r.chunks.filter((c) => c[key]).map((c) => c[key])), pos: r.pos })).sort((a, b) => a.rank - b.rank);
+    const lists = { vector: order('vr'), text: order('tr') };
+    results.forEach((r) => { r.jv = lists.vector.findIndex((x) => x.id === r.job.id) + 1 || null; r.jt = lists.text.findIndex((x) => x.id === r.job.id) + 1 || null; });
+
+    const p = q.parse;
+    const timings = s.edited
+      ? [['parse', null, 'not called: editing chips re-runs retrieval only'], ['embed', 0, 'query embedding from the cache'], ['vector', 5], ['text', 3], ['fuse', 1]]
+      : [['parse', p.ms, p.cache === 'hit' ? 'from the cache' : `${p.model}, ${p.tokensIn} tokens in, ${p.tokensOut} out`], mode === 'text' ? ['embed', null, 'Voyage did not answer'] : ['embed', q.embedMs, 'voyage-4, 512 dimensions, runs beside parse'], mode === 'text' ? ['vector', null, 'skipped'] : ['vector', 6, `exact scan: the filters left ${passages.length} passages`], ['text', 3], ['fuse', 1]];
+    const ms = (n) => timings.find((t) => t[0] === n)[1] || 0;
+    const totalMs = Math.max(ms('parse'), ms('embed')) + ms('vector') + ms('text') + ms('fuse');
+    const ways = [];
+    if (!results.length) {
+      if (payOn && s.floor > q.floor) ways.push({ label: `Lower the salary floor to €${q.floor}k`, act: 'floor', v: q.floor });
+      if (hiddenNoSalary) ways.push({ label: 'Include jobs with no published salary', act: 'nosalary' });
+      for (const c of active) ways.push({ label: `Turn off “${c.label}”`, act: 'chip', id: c.id });
+      ways.push({ label: 'Clear all filters', act: 'clear' });
+    }
+    return { q: s.q, text: q.text, spans: q.spans, semantic: q.semantic, terms: q.terms, note: q.note, mode, edited: s.edited, chips, addable: q.addable.filter((c) => !s.added.includes(c.id)), payOn, noSalary: s.noSalary, hiddenNoSalary, floor: s.floor,
+      total: CORPUS.jobs, pass: passing.length, adsMatched: passing.reduce((n, r) => n + (r.job.copies ? r.job.copies.length : 1), 0), results, lists, nV: vector.length, nT: text.length, json: q.json, parse: s.edited ? null : p, keywords: q.keywords.map(([w, df, kept]) => ({ w, df, share: (100 * df) / CORPUS.chunks, kept })), timings: timings.map(([stage, t, note]) => ({ stage, ms: t, note })), totalMs, ways, k: RRF_K };
+  }
+
+  // ---- helpers for the directions' templates ----
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  /** Escapes text and wraps whole words that match a term in <mark>. */
+  const mark = (s, terms) => (terms && terms.length ? esc(s).replace(new RegExp(`(^|[^\\p{L}])(${terms.join('|')})(?![\\p{L}])`, 'giu'), '$1<mark>$2</mark>') : esc(s));
+  const age = (d) => (d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 60 ? `${d} days ago` : d < 365 ? `${Math.round(d / 30)} months ago` : 'over a year ago');
+  const ageShort = (d) => (d < 60 ? `${d}d` : d < 365 ? `${Math.round(d / 30)}mo` : '1y+');
+  const eurText = (j) => (!j.eur || j.cur === 'EUR' ? '' : `≈ €${j.eur[0]}k – €${j.eur[1]}k a year${j.hourly ? ', at 2,080 hours' : ''}`);
+  const workplace = (j) => ({ remote: 'Remote', hybrid: 'Hybrid', onsite: 'On-site' }[j.wp] || 'Workplace not stated');
+  const score = (n) => n.toFixed(4);
+  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let toastTimer;
+  function toast(msg) {
+    let el = document.getElementById('toast');
+    if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.textContent = msg; el.dataset.show = '1'; clearTimeout(toastTimer); toastTimer = setTimeout(() => { delete el.dataset.show; }, 2600);
+  }
+
+  function render() {
+    const keep = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.keep : null;
+    hooks.render(state, api);
+    if (keep) { const el = document.querySelector(`[data-keep="${keep}"]`); if (el) el.focus({ preventScroll: true }); }
+    const sw = document.querySelector('.mockbar select'); if (sw) sw.value = state.view;
+    document.title = `${hooks.name || 'Mock'}: ${(VIEWS.find((v) => v[0] === state.view) || [])[1] || ''}`;
+  }
+  function set(patch, opts = {}) { Object.assign(state, patch); if (!opts.silent) render(); }
+  function go(view, patch) { state = { ...fresh(view), ...patch }; if (location.hash.slice(1) !== view) history.replaceState(null, '', `#${view}`); render(); window.scrollTo(0, 0); }
+  let loadTimer;
+  /** Shows the loading view briefly, then the results: what a real search feels like. */
+  function run(qid, patch) { clearTimeout(loadTimer); go('loading', { q: qid, ...patch }); loadTimer = setTimeout(() => { const view = { meaning: 'results-meaning', copies: 'results-copies' }[qid] || 'results'; go(view, { q: qid, ...patch }); const first = document.querySelector('[data-result]'); if (first && patch && patch.focusFirst) first.focus(); }, 520); }
+  function setTheme(t) { theme = t; if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; document.querySelectorAll('.mockbar [data-theme-btn]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeBtn === t))); }
+  function select(i, focus) {
+    const cards = [...document.querySelectorAll('[data-result]')]; if (!cards.length) return;
+    state.sel = Math.max(0, Math.min(cards.length - 1, i));
+    cards.forEach((c, n) => c.toggleAttribute('data-selected', n === state.sel));
+    if (focus) { cards[state.sel].focus({ preventScroll: true }); cards[state.sel].scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); }
+    if (hooks.onSelect) hooks.onSelect(state.sel, api);
+  }
+  function toggleOpen(id) {
+    if (state.open.has(id)) state.open.delete(id); else state.open.add(id);
+    if (hooks.onToggle) hooks.onToggle(id, state.open.has(id), api); else render();
+  }
+
+  const ACTIONS = {
+    chip: (d) => set({ chips: { ...state.chips, [d.id]: state.chips[d.id] === false }, edited: true, sel: 0 }),
+    'add-chip': (d) => set({ added: [...state.added, d.id], chips: { ...state.chips, [d.id]: true }, edited: true, sel: 0 }),
+    nosalary: () => set({ noSalary: !state.noSalary, edited: true }),
+    floor: (d) => set({ floor: Number(d.v), edited: true, view: state.view === 'empty' ? 'results' : state.view }),
+    clear: () => set({ chips: Object.fromEntries(Object.keys(state.chips).map((k) => [k, false])), edited: true, view: state.view === 'empty' ? 'results' : state.view }),
+    explain: (d) => toggleOpen(d.id),
+    hood: () => { state.hood = !state.hood; if (hooks.onHood) hooks.onHood(state.hood, api); else render(); },
+    example: (d) => run(d.q),
+    search: () => { const typed = (document.querySelector('[data-search-input]') || {}).value || ''; const hit = EXAMPLES.find(([, t]) => t.toLowerCase() === typed.trim().toLowerCase()); if (!typed.trim()) return; if (!hit) toast('Mock: only the four example searches are wired. Showing the first one.'); run(hit ? hit[0] : 'hero'); },
+    go: (d) => go(d.view),
+    select: (d) => select(Number(d.i), false),
+    out: () => toast('Mock: this would open the ad on the employer’s own job board.'),
+    match: () => { go('match', { matching: true }); clearTimeout(loadTimer); loadTimer = setTimeout(() => go('match-result'), 1400); },
+    disclose: (d, el) => { const open = el.getAttribute('aria-expanded') !== 'true'; el.setAttribute('aria-expanded', String(open)); const t = document.getElementById(el.getAttribute('aria-controls')); if (t) t.hidden = !open; },
+    theme: (d) => setTheme(d.theme),
+  };
+  const api = { CORPUS, QUERIES, EXAMPLES, MATCH, VIEWS, J, search, esc, mark, age, ageShort, eurText, workplace, score, reduced, toast, set, go, run, select, toggleOpen, get state() { return state; }, get theme() { return theme; } };
+
+  /** Called once by a direction: MOCK.init({ name, render(state, api), onSelect?, onToggle?, onHood? }). */
+  function init(h) {
+    hooks = h;
+    const bar = document.createElement('nav'); bar.className = 'mockbar'; bar.setAttribute('aria-label', 'Mock controls, not part of the product');
+    bar.innerHTML = `<span class="mockbar-tag">Mock</span><label class="mockbar-view"><span>View</span><select>${VIEWS.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select></label><span class="mockbar-theme" role="group" aria-label="Theme">${['auto', 'light', 'dark'].map((t) => `<button type="button" data-act="theme" data-theme="${t}" data-theme-btn="${t}" aria-pressed="${t === 'auto'}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</span>`;
+    document.body.appendChild(bar);
+    bar.querySelector('select').addEventListener('change', (e) => go(e.target.value));
+    document.addEventListener('click', (e) => {
+      const el = e.target.closest('[data-act]'); if (!el) return;
+      if (el.tagName === 'A') e.preventDefault();
+      const fn = ACTIONS[el.dataset.act]; if (fn) fn(el.dataset, el);
+    });
+    document.addEventListener('input', (e) => { if (e.target.matches('[data-search-input]')) state.typed = e.target.value; });
+    document.addEventListener('keydown', (e) => {
+      const typing = e.target.matches('input, textarea, select');
+      if (e.key === 'Enter' && e.target.matches('[data-search-input]')) { e.preventDefault(); ACTIONS.search(); return; }
+      if (e.key === 'Escape') { if (typing) e.target.blur(); return; }
+      if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === '/') { const i = document.querySelector('[data-search-input]'); if (i) { e.preventDefault(); i.focus(); i.select(); } return; }
+      const card = e.target.closest && e.target.closest('[data-result]');
+      if (e.key === 'j' || e.key === 'ArrowDown' || e.key === 'k' || e.key === 'ArrowUp') {
+        if (!document.querySelector('[data-result]')) return;
+        const down = e.key === 'j' || e.key === 'ArrowDown';
+        if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !card) return; // arrows scroll the page until a result has focus
+        e.preventDefault(); select(card ? state.sel + (down ? 1 : -1) : state.sel, true);
+      } else if ((e.key === 'e' || (e.key === 'Enter' && e.target === card)) && card) { e.preventDefault(); toggleOpen(card.dataset.result); }
+    });
+    document.addEventListener('focusin', (e) => { const card = e.target.closest && e.target.closest('[data-result]'); if (card) { const cards = [...document.querySelectorAll('[data-result]')]; const i = cards.indexOf(card); if (i !== state.sel) select(i, false); } });
+    window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (PRESET[v] && v !== state.view) go(v); });
+    const first = location.hash.slice(1);
+    go(PRESET[first] ? first : 'home');
+  }
+  return { ...api, init };
+})();
+/* === core:end === */
+
+/* ---- Direction "Trace": templates and the three hooks. Everything above this line is shared. ---- */
+(() => {
+  'use strict';
+  const M = window.MOCK;
+  const { esc, mark } = M;
+  const app = document.getElementById('app');
+  let cv = M.MATCH.cv;               // survives re-renders of the match form
+  const within = new Set();          // optional filters on the match form (local to this mock)
+
+  const ICO = {
+    out: '<svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2h6v6M10 2 2.5 9.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+    chev: '<svg class="ico chev" viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 4.5 3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+    check: '<svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><path d="m2 6.5 2.5 2.5L10 3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+    search: '<svg class="ico" viewBox="0 0 14 14" aria-hidden="true"><circle cx="6" cy="6" r="4.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m9.2 9.2 3.3 3.3" stroke="currentColor" stroke-width="1.5"/></svg>',
+    dot: '<svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4"/></svg>',
+    dia: '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0l5 5-5 5-5-5z"/></svg>',
+  };
+  const ord = (n) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
+  // Ranks sit on a log scale from 1 to 200 (the retrieval depth), so 1 and 4 are told apart and 150 still fits.
+  const logPos = (rank) => Math.log(rank) / Math.log(200);
+
+  /** The row's rank glyph: two lanes, a dot for the rank by meaning and a diamond for the rank by words. */
+  function glyph(vr, tr, w = 84, h = 26) {
+    const x = (rank) => (5 + logPos(rank) * (w - 10)).toFixed(1);
+    const yv = 7, yt = 19;
+    const ticks = [1, 10, 100].map((n) => `<path class="g-tick" d="M${x(n)} 2v${h - 4}"/>`).join('');
+    const dot = vr ? `<circle class="g-mark" cx="${x(vr)}" cy="${yv}" r="3.6"/>` : '';
+    const dia = tr ? `<path class="g-mark" d="M${x(tr)} ${yt - 4.4}l4.4 4.4-4.4 4.4-4.4-4.4z"/>` : '';
+    return `<svg class="glyph" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${ticks}<path class="g-axis" d="M5 ${yv}H${w - 5}M5 ${yt}H${w - 5}"/>${dot}${dia}</svg>`;
+  }
+
+  // ---------- shared chrome ----------
+  function top(s, withQuery) {
+    const nav = s.view.startsWith('match')
+      ? '<a class="lnk" href="#results" data-act="go" data-view="results">Search jobs</a>'
+      : '<a class="lnk" href="#match" data-act="go" data-view="match">Match my CV</a>';
+    return `<header class="top">
+      <a class="brand" href="#home" data-act="go" data-view="home" aria-label="jobs-rag, home"><svg viewBox="0 0 22 12" aria-hidden="true"><circle cx="5" cy="6" r="4.4"/><path d="M16 0.6l5.4 5.4-5.4 5.4-5.4-5.4z"/></svg>jobs-rag</a>
+      <nav class="top-nav" aria-label="Site">${nav}</nav>
+      ${withQuery ? query(s) : ''}
+    </header>`;
+  }
+  const query = (s) => `<div class="query" role="search">
+      <label class="field"><span class="sr">Search jobs in plain words</span>
+        <textarea data-search-input rows="1" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="remote staff backend in the EU, €120k+">${esc(s.view === 'home' ? '' : s.typed)}</textarea>
+        <kbd title="Press / to search">/</kbd></label>
+      <button class="btn btn-primary" data-act="search">${ICO.search}<span>Search</span></button>
+    </div>`;
+  const foot = () => `<footer class="foot">
+      <p>Jobs come from public job boards hosted on Ashby. Not affiliated with or endorsed by Ashby.</p>
+      <nav aria-label="About this site"><a class="lnk" href="#" data-act="out">About</a><a class="lnk" href="#" data-act="out">How well search works</a><a class="lnk" href="#" data-act="out">Source</a></nav>
+    </footer>`;
+
+  // ---------- one result explained: the inspector's content ----------
+  function lanes(x, r) {
+    const lane = (name, tech, icon, rank, n, cls) => `<div class="lane">
+        <div class="lane-head"><span class="lane-name">${icon}${name}</span><span class="lane-tech">${tech}</span><span class="lane-val">${rank ? `<span class="wide">passage </span><b>#${rank}</b> of ${n}` : r.mode === 'text' && cls === 'mk-dot' ? 'unavailable' : 'no match'}</span></div>
+        <div class="lane-track">${rank ? `<i class="lane-mark ${cls}" style="left:${(logPos(rank) * 100).toFixed(1)}%"></i>` : ''}</div>
+      </div>`;
+    return `<div class="lanes">${lane('By meaning', 'vector search', ICO.dot, x.vr, r.nV, 'mk-dot')}${lane('By words', 'text search', ICO.dia, x.tr, r.nT, 'mk-dia')}
+      <div class="lane-scale" aria-hidden="true">${[1, 10, 100, 200].map((n) => `<span style="left:${(logPos(n) * 100).toFixed(1)}%">${n}</span>`).join('')}</div></div>`;
+  }
+  function sum(x, r) {
+    const parts = [x.vr, x.tr].filter(Boolean).map((rank) => [`1/(${r.k}+${rank})`, (1 / (r.k + rank)).toFixed(4)]);
+    const line = parts.length > 1 ? `${parts.map((p) => p[0]).join(' + ')} = ${parts.map((p) => p[1]).join(' + ')} = <b>${M.score(x.rrf)}</b>` : `${parts[0][0]} = <b>${M.score(x.rrf)}</b>`;
+    return `<p class="sum">RRF score = ${line}<small>Reciprocal rank fusion, k = ${r.k}. Each search adds 1/(k + rank); a job keeps the score of its best passage.</small></p>`;
+  }
+  function whyText(x, r) {
+    if (r.mode === 'text') return `Vector search is unavailable, so this ranks on words alone: its best passage is the ${ord(x.tr)} of ${r.nT} that contain a searched word.`;
+    if (!x.tr) return `Its best passage is the ${ord(x.vr)} of ${r.nV} by meaning. No passage of this ad contains a searched word, so it gets nothing from the word search.`;
+    if (!x.vr) return `Its best passage is the ${ord(x.tr)} of ${r.nT} by words.`;
+    return `Its best passage is the ${ord(x.vr)} of ${r.nV} by meaning and the ${ord(x.tr)} of ${r.nT} by words. The two ranks are fused into one score.`;
+  }
+  const ranks = (c) => `<span class="mk">${ICO.dot}<span class="sr">by meaning </span>${c.vr ? `#${c.vr}` : '–'}</span><span class="mk">${ICO.dia}<span class="sr">by words </span>${c.tr ? `#${c.tr}` : '–'}</span>`;
+  const passage = (c, r) => `<li class="psg${c.win ? ' psg-win' : ''}">
+      <div class="psg-head"><span class="sec">${esc(c.sec)}</span>${c.win ? '<span class="tag tag-win">best passage</span>' : ''}<span class="r">${ranks(c)}<b>${M.score(c.rrf)}</b></span></div>
+      <p>${mark(c.text, r.terms)}</p></li>`;
+  function explain(x, r, head) {
+    const j = x.job;
+    const checks = x.checks.length
+      ? `<dl class="checks">${x.checks.map((c) => `${ICO.check}<dt>${esc(c.label)}</dt><dd>${esc(c.why)}</dd>`).join('')}</dl>`
+      : '<p class="insp-empty">No filter was on for this search.</p>';
+    return `<div class="why">
+      ${head ? `<header class="why-head"><span class="why-pos">#${x.pos}</span><div><h2>Why this ranked ${ord(x.pos)}</h2><p>${esc(j.title)} · ${esc(j.co)}</p></div></header>` : ''}
+      <section><h3>Ranks of its best passage</h3>${lanes(x, r)}<p class="why-text">${whyText(x, r)}</p></section>
+      ${sum(x, r)}
+      <section><h3>Passages that matched: ${x.nMatched} of ${x.nChunks}</h3><ul>${x.chunks.map((c) => passage(c, r)).join('')}</ul></section>
+      <section><h3>Filters it passed</h3>${checks}</section>
+      <div class="why-links"><a class="btn btn-primary" href="https://jobs.example.com/" data-act="out">View the ad ${ICO.out}</a><a class="btn" href="https://jobs.example.com/" data-act="out">Apply ${ICO.out}</a></div>
+    </div>`;
+  }
+  const more = (x, r) => (x.chunks.length > 1
+    ? x.chunks.slice(1).map((c) => `<p class="quote"><span class="src">${esc(c.sec)} <span class="r">${ranks(c)}</span></span>${mark(c.text, r.terms)}</p>`).join('')
+    : '<p class="row-note">Only this passage of the ad matched.</p>');
+
+  // ---------- the whole search explained: the expanded trace strip ----------
+  function json(o) {
+    const one = (v) => JSON.stringify(v).replace(/,/g, ', ').replace(/":/g, '": ');
+    const lines = Object.entries(o).map(([k, v]) => (k === 'filters'
+      ? `  "filters": {\n${Object.entries(v).map(([fk, fv]) => `    "${fk}": ${one(fv)}`).join(',\n')}\n  }`
+      : `  "${k}": ${one(v)}`));
+    return `{\n${lines.join(',\n')}\n}`;
+  }
+  function trace(r) {
+    const roles = r.spans.filter((sp) => sp[1]);
+    const read = r.spans.map(([t, role]) => (role ? `<span class="sp-${role}">${esc(t)}</span>` : esc(t))).join('');
+    const p = r.parse;
+    // Waterfall: parse and embed start together; vector, text and fuse follow the slower of the two.
+    const t = Object.fromEntries(r.timings.map((x) => [x.stage, x.ms || 0]));
+    const start = { parse: 0, embed: 0, vector: Math.max(t.parse, t.embed) };
+    start.text = start.vector + t.vector; start.fuse = start.text + t.text;
+    const total = Math.max(r.totalMs, 1);
+    const bars = r.timings.map((x) => `<span>${x.stage}</span><span class="fall-track">${x.ms ? `<i class="fall-bar" style="left:${((start[x.stage] / total) * 100).toFixed(1)}%;width:${((x.ms / total) * 100).toFixed(1)}%"></i>` : ''}</span><span class="fall-ms">${x.ms === null ? '–' : `${x.ms} ms`}</span>${x.note ? `<span class="fall-note">${esc(x.note)}</span>` : '<span class="fall-note"></span>'}`).join('');
+    return `<section>
+        <h3>How your sentence was read</h3>
+        <p class="read">${read}</p>
+        <dl class="read-key">${roles.map(([txt, role, note]) => `<dt><span class="sp-${role}">${esc(txt)}</span></dt><dd>${esc(note)}</dd>`).join('')}</dl>
+        <p>${p ? `<b>${p.model}</b> read it${p.cache === 'hit' ? ' earlier; this answer came from the cache' : ''}: ${p.tokensIn} tokens in, ${p.tokensOut} out, ${p.cost}, ${p.ms} ms.` : '<b>No model call.</b> Editing chips re-runs retrieval only.'}</p>
+      </section>
+      <section>
+        <h3>${r.edited ? 'What the model returned, before your edits' : 'What the model returned'}</h3>
+        <p>Shown as plain text. It is never rendered as HTML or as links.</p>
+        <pre class="json">${esc(json(r.json))}</pre>
+      </section>
+      <section>
+        <h3>Word search</h3>
+        <table class="kw"><thead><tr><th>Word</th><th class="r">Passages</th><th class="r">Share</th><th></th></tr></thead><tbody>
+          ${r.keywords.map((k) => `<tr class="${k.kept ? '' : 'dropped'}"><td class="num">${esc(k.w)}</td><td class="num r">${k.df}</td><td class="num r">${k.share.toFixed(1)}%</td><td>${k.kept ? 'kept' : 'dropped'}</td></tr>`).join('')}
+        </tbody></table>
+        <p>A word found in more than 10% of the ${M.CORPUS.chunks.toLocaleString('en')} passages is dropped: it matches almost everything.</p>
+        <h3 style="margin-top:var(--space-4)">Stage timings</h3>
+        <div class="fall">${bars}<span class="fall-total"><span>total</span><span>${r.totalMs} ms</span></span></div>
+        <p style="margin-top:var(--space-2)">${r.mode === 'text' ? '<b>Text only.</b> Voyage did not answer, so there is no query embedding and no vector search.' : `<b>Hybrid.</b> Both searches ran inside the same filters; score = 1/(${r.k} + rank by meaning) + 1/(${r.k} + rank by words), then one result per job.`}</p>
+      </section>`;
+  }
+  function strip(r, s) {
+    const mode = r.mode === 'text' ? 'words only' : 'hybrid';
+    const n = r.results.length;
+    const count = r.adsMatched > n && n ? `${n} jobs from ${r.adsMatched} ads, of ${r.total}` : `${n} of ${r.total} jobs`;
+    return `<button class="strip" data-act="hood" data-keep="hood" aria-expanded="${s.hood}" aria-controls="search-trace">
+        <span class="strip-name wide">trace</span>
+        <span class="strip-stages">${r.timings.map((x) => `<span><b>${x.stage}</b>${x.ms === null ? '–' : `${x.ms} ms`}</span>`).join('')}</span>
+        <span class="strip-sum"><b>${mode}</b> · ${r.totalMs} ms · ${count}</span>
+        <span class="strip-cta"><span>Explain this search</span>${ICO.chev}</span>
+      </button>
+      <div class="trace" id="search-trace"${s.hood ? '' : ' hidden'}>${s.hood ? trace(r) : ''}</div>`;
+  }
+
+  // ---------- results ----------
+  function chips(r) {
+    if (!r.chips.length && !r.addable.length) return '';
+    const on = r.chips.map((c) => `<button class="chip" data-act="chip" data-id="${c.id}" data-keep="chip-${c.id}" aria-pressed="${c.on}" aria-label="${esc(c.kind)}: ${esc(c.label)}, filter ${c.on ? 'on' : 'off'}"><span class="chip-face"><span class="chip-box"></span><span class="chip-kind">${esc(c.kind.toLowerCase())}</span>${esc(c.label)}</span></button>`).join('');
+    const adds = r.addable.map((c) => `<button class="chip chip-add" data-act="add-chip" data-id="${c.id}" data-keep="chip-${c.id}" aria-label="Add filter: ${esc(c.kind)}, ${esc(c.label)}"><span class="chip-face">+ <span class="chip-kind">${esc(c.kind.toLowerCase())}</span>${esc(c.label)}</span></button>`).join('');
+    return `<div class="filters" role="group" aria-label="Filters${r.chips.length ? ' read from your sentence' : ''}">
+        ${on}
+        ${r.addable.length ? `<button class="chip chip-add adds-toggle" data-act="disclose" aria-expanded="false" aria-controls="adds"><span class="chip-face">+ Filter</span></button><span class="adds" id="adds" hidden>${adds}</span>` : ''}
+        ${r.chips.some((c) => c.on) ? '<button class="lnk" data-act="clear" data-keep="clear">Clear</button>' : ''}
+      </div>`;
+  }
+  const n1 = (r) => r.hiddenNoSalary === 1;
+  const salary = (r) => (!r.payOn ? '' : `<span class="lh-note"> · ${r.noSalary ? 'jobs with no published salary are included' : r.hiddenNoSalary ? `${r.hiddenNoSalary} ${n1(r) ? 'job' : 'jobs'} with no published salary ${n1(r) ? 'is' : 'are'} left out` : 'jobs with no published salary are left out'}</span>`);
+  function row(x, i, r, s) {
+    const j = x.job, open = s.open.has(j.id);
+    const loc = j.locs ? `${esc(j.loc)}, also ${j.locs.map(esc).join(', ')}` : esc(j.loc);
+    const pay = j.pay ? `<span>${esc(j.pay)}</span>` : `<span class="unpub">${j.payInText ? 'Not in the ad’s pay data; the ad’s text mentions pay' : 'Not published'}</span>`;
+    const eur = M.eurText(j);
+    const openCopies = s.view === 'results-copies' && i === 0;
+    const copies = j.copies ? `<div class="copies">
+        <button class="lnk" data-act="disclose" aria-expanded="${openCopies}" aria-controls="cp-${j.id}">Same job in ${j.copies.length} locations ${ICO.chev}</button>
+        <ul class="copies-list" id="cp-${j.id}"${openCopies ? '' : ' hidden'}>${j.copies.map(([l, d]) => `<li><span>${esc(l)}</span><span class="num">${M.age(d)}</span><a class="lnk" href="https://jobs.example.com/" data-act="out"><span class="sr">${esc(l)}: </span>View ad ${ICO.out}</a></li>`).join('')}</ul></div>` : '';
+    const rank = `<div class="row-rank">${glyph(x.vr, x.tr)}<span class="rk"><span><i>meaning </i><b>${x.vr || '–'}</b></span><span><i>words </i><b>${x.tr || '–'}</b></span></span></div>`;
+    return `<li class="row" data-result="${j.id}" tabindex="0" data-act="select" data-i="${i}"${i === s.sel ? ' data-selected' : ''}${open ? ' data-open' : ''}>
+      <span class="row-pos"><span class="sr">Result </span>${x.pos}</span>
+      <div class="row-main">
+        <h3 class="row-title" data-job-title>${esc(j.title)}</h3>
+        <p class="row-meta"><span class="co">${esc(j.co)}</span> · ${loc} <span class="tag${j.wp ? '' : ' tag-none'}">${M.workplace(j)}</span></p>
+      </div>
+      <div class="row-facts">${pay}${eur ? `<small>${eur}</small>` : ''}<span class="fx">${j.payNote ? `<small>${esc(j.payNote)}</small>` : ''}<small>${j.copies ? 'newest ' : ''}${M.age(j.age)}</small></span></div>
+      <p class="quote"><span class="src">${esc(x.win.sec)}</span>${mark(x.win.text, r.terms)}</p>
+      ${copies}${j.note ? `<p class="row-note">${esc(j.note)}</p>` : ''}
+      <div class="row-more">${open ? more(x, r) : ''}</div>
+      <div class="row-foot">
+        ${rank}
+        <div class="row-actions">
+          <button class="lnk btn-x" data-act="explain" data-id="${j.id}" aria-expanded="${open}" aria-controls="ex-${j.id}"><span class="narrow">Why #${x.pos}</span><span class="sr wide">All matched passages of result ${x.pos}</span>${ICO.chev}</button>
+          <a class="lnk narrow" href="https://jobs.example.com/" data-act="out">View ad ${ICO.out}</a>
+        </div>
+      </div>
+      <div class="row-explain" id="ex-${j.id}">${open ? explain(x, r) : ''}</div>
+    </li>`;
+  }
+  function inspector(r, s) {
+    const x = r.results[Math.min(s.sel, r.results.length - 1)];
+    return `<aside class="insp" id="insp" aria-label="Why the selected result ranked where it did">${x ? explain(x, r, true)
+      : '<p class="insp-empty"><b>No result to explain.</b>The filters run before either search, so nothing was ranked. Open the trace above to see what the filters were.</p>'}</aside>`;
+  }
+  function results(s) {
+    const r = M.search();
+    const list = r.results.length
+      ? `<ol class="rows">${r.results.map((x, i) => row(x, i, r, s)).join('')}</ol>`
+      : `<div class="empty"><h2>No jobs pass these filters.</h2><p>Rewording will not help: the filters removed every job before the search ran.</p>
+          <div class="ways">${r.ways.map((w, i) => `<button class="btn" data-act="${w.act}"${w.id ? ` data-id="${w.id}"` : ''}${w.v ? ` data-v="${w.v}"` : ''} data-keep="way-${i}">${esc(w.label)}</button>`).join('')}</div></div>`;
+    return `${top(s, true)}
+      <main id="main">
+        ${chips(r)}
+        ${strip(r, s)}
+        ${r.mode === 'text' ? '<p class="notice" role="status"><b>Vector search is unavailable.</b>These results come from word matching only, so jobs that say it in other words are missing.</p>' : ''}
+        <div class="work">
+          <section aria-label="Results">
+            ${r.results.length ? `<div class="list-head"><span class="wide">#</span>
+              <div class="lh-main"><p><b>${r.results.length} ${r.results.length === 1 ? 'result' : 'results'}</b>, best first${salary(r)}</p>${r.payOn ? `<button class="lnk" data-act="nosalary" data-keep="nosalary" aria-pressed="${r.noSalary}">${r.noSalary ? 'Leave them out' : n1(r) ? 'Include it' : 'Include them'}</button>` : ''}</div>
+              <span class="wide legend" title="Rank of the job's best passage, on a log scale from 1 to 200">${ICO.dot} meaning ${ICO.dia} words</span><span class="wide"></span></div>` : ''}
+            ${r.note ? `<p class="teach">${esc(r.note)}</p>` : ''}
+            ${list}
+            ${r.results.length ? '<p class="keys"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>e</kbd> all matched passages</span><span><kbd>/</kbd> search</span><span>marks sit on a log scale, rank 1 to 200</span></p>' : ''}
+          </section>
+          ${inspector(r, s)}
+        </div>
+      </main>`;
+  }
+  function loading(s) {
+    const q = M.QUERIES[s.q];
+    return `${top({ ...s, typed: q.text }, true)}
+      <main id="main" aria-busy="true">
+        <div class="strip" role="status"><span class="strip-name wide">trace</span>
+          <span class="strip-stages">${['parse', 'embed'].map((n) => `<span><b>${n}</b>running</span>`).join('')}${['vector', 'text', 'fuse'].map((n) => `<span><b>${n}</b>queued</span>`).join('')}</span>
+          <span class="strip-sum"><b>running</b><span class="narrow"> · parse and embed, then vector, text, fuse</span></span></div>
+        <div class="work">
+          <section aria-label="Results, loading">
+            <p class="stage-line"><b>Reading your sentence</b> → Searching ${M.CORPUS.jobs} jobs → Ranking passages</p>
+            <div class="rows" aria-hidden="true">${[62, 48, 70, 54, 60].map((w) => `<div class="skel"><i style="width:14px"></i><div><i style="width:${w}%"></i><i style="width:${w - 18}%"></i><i style="width:${w + 26}%"></i></div><div class="wide"><i style="width:70%"></i><i style="width:45%"></i></div><div class="wide"><i style="width:84px"></i></div></div>`).join('')}</div>
+          </section>
+          <aside class="insp" aria-label="Why the selected result ranked where it did"><p class="insp-empty"><b>Nothing to explain yet.</b>This panel fills in with the first result: its two ranks, the sum, every passage that matched and the filters it passed.</p></aside>
+        </div>
+      </main>`;
+  }
+
+  // ---------- home ----------
+  function home(s) {
+    const kinds = { hero: 'filters', meaning: 'meaning', term: 'exact word', copies: 'copies' };
+    const hero = { q: 'hero', chips: { wp: true, reg: true, pay: true, fn: true }, added: [], floor: 100, noSalary: false, textOnly: false, edited: false };
+    const r = M.search(hero), x = r.results[0];
+    return `${top(s, false)}
+      <div class="strip strip-idle"><span class="strip-name wide">trace</span><span class="strip-stages">${r.timings.map((t) => `<span><b>${t.stage}</b>–</span>`).join('')}</span><span class="strip-sum"><b>idle</b> · 199 jobs at 19 companies · updated 10 Dec 2026, 06:10 UTC</span></div>
+      <main id="main" class="home">
+        <div>
+          <h1>Search 199 open jobs in plain words, then see why each result ranked where it did.</h1>
+          ${query(s)}
+          <ul class="examples" aria-label="Example searches">${M.EXAMPLES.map(([q, t]) => `<li><button class="ex" data-act="example" data-q="${q}"><span class="ex-kind">${kinds[q]}</span><span class="ex-q">${esc(t)}</span>${ICO.chev.replace('chev"', 'chev" style="transform:rotate(-90deg)"')}</button></li>`).join('')}</ul>
+          <p class="home-foot"><span>Or paste a CV and get the jobs that fit, with reasons quoted from each ad.</span><a class="lnk" href="#match" data-act="go" data-view="match">Match my CV</a></p>
+        </div>
+        <aside class="sample" aria-label="An example of what every result shows">
+          <span class="lbl">Every result shows this. Here: why “${esc(x.job.title)}” at ${esc(x.job.co)} is first for “${esc(r.text)}”</span>
+          <div class="why">${lanes(x, r)}${sum(x, r)}<ul>${passage(x.win, r)}</ul></div>
+        </aside>
+      </main>`;
+  }
+
+  // ---------- CV match ----------
+  function match(s) {
+    const m = M.MATCH, used = s.view === 'match-used-up', busy = !!s.matching, off = used || busy;
+    const opts = ['Remote', 'Hybrid', 'EU', '€60k+', 'Engineering'];
+    return `${top(s, false)}
+      <main id="main" class="page">
+        <div class="match-form">
+          <h1>Match my CV</h1>
+          <p class="lede">Paste your CV as text. You get the open jobs that fit, each with reasons quoted from the ad.</p>
+          ${used ? `<div class="used" role="status"><b>Today’s matches are used up.</b><p>Each visitor gets 3 a day and the site 30 a day, because a match costs about $0.10 and this site runs on a fixed budget. Search still works. Matches come back at 00:00 UTC.</p><a class="lnk" href="#results" data-act="go" data-view="results">Search jobs instead</a></div>` : ''}
+          <label class="lbl" for="cv">Your CV, as plain text</label>
+          <textarea class="cv" id="cv" maxlength="15000" spellcheck="false"${off ? ' disabled' : ''}>${esc(cv)}</textarea>
+          <p class="count"><span id="cv-n">${cv.length.toLocaleString('en')}</span> / 15,000 characters</p>
+          <span class="lbl" id="within-l">Optional: only match jobs that pass these filters</span>
+          <div class="within" role="group" aria-labelledby="within-l">${opts.map((o) => `<button class="chip chip-opt" data-within="${o}" aria-pressed="${within.has(o)}"${off ? ' disabled' : ''}><span class="chip-face"><span class="chip-box"></span>${o}</span></button>`).join('')}</div>
+        </div>
+        <aside class="side" aria-label="What happens to your CV">
+          <h2>Before you send it</h2>
+          <ul class="privacy">
+            <li><span class="tag">leaves this page</span>Your CV goes to Anthropic, where Claude reads it and writes the reasons. Three search phrases made from it go to Voyage AI.</li>
+            <li><span class="tag">removed first</span>E-mail addresses, phone numbers and links are removed before anything is sent.</li>
+            <li><span class="tag tag-win">stored: nothing</span>Nothing is stored: not the CV, not the profile made from it, not the result. Reload the page and it is gone.</li>
+          </ul>
+          <div class="send"><button class="btn btn-primary" data-act="match"${off ? ' disabled' : ''}>Match my CV</button><span class="num">${used ? '0 of 3 left today' : '2 of 3 left today'}</span></div>
+          ${busy ? `<div role="status"><p class="steps"><b>Reading your CV</b> → Searching ${m.searched} jobs → Writing the reasons</p><p class="answered">Usually 8 to 20 seconds</p></div>` : ''}
+        </aside>
+      </main>`;
+  }
+  function matchResult(s) {
+    const m = M.MATCH, p = m.profile;
+    const verdict = { strong: 'Strong fit', possible: 'Possible fit', stretch: 'Stretch' };
+    const fit = (f, fi) => {
+      const j = M.J[f.job]; let n = 0;
+      const cite = (c, kind) => { n += 1; const id = `c-${fi}-${n}`; const open = fi === 0;
+        return `<li class="pair"><div><span class="lbl">${kind === 'gap' ? 'Gap' : 'Your CV'}</span>${esc(kind === 'gap' ? c.text : c.cv)}</div>
+          <div class="pair-ad"><button class="cite" data-act="disclose" aria-expanded="${open}" aria-controls="${id}"><span class="n">${n}</span><span class="s">${kind === 'gap' ? 'The ad asks' : 'The ad says'}, in “${esc(c.sec)}”</span>${ICO.chev}</button>
+          <blockquote class="cited" id="${id}"${open ? '' : ' hidden'}>${esc(c.quote)}<footer>Quoted from the ${esc(j.co)} ad, section “${esc(c.sec)}”</footer></blockquote></div></li>`; };
+      const eur = M.eurText(j);
+      return `<li class="fit">
+        <div class="fit-head"><span class="verdict verdict-${f.verdict}">${verdict[f.verdict]}</span><div><h2 data-job-title>${esc(j.title)}</h2><p class="fit-meta">${esc(j.co)} · ${esc(j.loc)}${j.locs ? `, also ${j.locs.map(esc).join(', ')}` : ''} · ${M.workplace(j)} · <span class="num">${j.pay ? esc(j.pay) : 'Pay not published'}</span>${eur ? ` · <span class="num">${eur}</span>` : ''}</p></div></div>
+        <p class="fit-line">${esc(f.line)}</p>
+        <ul aria-label="Reasons and gaps">${f.reasons.map((c) => cite(c, 'reason')).join('')}${f.gaps.map((c) => cite(c, 'gap')).join('')}</ul>
+        ${f.uncited ? `<p class="uncited"><span class="tag tag-none">uncited</span> ${esc(f.uncited)}<small>Claude wrote this without quoting the ad. Read it as a guess.</small></p>` : ''}
+        <div class="fit-links"><a class="btn btn-primary" href="https://jobs.example.com/" data-act="out">View the ad ${ICO.out}</a><a class="btn" href="https://jobs.example.com/" data-act="out">Apply ${ICO.out}</a></div>
+      </li>`;
+    };
+    return `${top(s, false)}
+      <main id="main" class="page">
+        <div class="page-head"><h1>${m.shown} jobs that fit your CV</h1><p class="lede">Each reason pairs a line of your CV with a quote from the ad. Open a number to read the exact words.</p></div>
+        <div><ol class="fits">${m.results.map(fit).join('')}</ol>
+          <p class="answered" style="margin-top:var(--space-3)">Answered by ${m.answeredBy} in ${m.seconds} s. Your CV was not stored.</p></div>
+        <aside class="side made" aria-label="How this match was made">
+          <h2>How this match was made</h2>
+          <dl><dt>read as</dt><dd>${esc(p.titles[0])}, ${p.years} years</dd><dt>skills</dt><dd>${p.skills.map(esc).join(', ')}</dd><dt>domains</dt><dd>${p.domains.join(', ')}</dd><dt>languages</dt><dd>${p.languages.join(', ')}</dd></dl>
+          <div><span class="lbl">Three searches made from it</span><ol>${p.search_queries.map((q, i) => `<li>${i + 1}. ${esc(q)}</li>`).join('')}</ol></div>
+          <p>The ${m.of} best jobs of ${m.searched} went to ${m.answeredBy} with their passages. It may only make a claim about an ad by quoting it.</p>
+          <p class="answered">${m.seconds} s · ${m.cost} · ${m.shown} of ${m.of} shown in this mock</p>
+          <a class="lnk" href="#match" data-act="go" data-view="match">Match another CV</a>
+        </aside>
+      </main>`;
+  }
+
+  // ---------- wiring ----------
+  function render(s) {
+    const v = s.view;
+    const body = v === 'home' ? home(s) : v === 'loading' ? loading(s) : v === 'match-result' ? matchResult(s) : v.startsWith('match') ? match(s) : results(s);
+    app.innerHTML = body + foot();
+  }
+  document.addEventListener('input', (e) => { if (e.target.id === 'cv') { cv = e.target.value; document.getElementById('cv-n').textContent = cv.length.toLocaleString('en'); } });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-within]'); if (!b) return; const k = b.dataset.within; if (within.has(k)) within.delete(k); else within.add(k); b.setAttribute('aria-pressed', String(within.has(k))); });
+
+  M.init({
+    name: 'Trace',
+    render,
+    // j, k, a click or focus moved the selection: only the inspector changes, instantly.
+    onSelect(i, api) { const el = document.getElementById('insp'); const r = api.search(); if (el && r.results[i]) el.innerHTML = explain(r.results[i], r, true); },
+    // A row opened or closed: fill its two slots (inline inspector on phone, the other passages on desktop).
+    onToggle(id, open, api) {
+      const card = app.querySelector(`[data-result="${id}"]`); if (!card) return;
+      const r = api.search(), x = r.results.find((y) => y.job.id === id);
+      card.toggleAttribute('data-open', open);
+      card.querySelector('[data-act="explain"]').setAttribute('aria-expanded', String(open));
+      const ex = card.querySelector('.row-explain'), mo = card.querySelector('.row-more');
+      ex.innerHTML = open ? explain(x, r) : ''; mo.innerHTML = open ? more(x, r) : '';
+      ex.classList.toggle('reveal', open); mo.classList.toggle('reveal', open);
+    },
+    onHood(open, api) {
+      const b = app.querySelector('.strip[data-act]'), p = document.getElementById('search-trace'); if (!b) return;
+      b.setAttribute('aria-expanded', String(open)); p.hidden = !open; p.innerHTML = open ? trace(api.search()) : ''; p.classList.toggle('reveal', open);
+    },
+  });
+})();
+</script>
+</body>
+</html>

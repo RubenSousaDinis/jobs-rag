@@ -127,3 +127,127 @@ panel open, each card carries its own rank readout.
 
 Both share the token names for type, space and shape (`--text-*`, `--space-*`, `--radius*`,
 `--tap`), so whichever is picked, the handoff maps to CSS custom properties one to one.
+
+---
+
+## Round 3: what "great in 2026" looks like, measured
+
+Written 2026-12-12 for the three directions in [`07-search/round-3/`](07-search/round-3/index.html).
+
+**Method.** Every site below was loaded on 2026-12-12 between 20:08 and 20:10 UTC with Playwright
+(Chromium, 1280 px and 390 px, light and dark colour scheme, signed out, no cookies). For each page a
+script read the computed styles of the rendered elements: font families and sizes, letter-spacing,
+the colours in use, transition durations, radii, how many elements carry a shadow, and what `/`,
+Cmd+K and the first Tab do. Numbers in the tables are those readings, not impressions. The
+screenshots I looked at stayed in a scratch folder; none is committed, and nothing here quotes a
+site's copy.
+
+### Product and developer sites that set the bar
+
+| Site | What makes it feel current (measured) | We take | We leave |
+|---|---|---|---|
+| [linear.app](https://linear.app) | The hero is the product's own UI, not an illustration. One display size (44 px, weight 590, tracking -1%), body at 13 to 15 px. State changes run 100 to 160 ms. Cmd+K opens a palette. Mono (a second family) only for data. Dark only. | Product as hero; short transitions; mono for data only | Its font (Inter), its pill buttons, a dark-only site |
+| [vercel.com](https://vercel.com) | 64 px display at weight 400 with -6% tracking; two greys carry all text (8 colours in the whole viewport); `#FAFAFA` page, pure black in dark; 100 and 150 ms on everything; 2 of 14 sampled controls have a shadow. | Two greys and no more; weight 400 to 600 for display, never heavy; hairlines | Pure-black dark theme; tracking that tight on a text face not drawn for it |
+| [stripe.com](https://stripe.com) | A light weight (300) at 48 px; tabular figures on 65 elements; 4 px radii everywhere; none of 77 sampled controls has a shadow; a 3 px focus ring. Larger moves ease over 300 ms. Light only. | Tabular figures wherever numbers line up; one radius; a thick, obvious focus ring | 300 ms eases (too slow for a search tool); gradients |
+| [resend.com](https://resend.com) | A serif display (96 px) on black, a sans for prose, and a mono for every piece of data (2,357 mono characters on the home page). 150 to 200 ms. Cmd+K. Dark only. | Three voices with three jobs: this is where Margin's "typeface says who is speaking" comes from | Serif as decoration; black background |
+| [tailwindcss.com](https://tailwindcss.com) and [its docs](https://tailwindcss.com/docs/installation) | 96 px at -5% tracking; mono labels in small caps above sections; one 150 ms curve for everything; `/` and Cmd+K both focus search, and the key is printed in the box; dark theme has 42 rules of its own and a blue-tinted near-black, not `#000`. | The printed key hint; one duration; a tinted dark | Utility-class labels as ornament |
+| [planetscale.com](https://planetscale.com) | The whole site is one monospaced size (16 px); hierarchy is weight alone; zero radius, zero shadows, 8 colours; `#FAFAFA` / `#111` themes. | Proof that restraint reads as confidence; Trace's flat, square surfaces | All-mono prose: hard to read at length, and job ads are prose |
+| [raycast.com](https://www.raycast.com) | 29 `<kbd>` elements on the home page: the keyboard is the brand. 300 ms eases. Dark only. | Keys shown as keys | Glow, glass, 300 ms |
+
+### Search and results interfaces
+
+| Site | What it does well (measured) | We take | We leave |
+|---|---|---|---|
+| [docs.stripe.com](https://docs.stripe.com) | `/` opens one dialog that both searches and answers, with suggestions before you type; 100 ms. | Suggestions before typing (our example queries) | A modal: our results are the page |
+| [github.com/search](https://github.com/search?q=reciprocal+rank+fusion&type=repositories) | Facets with counts on the left; matched words in bold; the result count and the time it took printed above the list; a line telling you `/` focuses search. On a phone the first result starts near 145 px because filters hide behind a button. | Count plus time; matched words marked; the key hint | Hiding filters on phones: our chips are the explanation, so they stay visible |
+| [hn.algolia.com](https://hn.algolia.com/?q=reciprocal+rank+fusion) | Count and time to the millisecond; matched terms highlighted; very dense rows; 100 ms. | Honest speed numbers | Its density: no room for an excerpt |
+| [exa.ai](https://exa.ai) | A live search demo is the hero. One saturated blue covers the page; 11 px mono labels; zero radius. | The demo as hero; mono labels for machine output | A full-bleed colour field under long reading |
+| [perplexity.ai](https://www.perplexity.ai) (signed out) | One input and nothing else; a 2 px focus ring in the one accent; 5 colours in view; a designed dark (`rgb(21,23,27)`). | One input as the home page | Answer-first layout: we return jobs, not prose |
+| [kagi.com](https://kagi.com) (landing only; results need an account) | Example searches as chips; a 3 px amber focus ring. | Example queries that teach what the engine can do | Nothing else was visible |
+
+### Job search
+
+| Site | What it does well | We take | We leave |
+|---|---|---|---|
+| [workatastartup.com](https://www.workatastartup.com) | The home page is one sentence and one input asking you to describe the role; category pills below. | "Describe the job" as the whole home page | Sign-in before results |
+| [stripe.com/jobs/search](https://stripe.com/jobs/search) | A hairline table: title, team, location. No cards, no logos, no badges. | Rows and rules instead of boxed cards (all three directions) | No excerpt, no salary |
+| [Google Careers](https://www.google.com/about/careers/applications/jobs/results) | The count above the list; filters as accordions on the left; each card lists qualifications as bullets. On a phone the first title is near 197 px with filters behind an icon. | The count as the list's heading | Filters hidden on phones; long bullet lists per card |
+| [jobs.ashbyhq.com/ashby](https://jobs.ashbyhq.com/ashby) | The plain Ashby board our jobs come from: text first, one accent. | Parity of facts: title, team, location, workplace, as the ad gives them | Its look (we must not pass for Ashby) |
+| [linear.app/careers](https://linear.app/careers) | Roles as a typographic list grouped by team. | Grouping without boxes | Nothing |
+
+Two I loaded as counter-examples: [remoteok.com](https://remoteok.com) (emoji markers, promoted rows
+in yellow, a shadow on everything) and [ycombinator.com/jobs](https://www.ycombinator.com/jobs)
+(cream page with a serif display, the "generated" look the brief warns about).
+
+### What could not be loaded
+
+| Site | What happened |
+|---|---|
+| duckduckgo.com results | Redirected to an error page (418) |
+| search.brave.com | 429, bot check |
+| npmjs.com search | 403, bot check |
+| levels.fyi/jobs | 403 |
+| welcometothejungle.com | 403 |
+| hnhiring.com | 403, security check |
+| indeed.com | 403, blocked |
+| linkedin.com/jobs (guest) | Loaded, but a sign-in wall covers the results |
+| wellfound.com/jobs | Loaded behind a cookie wall; only the two-field search was visible |
+| kagi.com results | Needs an account; landing page only |
+
+So the job-search group rests on five sites, and nothing here is claimed about the blocked ones.
+
+### Synthesis: ten patterns that separate "great in 2026" from "fine"
+
+1. **The product is the first thing you see.** A working input or the real interface sits above the
+   fold; there is no illustration standing in for it (Linear, Exa, Perplexity, Work at a Startup).
+2. **One large, tight display size; everything else small.** 44 to 96 px at weight 300 to 600 with
+   -1% to -6% tracking, then 13 to 16 px for the rest. Hierarchy comes from size and weight, not
+   from boxes or colour.
+3. **Two greys and one accent, and the accent has one job.** 5 to 12 colours in a whole viewport on
+   the best sites; 20 or more on the busy ones.
+4. **Hairlines and tone steps, not shadows.** Stripe 0 of 77 controls, PlanetScale 0 of 9, Vercel
+   2 of 14. Radii are small (0 to 8 px) and one per site.
+5. **A monospaced voice for what the machine says.** Counts, timings, labels, keys and code are in
+   mono with tabular figures; prose never is (PlanetScale is the exception and pays for it).
+6. **One strong left edge.** Headlines, inputs and lists hang from the same x; centred layouts are
+   rare outside single-input home pages.
+7. **Speed is shown and felt.** State changes take 100 to 160 ms; the count and the time taken are
+   printed (GitHub, HN search). 300 ms survives only for large reveals on marketing pages.
+8. **The keyboard is a first-class path, and the page says so.** `/` or Cmd+K on 6 of 13; the best
+   print the key in the search box.
+9. **Dark is a second palette, not an inversion.** Tinted near-blacks, ink below pure white, the
+   accent re-tuned for the dark ground (Tailwind, Perplexity, PlanetScale).
+10. **Rows, not cards, and the first result is high.** The good job lists are hairline rows; on a
+    phone the first result starts at 145 to 200 px, which those sites buy by hiding filters. We keep
+    the chips visible, because they are part of the explanation, and land at 304 to 400 px.
+
+### The CTO's hypotheses, tested
+
+| Hypothesis | Verdict | Evidence |
+|---|---|---|
+| The product is the hero | Holds | Pattern 1 |
+| Type does most of the work | Holds | Pattern 2; PlanetScale builds a whole site from one size |
+| One sharp accent on calm neutrals | Holds, with one exception | Pattern 3; Exa uses one colour as the whole field, which still is one colour |
+| Hairlines over shadows | Holds | Pattern 4; Linear's "shadows" are 1 px inset lines |
+| Data in mono, tabular | Holds | Pattern 5 |
+| Interactions under about 150 ms | Holds for state changes only | Linear, Vercel, Tailwind, GitHub and HN are at 100 to 160 ms; Stripe, Raycast and Perplexity ease larger moves over 300 ms |
+| Keyboard-first | Half holds | 6 of 13 sites answer `/` or Cmd+K; only 2 print the hint. Worth doing because it is rare, not because it is standard |
+| Dark mode designed, not inverted | Holds where dark exists | Pattern 9. But 3 of the 7 craft sites are dark only and 1 is light only: a designed pair is above the bar, not at it |
+
+### What the three directions do with this
+
+All three follow patterns 1, 4, 5, 6, 7, 8 and 9: a working search on the home page, rules instead of
+shadows, mono for machine output, one left edge, transitions of 90 to 140 ms, `/` `j` `k` `e` with a
+printed hint, and a dark palette of its own. None uses Inter, which five of the seven craft sites
+use: it is excellent and it is everywhere, so it cannot be what makes this site look considered.
+They differ in where the explanation lives:
+
+- **Margin** takes pattern 5 furthest. Three typefaces, three speakers: the ad is quoted in a serif,
+  the site speaks in a sans, and the machine annotates in blue mono in the margin. The explanation is
+  always visible on a wide screen and one tap away on a phone.
+- **Trace** takes patterns 3 and 10 furthest. A dense instrument: graphite neutrals, one signal
+  yellow, a status strip that states mode, time and count, rows instead of cards, and an inspector
+  that explains the selected row.
+- **Braid** makes the retrieval itself the picture. Two inks, one per search; the two ranked lists
+  sit either side of the results and strands show how they merged. It is the only direction where
+  the signature is visible before reading a word.

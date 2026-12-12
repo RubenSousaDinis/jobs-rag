@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design 07, round 3: three directions for jobs-rag</title>
+<style>
+/* The compare page stays out of the way: system fonts, no accent of its own.
+   The three directions are live in the frames; nothing here is a picture of them. */
+:root {
+  --c-bg: #F6F6F4;
+  --c-surface: #FFFFFF;
+  --c-ink: #15171A;
+  --c-muted: #555B64;
+  --c-line: #DCDDD9;
+  --c-control: #7A8088;
+  --c-focus: #15171A;
+  --c-pick: #15171A;
+  --c-on-pick: #FFFFFF;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-lg: 18px;
+  --text-h2: 26px;
+  --text-h1: 34px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 40px;
+  --space-7: 64px;
+  --radius: 6px;
+  --tap: 44px;
+  --pad: 16px;
+  --phone-w: 360px;
+  --phone-h: 640px;
+  --desk-w: 1280px;
+  --desk-h: 800px;
+  --desk-scale: 0.3;
+  --dur: 120ms;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --c-bg: #101113;
+    --c-surface: #18191C;
+    --c-ink: #ECEDEE;
+    --c-muted: #A4A9B0;
+    --c-line: #2B2D31;
+    --c-control: #7C828B;
+    --c-focus: #ECEDEE;
+    --c-pick: #ECEDEE;
+    --c-on-pick: #101113;
+  }
+}
+:root[data-theme="dark"] {
+  --c-bg: #101113;
+  --c-surface: #18191C;
+  --c-ink: #ECEDEE;
+  --c-muted: #A4A9B0;
+  --c-line: #2B2D31;
+  --c-control: #7C828B;
+  --c-focus: #ECEDEE;
+  --c-pick: #ECEDEE;
+  --c-on-pick: #101113;
+}
+@media (min-width: 1240px) { :root { --pad: 40px; } }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light dark; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--c-bg); color: var(--c-ink); font: 400 var(--text-base)/1.55 var(--font-sans); }
+h1, h2, h3, p, ul, dl, dd, table { margin: 0; padding: 0; }
+ul { list-style: none; }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; border-radius: var(--radius); }
+.page { max-width: 1280px; padding: 0 var(--pad) var(--space-7); }
+.mono { font-family: var(--font-mono); font-size: var(--text-sm); }
+.muted { color: var(--c-muted); }
+
+header { padding: var(--space-6) 0 var(--space-5); max-width: 760px; }
+.kicker { font: 500 var(--text-sm)/1.4 var(--font-mono); color: var(--c-muted); }
+h1 { font: 650 var(--text-h1)/1.1 var(--font-sans); letter-spacing: -0.02em; margin-top: var(--space-2); }
+header p { margin-top: var(--space-3); font-size: var(--text-lg); line-height: 1.45; }
+
+.pick { border: 1px solid var(--c-ink); border-radius: var(--radius); background: var(--c-surface); padding: var(--space-5); display: grid; gap: var(--space-4); }
+.pick h2 { font: 650 var(--text-lg)/1.3 var(--font-sans); }
+.pick p { max-width: 74ch; }
+.pick p + p { margin-top: var(--space-2); }
+
+.cols { display: grid; gap: var(--space-6) var(--space-5); margin-top: var(--space-6); grid-template-columns: minmax(0, 1fr); }
+.dir { min-width: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.dir-head { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; border-top: 2px solid var(--c-ink); padding-top: var(--space-3); }
+.dir h2 { font: 650 var(--text-h2)/1.1 var(--font-sans); letter-spacing: -0.02em; }
+.badge { font: 600 11px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; padding: 5px 7px; border-radius: 3px; border: 1px solid var(--c-control); }
+.badge-pick { background: var(--c-pick); color: var(--c-on-pick); border-color: var(--c-pick); }
+.tag { font-weight: 600; }
+.case { min-height: 0; }
+.open { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--space-4); border-radius: var(--radius); background: var(--c-pick); color: var(--c-on-pick); font-weight: 600; text-decoration: none; align-self: flex-start; }
+.views { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
+.views a { min-height: var(--tap); min-width: var(--tap); display: inline-flex; align-items: center; font-size: var(--text-sm); }
+.facts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--space-3); font-size: var(--text-sm); border-top: 1px solid var(--c-line); }
+.facts dt, .facts dd { padding: 6px 0; border-bottom: 1px solid var(--c-line); }
+.facts dd { font-family: var(--font-mono); text-align: right; }
+.build h3 { font: 650 var(--text-sm)/1.4 var(--font-sans); }
+.build p { font-size: var(--text-sm); margin-top: 2px; }
+
+/* live frames: shown from 1240 px up, where three 360 px phones fit side by side */
+.frames { display: none; }
+.frame-label { font: 500 var(--text-sm)/1.4 var(--font-mono); color: var(--c-muted); margin-bottom: var(--space-1); }
+.desk { width: calc(var(--desk-w) * var(--desk-scale)); height: calc(var(--desk-h) * var(--desk-scale)); overflow: hidden; border: 1px solid var(--c-control); border-radius: var(--radius); background: var(--c-surface); }
+.desk iframe { width: var(--desk-w); height: var(--desk-h); border: 0; transform: scale(var(--desk-scale)); transform-origin: 0 0; }
+.phone { width: calc(var(--phone-w) + 2px); height: calc(var(--phone-h) + 2px); border: 1px solid var(--c-control); border-radius: var(--radius); overflow: hidden; background: var(--c-surface); margin-top: var(--space-4); }
+.phone iframe { width: var(--phone-w); height: var(--phone-h); border: 0; display: block; }
+.narrow-note { font-size: var(--text-sm); color: var(--c-muted); }
+
+section.more { margin-top: var(--space-7); max-width: 1000px; }
+section.more h2 { font: 650 var(--text-h2)/1.15 var(--font-sans); letter-spacing: -0.02em; margin-bottom: var(--space-3); }
+section.more p { max-width: 74ch; }
+section.more p + p { margin-top: var(--space-2); }
+.scroll { overflow-x: auto; margin-top: var(--space-4); }
+table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: var(--text-sm); }
+th, td { text-align: left; padding: 8px var(--space-3) 8px 0; border-bottom: 1px solid var(--c-line); vertical-align: top; }
+th { font-weight: 600; color: var(--c-muted); }
+td.n, th.n { text-align: right; font-family: var(--font-mono); white-space: nowrap; }
+tbody th { color: var(--c-ink); }
+.list li { padding: 6px 0 6px var(--space-4); position: relative; max-width: 74ch; }
+.list li::before { content: ''; position: absolute; left: 0; top: 16px; width: 6px; height: 1px; background: var(--c-ink); }
+footer { margin-top: var(--space-7); padding-top: var(--space-4); border-top: 1px solid var(--c-line); font-size: var(--text-sm); color: var(--c-muted); }
+
+@media (min-width: 1240px) {
+  .cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .frames { display: block; }
+  .narrow-note { display: none; }
+  .tag { min-height: 46px; }
+  .case { min-height: 208px; }
+  .build { min-height: 150px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0s !important; animation-duration: 0s !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+  <p class="kicker">jobs-rag · design 07 · round 3 · 12 Dec 2026</p>
+  <h1>Three directions for a search engine you can see inside</h1>
+  <p>Each one is a working mock: type a query, switch a chip off, open an explanation, move with <span class="mono">j</span> and <span class="mono">k</span>. They share the same synthetic jobs and the same small ranking engine, so what differs is only the design.</p>
+</header>
+
+<section class="pick" aria-labelledby="pick-h">
+  <h2 id="pick-h">Recommendation: Margin. Runner-up: Trace.</h2>
+  <div>
+    <p><strong>Margin</strong> is the only direction where the explanation is on the page before you touch anything, and it gets there with type alone: the ad speaks in a serif, the site in a sans, the machine in blue mono. It is also the cheapest to build (about one day of the 1.5 in PR 7, with no layout script), which leaves time for the states.</p>
+    <p><strong>Trace</strong> is the runner-up: it shows the most results per screen and feels most like a tool, but its inspector needs selection state kept in step with the keyboard, and it fills the whole 1.5 days. <strong>Braid</strong> has the most memorable picture and the most risk: the strands are drawn by script after layout and get crowded past about ten results.</p>
+    <p class="muted">Round 2's A, "Page", should not win over these. Margin is what A becomes with B's rank readout on every card, and its first job title on a phone sits at 304 px, where A's was at 605 px. One caveat on my own judgement: I built Margin by hand and briefed the other two, so weigh the recommendation with that in mind.</p>
+  </div>
+</section>
+
+<div class="cols">
+  <article class="dir" aria-labelledby="h-margin">
+    <div class="dir-head"><h2 id="h-margin">Margin</h2><span class="badge badge-pick">Recommended</span></div>
+    <p class="tag">A page you read. The machine writes in the margin.</p>
+    <p class="case">Each job is a short reading column: title and facts in a sans, the employer's own sentence quoted in a serif. Beside it, in blue mono, the machine's note: where that passage ranked by meaning, where by words, and the sum that put the job where it is. On a wide screen every note is visible without a click; on a phone it folds to one line under the job. Blue is used for the machine and nothing else.</p>
+    <a class="open" href="direction-margin.html#results">Open Margin</a>
+    <nav class="views" aria-label="Margin, other views">
+      <a href="direction-margin.html#home">Home</a><a href="direction-margin.html#explain">Explained</a><a href="direction-margin.html#results-copies">Copies</a><a href="direction-margin.html#match">CV match</a><a href="direction-margin.html#match-result">CV result</a><a href="direction-margin.html#empty">No results</a><a href="direction-margin.html#text-only">Text only</a><a href="direction-margin.html#match-used-up">Used up</a>
+    </nav>
+    <dl class="facts">
+      <dt>First job title, 360 px</dt><dd>304 px</dd>
+      <dt>First job title, 1280 px</dt><dd>268 px</dd>
+      <dt>File size</dt><dd>87.0 KB</dd>
+      <dt>Lowest text contrast, light / dark</dt><dd>6.11 / 7.08</dd>
+      <dt>Longest transition</dt><dd>140 ms</dd>
+    </dl>
+    <div class="build"><h3>Build: about 1 day. Risk: low.</h3><p>One CSS grid and one disclosure. Risks: three font families to load, the margin only exists from 1180 px up, and a job with many matched passages makes a long note (cap it at five).</p></div>
+    <div class="frames">
+      <p class="frame-label">1280 px, live, scaled to 30%</p>
+      <div class="desk"><iframe src="direction-margin.html#results" title="Margin at 1280 pixels, results" sandbox="allow-scripts" tabindex="-1"></iframe></div>
+      <div class="phone"><iframe src="direction-margin.html#results" title="Margin at 360 pixels, results" sandbox="allow-scripts"></iframe></div>
+    </div>
+  </article>
+
+  <article class="dir" aria-labelledby="h-trace">
+    <div class="dir-head"><h2 id="h-trace">Trace</h2><span class="badge">Runner-up</span></div>
+    <p class="tag">An instrument you operate. Select a row, read its trace.</p>
+    <p class="case">Dense rows on graphite neutrals with one signal yellow. A strip under the search box states the mode, the time and the count, and opens into the whole search: how the sentence was read, the words kept and dropped, the stage timings. Each row carries a small rank glyph on a log scale; on a wide screen a sticky inspector explains the selected row, on a phone the same content opens under the row.</p>
+    <a class="open" href="direction-trace.html#results">Open Trace</a>
+    <nav class="views" aria-label="Trace, other views">
+      <a href="direction-trace.html#home">Home</a><a href="direction-trace.html#explain">Explained</a><a href="direction-trace.html#results-copies">Copies</a><a href="direction-trace.html#match">CV match</a><a href="direction-trace.html#match-result">CV result</a><a href="direction-trace.html#empty">No results</a><a href="direction-trace.html#text-only">Text only</a><a href="direction-trace.html#match-used-up">Used up</a>
+    </nav>
+    <dl class="facts">
+      <dt>First job title, 360 px</dt><dd>325 px</dd>
+      <dt>First job title, 1280 px</dt><dd>192 px</dd>
+      <dt>File size</dt><dd>105.8 KB</dd>
+      <dt>Lowest text contrast, light / dark</dt><dd>5.71 / 5.97</dd>
+      <dt>Longest transition</dt><dd>90 ms</dd>
+    </dl>
+    <div class="build"><h3>Build: about 1.5 days. Risk: medium.</h3><p>Fits only if the "how this match was made" aside on the CV result is dropped. Risks: selection kept in step with keyboard and focus, a sticky inspector with its own scroll on short screens, and 13 to 14.5 px type meeting long real titles.</p></div>
+    <div class="frames">
+      <p class="frame-label">1280 px, live, scaled to 30%</p>
+      <div class="desk"><iframe src="direction-trace.html#results" title="Trace at 1280 pixels, results" sandbox="allow-scripts" tabindex="-1"></iframe></div>
+      <div class="phone"><iframe src="direction-trace.html#results" title="Trace at 360 pixels, results" sandbox="allow-scripts"></iframe></div>
+    </div>
+  </article>
+
+  <article class="dir" aria-labelledby="h-braid">
+    <div class="dir-head"><h2 id="h-braid">Braid</h2><span class="badge">Third</span></div>
+    <p class="tag">A picture of the retrieval. Two lists, braided into one.</p>
+    <p class="case">Two inks and no others: teal for the search by meaning, orange for the search by words. On a wide screen the two ranked lists sit either side of the results and strands show which entry became which card, so the fusion is visible before you read a word. On a phone each card starts with a small merge mark and the braid moves into "How this search ran" as a numbers-only diagram.</p>
+    <a class="open" href="direction-braid.html#results">Open Braid</a>
+    <nav class="views" aria-label="Braid, other views">
+      <a href="direction-braid.html#home">Home</a><a href="direction-braid.html#explain">Explained</a><a href="direction-braid.html#results-copies">Copies</a><a href="direction-braid.html#match">CV match</a><a href="direction-braid.html#match-result">CV result</a><a href="direction-braid.html#empty">No results</a><a href="direction-braid.html#text-only">Text only</a><a href="direction-braid.html#match-used-up">Used up</a>
+    </nav>
+    <dl class="facts">
+      <dt>First job title, 360 px</dt><dd>400 px</dd>
+      <dt>First job title, 1280 px</dt><dd>339 px</dd>
+      <dt>File size</dt><dd>107.5 KB</dd>
+      <dt>Lowest text contrast, light / dark</dt><dd>5.00 / 5.61</dd>
+      <dt>Longest transition</dt><dd>140 ms</dd>
+    </dl>
+    <div class="build"><h3>Build: about 1.5 days, no slack. Risk: high.</h3><p>About a day of plain markup and half a day for the strands. Risks: strands are drawn by script after layout and must redraw on font load, resize and expand; CSS subgrid has no fallback; the side lists vanish below 1040 px; more than about ten results crowd the picture.</p></div>
+    <div class="frames">
+      <p class="frame-label">1280 px, live, scaled to 30%</p>
+      <div class="desk"><iframe src="direction-braid.html#results" title="Braid at 1280 pixels, results" sandbox="allow-scripts" tabindex="-1"></iframe></div>
+      <div class="phone"><iframe src="direction-braid.html#results" title="Braid at 360 pixels, results" sandbox="allow-scripts"></iframe></div>
+    </div>
+  </article>
+</div>
+<p class="narrow-note" style="margin-top:24px">On a screen this narrow the live previews are hidden. Open each direction; its view switcher is at the bottom of the page.</p>
+
+<section class="more" aria-labelledby="look-h">
+  <h2 id="look-h">How to look at them</h2>
+  <ul class="list">
+    <li>The bar fixed to the bottom of each direction is part of the mock, not the design: it switches between the eleven views and between light, dark and the system setting.</li>
+    <li>Four queries have results, and each home page lists them: the one shown, "making video games accessible to blind players" (found by meaning, not by words), "OCaml" (one exact word) and "delivery driver, cargo bike" (one job posted in fourteen cities). Anything else you type runs the loading state and says the mock only knows those four.</li>
+    <li>Switch a filter chip off and the count, the ranks and the order are recomputed. Add a chip, or include the jobs with no salary, and they are recomputed again.</li>
+    <li>Keys: <span class="mono">/</span> search, <span class="mono">j</span> <span class="mono">k</span> next and previous result, <span class="mono">e</span> explain, <span class="mono">Esc</span> leave the box.</li>
+    <li>Every company, ad and CV here is invented. Links out and the CV button do nothing but show a note.</li>
+  </ul>
+</section>
+
+<section class="more" aria-labelledby="num-h">
+  <h2 id="num-h">Measured</h2>
+  <p>From <a href="measurements.txt">measurements.txt</a>, written by <span class="mono">screenshot.cjs</span> on every run: 11 views, 360 and 1280 px, light and dark, per direction.</p>
+  <div class="scroll"><table>
+    <thead><tr><th></th><th class="n">Margin</th><th class="n">Trace</th><th class="n">Braid</th><th class="n">Round 2, A</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">First job title at 360 px (target: under 480)</th><td class="n">304 px</td><td class="n">325 px</td><td class="n">400 px</td><td class="n">605 px</td></tr>
+      <tr><th scope="row">First job title at 1280 px</th><td class="n">268 px</td><td class="n">192 px</td><td class="n">339 px</td><td class="n">not measured</td></tr>
+      <tr><th scope="row">Lowest text contrast, light (AA: 4.5)</th><td class="n">6.11</td><td class="n">5.71</td><td class="n">5.00</td><td class="n"></td></tr>
+      <tr><th scope="row">Lowest text contrast, dark</th><td class="n">7.08</td><td class="n">5.97</td><td class="n">5.61</td><td class="n"></td></tr>
+      <tr><th scope="row">Lowest non-text contrast, light / dark (AA: 3)</th><td class="n">3.50 / 4.16</td><td class="n">3.70 / 3.98</td><td class="n">3.44 / 3.69</td><td class="n"></td></tr>
+      <tr><th scope="row">Smallest tap target at 360 px</th><td class="n">44 px</td><td class="n">44 px</td><td class="n">44 px</td><td class="n"></td></tr>
+      <tr><th scope="row">Horizontal scroll at 360 px</th><td class="n">none</td><td class="n">none</td><td class="n">none</td><td class="n"></td></tr>
+      <tr><th scope="row">Longest transition (0 ms under reduced motion)</th><td class="n">140 ms</td><td class="n">90 ms</td><td class="n">140 ms</td><td class="n"></td></tr>
+      <tr><th scope="row">File size, one self-contained file</th><td class="n">87.0 KB</td><td class="n">105.8 KB</td><td class="n">107.5 KB</td><td class="n"></td></tr>
+      <tr><th scope="row">Remote requests</th><td class="n">Google Fonts</td><td class="n">Google Fonts</td><td class="n">Google Fonts</td><td class="n"></td></tr>
+      <tr><th scope="row">Build in PR 7 (1.5 days available)</th><td class="n">about 1 day</td><td class="n">about 1.5 days</td><td class="n">about 1.5 days</td><td class="n"></td></tr>
+      <tr><th scope="row">Build risk</th><td class="n">low</td><td class="n">medium</td><td class="n">high</td><td class="n"></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="more" aria-labelledby="same-h">
+  <h2 id="same-h">What all three share</h2>
+  <ul class="list">
+    <li>A working search on the home page, with example queries that each teach one thing the engine does.</li>
+    <li>Chips that stay visible on a phone, because the filters are part of the explanation. Switching one off keeps it in place, struck through.</li>
+    <li>The same plain words: "by meaning" for vector search, "by words" for text search, "passage" for a chunk.</li>
+    <li>Rules and tone steps instead of shadows, a monospaced voice for what the machine says, one left edge, and a dark palette designed on its own.</li>
+    <li>The same states: loading, no results, "vector search is unavailable", and "today's matches are used up", each saying what happened and what still works.</li>
+  </ul>
+</section>
+
+<footer><p>Research and the ten patterns behind these: <span class="mono">design/07-research.md</span>, section "Round 3". Round 2's two directions are one folder up.</p></footer>
+</div>
+</body>
+</html>
