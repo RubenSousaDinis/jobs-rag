@@ -1,11 +1,12 @@
 // A fresh, migrated database per test file, dropped afterwards, as src/lib/db/migrate.test.ts
-// does. PR 3. Fails (never skips) when Postgres is unreachable, so a green run means it ran.
+// does. PR 3; moved here from src/lib/crawl/ in PR 8, which reuses it for the limits tests.
+// Fails (never skips) when Postgres is unreachable, so a green run means it ran.
 
 import { randomBytes } from "node:crypto";
 import postgres, { type Sql } from "postgres";
-import { connect } from "../../db/client";
-import { resolveDatabaseUrl } from "../../db/config";
-import { runMigrations } from "../../db/migrate";
+import { connect } from "../client";
+import { resolveDatabaseUrl } from "../config";
+import { runMigrations } from "../migrate";
 
 export interface TestDatabase {
   url: string;
@@ -15,7 +16,10 @@ export interface TestDatabase {
   drop(): Promise<void>;
 }
 
-export async function createTestDatabase(prefix: string): Promise<TestDatabase> {
+export async function createTestDatabase(
+  prefix: string,
+  options: { max?: number } = {},
+): Promise<TestDatabase> {
   const adminUrl = resolveDatabaseUrl(process.env);
   const name = `jobsrag_test_${prefix}_${randomBytes(4).toString("hex")}`;
   const u = new URL(adminUrl);
@@ -27,7 +31,9 @@ export async function createTestDatabase(prefix: string): Promise<TestDatabase> 
   await runMigrations(url);
   // The same `connect` the scripts use: drizzle swaps postgres.js's timestamp serialisers, and a
   // bare client hid a bug that only the real connection showed (a Date parameter failed).
-  const handle = connect(url, { max: 6 });
+  // The concurrency tests (PR 8) need one connection per concurrent request, or the pool would
+  // queue them and the test would prove nothing.
+  const handle = connect(url, { max: options.max ?? 6 });
   const sql = handle.sql;
 
   return {

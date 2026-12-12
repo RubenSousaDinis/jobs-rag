@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runCrawl, type Embedder } from "../crawl/crawl";
 import { board, DEFAULT_SECTIONS, fakeEmbedder, FakeAshby, instantClock, job, uuid } from "../crawl/test-support/boards";
-import { createTestDatabase, type TestDatabase } from "../crawl/test-support/db";
+import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
 import { tryLock } from "../crawl/store";
 import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL_LABEL } from "../embedding-config";
 import { estimateBackfill, runBackfill, type BackfillOptions } from "./backfill";

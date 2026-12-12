@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { EmbedError } from "../rag/embedder";
 import { runCrawl, type CrawlOptions, type Embedder } from "./crawl";
 import { board, fakeEmbedder, FakeAshby, instantClock, job, uuid } from "./test-support/boards";
-import { createTestDatabase, type TestDatabase } from "./test-support/db";
+import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
 
 let db: TestDatabase;
 let ashby: FakeAshby;

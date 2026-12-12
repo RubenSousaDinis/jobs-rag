@@ -8,7 +8,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runCrawl } from "../crawl/crawl";
 import { board, FakeAshby, instantClock, job, uuid } from "../crawl/test-support/boards";
-import { createTestDatabase, type TestDatabase } from "../crawl/test-support/db";
+import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
 import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL_LABEL } from "../embedding-config";
 import {
   decodeFixtureVectors,

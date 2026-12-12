@@ -58,7 +58,7 @@ it. None is written yet; links and tags appear as the PRs land.
 | 06 | The unit of the answer is not the unit of retrieval: grouping by job | 5 | Yes | Not written |
 | 07 | Measuring retrieval: gold set, recall@k, MRR, a frozen corpus, pooling bias | 6 | Yes | Not written |
 | 08 | Looking at retrieval before an LLM hides it: the search page and its panel | 7 | Yes | Not written |
-| 09 | A public LLM endpoint: rate limits, budgets, what to do when the money runs out | 8 | Yes | Not written |
+| 09 | [A public LLM endpoint: rate limits, budgets, what to do when the money runs out](docs/lessons/09-limits-and-budget.md) | 8 | Yes | Draft · tag `lesson-09` |
 | 10 | Query understanding: plain words → filters with structured output | 9 | Replay | Not written |
 | 11 | Grounded answers: citations from `search_result` blocks, refusals, fallbacks | 10 | Replay | Not written |
 | 12 | From 5,000 to 60,000 jobs: what changed at full size | 11 | Read-only | Not written |

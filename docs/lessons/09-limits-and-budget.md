@@ -1,0 +1,103 @@
+> **Draft.** Not yet edited by Rúben. Remove this line when the edit pass is done.
+
+# 09. A public LLM endpoint: rate limits, budgets, what to do when the money runs out
+
+> Code at tag [`lesson-09`](../../../../tree/lesson-09). Later fixes don't reach this tag; see `main`
+> for the current code.
+
+## The concept
+
+A public page that calls an LLM spends money every time someone presses Enter. Anyone can press
+it, including a script that never stops. Two separate controls keep that safe. A **rate limit**
+counts requests per visitor and in total, and refuses the request that goes over. A **budget**
+counts dollars, and refuses the call that could go over. They are separate because they fail
+differently: a rate limit can be right and the bill still too high (an expensive prompt), and the
+budget can be fine while one visitor takes every slot.
+
+The idea that makes the budget hold is the **reservation**. Before a call is sent, we write down
+the most it could cost (from its input size and `max_tokens`). After the call, we replace that with
+what it really cost. The check counts reservations too, so ten calls that arrive at once can't all
+read "there is money left" and all spend it.
+
+A refusal is not an error. It is a normal answer, returned as data, and the page decides what to
+show instead.
+
+## What was built
+
+- [`src/lib/limits/rules.ts`](../../../../blob/lesson-09/src/lib/limits/rules.ts): the limits as
+  data (spec §11 plus a search limit) and the fixed-window arithmetic.
+- [`src/lib/limits/rate-limit.ts`](../../../../blob/lesson-09/src/lib/limits/rate-limit.ts): one
+  `insert ... on conflict do update ... where count < max` per window, all windows in one
+  transaction.
+- [`src/lib/limits/ip-hash.ts`](../../../../blob/lesson-09/src/lib/limits/ip-hash.ts): the IP
+  becomes an HMAC whose key changes every UTC day, so hashes can't be joined across days.
+- [`src/lib/llm/prices.ts`](../../../../blob/lesson-09/src/lib/llm/prices.ts): the price table,
+  the real cost of a call, and its worst case.
+- [`src/lib/llm/budget.ts`](../../../../blob/lesson-09/src/lib/llm/budget.ts): `callClaude`, the
+  only way to reach Anthropic: reserve, send, settle.
+- [`src/lib/limits/messages.ts`](../../../../blob/lesson-09/src/lib/limits/messages.ts): what the
+  page says and still does for each refusal.
+- [`eslint.config.mjs`](../../../../blob/lesson-09/eslint.config.mjs): importing the Anthropic SDK
+  anywhere else fails lint.
+- PR: PR 8.
+
+A **fixed window** is a counter for a period that starts at a round time: an hour window starts on
+the hour, a day window at 00:00 UTC. It is one row per key per window. Its known weakness: a client
+can use its 30 at 10:59 and 30 more at 11:00. We accept that, because the budget caps the money
+separately.
+
+The rate limit needs no lock. Postgres locks the row it updates and checks `count < max` again on
+the newest version, so concurrent requests queue on that row. The budget needs one: its check is a
+`sum` over many rows, and two transactions can read the same sum. A transaction-scoped advisory
+lock (`pg_advisory_xact_lock`) makes reservations take turns. It is released at commit, so it works
+behind a connection pooler.
+
+## What was measured
+
+All on 2026-12-12, local Docker Postgres 17, with a fake Anthropic client. No API call was made.
+
+| What | Value | Measured / estimated |
+|---|---|---|
+| 20 concurrent requests for the last rate-limit slot, 25 rounds, 3 cases | 1 winner in every round | Measured, `pnpm vitest run src/lib/limits/rate-limit.test.ts` |
+| Same, with the check written as "select count, then increment" | 49 slots taken out of 30 | Measured (deliberate mutation) |
+| 20 concurrent LLM calls when one fits, 25 rounds, 4 runs | 1 sent in every round | Measured, `pnpm vitest run src/lib/llm/budget.test.ts` |
+| Same, with the advisory lock removed | 20 sent in 24 of 25 rounds | Measured (deliberate mutation) |
+| Budget `sum` over a year of rows at the global limits (569,400 rows, 111 MB), no index | 17.5 ms | Measured, `explain analyze` |
+| Worst case of a query parse (Haiku 5.5, `max_tokens` 1,024, short query) | ~$0.0006 | Measured, `planCall` |
+| Real cost of that parse at 800 tokens in, 300 out | $0.000230 | Calculated from the price table |
+| Worst case of a CV-answer-sized call (Opus 5.5, ~31k-token bound, 4,000 out) | ~$0.20 | Measured, `planCall` |
+
+What lost:
+
+- **Checking only what was already spent.** It passes every test that sends one call at a time.
+  The mutation row above shows what it does under load.
+- **Counting dollars in a second counter table.** It would need its own atomic update and would
+  drift from `llm_usage`. The ledger is `llm_usage` itself.
+
+## Pitfalls
+
+- The first database run failed every test. The connection passes timestamps through drizzle's
+  serialiser, which rejects a `Date` in a raw query. The crawl had met this already (PR 3). Worse,
+  the limiter caught the error and returned `unavailable`, which is correct (fail closed) but
+  silent: a bug looked exactly like an outage. Now every error behind a refusal is reported.
+- The SDK retries timeouts twice by default. A timed-out call may still be billed, so a retry can
+  cost twice under one reservation. `callClaude` sends every request with `maxRetries: 0`.
+- One IPv6 home or cloud machine usually owns a whole /64 network, 2^64 addresses. Counting per
+  address would give it unlimited requests, so IPv6 is counted per /64.
+- The IP hash changes at 00:00 UTC, so an hourly window that spans midnight starts again from zero.
+  One visitor can get up to 30 extra parses once a day. Accepted.
+- A worst case is much bigger than a typical cost (the CV answer: ~$0.20 reserved for ~$0.10
+  spent). Near the daily cap, the last ~$0.20 of the day can't start a CV match.
+
+## Try it
+
+Make two calls race for the last dollar and watch the reservation decide. No key needed.
+
+```sh
+docker compose up -d db
+pnpm vitest run src/lib/llm/budget.test.ts -t "concurrent"
+```
+
+Now open `src/lib/llm/budget.ts`, find `pg_advisory_xact_lock` in `reserve`, and comment out that
+line. Run the test again. How many calls were sent per round? Put the line back, and then think
+about this: why does the rate limiter in `rate-limit.ts` not need the same lock?

@@ -18,7 +18,7 @@ import {
   jobsFor,
   uuid,
 } from "./test-support/boards";
-import { createTestDatabase, snapshot, type TestDatabase } from "./test-support/db";
+import { createTestDatabase, snapshot, type TestDatabase } from "../db/test-support/db";
 import { VirtualClock } from "./test-support/virtual-clock";
 
 let db: TestDatabase;

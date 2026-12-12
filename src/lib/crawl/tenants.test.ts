@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createTestDatabase, snapshot, type TestDatabase } from "./test-support/db";
+import { createTestDatabase, snapshot, type TestDatabase } from "../db/test-support/db";
 import { isPlausibleSlug, parseSeeds, parseTenants, syncTenants } from "./tenants";
 
 describe("parseTenants", () => {
