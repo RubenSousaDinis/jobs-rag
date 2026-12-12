@@ -257,3 +257,32 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
   exported schemas, because they will cross a network.
 - **A limit of the factory:** no agent can reach the self-hosted machine. Every step there is a
   command written for Rúben to run.
+
+## 2026-12-12: PR 5, retrieval, merged in round 2 (GitHub #17)
+
+- **Agent:** ai-engineer. Round 1 ~35 min (104 tool calls, ~334k tokens); round 2 ~4 min
+  (12 tool calls). **Review rounds:** 2.
+- **What it is:** `search()`: filters as bound parameters, a vector side (HNSW or an exact scan,
+  chosen by a bounded count), a text side with the common-word rule, RRF, grouping by job,
+  collapsing copies, the query cache, and a result that carries everything the "under the hood"
+  panel shows. Request and result are plain JSON with zod schemas, because they will cross a
+  network (decided mid-PR).
+- **What the engineer found alone:** the path settings were being ignored (a prepared statement's
+  cached plan), so the first benchmark, 96% recall in 3.6 ms, was false. Forced HNSW on a 0.9%
+  filter stopped at ~184 of 200 rows until two caps were raised together; raising either alone
+  did nothing.
+- **What the review found:** all ten of the CTO's mutations were caught by the tests. Sent back
+  anyway, for three things a public service can't have: with the database unreachable, a failed
+  search left an unhandled rejection (in a long-lived process, that is an exit); a NUL byte in the
+  query was a database error; an empty query threw the same error type as a broken connection.
+  Round 2 fixed each with a test that fails without the fix (checked by mutation again).
+- **Decided in review:** a country filter also matches region tags that contain the country (a
+  job open to the EU is open to Portugal).
+- **Not proven:** anything about vector quality. There are no real vectors yet.
+- **Found in the data:** near-copies that `dedupe_key` misses (to PR 6), and a normaliser bug that
+  puts Jersey City in Europe (to a small PR 2c).
+- **What went wrong:** the CTO checked out PR branches in a worktree the engineer was also using;
+  the engineer noticed files changing and moved to its own. Reviews now use a detached checkout
+  only after the agent has handed back.
+- **Spend:** $0 API, 0 Voyage tokens. 910 tests.
+

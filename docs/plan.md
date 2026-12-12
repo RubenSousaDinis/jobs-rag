@@ -34,9 +34,10 @@ Updated 2026-12-12.
 | 4b Embed, the code | ai-engineer | **Merged** 2026-12-12 (GitHub #14) |
 | 4c First embedding run | ai-engineer | **Blocked on a Voyage key from Rúben.** Free tier (spec §0, decision 7): the run first measures the real rate limit, then takes ~10 hours for the pilot. Fixture vectors committed, lesson 03 |
 | 8 Limits and budget | backend-engineer | **Merged** 2026-12-12 (GitHub #13), tag `lesson-09`, two review rounds |
-| 5 Retrieval | ai-engineer | In progress. Text mode on the pilot and the fixtures; vector and hybrid with synthetic vectors until 4c |
+| 5 Retrieval | ai-engineer | **Merged** 2026-12-12 (GitHub #17), two review rounds. Text mode measured on the pilot; the vector side only on stand-in vectors, so lessons 04–06 are drafts and untagged until 4c and the eval |
 | Design 07, round 3 | designer | In progress: three directions at the level of today's best sites, at Rúben's request |
-| 5b Search service | backend-engineer | After PR 5 (it wraps `search()` and reuses its schemas) |
+| 5b Search service | backend-engineer | In progress |
+| 2c Normaliser fix | backend-engineer | After 5b, before the full crawl. "Jersey City, NJ" is tagged with the country Jersey and so passes a Europe filter (found in PR 5) |
 | 1b Hosting | CTO and backend-engineer, with Rúben for account steps and his machine | After 5b, before M3. App on Vercel, corpus database self-hosted behind the search service, app database on Neon Free (spec §14) |
 
 Changes to the plan as first written, and why:
@@ -81,6 +82,15 @@ Changes to the plan as first written, and why:
   starts: the production database is up (PR 1b), and every rule that changes a chunk hash is
   frozen (PR 6 decides sibling packing and the bold-line rule on the eval). There is no second
   pass: neither the calendar nor the token allowance has room for one.
+- **PR 5's open numbers move to 4c and PR 6.** With no real vectors yet, four choices rest on
+  stand-ins: the exact-scan threshold (5,000 candidates), the depth (200 chunks a side), the two
+  raised HNSW caps, and best-chunk scoring. 4c re-runs `pnpm search:bench` on real vectors; PR 6
+  decides the rest on the gold set.
+- **Near-copies go to PR 6 (found in PR 5).** `dedupe_key` collapses 61 groups on the pilot, but
+  176 groups are the same company and title with slightly different text, and for one query one
+  board's per-country posts filled 18 of 20 cards. PR 6 measures two fixes on the gold set and
+  picks: a key without the description text, or a cap on cards per company when no company
+  filter is set.
 - **Voyage budget (E):** the pilot is 23.8 M characters of embedding input for 200 boards, so the
   full corpus is about 100 M tokens, half of the 200 M free allowance. One full pass fits; a second
   does not. Anything that changes chunk hashes (chunk rules, the heading, the company-name
