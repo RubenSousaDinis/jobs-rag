@@ -26,10 +26,10 @@ Updated 2026-12-12.
 | PR | Owner | State |
 |---|---|---|
 | 1 Scaffold and schema | backend-engineer | **Merged** 2026-12-12 (GitHub #2) |
-| Design 07: search UI mocks (feeds PR 7) | designer | In progress |
+| Design 07: search UI mocks (feeds PR 7) | designer | In review (GitHub #5): screenshots being trimmed; the pick of a direction is with Rúben, CTO recommends A |
 | 2a Ashby client and normalisation | backend-engineer | In progress |
-| 4a Chunking | ai-engineer | In progress |
-| 2b Synthetic fixture corpus | ai-engineer | Next, after 2a and 4a merge |
+| 4a Chunking | ai-engineer | **Merged** 2026-12-12 (GitHub #4), tag `lesson-02` |
+| 2b Synthetic fixture corpus | ai-engineer | Next, after 2a merges |
 | 3 Crawl, diff, delete | backend-engineer | Next, after 2a merges |
 | 4b Embed | ai-engineer | After PR 3 and 2b. Needs a Voyage key from Rúben |
 | 1b Hosting | CTO, with Rúben for account steps | Before PR 7; the database target waits for the storage decision (spec §0) |

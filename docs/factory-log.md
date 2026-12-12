@@ -40,3 +40,33 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
 - **Wall clock:** ~21 min for the agent (98 tool calls, ~200k tokens), ~10 min of review.
 - **Plan change after it:** PR 2 split into 2a (client, normalisers: backend) and 2b (synthetic
   corpus: AI engineer). One shared dev Postgres runs for all agents; tests make their own databases.
+
+## 2026-12-12: PR 4a, chunking (GitHub #4)
+
+- **Agent:** ai-engineer. **Review rounds:** 1, merged on the first. Tag `lesson-02`.
+- **Why it passed:** the CTO re-ran the 143 tests, typecheck and lint, and diffed the ported chunker
+  against the original with comments stripped: four lines differ, each a `!` this repo's TypeScript
+  settings need. "Ported unchanged" held.
+- **What went wrong on the way (from the PR):** the original's comments and test strings quoted the
+  earlier project's private files; the agent rewrote them because this repo goes public. The agent
+  changed a fixture after seeing a result (0% overlap on the long ad) and said so. A test expected
+  one re-embedded chunk after an edit and got two: the planner was right, the test was wrong.
+- **The CTO's brief was too loose in one place:** "a metadata-only change plans 0 embeddings" is
+  only true for fields outside the facts chunk. The agent found it and tested both cases.
+- **Finding that matters for storage (spec §0):** a chunk never crosses a heading, so short sections
+  give short chunks (median 124–392 characters on the normal-length synthetic ads, against the
+  ~1,300 the spec's estimate assumes). If real ads behave the same there are more chunks, vectors
+  and embedding tokens per job than estimated. PR 4b measures it on the pilot before embedding.
+- **Voyage, read from docs:** `voyage-4` accepts 256, 512, 1,024 and 2,048 dimensions and int8 or
+  binary output. Whether the 200 M free tokens are per model is not stated (treated as shared).
+  The terms say nothing about publishing embeddings (spec Q8 stays open).
+- **Escalations:** none. **Spend:** $0 API, 0 Voyage tokens.
+- **Wall clock:** ~14 min for the agent (64 tool calls, ~193k tokens), ~10 min of review.
+
+## 2026-12-12: Design 07, search UI mocks (GitHub #5), round 1
+
+- **Agent:** designer. ~39 min (97 tool calls, ~362k tokens). Two directions, A "Page" and B
+  "Bench", every state at 360 and 1280 px, light and dark, with measured contrast and tap targets.
+- **Sent back once:** 92 screenshots, 16 MB, in a repo meant to be cloned by learners. Asked for
+  ~30 files and ~6 MB; the HTML and the script regenerate the rest.
+- **The pick:** put to Rúben with the CTO's recommendation (A, plus B's per-card rank readout).

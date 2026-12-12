@@ -45,7 +45,7 @@ it. None is written yet; links and tags appear as the PRs land.
 | # | Lesson | Built in PR | Runs with no keys | Status |
 |---|---|---|---|---|
 | 01 | Getting the data: a public API, politely (ETag, diff by hash, safe deletes) | 2–3 | Yes | Not written |
-| 02 | Chunking: size, overlap, headings | 4 | Yes | Not written |
+| 02 | [Chunking: size, overlap, headings](docs/lessons/02-chunking.md) | 4a | Yes | Draft · tag `lesson-02` |
 | 03 | Embeddings in Postgres: document vs query, dimensions, `halfvec`, HNSW | 4 | Yes | Not written |
 | 04 | Vector search with filters, and the query that returns 0 rows | 5 | Yes | Not written |
 | 05 | Keyword search and hybrid: RRF, and why Postgres needs help without IDF | 5 | Yes | Not written |
