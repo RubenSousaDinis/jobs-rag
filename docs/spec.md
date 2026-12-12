@@ -17,8 +17,12 @@ vendor's docs on 2026-12-12.
 4. **Lessons:** launch with lessons 01–07 final and 08–12 as drafts, edited in the 01-16 → 01-25 buffer.
 5. **The team:** a software factory of agents ships this (`docs/factory.md`). The CTO merges every PR,
    🔴 included, when the evidence holds, and rejects any PR that doesn't prove it works.
+6. **Database fallback:** if the measured corpus can't fit Neon Free's 1 GB, the production database
+   may run as a self-hosted Postgres on hardware Rúben owns, instead of a paid plan. Where it runs and
+   how to reach it never enters this repository: connection details live only in environment variables
+   and CI secrets.
 
-### Open conflict, for the CTO to resolve before PR 4: storage vs "free" + "every job"
+### Open conflict, for the CTO to resolve at the PR 4 review: storage vs "free" + "every job"
 
 Neon Free is **1 GB per project (D, neon.com/pricing, 2026-12-08)**, and going over blocks writes.
 §14 estimates the full corpus at **~1.6–2 GB (E)**. Options to measure on the pilot, cheapest first:
@@ -27,6 +31,21 @@ Neon Free is **1 GB per project (D, neon.com/pricing, 2026-12-08)**, and going o
   job (title + summary) for the rest. Every job is still searchable;
 - store descriptions once (no duplicated text in chunks), with chunks as offsets.
 Pick by measured recall and size, and record the decision in this section.
+
+**Status (CTO, 2026-12-12): open, waiting for the pilot's measured sizes.**
+
+- First sizing, by arithmetic **(E)**: at the upper estimate of 285k chunks, going from 512 to 256
+  dimensions only takes vectors + HNSW from ~0.7 GB to ~0.35 GB. The text side (~0.9 GB: chunk text,
+  the stored `tsvector`, its GIN index) is the larger half, so the dimension alone can't reach 1 GB.
+  Fitting Neon Free needs a text-side squeeze too, or fewer fully chunked jobs.
+- Decision 6 adds a fourth option: keep the §4 layout and move the full corpus to the self-hosted
+  fallback. It has its own costs to weigh (how the hosted app reaches the database, uptime, memory),
+  so it is not the default.
+- What decides it: PRs 3 and 4 report `pg_total_relation_size` per table and index, per 1,000 jobs,
+  on the pilot. The eval of PR 6 gives recall for 256 vs 512 dimensions. The CTO picks at the PR 4
+  review and confirms after the first eval rows.
+- Until then every environment is the local Docker Postgres. The code stays plain Postgres, so the
+  production target is one `DATABASE_URL`. No Neon project is created before the decision.
 
 ## 1. Problem and users
 

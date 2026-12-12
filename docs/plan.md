@@ -19,6 +19,27 @@ spend, lessons vs the dates). PRs 1–2 don't depend on the answers; PR 3 onward
 **Scope left out on purpose.** Chat follow-up, accounts, alerts, other ATSs, CV upload, rerank,
 contextual retrieval (§2).
 
+## Status (kept by the CTO)
+
+Updated 2026-12-12.
+
+| PR | Owner | State |
+|---|---|---|
+| 1 Scaffold and schema | backend-engineer | In progress |
+| Design 07: search UI mocks (feeds PR 7) | designer | In progress |
+| 2 Ashby client and normalisation | backend-engineer | Next, after PR 1 merges |
+| 4a Chunking | ai-engineer | Next, after PR 1 merges (parallel with PR 2) |
+| 1b Hosting | CTO, with Rúben for account steps | Before PR 7; the database target waits for the storage decision (spec §0) |
+
+Changes to the plan as first written, and why:
+
+- **PR 1 lost its hosting items** (protected Vercel deploy, Neon branches). They are now **PR 1b**.
+  Rúben allowed a self-hosted database as a fallback (spec §0, decision 6), so no Neon project is
+  created until the pilot's sizes are measured. PRs 1–6 run on the local Docker Postgres.
+- **PR 4 is split in two** so the AI engineer can start while the backend engineer builds PRs 2–3.
+  4a is pure code (no database rows, no spend); 4b needs the pilot data and the fixture corpus.
+- **The designer starts now**, in parallel, so the mocks are chosen before PR 7 starts.
+
 ## Milestones
 
 | Date | Milestone | PRs | Lessons |
@@ -63,10 +84,12 @@ Risk levels follow `~/.claude/CLAUDE.md`: 🔴 read line by line, 🟡 read the 
 
 | # | PR | Delivers | Risk | Days | Proves | Lesson |
 |---|---|---|---|---|---|---|
-| 1 | Scaffold and schema | Next.js 16, TypeScript, drizzle, vitest, pnpm, eslint, CI; migration 0001 with every table and index of §4; protected Vercel deploy; Neon dev and prod branches; **README skeleton, `LICENSE` (MIT), `LICENSE-docs` (CC BY 4.0), `NOTICE`, Docker Postgres, the lesson template, the git-ignored `fixtures/real/` with its CI check** | 🟡 | 1.25 | A8 | — |
+| 1 | Scaffold and schema | Next.js 16, TypeScript, drizzle, vitest, pnpm, eslint, CI; migration 0001 with every table and index of §4; **README skeleton, `LICENSE` (MIT), `LICENSE-docs` (CC BY 4.0), `NOTICE`, Docker Postgres, the lesson template, the git-ignored `fixtures/real/` with its CI check** | 🟡 | 1 | — | — |
+| 1b | Hosting | Protected Vercel deploy of the placeholder; the production database target per the storage decision of spec §0 (Neon Free, or the self-hosted fallback with its details kept out of the repo) | 🟡 | 0.25 | A8 | — |
 | 2 | Ashby client and normalisation | Typed, zod-validated board fetch (ETag, gzip, backoff); pure normalisers for salary, location, workplace, seniority, function; content hash; **the synthetic fixture corpus (~200 ads, ~20 invented companies)** | 🟡 | 2 | — | 01 (part) |
 | 3 | Crawl, diff, delete | `pnpm tenants:sync`, `pnpm crawl`; insert/update/delete per board; `crawl_runs`; the 404 streak and the 20% delete guard | 🔴 | 1.5 | A1 (partly) | 01 |
-| 4 | Chunk and embed | HTML → markdown; vagas chunker, planner and Voyage client ported; facts chunk; embed only new hashes; vector reuse; HNSW, GIN, `term_stats`; **committed fixture embeddings and `pnpm dev:setup`** | 🟡 | 1.25 | A2 | 02, 03 |
+| 4a | Chunking | HTML → markdown; vagas chunker, planner and Voyage client ported (Voyage behind a fake in tests); facts chunk; heading prefix | 🟡 | 0.5 | — | 02 |
+| 4b | Embed | The crawl's embed step: embed only new hashes; vector reuse; `term_stats`; the pilot embedded; **committed fixture embeddings and `pnpm dev:setup`**; measured table and index sizes for the storage decision | 🟡 | 0.75 | A2 | 03 |
 | 5 | Retrieval | Filters + vector + text + RRF + group by job; `pnpm search` CLI; strict iterative scan; exact-scan path for small candidate sets | 🟡 | 1 | A4 (pilot) | 04, 05, 06 |
 | 6 | Eval | Frozen snapshot in schema `eval` + its manifest; ~30 gold queries; `pnpm eval --save`; first rows; **fixture gold set (~15 queries) running in CI with no keys** | 🟡 | 1.75 | A2 | 07 |
 | 7 | Search UI, no LLM | Home, results, manual chips, job cards with excerpts and Ashby links, collapse of multi-location copies, degraded states; **"under the hood" panel for search** | 🟡 | 1.5 | — | 08 |
@@ -121,19 +144,30 @@ regression test); the rule that no real ad text enters git.
 - **Acceptance**
   - `pnpm test`, `pnpm typecheck`, `pnpm lint` pass locally and in CI.
   - `pnpm db:migrate` creates every table and index of §4 on an empty Postgres 17 with pgvector ≥ 0.8.
-  - A placeholder page is reachable on the Vercel URL only with Vercel Authentication.
   - No secret in the repo; `.env.example` lists `DATABASE_URL`, `VOYAGE_API_KEY`, `ANTHROPIC_API_KEY`, `LLM_MODE`.
   - `LICENSE` (MIT), `LICENSE-docs` (CC BY 4.0) and `NOTICE` (openroles credit) exist; the README
     has the seven sections of spec §20.2, with placeholders where the content comes later.
   - `docker compose up -d db && pnpm db:migrate` works on a fresh clone with no `.env` secrets.
   - CI fails if any file under `fixtures/real/` is tracked.
 - **Verify:** the three commands' output; `\d+ chunks` showing `halfvec(512)` and the HNSW index;
-  `select extversion from pg_extension where extname = 'vector'`; an anonymous `curl` of the URL returns 401.
+  `select extversion from pg_extension where extname = 'vector'`.
 - **Decision to record:** drizzle + postgres.js as in vagas. On Vercel, postgres.js goes through
   Neon's pooled connection string; Neon's HTTP driver was not chosen, to keep one driver in the
   app, the scripts and the tests.
 - **Risk note:** migrations are 🔴 in the risk map when they rewrite data. This one creates tables
   in an empty database, so the PR is 🟡. Every later migration that alters `chunks` is 🔴.
+
+### PR 1b — Hosting 🟡
+
+- **Acceptance**
+  - A placeholder page is reachable on the Vercel URL only with Vercel Authentication. To check
+    first: on Hobby, which URLs the protection covers (the production `*.vercel.app` alias may stay
+    public; if so, nothing is promoted to production before launch).
+  - The production database exists at the target chosen in spec §0 and `pnpm db:migrate` ran on it.
+    If it is the self-hosted fallback, nothing that locates it is committed.
+  - A8 checked: Vercel's Hobby terms read against this project (no ads, no payments).
+- **Verify:** an anonymous `curl` of the URL returns 401; the migration output.
+- **Needs Rúben:** any step that creates or links an account.
 
 ### PR 2 — Ashby client and normalisation 🟡
 
@@ -166,7 +200,13 @@ regression test); the rule that no real ad text enters git.
 - **Lesson 01** (getting the data), tag `lesson-01`. Exercise: change one fixture ad's salary and
   one's description, run the crawl against the fixtures, predict then check how many chunks get re-embedded.
 
-### PR 4 — Chunk and embed 🟡
+### PR 4 — Chunk and embed 🟡 (built as 4a, then 4b)
+
+- **4a (after PR 1):** HTML → markdown, the ported chunker and planner, the Voyage client with
+  `output_dimension` tested against a fake, the facts chunk and the heading prefix. Lesson 02.
+- **4b (after PR 3 and the fixture corpus of PR 2):** everything below that writes rows or calls
+  Voyage, plus `pg_total_relation_size` per table and index, per 1,000 jobs, for the storage
+  decision of spec §0. Lesson 03.
 
 - **Ported from vagas:** `chunk.ts` and its tests (unchanged); `plan.ts` (the hash and diff logic,
   with `Source` becoming a job); `voyage.ts` (plus `output_dimension`). **Not ported:** `context.ts`
