@@ -32,7 +32,7 @@ Updated 2026-12-13.
 | 2b Synthetic fixture corpus | ai-engineer | **Merged** 2026-12-12 (GitHub #10) |
 | 3 Crawl, diff, delete | backend-engineer | **Merged** 2026-12-12 (GitHub #9), tag `lesson-01`. Pilot of 200 boards crawled into the local database |
 | 4b Embed, the code | ai-engineer | **Merged** 2026-12-12 (GitHub #14) |
-| 4c First embedding run | ai-engineer | **Blocked on a Voyage key from Rúben.** Free tier (spec §0, decision 7): the run first measures the real rate limit, then takes ~10 hours for the pilot. Fixture vectors committed, lesson 03 |
+| 4c First embedding run | CTO (the run), then ai-engineer | **In progress.** Both keys arrived 2026-12-13. The pilot was re-fetched, then the run started at 22:06 UTC the same day: `voyage-4` at 512 dimensions is accepted (assumption A2), one batch of about 7,700 tokens a minute, about 5.2 M tokens **(E)**, about 11 hours. Then, for the AI engineer: fixture vectors committed (Voyage's terms on that read first), vector and hybrid rows on the fixture eval, `pnpm search:bench` on real vectors, the screenshots PR 7 left, lesson 03 |
 | 8 Limits and budget | backend-engineer | **Merged** 2026-12-12 (GitHub #13), tag `lesson-09`, two review rounds |
 | 5 Retrieval | ai-engineer | **Merged** 2026-12-12 (GitHub #17), two review rounds. Text mode measured on the pilot; the vector side only on stand-in vectors, so lessons 04–06 are drafts and untagged until 4c and the eval |
 | Design 07, round 3 | designer | **Merged** 2026-12-12 (GitHub #20): Margin, Trace, Braid. **Picked 2026-12-13: Margin, with Trace's wrapping search box** (Rúben took the CTO's and designer's recommendation) |
@@ -46,15 +46,19 @@ Updated 2026-12-13.
 | 5d Common words inside a filtered search | ai-engineer | **Merged** 2026-12-13 (GitHub #27), one review round. In text mode, when the filters pass at most 50 jobs and the kept words found fewer of them, the dropped words get a second pass ranked after the first. Fixture recall@10 94.7% → 98.2% **(M)**, row saved 2026-12-13 by `pnpm eval --corpus fixture --save`, run by name |
 | 6b Eval on the real snapshot | ai-engineer, with ~2 hours of Rúben's labelling | After PR 4c. The rest of PR 6: the snapshot, the pooled gold set, vector and hybrid rows, grouping and dimension variants, the near-copies decision, and a second fixture series of harder by-meaning queries (on this corpus text search finds the right company through its about section, so the first series does not separate text from vectors). **Must also settle the common-word rule for job titles, before PR 11** (see below) |
 | 9a Query → filters, without a key | ai-engineer | **Merged** 2026-12-13 (GitHub #29), two review rounds. `parseQuery`: the request for `claude-haiku-5-5`, the prompt, validation against the closed lists, mapping to the search's filters, the cache (`query_cache.parsed` in the app database, spec §14), a typed fallback for every failure, all through `callClaude` with a fake client. Nothing about the real model is proven |
-| 9b Query → filters, the real calls | ai-engineer | **Blocked on an Anthropic key from Rúben.** Adds the SDK and the real client; checks assumption A5 (Haiku 5.5 accepts the structured-output request); ten real queries with latency and cost; the filter eval on a new gold series with natural-language phrasings; prompt tuning; the replay recordings; lesson 10. Needs the CTO's OK with a cost estimate first |
+| 9b Query → filters, the real calls | ai-engineer | After 4c's follow-up (the key exists since 2026-12-13). Adds the SDK and the real client; checks assumption A5 (Haiku 5.5 accepts the structured-output request); ten real queries with latency and cost; the filter eval on a new gold series with natural-language phrasings; prompt tuning; the replay recordings; lesson 10. Needs the CTO's OK with a cost estimate first |
 | Design 10: CV match screens, and the search page with parsed filters | designer | **Merged** 2026-12-13 (GitHub #39), two review rounds. One design in the Margin system: 46 views, `design/10-match/handoff.md` with every state's exact words, a slot table and a worst-case view. Round 1 added the endings the real match type has (the CV could not be read, a fault of ours, the answer cut off, the budget running out between the two calls, what was removed) and a list of the jobs at the top of the result. Section 9 holds the CTO's decisions |
 | 10a CV match, without a key | ai-engineer | **Merged** 2026-12-13 (GitHub #38), two review rounds. `matchCv`: guard and redaction, the `cv_match` limit, a Haiku profile, three searches with the cache off, fusion to 8 jobs (at most 2 per company), an Opus answer request built from `search_result` blocks with citations and server-side fallbacks, and the answer's reader. Never throws; every ending is a typed value. Fake client only: nothing about the real models is proven. Lesson 11 is a draft |
-| 10b CV match, the real calls | ai-engineer | **Blocked on an Anthropic key from Rúben.** Adds the SDK and the real client; five real runs on synthetic CVs with latency and cost; the replay recording; lesson 11's measurements. Its checklist is under "Carried from PR 10a" below. Needs the CTO's OK with a cost estimate first |
+| 10b CV match, the real calls | ai-engineer | After 9b (the key exists since 2026-12-13). Adds the SDK and the real client; five real runs on synthetic CVs with latency and cost; the replay recording; lesson 11's measurements. Its checklist is under "Carried from PR 10a" and "Carried from PR 10d" below. Needs the CTO's OK with a cost estimate first |
 | 10c The match route | backend-engineer | **Merged** 2026-12-13 (GitHub #41), two review rounds. `POST /api/match` answers with one line per step as it ends and one outcome line; the outcome carries `counted`, `limit` (matches used, and when they come back) and `timings`; the budget is read before the day's match is taken; one wire schema the page reads. No model client until 10b, so the built route answers "unavailable" today. No page |
 | 9c The search page with parsed filters (UI) | frontend-engineer | **Merged** 2026-12-13 (GitHub #43), two review rounds. An address without `f` is a sentence to read; the chips the model set carry a square; "Not filtered", the notices of every failure, the panel's reading section. The sentence reader got its own rate limit (30 an hour per address), asked after the cache and before the model. With no model client the page is exactly PR 7's, so nothing changes for a visitor until PR 9b. Parse outcomes come through the test-states flag, which is off on Vercel's production deployment |
 | 10d The match page (UI) | frontend-engineer | **Merged** 2026-12-13 (GitHub #45), two review rounds. `/match`: the form with what happens to the CV said before sending, the wait with its three steps, the result with every reason tied to a passage, and each refusal and failure in the handoff's words, including whether the attempt counted. The CV lives in the page's memory only: one request carries it, nothing stores it **(M, in a browser)**. The links to `/match` show only when a match client is configured, so nothing changes for a visitor until PR 10b. Every ending comes through the test-states flag, which is off on Vercel's production deployment. Lesson 11 stays a draft |
-| Design 12: the eval and about pages (feeds PR 12) | designer | **In progress** (2026-12-13). One design in the Margin system for `/eval` and `/about`, with a handoff. Started now because it is the only work that waits on nothing from Rúben. `eval/results.json` holds no per-query ranks yet; the handoff names the fields the build PR adds |
-| 1b Hosting | CTO and backend-engineer, with Rúben for account steps and his machine | Next for the backend engineer, before M3. Blocked on Rúben: whether the machine can spare ~3–4 GB of memory and ~10 GB of disk. App on Vercel, corpus database self-hosted behind the search service, app database on Neon Free (spec §14) |
+| Design 12: the eval and about pages (feeds PR 12) | designer | **Merged** 2026-12-13 (GitHub #48), two review rounds. `design/12-eval-about/`: one mock in the Margin system and a handoff that names the fields the saved eval row gains, a module for the "what didn't work" entries and one for the site's facts (takedown address, who runs it, retention wordings: all unset today). Review found two sentences on `/about` that said less or more than the code does |
+| 1b Hosting | backend-engineer (the repository side), then CTO with Rúben (the deployment) | **Repository side merged** 2026-12-13 (GitHub #47), two review rounds: `APP_DATABASE_URL` for the limits and usage tables, `pnpm db:migrate --app`, memory limits on the compose file, the deployment checklist in `deploy/README.md`, the two measurement scripts. Rehearsed on one machine with two databases. **The deployment waits on Rúben:** the Vercel project, the Neon project, the tunnel on his machine. The machine's capacity is answered: go, with the database capped at about 2 GB of memory |
+| 10e The match page's focus test | frontend-engineer | **Merged** 2026-12-13 (GitHub #49), one review round. The focus move ran after paint, so a test could read the focused element too early: it failed CI on main and on two unrelated PRs. Now a layout effect, and the seven tests wait for the focus |
+| 12a The saved eval row carries what `/eval` shows | ai-engineer | **In progress** (2026-12-13). Per-query ranks, a worked example (fixture rows only) and corpus counts on the saved row; one validated reader for the page; `eval/tried.ts` |
+| 12b The `/about` page | frontend-engineer | **In progress** (2026-12-13). From Design 12's handoff, with the footer link. Every site fact unset, so the page ships its fallback words |
+| 12c The `/eval` page | frontend-engineer | After 12a and 12b. Adds the header's "Eval" link and the footer's second link |
 
 Changes to the plan as first written, and why:
 
@@ -196,6 +200,61 @@ Changes to the plan as first written, and why:
     written from memory.
   - *Rule for reviews:* a guard that runs before the rate limit is timed on hostile input, not
     only tested for what it removes.
+- **PR 1b split in two (2026-12-13).** Everything that lives in the repository was built and
+  rehearsed while the account steps wait on Rúben; the deployment is a checklist run with him.
+- **Carried from PR 1b (2026-12-13):**
+  - *The machine's capacity, answered.* Disk is ample. Memory is the tight side: the machine runs
+    other things, so the database gets a hard limit of about 2 GB (the compose file's default), not
+    the 3–4 GB first asked for. The limit covers the page cache too, and a cold read from its disks
+    is slow, so **the first search after a restart may be slow**. PR 11 measures a cold search at full
+    size under that limit and decides whether the service warms the vector index when it starts.
+    The switch rule stands: a cold first search over 3 s at p95 means a third of the boards (spec
+    §0).
+  - *To prove on the first deployment, none of it measured yet:* a request with a forged
+    forwarding header is counted against the real address; `pnpm measure:hop` (20 searches) and
+    `pnpm measure:cold-limit --idle-minutes 10` (5 samples); the limiter's concurrency tests
+    against Neon's pooled connection, which may not keep prepared statements; the service's image
+    built and run by the compose file; an oversized body refused with 413 behind Vercel; which
+    URLs Hobby's protection covers; whether a function may run 85 s (`MATCH_WORST_CASE_MS`).
+  - *The match needs no new endpoint on the service* (read by the engineer): it sends its three
+    phrases through the search endpoint with the cache off. To watch on the deployment: the
+    service's limit on requests in flight, and the client's 5 s timeout.
+  - *The tunnel is not in the repository and will not be.* The compose file publishes the service
+    on the machine's loopback only; what carries it to a public hostname is a private file on the
+    machine. Which product: open, with Rúben.
+- **PR 12 split in three (2026-12-13):** 12a (the saved row and its reader, AI engineer), 12b
+  (`/about`, frontend engineer), 12c (`/eval`, after both). 12a and 12b share no file.
+- **Carried from Design 12 (2026-12-13):**
+  - *Decided in review, for the build:* the search-box row on `/about` also says that the usage
+    counters record that a search was read, and when, but not its text; "ranks 1 and 2" in the
+    worked example are read from the saved row, never typed; the reader takes `corpus` and `mode`
+    as strings, so a row PR 6b adds still renders.
+  - *Corrected against the code while building 12b:* a usage row's time is stored to the
+    millisecond, not the second, and the per-address windows for search and for reading a sentence
+    are hourly, so `/about` says "rate limits", not "daily limits". Whether the time needs to be
+    finer than a minute at all goes on PR 13's list.
+  - *PR 13's list:* the crawler's User-Agent names `/about` (spec §5.6; today it is
+    `jobs-rag/<version>`, and the page's paragraph follows the constant); the takedown address is
+    set (the page must not launch on its fallback words); who runs the site, and the two
+    providers' retention wordings (spec Q4).
+  - *Not run by the designer:* the eval itself (its shell refuses the word), so 26 of the mock's
+    30 per-question ranks are invented and say so. 12a's saved row replaces them.
+- **Tests that failed once under load (2026-12-13), to diagnose, not to re-run:** in
+  `src/lib/llm/match/match.test.ts`, "room for the profile but not the answer's worst case" and
+  "the answer times out at the limit"; in `src/lib/limits/rate-limit.test.ts`, "refuses the
+  1,501st parse" and the parse case of "global window full … rolled back". Each passes alone. All
+  were seen while the embedding run loaded the shared local Postgres. Every brief now says:
+  capture the full message before running anything again. The AI engineer takes the first two
+  with 4c's follow-up, the backend engineer the others with PR 11.
+- **How a key reaches a command (2026-12-13).** The keys are in an untracked `.env` in Rúben's
+  main checkout. No agent reads it. One command form is allowed, by a rule Rúben added himself:
+  `pnpm exec tsx --env-file=<that file> <script>`. A names-only check with another command was
+  refused, and the CTO does not edit its own permission settings, asked or not.
+- **Rules for reviews, added 2026-12-13:** a mutation that stops the file compiling is not a kill
+  (the script marks it invalid); a test state that ends in the same words with or without the
+  guarded line does not hold that line; a flaky failure is diagnosed before CI is re-run; a
+  sentence a page says about stored data is checked against the column and the line that writes
+  it, to its precision.
 - **Voyage budget (E):** the pilot is 23.8 M characters of embedding input for 200 boards, so the
   full corpus is about 100 M tokens, half of the 200 M free allowance. One full pass fits; a second
   does not. Anything that changes chunk hashes (chunk rules, the heading, the company-name
@@ -351,8 +410,8 @@ decides which header the rate limits trust. Design: spec §14.
   and without the secret; the migration output; the measurements table.
 - **Needs Rúben:** linking the Vercel project and creating the Neon project (accounts); on his
   machine, starting the compose file, adding the tunnel route and setting the secrets. Agents have
-  no access to that machine: every step there is a command he runs, written out for him. First,
-  his confirmation that the machine can spare ~3–4 GB of memory and ~10 GB of disk.
+  no access to that machine: every step there is a command he runs, written out for him. Its
+  capacity was read on 2026-12-13 (see "Carried from PR 1b" above): disk is ample, memory is tight.
 - **Stop and say so if:** the machine can't spare that (fallback: a third of the boards, spec §0);
   Hobby can't protect the URL; the hop adds more than 300 ms.
 
@@ -572,6 +631,10 @@ at the free tier's rate limit.
   didn't work" section; `/about` carries the data source, non-affiliation, the privacy table of §11
   and the takedown contact.
 - **Verify:** screenshots; the two pages build with no database connection.
+- **Built as 12a, 12b and 12c** (2026-12-13), from `design/12-eval-about/handoff.md`. 12a: the
+  saved row gains per-query ranks, a worked example and corpus counts, all optional so old rows
+  read; one new run saved; the reader the page imports. 12b: `/about` and the footer link. 12c:
+  `/eval`, the header link and the footer's second link.
 
 ### PR 13 — Launch 🟡
 

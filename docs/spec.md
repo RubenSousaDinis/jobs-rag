@@ -536,11 +536,12 @@ The answer model is an env var; `llm_usage` records which model actually answere
 | CV-derived profile and CV embeddings | **No** | Same. The query cache is bypassed for CV-derived queries. |
 | The match result | **No** | Returned to the browser only. |
 | Search queries | Yes, text only | In `query_cache`, with no IP, session or timestamp finer than a day. Used for caching and for growing the gold set. |
-| IP address | No | Only a salted HMAC for rate limiting; the salt rotates daily, so hashes can't be joined across days. |
-| Usage counters | Yes | Tokens, cost, latency, model, outcome. |
+| IP address | No | Only a salted HMAC, in two places: the rate-limit counters and each usage row. The salt rotates daily, so hashes can't be joined across days. |
+| Usage counters | Yes | Per model call: its time (to the millisecond as built; PR 13 decides whether it needs to be that fine), its kind (reading a search or matching a CV), tokens, cost, latency, model, outcome, and that day's HMAC of the IP. Never the text. |
 
 - CV text is sent to Anthropic (profile, answer) and derived queries to Voyage. The form says so
-  before submit. Each provider's retention terms get linked from `/about` (open question Q4).
+  before submit. A search sentence is sent to Anthropic (to read its filters) and to Voyage (to
+  embed it); `/about` says so (corrected 2026-12-13: this paragraph named only the CV). Each provider's retention terms get linked from `/about` (open question Q4).
 - E-mail addresses, phone numbers and URLs are stripped before any external call.
 - The search service (§14) receives search queries and the three queries derived from a CV. It
   never receives the CV text, the profile or an IP address, and it logs no request body.

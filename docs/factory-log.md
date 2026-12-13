@@ -817,3 +817,117 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
 - **Next:** the designer is on Design 12 (the eval and about pages), the only work that waits on
   nothing. Everything else waits on Rúben: the Voyage key (PR 4c), the Anthropic key (PRs 9b and
   10b), the machine's capacity (PR 1b).
+
+## 2026-12-13: both keys arrive; how a key reaches a command
+
+- **Rúben added both keys** (Voyage and Anthropic) to an untracked `.env` in his main checkout,
+  and pointed the CTO at his machine's admin page for the capacity question.
+- **A refused command, not routed around.** The CTO's first check that the two names exist (names
+  only, no values) used `node --env-file`; the shell's classifier refused it. The CTO stopped and
+  asked. Rúben said "allow the commands for me". **The CTO declined to edit its own permission
+  settings** and gave him the rule to add instead. His first try pasted the rule into the shell;
+  the second, through the settings, worked. One command form now carries the keys:
+  `pnpm exec tsx --env-file=<that file> <script>`. No agent reads the file.
+- **The machine's capacity, read by the CTO** through its admin page, read-only, nothing changed.
+  Disk is ample; memory is tight because the machine does other work. Verdict: go, with the
+  database limited to about 2 GB (PR 1b's compose default). Nothing that identifies the machine
+  is in this repository; the details are in the CTO's private notes.
+- **Spend:** $0.
+
+## 2026-12-13: PR 1b, hosting, the repository side, merged in round 2 (GitHub #47)
+
+- **Agent:** backend-engineer. Round 0: ~19 min, 108 tool calls. Round 1: ~4 min, 25 tool calls.
+  **Review rounds:** 2. 20 files, +861 −19.
+- **What it is:** everything about hosting that can live in the repository. The limits and usage
+  tables get their own address (`APP_DATABASE_URL`, falling back to `DATABASE_URL`) and
+  `pnpm db:migrate --app` migrates it. The compose file caps the database's and the service's
+  memory and publishes the service on the machine's loopback only. `deploy/README.md` is the
+  checklist for the real deployment, with placeholders for every name. Two scripts measure the hop
+  and the first limit check after an idle spell.
+- **Why it is a 🔴:** it decides which database holds the counters that stop spending, and it is
+  the path from the internet to a machine at Rúben's home.
+- **Review, round 0:** merged locally; typecheck, lint, 2,362 tests and the build re-run.
+  - *The CTO's own rehearsal,* two throwaway databases, the service on one port, the built app
+    started with an empty environment. As on Vercel: the home page shows 199 jobs, a search
+    returns 20, the app holds one connection, to the app database, and the limiter's rows are only
+    there. With the service address missing, and with nothing set at all: search says it is
+    unavailable, the limiter fails closed, and **no connection opens to the local default
+    database** (its count stayed at the embedding run's own). The service refuses to start without
+    its secret and answers 401 without or with a wrong bearer. `pnpm db:migrate --ap` exits 1.
+  - *7 mutations:* 6 caught, 1 survived. Sent back for it: **the service's last-resort log line**
+    could log the whole error, message included, and no test noticed. It is PR 5b's line, but an
+    error's message is where a search sentence would leak, and this PR is the one that says the
+    service logs no query text.
+  - Also sent back: the two `.env.example` templates lacked the new names. The engineer had left
+    them alone under "never read `.env*`"; that rule is about real ones, and the brief now says so.
+- **Round 1:** 80 lines: the templates, a named error for a missing database address in
+  production, and the test. 7 of 7 mutations caught. 2,365 tests.
+- **Found by the engineer, saves a PR:** the match needs no new endpoint on the service.
+- **Not verified, all of it waiting on the real deployment:** see "Carried from PR 1b" in the
+  plan. The grep for anything that identifies the machine or the tunnel finds only synthetic
+  fixture text and the redaction tests.
+- **Spend:** $0.
+
+## 2026-12-13: the pilot's first real vectors (PR 4c, the run)
+
+- **Who:** the CTO runs it; the AI engineer's part of 4c starts when it ends, because the two
+  would share one rate limit.
+- **Before it:** the pilot was dumped to a file outside the repository, then re-fetched with
+  `pnpm crawl --refetch --limit 200 --no-embed` (run 3: 199 boards read, 1 gone; +2 jobs, 5
+  changed, 3 deleted). 4,190 jobs, 33,604 chunks.
+- **Nearly a full crawl.** `crawl --refetch` with no limit reads every live board, and `companies`
+  has 3,562 of them since PR 3. The CTO checked the table before running, and that `--limit 200`
+  picks the pilot's own 200 (they are ordered by a hash of the slug). The dry run showed 200.
+- **Trial (run 4):** `--max-tokens 15000`: 82 chunks, 13,126 tokens, stopped by its cap as
+  designed. **`voyage-4` at 512 dimensions is accepted**: assumption A2 holds.
+- **The run (run 5):** started 22:06 UTC with a 9 M token cap. The dry run counted 31,969
+  distinct inputs, 23.7 M characters. After 37 minutes: 1,911 chunks, 285,978 tokens, no retry
+  and no error, about 7,700 tokens a minute at 4.57 characters a token, so about 5.2 M tokens and
+  11 hours **(E)**. It commits per batch and resumes. Its real total goes here when it ends.
+- **CTO's slip:** told Rúben the run started at 22:40; the run's own record says 22:06. Corrected
+  in the next message. Times in a report come from the record, not from the CTO's sense of it.
+- **Voyage tokens so far:** 13,126 + the run. Allowance 200 M; the stop line is 150 M.
+
+## 2026-12-13: PR 10e, the focus test that failed on main (GitHub #49)
+
+- **Agent:** frontend-engineer. ~10 min, 41 tool calls. **Review rounds:** 1. 2 files, +22 −11.
+- **What happened:** after PR 10d merged, a focus assertion in `match-screen.test.tsx` failed CI on
+  main and then on two unrelated PRs. The CTO read the failure before re-running: the screen moved
+  the focus in a passive effect, and the test read the focused element before it ran.
+- **The fix is in the page, not only the test:** the old screen's focused element is removed in
+  the same commit, so for a frame the focus sat on `<body>`. Now a layout effect, and the seven
+  focus reads wait for the focus itself.
+- **Review:** three changes by hand, each restored. Notice never focused: 21 tests fail. Heading
+  never focused: 2 fail. Focus delayed 500 ms: all 59 pass, so the tests no longer depend on when
+  the effect runs.
+- **The CTO merged 10d with a test that could fail.** Round 2 of 10d ran the suite on a quiet
+  machine. A UI test that reads focus, time or layout right after an action now gets one run under
+  load before the merge.
+- **Spend:** $0.
+
+## 2026-12-13: Design 12, the eval and about pages, merged in round 2 (GitHub #48)
+
+- **Agent:** designer. Stopped once by a usage limit with uncommitted work in its worktree;
+  resumed. ~34 min, 119 tool calls after the resume; round 1 ~17 min, 87 tool calls. **Review
+  rounds:** 2. 31 files, +3,437; 25 screenshots, 1.9 MB.
+- **What it is:** one mock in the Margin system for `/eval` and `/about`, and a handoff: the fields
+  the saved eval row gains, the worked example, the "what didn't work" entries as data that names
+  saved rows and never types a number, and a module of site facts with fallback words for each.
+- **Review, round 0:** the CTO checked `/about`'s sentences against the code. **Two were wrong:**
+  the usage counters also store the day's scramble of the address and the time of each call, which
+  the page left out; and the page said the crawler names `/about` in its User-Agent, which it does
+  not yet. Both corrected; the second became a sentence with two forms, chosen by the crawler's
+  own constant.
+- **Decided in review:** "Eval" stays in the header; the entries about the earlier project end at
+  "No run in this project yet." until Rúben answers spec Q9; "Also tried" carries no number,
+  because it has no saved row; the company count is 19, counted as the home page counts.
+- **CTO's slip, found a PR later:** the review's own correction said the time is stored "to the
+  second". The frontend engineer, building the page, read the line that writes it: to the
+  millisecond. The per-address windows the page called "daily" are hourly for two of the three
+  kinds, also missed. Both fixed in PR 12b's words. A sentence about stored data is now checked
+  against the column and the line that writes it, to its precision.
+- **Not verified:** the eval's real per-question ranks (the designer's shell refuses the command;
+  26 of 30 in the mock are invented and say so); any browser but Chromium; a screen reader.
+- **Next:** PR 12 in three parts (12a the saved row, 12b `/about`, 12c `/eval`). Waiting on Rúben:
+  the takedown address, whether his name appears, spec Q9, and the three hosting steps.
+- **Spend:** $0.
