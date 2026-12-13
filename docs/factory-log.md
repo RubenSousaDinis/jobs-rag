@@ -440,3 +440,28 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
   alone. This is a rule ported from a documentation corpus to a job corpus without re-measuring
   it. Not fixed blind; PR 6b decides on the real gold set, before the full crawl.
 - **Spend:** $0. Pilot read-only throughout.
+
+## 2026-12-13: PR 9a, query → filters without a key, merged in round 2 (GitHub #29)
+
+- **Agent:** ai-engineer, a fresh one. Round 1 ~18 min (70 tool calls); round 2 ~6 min (15).
+  **Review rounds:** 2.
+- **What it is:** the whole first LLM step except the model. A free-text query becomes a
+  structured-output request for Haiku 5.5, the answer is validated against the closed lists and
+  mapped through the search's own validation, cached by query, model and prompt version, and every
+  failure (refusal, 2.5 s timeout, bad output, budget, ledger down) returns a typed fallback with
+  no filters. Every call goes through PR 8's budget; that code was not touched.
+- **Review, round 1:** 22 mutations, four survived, each a behaviour the code's comments promised
+  and no test checked: the no-cache option still reading the cache, a cached row not re-validated,
+  the IP hash not reaching the spend ledger, non-text blocks read as text. Two of the engineer's
+  own tests existed and proved nothing: one used a stale value that a later validation also
+  dropped with the same message, the other a block with no text field. Sent back for four tests.
+- **Round 2:** all four caught. No production code changed between the rounds.
+- **Where the brief was wrong:** the ledger's kind is `query_parse`, not `parse`; spec §8 named an
+  SDK helper the budget's client interface does not have (the spec line was fixed); the six
+  fixture filter queries have no natural-language phrasing to parse, so 9b needs a new gold series.
+- **Not proven, by design:** everything about the real model. Whether it accepts this request, how
+  long it takes, what it costs (worst case reserved: $0.0015 a parse), whether the prompt is good.
+- **Why the CTO stopped handing out work here:** the CV match (PR 10) could be built the same way,
+  but its request shape (search results, citations) carries more guesses about the real API than
+  this one, and the key is expected today. Building it blind risks a second build.
+- **Spend:** $0.
