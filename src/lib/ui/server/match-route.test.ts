@@ -201,7 +201,7 @@ describe("refusals: one line, HTTP 200, the right count", () => {
     expect(res.status).toBe(200);
     expect(headersOf(res)).toEqual(NDJSON_HEADERS);
     expect(await linesOf(res)).toEqual([
-      { type: "outcome", counted: false, outcome: { status: "refused", refusal: { reason: "unavailable", cause: "config" }, message: "Matching is unavailable right now. Search still works." } },
+      { type: "outcome", counted: false, outcome: { status: "refused", refusal: { reason: "unavailable", cause: "config" }, message: "Matching is unavailable right now. This deployment is not set up to run matches, so none can start. Nothing was sent anywhere, and this did not use one of your matches. Search still works." } },
     ]);
     expect(await rowCounts()).toEqual(before);
     expect(events).toEqual([{ step: "internal", kind: "no_model_client" }]);
@@ -224,7 +224,7 @@ describe("refusals: one line, HTTP 200, the right count", () => {
     const { client, calls } = fakeMatchClient();
     const lines = await linesOf(await handleMatchPost(post({ cv: "x".repeat(15_001) }), deps(client)));
     expect(lines).toEqual([
-      { type: "outcome", counted: false, outcome: { status: "refused", refusal: { reason: "cv_too_long", length: 15_001, maxChars: 15_000 }, message: "Your CV is over 15,000 characters. Shorten it and try again." } },
+      { type: "outcome", counted: false, outcome: { status: "refused", refusal: { reason: "cv_too_long", length: 15_001, maxChars: 15_000 }, message: "15,001 characters: 1 over the limit of 15,000. Shorten it and match again." } },
     ]);
     expect(calls).toHaveLength(0);
     expect(await limitRows()).toEqual([]);
@@ -232,7 +232,7 @@ describe("refusals: one line, HTTP 200, the right count", () => {
 
   it("an empty CV: refused cv_empty", async () => {
     const { client } = fakeMatchClient();
-    expect(last(await linesOf(await handleMatchPost(post({ cv: " \n " }), deps(client))))).toEqual({ type: "outcome", counted: false, outcome: { status: "refused", refusal: { reason: "cv_empty" }, message: "Paste your CV to match it." } });
+    expect(last(await linesOf(await handleMatchPost(post({ cv: " \n " }), deps(client))))).toEqual({ type: "outcome", counted: false, outcome: { status: "refused", refusal: { reason: "cv_empty" }, message: "Paste your CV first: there is nothing to match yet." } });
   });
 
   it("budget spent: refused, no slot taken, not counted", async () => {
@@ -243,7 +243,7 @@ describe("refusals: one line, HTTP 200, the right count", () => {
       {
         type: "outcome",
         counted: false,
-        outcome: { status: "refused", refusal: { reason: "budget_exhausted", period: "day", resetsAt: "2026-12-14T00:00:00.000Z" }, message: "Today's matches are used up. Matching opens again tomorrow (UTC)." },
+        outcome: { status: "refused", refusal: { reason: "budget_exhausted", period: "day", resetsAt: "2026-12-14T00:00:00.000Z" }, message: "Matching is paused until tomorrow. Today’s budget for model calls is spent. This did not use one of your matches. Search still works, with filters set by hand." },
       },
     ]);
     expect(await rowCounts()).toEqual(before);
@@ -258,7 +258,7 @@ describe("refusals: one line, HTTP 200, the right count", () => {
         type: "outcome",
         counted: false,
         limit: { max: 3, used: 3, resetsAt: "2026-12-14T00:00:00.000Z" },
-        outcome: { status: "refused", refusal: { reason: "rate_limited", action: "cv_match", scope: "ip", retryAt: "2026-12-14T00:00:00.000Z" }, message: "Today's matches are used up. You can match again tomorrow (UTC)." },
+        outcome: { status: "refused", refusal: { reason: "rate_limited", action: "cv_match", scope: "ip", retryAt: "2026-12-14T00:00:00.000Z" }, message: "Today’s matches are used up for this address. Each address gets 3 matches a day, because a match costs about $0.10 and this site runs on a fixed budget. Search still works." },
       },
     ]);
   });
@@ -270,7 +270,7 @@ describe("refusals: one line, HTTP 200, the right count", () => {
       {
         type: "outcome",
         counted: false,
-        outcome: { status: "refused", refusal: { reason: "rate_limited", action: "cv_match", scope: "global", retryAt: "2026-12-14T00:00:00.000Z" }, message: "Today's matches are used up for everyone. Matching opens again tomorrow (UTC)." },
+        outcome: { status: "refused", refusal: { reason: "rate_limited", action: "cv_match", scope: "global", retryAt: "2026-12-14T00:00:00.000Z" }, message: "Today’s matches are used up for everyone. The site runs 30 matches a day in all, because a match costs about $0.10 and this site runs on a fixed budget. You did nothing wrong, and this did not use one of yours. Search still works." },
       },
     ]);
     expect(calls).toHaveLength(0);

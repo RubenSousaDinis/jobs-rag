@@ -15,8 +15,9 @@ import { z } from "zod";
 import { SENIORITIES, type Seniority } from "../../normalise/enums";
 import type { LlmParams } from "../budget";
 import type { MatchResponse } from "./response";
+import { PROFILE_MODEL } from "./constants";
 
-export const PROFILE_MODEL = "claude-haiku-5-5";
+export { PROFILE_MODEL } from "./constants";
 /** ~400 tokens of answer (spec §9 table) plus adaptive thinking, which counts toward max_tokens. */
 export const PROFILE_MAX_TOKENS = 2_048;
 export const SEARCH_QUERY_COUNT = 3;

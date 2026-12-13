@@ -1,0 +1,303 @@
+// The match result, as the page lays it out: design 10 handoff 3.10 to 3.15 and the slot table
+// (section 7), as pure functions of the wire's outcome. PR 10d.
+//
+// Every string here that came from the model or an ad stays a plain string: the components render
+// them as React text nodes only (handoff section 1). Nothing here builds markup.
+//
+// Browser-safe: no server import.
+
+import { MATCH_JOBS } from "../llm/match/constants";
+import type { WireOutcome } from "../llm/match/wire";
+
+export type Matched = Extract<WireOutcome, { status: "matched" }>;
+export type MatchedJob = Matched["jobs"][number];
+type Assessment = NonNullable<MatchedJob["assessment"]>;
+type Parsed = Extract<Assessment, { parsed: true }>;
+export type WireLine = Parsed["reasons"][number];
+type Citation = WireLine["spans"][number]["citations"][number];
+type Block = Citation["blocks"][number];
+
+export type Verdict = "strong" | "possible" | "stretch";
+export const VERDICT_WORDS: Record<Verdict, string> = { strong: "Strong fit", possible: "Possible fit", stretch: "Stretch" };
+const RANK: Record<Verdict, number> = { strong: 0, possible: 1, stretch: 2 };
+
+export const cut = (t: string, n: number) => (t.length > n ? `${t.slice(0, n).trimEnd()}…` : t);
+const num = (x: number) => x.toLocaleString("en");
+
+/** The jobs, sorted into the page's places (3.10, 3.13). */
+export interface Layout {
+  /** Cards: strong, possible, stretch (search order inside each), then sections that did not parse. */
+  cards: MatchedJob[];
+  /** The model called them not a fit. */
+  notFits: MatchedJob[];
+  /** No section in the answer: skipped, or not reached when the answer was cut off. */
+  noSection: { job: MatchedJob; unreached: boolean }[];
+  fit: number;
+  unparsed: number;
+  skipped: number;
+  unreached: number;
+  /** The job whose section the answer was cut off in (state 27), if it is a card. */
+  cutIn: string | null;
+}
+
+const hasSection = (j: MatchedJob) => j.assessment !== null && !(j.assessment.parsed === false && j.assessment.raw.trim() === "");
+
+export function layout(m: Matched): Layout {
+  const truncated = m.answer.ok && m.answer.truncated;
+  const lastWithSection = m.jobs.reduce((last, j, i) => (hasSection(j) ? i : last), -1);
+  const verdictOf = (j: MatchedJob): Verdict | null => (j.assessment?.parsed === true && j.assessment.verdict !== "no_fit" ? j.assessment.verdict : null);
+  const withVerdict = m.jobs.filter((j) => verdictOf(j) !== null);
+  // Array.prototype.sort is stable: inside one verdict the search's order stays.
+  withVerdict.sort((a, b) => RANK[verdictOf(a)!] - RANK[verdictOf(b)!]);
+  const unparsed = m.jobs.filter((j) => hasSection(j) && j.assessment!.parsed === false);
+  const notFits = m.jobs.filter((j) => j.assessment?.parsed === true && j.assessment.verdict === "no_fit");
+  const noSection = m.jobs.flatMap((j, i) => (hasSection(j) ? [] : [{ job: j, unreached: truncated && i > lastWithSection }]));
+  const cards = [...withVerdict, ...unparsed];
+  const cutJob = truncated && lastWithSection >= 0 ? m.jobs[lastWithSection]! : null;
+  return {
+    cards,
+    notFits,
+    noSection,
+    fit: withVerdict.length,
+    unparsed: unparsed.length,
+    skipped: noSection.filter((x) => !x.unreached).length,
+    unreached: noSection.filter((x) => x.unreached).length,
+    cutIn: cutJob && cards.includes(cutJob) ? cutJob.job.jobId : null,
+  };
+}
+
+/** The result's `h1` (3.10). */
+export function resultHeading(n: number, l: Layout): string {
+  if (l.unreached > 0) {
+    const fits = l.fit === 0 ? "No job fits" : l.fit === 1 ? "1 job fits" : `${l.fit} jobs fit`;
+    return `${fits} your CV; ${l.unreached} of the ${n} ${l.unreached === 1 ? "was" : "were"} not reached`;
+  }
+  if (l.cards.length === 0 && l.notFits.length === 0 && n > 0) return `No answer for any of the ${n} jobs`;
+  if (n === 1) return l.fit ? "The one job found fits your CV" : "The one job found does not fit your CV";
+  if (l.fit === 0) return `None of the ${n} jobs fits your CV`;
+  return `${l.fit} of ${n} jobs ${l.fit === 1 ? "fits" : "fit"} your CV`;
+}
+
+/** The lead's first sentence (3.10); the page adds the sentence about numbers and "uncited". */
+export function resultLead(n: number, filtered: boolean): string {
+  const inside = filtered ? " inside your filters" : "";
+  if (n === MATCH_JOBS) return `A model read the ${n} open jobs closest to your CV${inside}.`;
+  if (n === 1) return `The search found one open job close to your CV${inside}, and a model read it.`;
+  return `The search found ${n} open jobs close to your CV${inside}, and a model read each.`;
+}
+
+/** The margin note's three lines (3.10). `searched`: the corpus count, when the page has it. */
+export function resultNote(m: Matched, l: Layout, searched: number | null): string[] {
+  const n = m.jobs.length;
+  const mode = m.searchMode.used === "words_only" ? "words only" : "hybrid";
+  const parts = [`${n} sent to the model`, `${l.fit} fit`];
+  if (l.notFits.length) parts.push(`${l.notFits.length} not`);
+  if (l.unparsed) parts.push(`${l.unparsed} without a verdict`);
+  if (l.skipped) parts.push(`${l.skipped} not mentioned`);
+  if (l.unreached) parts.push(`${l.unreached} not reached`);
+  return ["3 search phrases drafted from your CV", `${searched === null ? "" : `${num(searched)} jobs searched · `}${mode} · ${n} kept, at most 2 per company`, parts.join(" · ")];
+}
+
+// ---- one job's lines, numbers and sources (3.11, 3.12) ----
+
+export interface Source {
+  /** The number shown after the span and on the row; per job, by first appearance. */
+  n: number;
+  /** Where the passage is from, on the closed row. */
+  where: string;
+  /** Under the opened passage. */
+  caption: string;
+  /** The passage the model was given, whole; "" when none came back. */
+  text: string;
+  /** This site's facts sentence: sans, never a blockquote. */
+  facts: boolean;
+  key: string;
+}
+
+export interface LineView {
+  spans: { text: string; numbers: number[] }[];
+  sources: Source[];
+  uncited: boolean;
+}
+
+export interface JobView {
+  job: MatchedJob;
+  verdict: Verdict | null;
+  /** The note's first line. */
+  given: string;
+  hasGaps: boolean;
+  reasons: LineView[];
+  gaps: LineView[];
+  notes: LineView[];
+  /** A section that did not parse: the model's text, whole (state 28). */
+  raw: string | null;
+  /** Source rows in the job. */
+  citations: number;
+  /** State 18: lines, and none of them cited. */
+  noneCited: boolean;
+  /** State 19: every source row is the facts passage. */
+  factsOnly: boolean;
+  /** State 20: a verdict and no line at all. */
+  empty: boolean;
+}
+
+const FACTS_CAPTION = "Written by this site from the job’s fields: title, company, location, workplace, pay. Not the employer’s wording.";
+const FACTS_WHERE = "job facts, written by this site";
+
+/** The note's first line (3.11, state 33). */
+export function givenLine(j: MatchedJob): string {
+  const e = j.excerpts.length;
+  if (e === 0) return "read by the model: job facts only";
+  const total = j.job.chunksTotal;
+  if (total !== undefined && total >= 2) return `read by the model: job facts + ${e} of the ad’s ${total - 1} passage${total - 1 === 1 ? "" : "s"}`;
+  return `read by the model: job facts + ${e} of the ad’s passages`;
+}
+
+/** Numbers passages per job; one instance per job. */
+class Numbering {
+  private readonly keys = new Map<string, number>();
+  constructor(
+    private readonly self: MatchedJob,
+    private readonly all: readonly MatchedJob[],
+  ) {}
+
+  source(c: Citation, b: Block): Source {
+    const other = c.sameJobAsSection === false;
+    const owner = other ? this.all.find((x) => x.job.jobId === c.jobId) ?? null : this.self;
+    const key = b.kind === "facts" ? `${c.jobId}#facts` : `${c.jobId}#${b.chunkId}`;
+    let n = this.keys.get(key);
+    if (n === undefined) {
+      n = this.keys.size + 1;
+      this.keys.set(key, n);
+    }
+    if (b.kind === "facts") {
+      return { n, key, where: FACTS_WHERE, caption: FACTS_CAPTION, text: b.text, facts: true };
+    }
+    // The passage shown is the whole one the model was given, found by its chunk (3.12).
+    const passage = owner?.excerpts.find((e) => e.chunkId === b.chunkId)?.text ?? b.text;
+    if (other) {
+      const title = owner?.job.title ?? null;
+      return {
+        n,
+        key,
+        facts: false,
+        text: passage,
+        where: title === null ? "another job’s ad" : `another job’s ad: ${cut(title, 40)}`,
+        caption: owner ? `From a different job’s ad: ${owner.job.title}, ${owner.job.company.name}. Not this job’s ad.` : "From a different job’s ad. Not this job’s ad.",
+      };
+    }
+    return {
+      n,
+      key,
+      facts: false,
+      text: passage,
+      where: b.section === "" ? "the top of the ad" : `“${cut(b.section, 60)}”`,
+      caption: b.section === "" ? "From the top of the ad" : `From the ad, under “${b.section}”`,
+    };
+  }
+}
+
+function lineView(l: WireLine, numbering: Numbering): LineView | null {
+  if (!l.text.trim() && l.spans.every((s) => !s.text.trim())) return null;
+  const sources: Source[] = [];
+  const spans = l.spans.map((span) => {
+    const numbers: number[] = [];
+    for (const c of span.citations) {
+      for (const b of c.blocks) {
+        const src = numbering.source(c, b);
+        if (!numbers.includes(src.n)) numbers.push(src.n);
+        if (!sources.some((x) => x.key === src.key)) sources.push(src);
+      }
+    }
+    return { text: span.text, numbers };
+  });
+  return { spans, sources, uncited: l.uncited || sources.length === 0 };
+}
+
+export function jobView(j: MatchedJob, all: readonly MatchedJob[]): JobView {
+  const numbering = new Numbering(j, all);
+  const a = j.assessment;
+  const lines = (ls: readonly WireLine[]) => ls.map((l) => lineView(l, numbering)).filter((x): x is LineView => x !== null);
+  const parsed = a?.parsed === true ? a : null;
+  // In the order the page shows them, so numbers run in reading order.
+  const reasons = parsed ? lines(parsed.reasons) : [];
+  const gaps = parsed ? lines(parsed.gaps) : [];
+  const notes = parsed ? lines(parsed.notes) : [];
+  const every = [...reasons, ...gaps, ...notes];
+  const rows = every.flatMap((l) => l.sources);
+  return {
+    job: j,
+    verdict: parsed && parsed.verdict !== "no_fit" ? parsed.verdict : null,
+    given: givenLine(j),
+    hasGaps: gaps.length > 0,
+    reasons,
+    gaps,
+    notes,
+    raw: a?.parsed === false ? a.raw : null,
+    citations: rows.length,
+    noneCited: every.length > 0 && rows.length === 0,
+    factsOnly: rows.length > 0 && rows.every((r) => r.facts),
+    empty: parsed !== null && every.length === 0,
+  };
+}
+
+// ---- the closing block (3.14) ----
+
+/** The closing sentence's parts, so the page can set model ids in mono. */
+export function answeredParts(m: Matched): { model: string; declined: string[] } | null {
+  if (!m.answer.ok) return null;
+  return {
+    model: m.answer.answeredBy,
+    // The parser's word when the API names no model (slot table).
+    declined: m.answer.declined.map((d) => (d.model === "unknown" ? "another model" : d.model)),
+  };
+}
+
+/** `2 model calls · $0.0943, paid by this site` (3.14). */
+export function spendLine(spend: Matched["spend"]): string {
+  const k = spend.calls.length;
+  const worst = spend.calls.some((c) => c.costIsWorstCase);
+  const usd = `$${Number(spend.totalUsd).toFixed(4)}`;
+  return `${k} model call${k === 1 ? "" : "s"} · ${worst ? "at most " : ""}${usd}, paid by this site${worst ? " · booked at the worst case: the model that answered has no price in this site’s table" : ""}`;
+}
+
+/** State 32, or null when nothing was dropped. */
+export function droppedLine(m: Matched): string | null {
+  if (!m.answer.ok) return null;
+  const { droppedCitations: c, droppedSections: s } = m.answer;
+  const parts = [
+    c > 0 ? `${c} citation${c === 1 ? "" : "s"} that matched nothing this site sent` : null,
+    s > 0 ? `${s} section${s === 1 ? "" : "s"} for a job not sent, or sent once and answered twice` : null,
+  ].filter((x): x is string => x !== null);
+  return parts.length ? `dropped from the answer: ${parts.join(" · ")}` : null;
+}
+
+/** `14.2`: the answer step's time in seconds, one decimal, or null when the route sent none. */
+export const seconds = (ms: number | undefined) => (ms === undefined ? null : (ms / 1_000).toFixed(1));
+
+// ---- copy the result as text (3.12) ----
+
+/** The result as plain text: heading, then per job its verdict, title, company, URL, lines and passages. */
+export function resultAsText(m: Matched, heading: string): string {
+  const l = layout(m);
+  const out: string[] = [heading, ""];
+  const lineText = (v: LineView) => v.spans.map((s) => `${s.text}${s.numbers.map((n) => ` [${n}]`).join("")}`).join("") + (v.uncited ? " (uncited)" : "");
+  const jobs = [...l.cards, ...l.notFits, ...l.noSection.map((x) => x.job)];
+  for (const j of jobs) {
+    const v = jobView(j, m.jobs);
+    const label = v.verdict ? VERDICT_WORDS[v.verdict] : j.assessment?.parsed === true ? "Not a fit" : j.assessment ? "No verdict given" : "No answer";
+    out.push(`${label}: ${j.job.title}, ${j.job.company.name}`, j.job.jobUrl);
+    if (v.raw !== null) out.push(v.raw);
+    for (const [title, ls] of [
+      ["Why it fits", v.reasons],
+      ["What the job asks for that your CV does not show", v.gaps],
+      ["The model also wrote", v.notes],
+    ] as const) {
+      if (ls.length) out.push(`${title}:`, ...ls.map((x) => `- ${lineText(x)}`));
+    }
+    const sources = [...v.reasons, ...v.gaps, ...v.notes].flatMap((x) => x.sources).filter((s, i, all) => all.findIndex((t) => t.key === s.key) === i);
+    for (const s of sources) out.push(`[${s.n}] ${s.caption}`, s.text);
+    out.push("");
+  }
+  return out.join("\n").trimEnd() + "\n";
+}

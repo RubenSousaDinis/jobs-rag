@@ -89,3 +89,9 @@
   }
 }
 html { color-scheme: light dark; }
+
+/* Design 10 (PR 10d): the one new token. The CV box at rest, in lines of 16 px / 1.5: its height is
+   the one size on /match that no existing token gives. */
+:root {
+  --cv-lines: 10;
+}

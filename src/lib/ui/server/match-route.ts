@@ -10,6 +10,12 @@
 //   - The match: HTTP 200 and newline-delimited JSON (wire.ts), zero or more step lines and then
 //     exactly one outcome line, refusals included, so the page has one reader for every outcome.
 //
+// PR 10d: with the test-states flag on (SEARCH_UI_TEST_STATES=1, never on Vercel production) and a
+// state named in the address (`?state=match-result`), the match is a synthetic sequence of lines
+// (match-test-states.ts) streamed with small delays: no client, no database, no limiter. It comes
+// after the body checks, so a malformed request is still a 415, 413 or 400. Without the flag the
+// parameter is ignored, as every other part of the address is.
+//
 // A visitor who closes the tab does not stop the match. The model calls run to their end and are
 // settled at what they really cost. An aborted call is settled at its reserved worst case (llm/
 // budget-rules.ts, failedCallMicros: we can't know what was billed after we stopped listening),
@@ -34,6 +40,7 @@ import type { SearchClient } from "../../search/client";
 import { errorKind } from "../../search/error-kind";
 import { sharedSearchClient } from "./client";
 import { matchSql } from "./match-db";
+import { matchTestLines, readMatchTestState, type TimedLine } from "./match-test-states";
 import { clientIp } from "./search-limit";
 
 /** The largest body read. A CV is at most 15,000 characters (up to ~60 KB of UTF-8) plus filters. */
@@ -55,6 +62,8 @@ export interface MatchRouteDeps {
   onError?: (event: MatchErrorEvent) => void;
   /** Tests only. */
   timeouts?: MatchDeps["timeouts"];
+  /** The test states' delays (PR 10d). Tests pass one that doesn't wait. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 /** The app's own dependencies. Nothing in a request can change them. */
@@ -132,6 +141,33 @@ function oneLine(outcome: MatchOutcome): Response {
   return new Response(line(outcomeLine(outcome)), { status: 200, headers: streamHeaders() });
 }
 
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** A test state's lines, each after its delay. A visitor who leaves stops the writes, nothing else. */
+function testStream(lines: readonly TimedLine[], sleep: (ms: number) => Promise<void>): Response {
+  const encoder = new TextEncoder();
+  let next = 0;
+  let open = true;
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(c) {
+      const item = lines[next++];
+      if (item) {
+        await sleep(item.afterMs);
+        if (!open) return;
+        c.enqueue(encoder.encode(line(item.line)));
+      }
+      if (next >= lines.length && open) {
+        open = false;
+        c.close();
+      }
+    },
+    cancel() {
+      open = false;
+    },
+  });
+  return new Response(stream, { status: 200, headers: streamHeaders() });
+}
+
 function unavailableConfig(): MatchOutcome {
   const refusal = { ok: false, reason: "unavailable", cause: "config" } as const;
   return { status: "refused", refusal, message: describeRefusal("cv_match", refusal).message, counted: false };
@@ -162,6 +198,10 @@ export async function handleMatchPost(request: Request, deps: MatchRouteDeps): P
   // get from the page without chips.
   const filters = (raw as { filters?: unknown }).filters === undefined ? undefined : parsed.data.filters;
   const ip = clientIp(request.headers);
+
+  // Read from the server's environment first: without the flag the address can't choose anything.
+  const testState = readMatchTestState(deps.env, new URL(request.url).searchParams.get("state"));
+  if (testState) return testStream(matchTestLines(testState, new Date((deps.clock ?? Date).now())), deps.sleep ?? wait);
 
   // No model client: refused before the guard, the budget and the slot. Nothing is counted.
   let client: MatchClient | null;

@@ -61,14 +61,23 @@ describe("describeRefusal (spec §11, past the limit)", () => {
     expect(searchEmbedRetryable({ ok: false, reason: "unavailable", cause: "database" })).toBe(true);
   });
 
-  it("a CV match past its limit says today's matches are used up", () => {
-    expect(describeRefusal("cv_match", refusals[0]!).message).toMatch(/^Today's matches are used up\./);
-    expect(describeRefusal("cv_match", refusals[1]!).message).toMatch(/^Today's matches are used up for everyone\./);
-    expect(describeRefusal("cv_match", refusals[2]!).message).toMatch(/^Today's matches are used up\./);
+  // PR 10d: design 10's words (section 6.1), from llm/match/words.ts, the page's one source.
+  it("a CV match past its limit says today's matches are used up, in the design 10 words", () => {
+    expect(describeRefusal("cv_match", refusals[0]!).message).toMatch(/^Today’s matches are used up for this address\. Each address gets 3 matches a day/);
+    expect(describeRefusal("cv_match", refusals[1]!).message).toBe(
+      "Today’s matches are used up for everyone. The site runs 30 matches a day in all, because a match costs about $0.10 and this site runs on a fixed budget. You did nothing wrong, and this did not use one of yours. Search still works.",
+    );
+    expect(describeRefusal("cv_match", refusals[2]!).message).toMatch(/^Matching is paused until tomorrow\./);
   });
 
   it("a CV match past the monthly budget names the day it reopens", () => {
-    expect(describeRefusal("cv_match", refusals[3]!).message).toContain("2027-01-01");
+    expect(describeRefusal("cv_match", refusals[3]!).message).toMatch(/^Matching is paused until 1 January\./);
+  });
+
+  it("a call over the cap is a fault of this site, with no advice to shorten the CV (design 10, question B)", () => {
+    const { message } = describeRefusal("cv_match", refusals[4]!);
+    expect(message).toContain("That is a fault in this site, not in your CV.");
+    expect(message).not.toMatch(/shorter|shorten/i);
   });
 
   it("no refusal leaks a cost or a cause to the visitor", () => {
@@ -77,7 +86,9 @@ describe("describeRefusal (spec §11, past the limit)", () => {
         const { message } = describeRefusal(feature, r);
         // The budget's caps are shown on the parse notice on purpose (design 10, decision 9); what a
         // call cost, and why the counter failed, never are.
-        expect(message).not.toMatch(feature === "search_parse" && r.reason === "budget_exhausted" ? /database|config|secret/i : /\$|database|config|secret/i);
+        // The match's cost estimate ("about $0.10") is shown on purpose too (design 10, decision 9).
+        const capsShown = (feature === "search_parse" && r.reason === "budget_exhausted") || feature === "cv_match";
+        expect(message).not.toMatch(capsShown ? /database|config|secret/i : /\$|database|config|secret/i);
         expect(message).not.toContain("3.000000");
       }
     }

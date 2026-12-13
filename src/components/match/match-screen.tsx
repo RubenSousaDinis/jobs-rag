@@ -1,0 +1,565 @@
+"use client";
+
+// `/match`: the form, the wait and the result, on one address (design 10 handoff 3.8 to 3.15).
+// PR 10d.
+//
+// Privacy (spec §11, CTO decision 5) is this file's first job. The CV lives in this component's
+// state and nowhere else: not in the address, not in localStorage, sessionStorage, IndexedDB, a
+// cookie, the history state or a cache, never logged, and sent only in the body of the one POST to
+// /api/match (match-screen.test.tsx spies on each of those). The textarea has no `name`, so even a
+// form submitted before the page's script runs carries nothing of it; `autocomplete="off"` keeps the
+// browser from restoring it after a reload. The result lives here too, so a reload is an empty form,
+// and the page asks before it is left while a wait or a result is on screen.
+//
+// The answer is read as it streams (wire.ts): step lines move the wait on, the outcome line picks
+// the screen. Whether an attempt counted is the outcome's `counted`, never a guess.
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { MAX_CV_CHARS } from "@/lib/llm/match/redact";
+import type { WireOutcome, WireOutcomeLine } from "@/lib/llm/match/wire";
+import {
+  answerFailedNotice,
+  cancelledNotice,
+  cutOffNotice,
+  cvCount,
+  cvCountAnnouncement,
+  cvError,
+  cvTooLong,
+  FORM_WORDS,
+  internalNotice,
+  leftLine,
+  matchAgainLine,
+  MATCHES_A_DAY,
+  noJobsNotice,
+  notSavedNotice,
+  profileNotice,
+  refusalNotice,
+  searchNotice,
+  WAIT_WORDS,
+  wordsOnlyNotice,
+  type MatchNotice,
+} from "@/lib/llm/match/words";
+import { requestFilters, type AddressFilters } from "@/lib/ui/address";
+import { chipsOf, type Chip } from "@/lib/ui/chips";
+import { layout, resultAsText, resultHeading, type Matched } from "@/lib/ui/match-view";
+import { ndjsonLines, parseLine } from "@/lib/ui/match-stream";
+import { ArrowOut } from "../icons";
+import { FilterChips } from "../filter-chips";
+import { LocalFiltersProvider, useSearchState } from "../search-state";
+import { MatchFailed, MatchResult, Notice } from "./match-result";
+
+type Refusal = Extract<WireOutcome, { status: "refused" }>["refusal"];
+export type LimiterRefusal = Exclude<Refusal, { reason: "cv_empty" | "cv_too_long" }>;
+
+export interface MatchScreenProps {
+  /** The address's `f`, if it had one (PR 7's format). */
+  initialFilters: AddressFilters;
+  /** Matches left today for this address, from the first load's availability; null when unknown. */
+  initialLeft: number | null;
+  /** Why matching is closed on arrival (a limit, a budget, the counter, no model client), or null. */
+  initialRefusal: LimiterRefusal | null;
+  /** Jobs in the corpus, for "Searching 199 jobs"; null when unknown. */
+  corpusJobs: number | null;
+  /** A `match-…` test state to forward to the route; only ever set by the server when its flag is on. */
+  testState: string | null;
+}
+
+type Step = { state: "waiting" | "running" | "done" | "failed"; startedAt?: number; ms?: number };
+const STEP_INDEX = { profile: 0, search: 1, answer: 2 } as const;
+
+/** What the form's notice says; kept as its source so the "in 9 h" part can follow the clock. */
+type FormNoticeSource =
+  | { type: "refusal"; refusal: LimiterRefusal; counted: boolean }
+  | { type: "outcome"; outcome: Exclude<WireOutcome, { status: "matched" | "refused" }>; counted: boolean; filtered: boolean }
+  | { type: "cancelled"; window: { used: number; left: number } | null }
+  | { type: "internal"; counted: boolean | null };
+
+type View =
+  | { kind: "form"; notice: FormNoticeSource | null }
+  | { kind: "wait"; startedAt: number; steps: Step[] }
+  | { kind: "result"; line: WireOutcomeLine & { outcome: Matched }; filtered: string | null };
+
+const MATCH_URL = "/api/match";
+const freshSteps = (): Step[] => [{ state: "waiting" }, { state: "waiting" }, { state: "waiting" }];
+const hasFilters = (f: AddressFilters) => chipsOf(f).length > 0;
+/** "Country: Portugal" → "Country Portugal", as the result's "Matched inside" line writes it. */
+const matchedInside = (f: AddressFilters) => (hasFilters(f) ? `Matched inside: ${chipsOf(f).map((c) => c.ariaLabel.replace(": ", " ")).join(" · ")}` : null);
+
+function formNotice(src: FormNoticeSource, left: number | null, now: Date | null): MatchNotice | { heading: string; sentence: string; why: string[]; action: null } {
+  switch (src.type) {
+    case "refusal":
+      return refusalNotice(src.refusal, { counted: src.counted, left, now });
+    case "cancelled":
+      return cancelledNotice(src.window);
+    case "internal":
+      return internalNotice(src.counted);
+    case "outcome": {
+      const o = src.outcome;
+      const ctx = { counted: src.counted, left, now };
+      if (o.status === "no_jobs") return noJobsNotice(src.filtered, o.searchMode.used === "words_only", o.removed, ctx);
+      if (o.step === "search") return searchNotice(o.failure.reason, o.removed, ctx);
+      if (o.step === "internal") return internalNotice(src.counted);
+      // A failure this page has no words for: the outcome's own message (decision 1).
+      return profileNotice(o.failure, o.removed, o.spend, ctx) ?? { heading: FORM_WORDS.title, sentence: o.message, why: [], action: null };
+    }
+  }
+}
+
+/** The browser's clock, after the first render only: the server's render has none (no "in 9 h"). */
+function useNow(tickMs: number | null): Date | null {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    // Read the clock in a task, not in the effect's body: one render later, the same for hydration.
+    const first = setTimeout(() => setNow(new Date()), 0);
+    const t = tickMs === null ? null : setInterval(() => setNow(new Date()), tickMs);
+    return () => {
+      clearTimeout(first);
+      if (t !== null) clearInterval(t);
+    };
+  }, [tickMs]);
+  return now;
+}
+
+export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpusJobs, testState }: MatchScreenProps) {
+  const [cv, setCv] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [filters, setFilters] = useState<AddressFilters>(initialFilters);
+  const [offChips, setOffChips] = useState<readonly Chip[]>([]);
+  const [left, setLeft] = useState<number | null>(initialLeft);
+  const [blocked, setBlocked] = useState(initialRefusal !== null && refusalNotice(initialRefusal, { counted: false, left: null, now: null }).refuses === true);
+  const [view, setView] = useState<View>({ kind: "form", notice: initialRefusal ? { type: "refusal", refusal: initialRefusal, counted: false } : null });
+  const [live, setLive] = useState("");
+  const now = useNow(view.kind === "wait" ? 1_000 : 60_000);
+
+  const run = useRef(0);
+  const abort = useRef<AbortController | null>(null);
+  const stepSeen = useRef(false);
+  const announced = useRef<string | null>(null);
+  const slowSaid = useRef(false);
+  const h1 = useRef<HTMLHeadingElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  // Where focus goes once the next screen is on the page. State, not a ref: it commits in the same
+  // render as the screen it belongs to, so an effect flushed before that render can't consume it.
+  // A fresh object each time, so the same target asked twice (a refused button) moves focus again.
+  const [focusReq, setFocusReq] = useState<{ to: "h1" | "banner" | "cv" } | null>(null);
+  const setFocus = (to: "h1" | "banner" | "cv" | null) => setFocusReq(to ? { to } : null);
+
+  // Focus moves with the screen (handoff section 8): the h1 of a new screen, or the notice.
+  useEffect(() => {
+    if (!focusReq) return;
+    if (focusReq.to === "h1") h1.current?.focus();
+    else if (focusReq.to === "cv") box.current?.focus();
+    else document.getElementById("banner")?.focus();
+  }, [focusReq]);
+
+  // Ask before the page is left while a wait or a result is on screen (handoff, changed rule 3).
+  const guarded = view.kind !== "form";
+  useEffect(() => {
+    if (!guarded) return;
+    const ask = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [guarded]);
+
+  // "Taking longer than usual", once (state 23).
+  const slow = view.kind === "wait" && now !== null && (now.getTime() - view.startedAt) / 1_000 > WAIT_WORDS.slowAfterS;
+  useEffect(() => {
+    if (slow && !slowSaid.current) {
+      slowSaid.current = true;
+      setLive(WAIT_WORDS.slowHeading);
+    }
+  }, [slow]);
+
+  const steps = WAIT_WORDS.steps(corpusJobs);
+
+  const onCvChange = (next: string) => {
+    setCv(next);
+    // State 2 shows while typing; any error clears as soon as the text is valid again (3.8).
+    const err = cvError(next);
+    setError((prev) => (next.length > MAX_CV_CHARS ? err : prev !== null ? err : null));
+    const say = cvCountAnnouncement(next.length);
+    if (say !== announced.current) {
+      announced.current = say;
+      if (say) setLive(say);
+    }
+  };
+
+  const showForm = (notice: FormNoticeSource | null, focusOn: "banner" | "h1" | null) => {
+    setView({ kind: "form", notice });
+    setFocus(notice && focusOn === "banner" ? "banner" : focusOn === "h1" ? "h1" : null);
+  };
+
+  const onOutcome = (line: WireOutcomeLine, sentFilters: AddressFilters) => {
+    const o = line.outcome;
+    // The window after this attempt: the route's, when the limiter answered; unknown when the
+    // attempt counted without one; unchanged when it did not count.
+    if (line.limit) setLeft(Math.max(0, line.limit.max - line.limit.used));
+    else if (line.counted) setLeft(null);
+    if (o.status === "matched") {
+      setView({ kind: "result", line: line as WireOutcomeLine & { outcome: Matched }, filtered: matchedInside(sentFilters) });
+      setFocus("h1");
+      return;
+    }
+    if (o.status === "refused") {
+      const r = o.refusal;
+      if (r.reason === "cv_empty" || r.reason === "cv_too_long") {
+        setError(r.reason === "cv_empty" ? cvError("") : cvTooLong(r.length, r.maxChars));
+        setView({ kind: "form", notice: null });
+        setFocus("cv");
+        return;
+      }
+      if (refusalNotice(r, { counted: line.counted, left: null, now: null }).refuses) setBlocked(true);
+      showForm({ type: "refusal", refusal: r, counted: line.counted }, "banner");
+      return;
+    }
+    showForm({ type: "outcome", outcome: o, counted: line.counted, filtered: hasFilters(sentFilters) }, "banner");
+  };
+
+  const start = async () => {
+    const err = cvError(cv);
+    if (err) {
+      setError(err);
+      setFocus("cv");
+      return;
+    }
+    if (blocked) {
+      setFocus("banner");
+      return;
+    }
+    const id = ++run.current;
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
+    stepSeen.current = false;
+    slowSaid.current = false;
+    const sentFilters = filters;
+    setView({ kind: "wait", startedAt: Date.now(), steps: freshSteps() });
+    setFocus("h1");
+    const stale = () => id !== run.current;
+    const body = JSON.stringify(hasFilters(sentFilters) ? { cv, filters: requestFilters(sentFilters) } : { cv });
+    try {
+      const res = await fetch(testState ? `${MATCH_URL}?state=${encodeURIComponent(testState)}` : MATCH_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+        signal: controller.signal,
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (stale()) return;
+      if (!res.ok || !res.body) {
+        showForm({ type: "internal", counted: null }, "banner");
+        return;
+      }
+      for await (const text of ndjsonLines(res.body)) {
+        if (stale()) return;
+        const parsed = parseLine(text);
+        if (!parsed.ok) {
+          controller.abort();
+          showForm({ type: "internal", counted: null }, "banner");
+          return;
+        }
+        const line = parsed.line;
+        if (line.type === "step") {
+          stepSeen.current = true;
+          const i = STEP_INDEX[line.step];
+          setView((v) => {
+            if (v.kind !== "wait") return v;
+            const next = v.steps.slice();
+            next[i] = line.state === "started" ? { state: "running", startedAt: Date.now() } : { state: line.state === "done" ? "done" : "failed", ms: line.ms };
+            return { ...v, steps: next };
+          });
+          if (line.state === "started") setLive(`Step ${i + 1} of 3: ${steps[i]!.name}.`);
+          continue;
+        }
+        onOutcome(line, sentFilters);
+        return;
+      }
+      if (!stale()) showForm({ type: "internal", counted: null }, "banner");
+    } catch {
+      // A cancel aborts on purpose and has already shown the form; anything else is ours.
+      if (!stale()) showForm({ type: "internal", counted: null }, "banner");
+    }
+  };
+
+  const cancel = () => {
+    run.current++;
+    abort.current?.abort();
+    // Once a step line came, the server had taken the day's match (match.ts: the slot comes before
+    // the first step), so the window is the one before, plus this one. Before that, it is unknown.
+    const window = stepSeen.current && left !== null ? { used: MATCHES_A_DAY - left + 1, left: Math.max(0, left - 1) } : null;
+    if (window) setLeft(window.left);
+    else setLeft(null);
+    showForm({ type: "cancelled", window }, "banner");
+  };
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void start();
+  };
+
+  const back = () => showForm(null, "h1");
+
+  const copy = async (m: Matched) => {
+    const text = resultAsText(m, resultHeading(m.jobs.length, layout(m)));
+    try {
+      await navigator.clipboard.writeText(text);
+      setLive("Copied.");
+    } catch {
+      setLive("The result could not be copied.");
+    }
+  };
+
+  return (
+    <LocalFiltersProvider
+      filters={filters}
+      offChips={offChips}
+      onChange={(f, off) => {
+        setFilters(f);
+        setOffChips(off);
+      }}
+    >
+      <main className="frame match" id="main" aria-busy={view.kind === "wait" || undefined}>
+        {/* One status element from the first render; only its text changes (PR 7's carried note). */}
+        <p className="vh" role="status" aria-live="polite">
+          {live}
+        </p>
+        {view.kind === "form" ? (
+          <Form
+            cv={cv}
+            error={error}
+            left={left}
+            blocked={blocked}
+            notice={view.notice ? formNotice(view.notice, left, now) : null}
+            noticeRole={view.notice?.type === "cancelled" ? "status" : "alert"}
+            switchOff={view.notice?.type === "outcome" && view.notice.outcome.status === "no_jobs" && view.notice.filtered ? chipsOf(filters) : []}
+            h1={h1}
+            box={box}
+            onCv={onCvChange}
+            onSubmit={onSubmit}
+            onRetry={() => void start()}
+            onRefused={() => setFocus("banner")}
+          />
+        ) : view.kind === "wait" ? (
+          <Wait chars={cv.length} steps={view.steps} names={steps} now={now} slow={slow} h1={h1} onCancel={cancel} />
+        ) : view.line.outcome.answer.ok ? (
+          <MatchResult
+            m={view.line.outcome}
+            answerMs={view.line.timings?.answerMs}
+            notices={{
+              notSaved: notSavedNotice(left, view.line.outcome.removed),
+              cutOff: view.line.outcome.answer.truncated ? cutOffNotice(layout(view.line.outcome).unreached) : null,
+              wordsOnly: view.line.outcome.searchMode.used === "words_only" ? wordsOnlyNotice(view.line.outcome.searchMode.reason) : null,
+            }}
+            matchedInside={view.filtered}
+            searched={corpusJobs}
+            headingRef={h1}
+            onCopy={() => void copy((view as { line: { outcome: Matched } }).line.outcome)}
+            onBack={back}
+            now={now ?? new Date()}
+          />
+        ) : (
+          <Failed m={view.line.outcome} counted={view.line.counted} left={left} now={now} searched={corpusJobs} h1={h1} onAgain={() => (left === 0 ? setFocus("banner") : void start())} onBack={back} />
+        )}
+      </main>
+    </LocalFiltersProvider>
+  );
+}
+
+function Failed({ m, counted, left, now, searched, h1, onAgain, onBack }: { m: Matched; counted: boolean; left: number | null; now: Date | null; searched: number | null; h1: React.Ref<HTMLHeadingElement>; onAgain(): void; onBack(): void }) {
+  const answer = m.answer as Extract<Matched["answer"], { ok: false }>;
+  const known = answerFailedNotice(answer.failure, m.jobs.length, m.removed, m.spend, { counted, left, now });
+  const notice = known ?? { heading: "Couldn’t write the reasons this time.", sentence: answer.message, why: [], action: null as null };
+  // No match left: the button stays, refused, and says why beside it (as the form's button does).
+  const againLine = left === 0 ? leftLine(0) : matchAgainLine(left);
+  return <MatchFailed m={m} notice={notice} againLine={againLine} againRefused={left === 0} searched={searched} headingRef={h1} onAgain={onAgain} onBack={onBack} now={now ?? new Date()} />;
+}
+
+interface FormProps {
+  cv: string;
+  error: string | null;
+  left: number | null;
+  blocked: boolean;
+  notice: ReturnType<typeof formNotice> | null;
+  noticeRole: "alert" | "status";
+  /** State 10: one "Switch off" button per chip that is on. */
+  switchOff: Chip[];
+  h1: React.Ref<HTMLHeadingElement>;
+  box: React.Ref<HTMLTextAreaElement>;
+  onCv(next: string): void;
+  onSubmit(e: FormEvent): void;
+  onRetry(): void;
+  onRefused(): void;
+}
+
+function Form({ cv, error, left, blocked, notice, noticeRole, switchOff, h1, box, onCv, onSubmit, onRetry, onRefused }: FormProps) {
+  const counted = cvCount(cv.length);
+  return (
+    <div className="split">
+      <div>
+        <h1 className="page-h" tabIndex={-1} ref={h1}>
+          {FORM_WORDS.title}
+        </h1>
+        <p className="lead">{FORM_WORDS.lead}</p>
+        <noscript>
+          <p className="notice">
+            {FORM_WORDS.noscript} <a href="/search">{FORM_WORDS.noscriptLink}</a>.
+          </p>
+        </noscript>
+        {notice ? (
+          <Notice n={notice} role={noticeRole} id="banner">
+            {switchOff.length ? <SwitchOffButtons chips={switchOff} /> : null}
+            {notice.action === "try_again" ? (
+              <button className="link" type="button" onClick={onRetry}>
+                Try again
+              </button>
+            ) : null}
+          </Notice>
+        ) : null}
+        <form onSubmit={onSubmit} noValidate>
+          <label className="cv-label" htmlFor="cv">
+            {FORM_WORDS.label}
+          </label>
+          <p className="cv-hint" id="cv-hint">
+            {FORM_WORDS.hint}
+          </p>
+          {/* No `name`: nothing of the CV can leave in a form submission. No `maxlength`: a paste over
+              the limit arrives whole and is refused in words, not cut in silence (3.8). */}
+          <textarea
+            ref={box}
+            className="cv"
+            id="cv"
+            value={cv}
+            onChange={(e) => onCv(e.target.value)}
+            spellCheck={false}
+            autoComplete="off"
+            placeholder={FORM_WORDS.placeholder}
+            aria-describedby={`cv-hint cv-count${error ? " cv-error" : ""}`}
+            aria-invalid={error ? true : undefined}
+          />
+          <p className="cv-count" id="cv-count" hidden={counted === null}>
+            {counted}
+          </p>
+          <p className="field-error" id="cv-error" role="alert" hidden={error === null}>
+            {error}
+          </p>
+          <div className="cv-filters">
+            <h2>
+              {FORM_WORDS.filtersHeading} <span>{FORM_WORDS.filtersOptional}</span>
+            </h2>
+            <FilterChips label={FORM_WORDS.filtersLabel} editorNote={FORM_WORDS.editorNote} />
+          </div>
+          <div className="privacy">
+            <h2>{FORM_WORDS.privacyHeading}</h2>
+            {FORM_WORDS.privacy.map(([b, rest]) => (
+              <p key={b}>
+                <b>{b}</b> {rest}
+              </p>
+            ))}
+          </div>
+          <div className="go">
+            <button
+              className="btn btn-solid"
+              type={blocked ? "button" : "submit"}
+              aria-describedby="left"
+              aria-disabled={blocked || undefined}
+              onClick={
+                blocked
+                  ? (e) => {
+                      // Refused, not removed: it stays in the tab order and says why (3.8).
+                      e.preventDefault();
+                      onRefused();
+                    }
+                  : undefined
+              }
+            >
+              {FORM_WORDS.button}
+            </button>
+            <p id="left">{leftLine(left)}</p>
+          </div>
+        </form>
+      </div>
+      <div className="side">
+        <aside className="searchnote machine" aria-label="What a match runs, in short">
+          {FORM_WORDS.margin.map((t) => (
+            <p key={t}>{t}</p>
+          ))}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+/** State 10's buttons: each switches its chip off on the form, through the chips' own state. */
+function SwitchOffButtons({ chips }: { chips: Chip[] }) {
+  const state = useSearchState();
+  if (!state) return null;
+  return (
+    <div className="ways">
+      {chips.map((c) => (
+        <button key={c.id} className="btn btn-line" type="button" onClick={() => state.switchChip(c)}>
+          Switch off “{c.label}”
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Wait({ chars, steps, names, now, slow, h1, onCancel }: { chars: number; steps: Step[]; names: ReturnType<typeof WAIT_WORDS.steps>; now: Date | null; slow: boolean; h1: React.Ref<HTMLHeadingElement>; onCancel(): void }) {
+  const word = (s: Step) => {
+    if (s.state === "waiting") return "waiting";
+    if (s.state === "running") return `running · ${now && s.startedAt ? Math.max(0, Math.floor((now.getTime() - s.startedAt) / 1_000)) : 0} s`;
+    return `${s.state === "done" ? "done" : "stopped"} · ${((s.ms ?? 0) / 1_000).toFixed(1)} s`;
+  };
+  return (
+    <div className="split">
+      <div>
+        <h1 className="page-h" tabIndex={-1} ref={h1}>
+          {WAIT_WORDS.title}
+        </h1>
+        <p className="lead">{WAIT_WORDS.lead(chars)}</p>
+        <ol className="steps" aria-label="Steps">
+          {names.map((n, i) => {
+            const s = steps[i]!;
+            return (
+              <li className="step" key={n.name} data-state={s.state === "failed" ? "done" : s.state} aria-current={s.state === "running" ? "step" : undefined}>
+                <span className="n" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <b>{n.name}</b>
+                <span className="st">{word(s)}</span>
+                <p>{n.text}</p>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="wait-note">
+          {slow ? (
+            <>
+              <b>{WAIT_WORDS.slowHeading}</b> {WAIT_WORDS.slow}
+            </>
+          ) : (
+            WAIT_WORDS.usually
+          )}
+        </p>
+        <p className="wait-note">
+          {WAIT_WORDS.keepOpen}{" "}
+          <a className="link" href="/search" target="_blank" rel="noopener">
+            {WAIT_WORDS.searchLink} <ArrowOut />
+          </a>
+          .
+        </p>
+        <div className="go">
+          <button className="btn btn-line" type="button" aria-describedby="cancel-what" onClick={onCancel}>
+            {WAIT_WORDS.cancel}
+          </button>
+          <p id="cancel-what">{WAIT_WORDS.cancelNote}</p>
+        </div>
+      </div>
+      <div className="side" />
+    </div>
+  );
+}

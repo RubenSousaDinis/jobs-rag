@@ -26,8 +26,9 @@ import { z } from "zod";
 import { parseSearchServiceUrl, requireSearchServiceSecret } from "./config";
 import { queryEmbedderFromEnv } from "./embedder";
 import { errorKind } from "./error-kind";
+import { REMOTE_TIMEOUT_MS } from "../llm/match/constants";
 
-export const REMOTE_TIMEOUT_MS = 5_000;
+export { REMOTE_TIMEOUT_MS } from "../llm/match/constants";
 /** A result is ~20 cards of a few KB each; a body past this is not a search result. */
 export const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 

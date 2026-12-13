@@ -6,6 +6,7 @@
 
 import { BUDGET_CAPS } from "../llm/budget-rules";
 import type { Refusal } from "./refusal";
+import { refusalMessage } from "../llm/match/words";
 import { LIMITS, type Action } from "./rules";
 
 /** The feature the refused request was for. */
@@ -15,10 +16,6 @@ export interface RefusalNotice {
   /** What the page still does. */
   fallback: "manual_chips" | "text_only" | "none";
   message: string;
-}
-
-function day(d: Date): string {
-  return d.toISOString().slice(0, 10);
 }
 
 export function describeRefusal(feature: Feature, refusal: Refusal): RefusalNotice {
@@ -101,19 +98,16 @@ export function searchParsePaused(refusal: Refusal): boolean {
   return refusal.reason === "rate_limited" || refusal.reason === "budget_exhausted";
 }
 
+/** Design 10's words for a refused match (words.ts, one source for the page and this message). */
 function cvMatchMessage(refusal: Refusal): string {
   switch (refusal.reason) {
     case "rate_limited":
-      return refusal.scope === "ip"
-        ? "Today's matches are used up. You can match again tomorrow (UTC)."
-        : "Today's matches are used up for everyone. Matching opens again tomorrow (UTC).";
+      return refusalMessage({ reason: refusal.reason, action: refusal.action, scope: refusal.scope, retryAt: refusal.retryAt.toISOString() });
     case "budget_exhausted":
-      return refusal.period === "day"
-        ? "Today's matches are used up. Matching opens again tomorrow (UTC)."
-        : `This month's matching budget is spent. Matching opens again on ${day(refusal.resetsAt)}.`;
+      return refusalMessage({ reason: refusal.reason, period: refusal.period, resetsAt: refusal.resetsAt.toISOString() });
     case "call_exceeds_budget":
-      return "This CV is too long to match. Try a shorter one.";
+      return refusalMessage({ reason: refusal.reason, worstCaseUsd: refusal.worstCaseUsd });
     case "unavailable":
-      return "Matching is unavailable right now. Search still works.";
+      return refusalMessage({ reason: refusal.reason, cause: refusal.cause });
   }
 }

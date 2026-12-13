@@ -83,7 +83,11 @@ export function CheckToggle({ pressed, label, onToggle }: { pressed: boolean; la
   );
 }
 
-export function FilterChips() {
+const CHIPS_LABEL = "Filters. Switch one off to see what it removed.";
+const EDITOR_NOTE = "Each switch searches again. No model is called.";
+
+/** `label` and `editorNote`: the match form's words (design 10 handoff 3.8); the search page's by default. */
+export function FilterChips({ label = CHIPS_LABEL, editorNote = EDITOR_NOTE }: { label?: string; editorNote?: string } = {}) {
   const state = useSearchState();
   const [open, setOpen] = useState(false);
   const addRef = useRef<HTMLButtonElement>(null);
@@ -97,7 +101,7 @@ export function FilterChips() {
   };
   return (
     <>
-      <div className="chips" role="group" aria-label="Filters. Switch one off to see what it removed.">
+      <div className="chips" role="group" aria-label={label}>
         {row.map((c) => {
           // A chip the model set carries a square, and its name says so (design 10 handoff 3.3).
           const byModel = state.modelChipIds.has(c.id);
@@ -124,7 +128,7 @@ export function FilterChips() {
           </button>
         ) : null}
       </div>
-      {open ? <Editor state={state} onClose={close} /> : <div id="editor" hidden />}
+      {open ? <Editor state={state} onClose={close} note={editorNote} /> : <div id="editor" hidden />}
     </>
   );
 }
@@ -137,7 +141,7 @@ function Switch({ pressed, label, onPress }: { pressed: boolean; label: string; 
   );
 }
 
-function Editor({ state, onClose }: { state: SearchState; onClose(): void }) {
+function Editor({ state, onClose, note }: { state: SearchState; onClose(): void; note: string }) {
   const f = state.filters;
   const ids = useId();
   const [floor, setFloor] = useState(typeof f.salaryMinEur === "number" ? String(Math.round(f.salaryMinEur / 1000)) : "");
@@ -263,7 +267,7 @@ function Editor({ state, onClose }: { state: SearchState; onClose(): void }) {
         {list("employmentTypes", EMPLOYMENT_TYPES, (v) => EMPLOYMENT_LABELS[v as keyof typeof EMPLOYMENT_LABELS])}
       </fieldset>
       <div className="done">
-        <p>Each switch searches again. No model is called.</p>
+        <p>{note}</p>
         <button className="btn btn-line" type="button" onClick={onClose}>
           Done
         </button>

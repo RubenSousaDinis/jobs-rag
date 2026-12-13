@@ -31,7 +31,7 @@ describe("segment config", () => {
 describe("what production answers today, with no model client (until PR 10b)", () => {
   const body = JSON.stringify({ cv: "Synthetic CV: ten years of Go." });
   const expected = [
-    { type: "outcome", counted: false, outcome: { status: "refused", refusal: { reason: "unavailable", cause: "config" }, message: "Matching is unavailable right now. Search still works." } },
+    { type: "outcome", counted: false, outcome: { status: "refused", refusal: { reason: "unavailable", cause: "config" }, message: "Matching is unavailable right now. This deployment is not set up to run matches, so none can start. Nothing was sent anywhere, and this did not use one of your matches. Search still works." } },
   ];
 
   it.each<[string, string, Record<string, string>]>([
@@ -59,6 +59,31 @@ describe("what production answers today, with no model client (until PR 10b)", (
     for (const env of [{}, { ANTHROPIC_API_KEY: "sk-test" }, { MATCH_TEST_CLIENT: "fake", SEARCH_UI_TEST_STATES: "1", NODE_ENV: "test" }]) {
       expect(matchClientFromEnv(env)).toBeNull();
     }
+  });
+});
+
+describe("the match test states, through the default wiring (PR 10d, decision 4)", () => {
+  const body = JSON.stringify({ cv: "Synthetic CV: ten years of Go." });
+  const ask = () => POST(new Request("http://localhost/api/match?state=match-cv-empty", { method: "POST", headers: { "content-type": "application/json" }, body }));
+  const read = async (res: Response) => (await res.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l));
+
+  it("the flag on, off production: the state's synthetic line, and the database is never reached", async () => {
+    vi.stubEnv("DATABASE_URL", "postgres://nobody:nothing@127.0.0.1:1/none");
+    vi.stubEnv("SEARCH_UI_TEST_STATES", "1");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    expect(await read(await ask())).toEqual([{ type: "outcome", counted: false, outcome: { status: "refused", refusal: { reason: "cv_empty" }, message: "A refusal message (shown only for a case the page does not know)." } }]);
+  });
+
+  it.each([
+    ["the flag on, on Vercel production", { SEARCH_UI_TEST_STATES: "1", VERCEL_ENV: "production" }],
+    ["no flag", { SEARCH_UI_TEST_STATES: "", VERCEL_ENV: "" }],
+  ])("%s: the parameter does nothing, and the answer is today's refusal", async (_n, env) => {
+    vi.stubEnv("DATABASE_URL", "postgres://nobody:nothing@127.0.0.1:1/none");
+    vi.stubEnv("IP_HASH_SECRET", "test-ip-hash-secret-0123456789abcdef0123456789");
+    for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+    const lines = await read(await ask());
+    expect(lines).toHaveLength(1);
+    expect(lines[0].outcome.refusal).toEqual({ reason: "unavailable", cause: "config" });
   });
 });
 

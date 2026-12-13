@@ -12,6 +12,7 @@ import { SearchBox } from "@/components/search-box";
 import { EMPTY_FILTERS, searchHref, type AddressFilters } from "@/lib/ui/address";
 import { count, utcDateTime } from "@/lib/ui/format";
 import { homeCorpus } from "@/lib/ui/server/corpus";
+import { matchLinksShown } from "@/lib/ui/server/match-page";
 
 const EXAMPLES: { q: string; hint: string; filters: AddressFilters }[] = [
   {
@@ -52,6 +53,15 @@ export default async function Home() {
             <p className="corpus">
               {count(corpus.jobs)} jobs at {count(corpus.companies)} companies
               {corpus.lastCrawlAt ? ` · updated ${utcDateTime(corpus.lastCrawlAt)}` : ""}
+            </p>
+          ) : null}
+          {/* Design 10 handoff 3.2: shown only when a match can run (PR 10d, decision 3). A plain
+              link: /match starts a fresh document, so its leave-the-page guard covers Back. */}
+          {matchLinksShown(process.env) ? (
+            <p className="more">
+              <a className="link" href="/match">
+                Or paste your CV and see which of these jobs fit, and why <ArrowOn />
+              </a>
             </p>
           ) : null}
         </div>

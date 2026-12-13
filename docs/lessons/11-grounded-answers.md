@@ -91,6 +91,38 @@ for a function whose client left is not checked yet (PR 1b).
 timeouts. Writing it as `Math.ceil(MATCH_WORST_CASE_MS / 1_000)` fails `next build`: Next reads the
 file's `maxDuration` without running it. It is a literal, and a test fails when the two disagree.
 
+## The page: a CV that lives in one tab (PR 10d, 2026-12-13)
+
+PR 10d built `/match` ([`match-screen.tsx`](../../src/components/match/match-screen.tsx)): the form,
+the wait, the result, and every ending of design 10's state table.
+
+**Keep the words in one file, and let the server's messages use it.** The handoff has 33 states,
+and most have a version for "this counted" and one for "it didn't". Before this PR the server had
+its own copies (`MESSAGES`, `cvMatchMessage`), and they had already drifted: one told a visitor to
+shorten a CV in a case where that couldn't help. Now [`words.ts`](../../src/lib/llm/match/words.ts)
+writes every sentence, the server builds its messages from it, and a test types out each sentence
+in full. Any sentence that says whether the attempt counted takes the route's `counted` as an
+argument, so the page never guesses.
+
+**"Stored nowhere" is a list of places, and each place gets a test.** The CV goes out in the body
+of one POST and nowhere else. The test spies on localStorage, sessionStorage, IndexedDB, the Cache
+API, the cookie setter, `history.pushState`/`replaceState`, the router and the console. The
+textarea has no `name`, so a form sent before the script loads carries nothing. Some things a unit
+test can't check, so Playwright checks them in a real browser: a reload gives an empty box, leaving
+a result asks first, and Back after a jump link keeps the result. One assumption was wrong: React
+copies a controlled textarea's value into its text content, so the CV *is* in the page's HTML,
+inside the box. That is memory, like `.value`. The test now checks the rest of the page.
+
+**A ref read by an effect can be read too early.** The first version stored "move focus to the
+notice" in a ref and read it in an effect that ran after every render. When React ran an earlier
+render's effects first, that effect read the request before the notice existed and threw it away.
+Focus went nowhere, and only a test that checked `document.activeElement` caught it. The request
+now lives in state, so it commits in the same render as the screen it belongs to.
+
+**A page that can't be reloaded needs real navigations.** `beforeunload` sees only real page loads,
+so every link into and out of `/match` is a plain `<a>`. A client-side transition would drop the
+result without asking.
+
 ## What was measured
 
 Nothing real yet. What the tests measure (`pnpm exec vitest run src/lib/llm/match`, **measured**):

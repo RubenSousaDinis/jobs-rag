@@ -34,7 +34,9 @@ import { describeRefusal } from "../../limits/messages";
 import { limitRequest } from "../../limits/rate-limit";
 import type { Refusal } from "../../limits/refusal";
 import { LIMITS } from "../../limits/rules";
-import { REMOTE_TIMEOUT_MS, type SearchClient } from "../../search/client";
+import type { SearchClient } from "../../search/client";
+import { ANSWER_TIMEOUT_MS, PROFILE_TIMEOUT_MS } from "./constants";
+import { CV_EMPTY, cvTooLong, HEADINGS } from "./words";
 import { errorKind } from "../../search/error-kind";
 import { budgetAllows, callClaude, planCall, type BudgetDeps, type LlmClient, type LlmKind } from "../budget";
 import { microsToUsd, usdToMicros } from "../prices";
@@ -45,18 +47,9 @@ import { guardCv, redactContacts, type CvRefusal, type Redaction } from "./redac
 import type { MatchResponse } from "./response";
 import { retrieve, type MatchJob, type MatchPassage, type MatchSearchMode, type VisitorFilters } from "./retrieve";
 
-/** Not in the spec. Haiku answers a parse in about a second; a CV is ~4k tokens in (spec §9 table). */
-export const PROFILE_TIMEOUT_MS = 15_000;
-/** Spec §9.5. */
-export const ANSWER_TIMEOUT_MS = 60_000;
-/**
- * The longest a match can take with every step at its limit: the profile, the three searches (run
- * together, each bounded by the search client's REMOTE_TIMEOUT_MS) and the answer, plus slack for
- * the limit and ledger queries. The route that serves the match sets its function's maximum
- * duration from this, not from a number of its own: these timeouts are only real if the platform
- * lets them run out (review round 1).
- */
-export const MATCH_WORST_CASE_MS = PROFILE_TIMEOUT_MS + REMOTE_TIMEOUT_MS + ANSWER_TIMEOUT_MS + 5_000;
+// The timeouts live in constants.ts (the match page prints them); re-exported for the code and tests
+// that import them from here.
+export { ANSWER_TIMEOUT_MS, MATCH_WORST_CASE_MS, PROFILE_TIMEOUT_MS } from "./constants";
 
 export type MatchRequest = ProfileRequest | AnswerRequest;
 export type MatchClient = LlmClient<MatchRequest, MatchResponse>;
@@ -246,14 +239,18 @@ export type MatchOutcome =
       timings: MatchTimings;
     };
 
+/**
+ * The outcome's `message`: the page shows design 10's words (words.ts) for every case it knows and
+ * this only for a case it doesn't, so it is built from the same words (PR 10d: one source).
+ */
 export const MESSAGES = {
-  cvEmpty: "Paste your CV to match it.",
-  cvTooLong: (max: number) => `Your CV is over ${max.toLocaleString("en")} characters. Shorten it and try again.`,
-  profileFailed: "We couldn't read your CV this time. Today's match was used; nothing was stored.",
-  searchFailed: "Search is temporarily down, so we couldn't find jobs for your CV. Today's match was used; nothing was stored.",
-  noJobs: "No open jobs matched your CV inside these filters. Try removing a filter.",
-  answerFailed: "We couldn't write the reasons this time. Here are the jobs that matched your CV.",
-  internal: "Something went wrong on our side. Nothing was stored.",
+  cvEmpty: CV_EMPTY,
+  cvTooLong: cvTooLong,
+  profileFailed: HEADINGS.profile,
+  searchFailed: HEADINGS.searchDown,
+  noJobs: HEADINGS.noJobs,
+  answerFailed: HEADINGS.answerFailed,
+  internal: HEADINGS.internal,
 } as const;
 
 const statusOf = (error: unknown): number | null => {
@@ -362,7 +359,7 @@ async function run(
     return {
       status: "refused",
       refusal: guarded,
-      message: guarded.reason === "cv_empty" ? MESSAGES.cvEmpty : MESSAGES.cvTooLong(guarded.maxChars),
+      message: guarded.reason === "cv_empty" ? MESSAGES.cvEmpty : MESSAGES.cvTooLong(guarded.length, guarded.maxChars),
       counted: false,
     };
   }

@@ -284,7 +284,7 @@ describe("limits: 3 per address per day, 30 for the site, through PR 8's limiter
     const callsBefore = calls.length;
     const rowsBefore = (await usageRows()).length;
     const o = await matchCv(deps(client), { cv: CV, ip: IP });
-    expect(o).toMatchObject({ status: "refused", refusal: { reason: "rate_limited", action: "cv_match", scope: "ip" }, message: "Today's matches are used up. You can match again tomorrow (UTC)." });
+    expect(o).toMatchObject({ status: "refused", refusal: { reason: "rate_limited", action: "cv_match", scope: "ip" }, message: "Today’s matches are used up for this address. Each address gets 3 matches a day, because a match costs about $0.10 and this site runs on a fixed budget. Search still works." });
     expect(calls.length).toBe(callsBefore);
     expect((await usageRows()).length).toBe(rowsBefore);
   });
@@ -319,7 +319,7 @@ describe("limits: 3 per address per day, 30 for the site, through PR 8's limiter
     expect(await matchCv(deps(client), { cv: "x".repeat(15_001), ip: IP })).toEqual({
       status: "refused",
       refusal: { ok: false, reason: "cv_too_long", length: 15_001, maxChars: 15_000 },
-      message: MESSAGES.cvTooLong(15_000),
+      message: "15,001 characters: 1 over the limit of 15,000. Shorten it and match again.",
       counted: false,
     });
     expect(await matchCv(deps(client), { cv: "  \n ", ip: IP })).toEqual({ status: "refused", refusal: { ok: false, reason: "cv_empty" }, message: MESSAGES.cvEmpty, counted: false });
@@ -360,7 +360,7 @@ describe("the budget: checked before each call, through callClaude", () => {
     expect(await matchCv(deps(client), { cv: CV, ip: IP })).toEqual({
       status: "refused",
       refusal: { ok: false, reason: "budget_exhausted", period: "day", resetsAt: new Date("2026-12-14T00:00:00.000Z") },
-      message: "Today's matches are used up. Matching opens again tomorrow (UTC).",
+      message: "Matching is paused until tomorrow. Today’s budget for model calls is spent. This did not use one of your matches. Search still works, with filters set by hand.",
       counted: false,
     });
     expect(calls).toHaveLength(0);

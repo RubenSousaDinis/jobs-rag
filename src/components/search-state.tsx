@@ -59,6 +59,17 @@ export function useSearchState(): SearchState | null {
 
 const NO_IDS: ReadonlySet<string> = new Set();
 
+/**
+ * The off chips after a filter change: a chip switched back on, or whose value is on again, leaves
+ * the list; a chip switched off joins it, in its place. Shared by the search page and the match form.
+ */
+export function nextOffChips(prev: readonly Chip[], next: AddressFilters, change: { off?: readonly Chip[]; on?: readonly Chip[] } = {}): Chip[] {
+  const on = new Set((change.on ?? []).map((c) => c.id));
+  const kept = prev.filter((c) => !on.has(c.id) && !hasChip(next, c));
+  const added = (change.off ?? []).filter((c) => !kept.some((k) => k.id === c.id));
+  return [...kept, ...added];
+}
+
 export function SearchStateProvider({
   q,
   filters,
@@ -111,12 +122,7 @@ export function SearchStateProvider({
   };
 
   const setFilters: SearchState["setFilters"] = (next, change = {}) => {
-    setOffChips((prev) => {
-      const on = new Set((change.on ?? []).map((c) => c.id));
-      const kept = prev.filter((c) => !on.has(c.id) && !hasChip(next, c));
-      const added = (change.off ?? []).filter((c) => !kept.some((k) => k.id === c.id));
-      return [...kept, ...added];
-    });
+    setOffChips((prev) => nextOffChips(prev, next, change));
     // Once sentences are read, a change by hand always writes `f`, even empty (handoff section 4).
     navigate(searchHref(q, next, { byHand: reads }), next, true);
   };
@@ -146,6 +152,46 @@ export function SearchStateProvider({
       else setFilters(withChip(shown, chip), { on: [chip] });
     },
     clearChips: () => setFilters(withoutAllChips(shown), { off: chipsOf(shown) }),
+  };
+  return <Context value={state}>{children}</Context>;
+}
+
+/**
+ * The chips' state on the match form (PR 10d): the same chip row and editor as the search page, but
+ * a change only updates the form. Nothing navigates, nothing is searched, the address is untouched:
+ * the filters are sent with the CV when the visitor presses Match my CV.
+ */
+export function LocalFiltersProvider({
+  filters,
+  offChips,
+  onChange,
+  children,
+}: {
+  filters: AddressFilters;
+  offChips: readonly Chip[];
+  onChange(filters: AddressFilters, offChips: readonly Chip[]): void;
+  children: ReactNode;
+}) {
+  const setFilters: SearchState["setFilters"] = (next, change = {}) => onChange(next, nextOffChips(offChips, next, change));
+  const state: SearchState = {
+    q: "",
+    filters,
+    offChips,
+    pending: false,
+    pendingReading: false,
+    reads: false,
+    reading: null,
+    edited: false,
+    modelChipIds: NO_IDS,
+    hoodOpen: false,
+    toggleHood: () => {},
+    submit: () => {},
+    setFilters,
+    switchChip: (chip) => {
+      if (hasChip(filters, chip)) setFilters(withoutChip(filters, chip), { off: [chip] });
+      else setFilters(withChip(filters, chip), { on: [chip] });
+    },
+    clearChips: () => setFilters(withoutAllChips(filters), { off: chipsOf(filters) }),
   };
   return <Context value={state}>{children}</Context>;
 }

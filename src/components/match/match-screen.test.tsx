@@ -1,0 +1,559 @@
+// @vitest-environment jsdom
+// The match page in the browser, fed the route's own test-state lines through a stubbed fetch. PR 10d.
+//
+// What it proves, by CTO decision:
+//   5. the CV reaches no storage, cookie, history entry, router call, log line or address, and goes
+//      out once, in the body of the one POST; the page guards a wait or a result from being left;
+//   6. the worst state's markup stays text: no element is made from a model or ad string;
+//   7. Cancel aborts, keeps the CV, and says the match counted (state 8);
+//   2. each ending's counting sentence comes from `counted`.
+// And each 6.1 ending reaches the page with its heading, and focus moves as section 8 says.
+
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_FILTERS } from "@/lib/ui/address";
+import { HOSTILE, matchTestLines, type MatchTestState } from "@/lib/ui/server/match-test-states";
+import { MatchScreen, type MatchScreenProps } from "./match-screen";
+
+const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() };
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/match", useSearchParams: () => new URLSearchParams() }));
+
+// An invented CV, with a marker no page string contains.
+const MARKER = "ZQX-CV-MARKER-7731";
+const CV = `Ana Exemplo, backend engineer. ${MARKER}. Eight years of Python, Django and PostgreSQL; rebuilt an invoicing ledger.`;
+const NOW = new Date("2026-12-13T14:48:00.000Z");
+
+let fetchMock: ReturnType<typeof vi.fn>;
+
+/** A response streaming the lines; `hang` keeps it open after them, until the request is aborted. */
+function streamed(lines: unknown[], signal?: AbortSignal, hang = false): Response {
+  const enc = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    start(c) {
+      for (const l of lines) c.enqueue(enc.encode(`${JSON.stringify(l)}\n`));
+      if (!hang) c.close();
+      signal?.addEventListener("abort", () => c.error(new DOMException("aborted", "AbortError")));
+    },
+  });
+  return new Response(body, { status: 200, headers: { "content-type": "application/x-ndjson; charset=utf-8" } });
+}
+
+const linesOf = (state: MatchTestState) => matchTestLines(state, NOW).map((l) => l.line);
+
+function answerWith(state: MatchTestState, hang = false) {
+  fetchMock.mockImplementation((_url: string, init: RequestInit) => Promise.resolve(streamed(linesOf(state), init.signal ?? undefined, hang)));
+}
+function answerSteps(steps: unknown[]) {
+  fetchMock.mockImplementation((_url: string, init: RequestInit) => Promise.resolve(streamed(steps, init.signal ?? undefined, true)));
+}
+
+const props = (over: Partial<MatchScreenProps> = {}): MatchScreenProps => ({ initialFilters: EMPTY_FILTERS, initialLeft: 2, initialRefusal: null, corpusJobs: 199, testState: null, ...over });
+const show = (over: Partial<MatchScreenProps> = {}) => render(<MatchScreen {...props(over)} />);
+const box = () => screen.getByLabelText("Your CV, as text") as HTMLTextAreaElement;
+const paste = (text = CV) => fireEvent.change(box(), { target: { value: text } });
+const submit = () => fireEvent.click(screen.getByRole("button", { name: "Match my CV" }));
+const h1 = () => screen.getByRole("heading", { level: 1 });
+const banner = () => document.getElementById("banner")!;
+const main = () => document.querySelector("main")!;
+
+async function run(state: MatchTestState, over: Partial<MatchScreenProps> = {}) {
+  answerWith(state);
+  show(over);
+  paste();
+  submit();
+  // Generous: under a loaded machine the stream and React's renders can take over a second.
+  await waitFor(() => expect(h1().textContent).not.toBe("Matching your CV"), { timeout: 5_000 });
+}
+
+beforeEach(() => {
+  fetchMock = vi.fn();
+  vi.stubGlobal("fetch", fetchMock);
+  for (const f of Object.values(router)) f.mockReset();
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe("the form", () => {
+  it("its fixed words, the box with no name, and the count beside the button", () => {
+    show();
+    expect(h1().textContent).toBe("Match my CV");
+    expect(box().getAttribute("name")).toBeNull();
+    expect(box().getAttribute("autocomplete")).toBe("off");
+    expect(document.getElementById("left")!.textContent).toBe("3 a day per address · 2 left today");
+    expect(main().textContent).toContain("What is stored: nothing of the CV. Not its text, not the result.");
+  });
+
+  it("1 · an empty CV: the error under the box, focus in the box, nothing sent", () => {
+    show();
+    submit();
+    expect(document.getElementById("cv-error")!.textContent).toBe("Paste your CV first: there is nothing to match yet.");
+    expect(box().getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(box());
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("2 · over the limit: said while typing, cleared when short enough, and nothing sent", () => {
+    show();
+    paste("x".repeat(15_204));
+    expect(document.getElementById("cv-error")!.textContent).toBe("15,204 characters: 204 over the limit of 15,000. Shorten it and match again.");
+    submit();
+    expect(fetchMock).not.toHaveBeenCalled();
+    paste("x".repeat(14_000));
+    expect(document.getElementById("cv-error")!.hidden).toBe(true);
+    expect(document.getElementById("cv-count")!.textContent).toBe("14,000 of 15,000 characters");
+  });
+
+  it("the count is announced at 90 % and at the limit, in the one status region", () => {
+    show();
+    const live = main().querySelector('[role="status"]')!;
+    paste("x".repeat(13_500));
+    expect(live.textContent).toBe("1,500 characters left");
+    paste("x".repeat(15_000));
+    expect(live.textContent).toBe("At the limit");
+  });
+
+  it("a refusal on arrival (state 3): the button is refused, stays focusable, and points at the notice", () => {
+    show({ initialLeft: 0, initialRefusal: { reason: "rate_limited", action: "cv_match", scope: "ip", retryAt: "2026-12-14T00:00:00.000Z" } });
+    expect(banner().textContent).toContain("Today’s matches are used up for this address.");
+    const button = screen.getByRole("button", { name: "Match my CV" });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    paste();
+    fireEvent.click(button);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(banner());
+    expect(document.getElementById("left")!.textContent).toBe("3 a day per address · none left today. Back at 00:00 UTC.");
+  });
+
+  it("7 · not configured on arrival: the notice, no Try again, the button usable", () => {
+    show({ initialLeft: null, initialRefusal: { reason: "unavailable", cause: "config" } });
+    expect(banner().textContent).toContain("This deployment is not set up to run matches, so none can start.");
+    expect(within(banner()).queryByRole("button")).toBeNull();
+    expect(screen.getByRole("button", { name: "Match my CV" }).getAttribute("aria-disabled")).toBeNull();
+  });
+});
+
+describe("privacy (decision 5)", () => {
+  it("the CV goes out once, in the body of one POST, and nowhere else", async () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    const push = vi.spyOn(window.history, "pushState");
+    const replace = vi.spyOn(window.history, "replaceState");
+    const idbOpen = vi.fn();
+    vi.stubGlobal("indexedDB", { open: idbOpen });
+    const cachesOpen = vi.fn();
+    vi.stubGlobal("caches", { open: cachesOpen });
+    const cookie = vi.fn();
+    Object.defineProperty(document, "cookie", { configurable: true, get: () => "", set: cookie });
+    const logs = (["log", "info", "warn", "error", "debug"] as const).map((k) => vi.spyOn(console, k));
+
+    await run("result");
+    // then a second screen: back to the form, which still holds the CV, and a cancel
+    fireEvent.click(screen.getAllByRole("button", { name: "Change the CV or the filters" })[0]!);
+    expect(box().value).toBe(CV);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/match");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body as string)).toEqual({ cv: CV });
+    expect(init.cache).toBe("no-store");
+    const anywhere = (calls: unknown[][]) => JSON.stringify(calls).includes(MARKER);
+    expect(anywhere(setItem.mock.calls)).toBe(false);
+    expect(setItem).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    expect(idbOpen).not.toHaveBeenCalled();
+    expect(cachesOpen).not.toHaveBeenCalled();
+    expect(cookie).not.toHaveBeenCalled();
+    for (const f of Object.values(router)) expect(f).not.toHaveBeenCalled();
+    for (const l of logs) expect(anywhere(l.mock.calls)).toBe(false);
+    expect(window.location.href).not.toContain(MARKER);
+    // The CV is in the box and nowhere else in the page. (React mirrors a controlled textarea's value
+    // into its text content, so the box's own markup holds it, in memory, like its value.)
+    const copy = document.documentElement.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll("textarea").forEach((t) => t.remove());
+    expect(copy.outerHTML).not.toContain(MARKER);
+  });
+
+  it("the filters, when on, go in the body too, and never in the address", async () => {
+    answerWith("result");
+    show({ initialFilters: { ...EMPTY_FILTERS, countries: ["PT"] } });
+    paste();
+    submit();
+    await waitFor(() => expect(h1().textContent).toBe("4 of 8 jobs fit your CV"));
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/match");
+    expect(JSON.parse(init.body as string)).toMatchObject({ cv: CV, filters: { countries: ["PT"], regions: [] } });
+    expect(Object.keys(JSON.parse(init.body as string))).toEqual(["cv", "filters"]);
+    expect(screen.getByText(/^Matched inside: Country Portugal$/)).toBeTruthy();
+  });
+
+  it("a test state is forwarded in the address, never the CV", async () => {
+    await run("result", { testState: "match-result" });
+    expect(fetchMock.mock.calls[0]![0]).toBe("/api/match?state=match-result");
+  });
+
+  it("leaving is guarded during the wait and on a result, not on the form", async () => {
+    const leave = () => {
+      const e = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    answerSteps(linesOf("result").slice(0, 2));
+    show();
+    expect(leave()).toBe(false);
+    paste();
+    submit();
+    await waitFor(() => expect(h1().textContent).toBe("Matching your CV"));
+    expect(leave()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(leave()).toBe(false);
+    cleanup();
+    await run("result");
+    expect(leave()).toBe(true);
+  });
+});
+
+describe("untrusted text (decision 6): the worst state", () => {
+  it("no element is made from a model or ad string, and the markup reads as text", async () => {
+    await run("worst");
+    const root = main();
+    expect(root.querySelectorAll("script, img, iframe, object, embed, [onerror], [onload], [srcdoc]")).toHaveLength(0);
+    // `<b>bold</b>` parsed as markup would be a <b> whose whole text is "bold".
+    expect([...root.querySelectorAll("b, strong")].filter((b) => b.textContent === "bold")).toHaveLength(0);
+    // Open every citation, so passages are in the DOM too.
+    for (const b of screen.getAllByRole("button", { name: /^Open all/ })) fireEvent.click(b);
+    expect(root.querySelectorAll("script, img, [onerror]")).toHaveLength(0);
+    for (const h of HOSTILE) expect(root.textContent).toContain(h);
+    // A URL inside a model or ad string is not a link.
+    expect(root.querySelectorAll('a[href*="evil.example"]')).toHaveLength(0);
+    // The only links out are the ads', in a new tab, without an opener.
+    for (const a of root.querySelectorAll<HTMLAnchorElement>('a[target="_blank"]')) expect(a.rel).toContain("noopener");
+  });
+
+  it("the slot table's odd values: states 18, 19, 20, 28, 29 and 32 on the page", async () => {
+    await run("worst");
+    const text = main().textContent!;
+    expect(text).toContain("Nothing in this section is tied to the ad.The model cited no passage for this job. Read these lines as its opinion, and check the ad yourself.");
+    expect(text).toContain("Every citation here points at this job’s facts (title, company, location, pay), which this site wrote, not at a passage of the ad.");
+    expect(text).toContain("The model gave a verdict and no reasons for this job.");
+    expect(text).toContain("This section could not be split into reasons and gaps.");
+    expect(text).toContain("citations dropped: the section has no verdict line");
+    expect(text).toMatch(/another job’s ad: /);
+    expect(text).toContain("dropped from the answer: 2 citations that matched nothing this site sent · 1 section for a job not sent, or sent once and answered twice");
+    expect(text).toContain("declined to answer.");
+    expect(text).toContain("another model");
+    expect(text).toContain("Removed before your CV was sent: 3 e-mail addresses and 12 links.");
+    expect(text).toContain("at most $0.4151, paid by this site · booked at the worst case");
+  });
+});
+
+describe("the wait", () => {
+  it("steps move on as lines arrive; focus on the heading", async () => {
+    answerSteps(linesOf("result").slice(0, 3));
+    show();
+    paste();
+    submit();
+    await waitFor(() => expect(screen.getAllByText(/^done · 1\.1 s$/)).toHaveLength(1));
+    expect(h1().textContent).toBe("Matching your CV");
+    expect(document.activeElement).toBe(h1());
+    expect(main().getAttribute("aria-busy")).toBe("true");
+    expect(screen.getByText("Searching 199 jobs")).toBeTruthy();
+    const step2 = screen.getByText("Searching 199 jobs").closest("li")!;
+    expect(step2.getAttribute("aria-current")).toBe("step");
+    expect(main().textContent).toContain(`${CV.length} characters, held in this tab only.`);
+  });
+
+  it("23 · over 20 s: “Taking longer than usual.”, said once", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    answerSteps(linesOf("slow").slice(0, 5));
+    show();
+    const live = main().querySelector('[role="status"]')!;
+    const said: string[] = [];
+    new MutationObserver(() => said.push(live.textContent ?? "")).observe(live, { childList: true, characterData: true, subtree: true });
+    paste();
+    submit();
+    // Steps 1 and 2 done, step 3 running: then the clock jumps past 20 s.
+    await waitFor(() => expect(main().querySelector('[role="status"]')!.textContent).toBe("Step 3 of 3: Writing the reasons."));
+    expect(main().textContent).toContain("Usually 8 to 20 seconds in all, and 85 at the very most.");
+    vi.setSystemTime(new Date(NOW.getTime() + 21_000));
+    await waitFor(() => expect(main().textContent).toContain("Taking longer than usual. Writing the reasons gives up 60 seconds after it started"), { timeout: 3_000 });
+    // The announcement is the effect's own update, one render after the note.
+    await waitFor(() => expect(live.textContent).toBe("Taking longer than usual."));
+    // Once: the next ticks don't say it again.
+    await new Promise((r) => setTimeout(r, 1_100));
+    expect(said.filter((t) => t === "Taking longer than usual.")).toHaveLength(1);
+  });
+
+  it("8 · Cancel: aborts, back to the form with the CV, and the match counted", async () => {
+    // Step 1 started and done, step 2 started.
+    answerSteps(linesOf("result").slice(0, 3));
+    show();
+    paste();
+    submit();
+    await waitFor(() => expect(screen.getByText(/^running · \d+ s$/)).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const signal = (fetchMock.mock.calls[0]![1] as RequestInit).signal!;
+    expect(signal.aborted).toBe(true);
+    expect(box().value).toBe(CV);
+    expect(banner().getAttribute("role")).toBe("status");
+    expect(banner().textContent).toBe("Match cancelled.Your CV is still in the box. The cancelled match counted as one of today’s 3: the limit counts starts, not answers.2 of 3 used · 1 left today");
+    expect(document.getElementById("left")!.textContent).toBe("3 a day per address · 1 left today");
+    expect(document.activeElement).toBe(banner());
+  });
+
+  it("8 · Cancel before any step: the count is unknown, and the page says nothing it can't know", async () => {
+    answerSteps([]);
+    show();
+    paste();
+    submit();
+    await waitFor(() => expect(h1().textContent).toBe("Matching your CV"));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(banner().querySelector(".why")).toBeNull();
+    expect(document.getElementById("left")!.textContent).toBe("3 a day per address");
+  });
+});
+
+describe("CTO review round 1: lines the page must not trust, and a window it can't know", () => {
+  it("valid JSON of the wrong shape is state 30, not a render: the schema check is what stops it", async () => {
+    // Without matchLineSchema this outcome would reach the result screen and fail on `jobs`.
+    const wrong = { type: "outcome", outcome: { status: "matched" }, counted: true };
+    answerSteps([...linesOf("result").slice(0, 2), wrong]);
+    show();
+    paste();
+    submit();
+    await waitFor(() => expect(banner().querySelector("strong")!.textContent).toBe("Something went wrong on our side."), { timeout: 5_000 });
+    expect(banner().textContent).toContain("This site cannot tell from here whether the attempt counted as one of today’s 3.");
+    expect(h1().textContent).toBe("Match my CV");
+    expect(box().value).toBe(CV);
+  });
+
+  it("an outcome that counted with no `limit`: the window becomes unknown, not “2 left”", async () => {
+    const lines = linesOf("search-down").map((l) => {
+      if (l.type !== "outcome") return l;
+      const copy = { ...l, counted: true };
+      delete copy.limit;
+      return copy;
+    });
+    expect(lines.at(-1)).not.toHaveProperty("limit");
+    answerSteps(lines);
+    show({ initialLeft: 2 });
+    expect(document.getElementById("left")!.textContent).toBe("3 a day per address · 2 left today");
+    paste();
+    submit();
+    await waitFor(() => expect(banner().querySelector("strong")!.textContent).toBe("The match could not run: search is unavailable."), { timeout: 5_000 });
+    // Handoff 6.1: "count unknown: `3 a day per address`", and no "{n} left today" in the reason line.
+    expect(document.getElementById("left")!.textContent).toBe("3 a day per address");
+    expect(main().textContent).not.toContain("left today");
+    expect(banner().textContent).toContain("search: unavailable · 3 searches, none retried");
+  });
+});
+
+describe("each ending reaches the page with its heading (6.1)", () => {
+  it.each<[MatchTestState, string, string]>([
+    ["limit-ip", "Today’s matches are used up for this address.", "Each address gets 3 matches a day"],
+    ["limit-site", "Today’s matches are used up for everyone.", "and this did not use one of yours."],
+    ["budget-day", "Matching is paused until tomorrow.", "This did not use one of your matches."],
+    ["budget-month", "Matching is paused until 1 January.", "$40 a month · back on 2027-01-01 at 00:00 UTC"],
+    ["budget-race", "Matching is paused until tomorrow.", "This attempt counted as one of today’s 3."],
+    ["counter", "Matching is unavailable right now.", "limits unreachable · no model was called"],
+    ["config", "Matching is unavailable right now.", "This deployment is not set up to run matches"],
+    ["call-cap", "Matching is unavailable right now.", "That is a fault in this site, not in your CV."],
+    ["profile-refused", "Your CV could not be read this time.", "The same text is likely to be declined again."],
+    ["profile-timeout", "Your CV could not be read this time.", "claude-haiku-5-5 · no answer after 15 s · the request was stopped · 1 left today"],
+    ["profile-error", "Your CV could not be read this time.", "claude-haiku-5-5 · API error, status 529 · 1 left today"],
+    ["profile-invalid", "Your CV could not be read this time.", "answer not usable: not the expected fields"],
+    ["search-down", "The match could not run: search is unavailable.", "so this attempt counted as one of today’s 3."],
+    ["search-invalid", "The match could not run: search is unavailable.", "If filters are on, switch them off before you match again."],
+    ["no-jobs", "No open job matched your CV.", "0 jobs found by 3 searches · hybrid · 1 left today"],
+    ["no-jobs-words", "No open job matched your CV.", "Search by meaning was unavailable, so the jobs were looked for by word matching only."],
+    ["internal", "Something went wrong on our side.", "This attempt counted as one of today’s 3."],
+    ["internal-early", "Something went wrong on our side.", "This did not use one of your matches."],
+    ["garbled", "Something went wrong on our side.", "This site cannot tell from here whether the attempt counted as one of today’s 3."],
+  ])("%s: a notice over the form, the CV kept, focus on the notice", async (state, heading, part) => {
+    await run(state);
+    expect(h1().textContent).toBe("Match my CV");
+    expect(banner().querySelector("strong")!.textContent).toBe(heading);
+    expect(banner().textContent).toContain(part);
+    expect(box().value).toBe(CV);
+    expect(document.activeElement).toBe(banner());
+  });
+
+  it("cv-empty and cv-too-long from the server: the error under the box, focus in the box", async () => {
+    await run("cv-too-long");
+    expect(document.getElementById("cv-error")!.textContent).toBe("15,204 characters: 204 over the limit of 15,000. Shorten it and match again.");
+    expect(document.activeElement).toBe(box());
+  });
+
+  it("a refusal that refuses the button: the button is refused afterwards", async () => {
+    await run("limit-ip");
+    expect(screen.getByRole("button", { name: "Match my CV" }).getAttribute("aria-disabled")).toBe("true");
+    // `limit` came with the refusal: 3 of 3 used.
+    expect(document.getElementById("left")!.textContent).toBe("3 a day per address · none left today. Back at 00:00 UTC.");
+  });
+
+  it("Try again starts a new match", async () => {
+    await run("search-down");
+    fireEvent.click(within(banner()).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  it("no-jobs inside filters: one Switch off button per chip, which switches it off", async () => {
+    await run("no-jobs", { initialFilters: { ...EMPTY_FILTERS, countries: ["PT"] } });
+    expect(banner().querySelector("strong")!.textContent).toBe("No open job matched your CV inside these filters.");
+    const off = within(banner()).getByRole("button", { name: /^Switch off “/ });
+    fireEvent.click(off);
+    expect(within(banner()).queryByRole("button", { name: /^Switch off/ })).toBeNull();
+  });
+
+  it("a non-200 answer, or a stream with no outcome: state 30, the count unknown", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: "unsupported_media_type" }), { status: 415 }));
+    show();
+    paste();
+    submit();
+    await waitFor(() => expect(banner().querySelector("strong")!.textContent).toBe("Something went wrong on our side."));
+    expect(banner().textContent).toContain("This site cannot tell from here whether");
+  });
+});
+
+describe("the result", () => {
+  it("3.10 · heading, lead, the “not saved” notice with the window from `limit`, the index and the closing block", async () => {
+    await run("result");
+    expect(h1().textContent).toBe("4 of 8 jobs fit your CV");
+    expect(document.activeElement).toBe(h1());
+    const text = main().textContent!;
+    expect(text).toContain("A model read the 8 open jobs closest to your CV.");
+    expect(text).toContain("This result is not saved.It lives in this tab: reload or leave the page and it is gone.");
+    expect(text).toContain("1 of 3 left today");
+    expect(text).toContain("removed before sending: 1 e-mail address · 1 phone number · 2 links");
+    expect(screen.getByRole("navigation", { name: "The 8 jobs of this result" })).toBeTruthy();
+    expect(text).toContain("Reasons written by claude-opus-5-5 in 2.4 seconds.");
+    expect(text).toContain("2 model calls · $0.0943, paid by this site");
+    expect(screen.getByRole("heading", { name: "Read by the model, not a fit" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "No answer for this job" })).toBeTruthy();
+    expect(text).toContain("Sent to the model, but its answer has no section for it.");
+    expect(text).toContain("the model wrote nothing about this job");
+  });
+
+  it("3.12 · a number opens its passage; Open all; j/k move between jobs; e opens a job's citations", async () => {
+    await run("result");
+    const first = screen.getAllByRole("listitem").find((li) => li.classList.contains("fit"))!;
+    const row = within(first).getAllByRole("button", { name: /^Citation 1/ })[0]!;
+    const panel = document.getElementById(row.getAttribute("aria-controls")!)!;
+    expect(panel.hidden).toBe(true);
+    fireEvent.click(row);
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    expect(panel.hidden).toBe(false);
+    expect(panel.querySelector("cite")!.textContent).toBe("From the ad, under “You’ll need”");
+    first.focus();
+    fireEvent.keyDown(first, { key: "e" });
+    expect(within(first).getByRole("button", { name: /^Close all/ })).toBeTruthy();
+    fireEvent.keyDown(first, { key: "j" });
+    expect(document.activeElement).not.toBe(first);
+    expect((document.activeElement as HTMLElement).classList.contains("fit")).toBe(true);
+  });
+
+  it("ads open in a new tab without an opener (decision 10)", async () => {
+    await run("result");
+    const view = screen.getAllByRole("link", { name: /^View ad: Senior Backend Engineer, Ledger/ })[0]!;
+    expect(view.getAttribute("target")).toBe("_blank");
+    expect(view.getAttribute("rel")).toContain("noopener");
+  });
+
+  it("16 · one job", async () => {
+    await run("one");
+    expect(h1().textContent).toBe("The one job found fits your CV");
+    expect(screen.queryByRole("navigation", { name: /jobs of this result/ })).toBeNull();
+  });
+
+  it("17 · no job fits", async () => {
+    await run("none-fit");
+    expect(h1().textContent).toBe("None of the 3 jobs fits your CV");
+    expect(screen.getByRole("heading", { name: "What the model wrote about each" })).toBeTruthy();
+  });
+
+  it("14 · words only", async () => {
+    await run("words-only");
+    expect(main().textContent).toContain("Search by meaning was unavailable for this match.The jobs below were found by word matching");
+  });
+
+  it("27 · cut off: heading, notice, the line in the last section, and the rows not reached", async () => {
+    await run("cut");
+    expect(h1().textContent).toBe("3 jobs fit your CV; 3 of the 8 were not reached");
+    const text = main().textContent!;
+    expect(text).toContain("The answer was cut off.The model reached its output limit before it finished. It did not get to the last 3 jobs");
+    expect(text).toContain("The answer was cut off in this section");
+    expect(text).toContain("the answer was cut off before the model reached this job");
+  });
+
+  it("22 · a fallback model answered; 31 · nothing removed, said in full", async () => {
+    await run("fallback");
+    const text = main().textContent!;
+    expect(text).toContain("Reasons written by claude-opus-5 after claude-opus-5-5 declined to answer. 3.6 seconds in all.");
+    expect(text).toContain("Nothing was removed before your CV was sent: no e-mail address, phone number or link was found in it.");
+  });
+
+  it("Copy the result as text: the clipboard gets the result, and the page says so", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    await run("result");
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Copy the result as text" })[0]!);
+    });
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const copied = (writeText.mock.calls[0] as unknown as [string])[0];
+    expect(copied.startsWith("4 of 8 jobs fit your CV\n")).toBe(true);
+    expect(copied).not.toContain(MARKER);
+    expect(main().querySelector('[role="status"]')!.textContent).toBe("Copied.");
+  });
+});
+
+describe("the jobs without reasons (3.15)", () => {
+  it.each<[MatchTestState, string]>([
+    ["failed-refused", "but the model declined to answer."],
+    ["failed-timeout", "but the model did not answer within 60 seconds."],
+    ["failed-error", "but the model’s API answered with an error."],
+    ["failed-invalid", "but the model’s answer could not be used."],
+    ["failed-counter", "because this site’s budget could not be checked."],
+  ])("%s: the notice, Match again with what it costs, and the list", async (state, part) => {
+    await run(state);
+    expect(h1().textContent).toBe("8 jobs close to your CV, without reasons");
+    expect(banner().querySelector("strong")!.textContent).toBe("Couldn’t write the reasons this time.");
+    expect(banner().textContent).toContain(part);
+    expect(banner().textContent).toContain("Nothing was retried, and this attempt counted as one of today’s 3.");
+    expect(screen.getByRole("button", { name: "Match again" })).toBeTruthy();
+    expect(document.getElementById("again")!.textContent).toBe("Uses 1 of your 1 left today. Your CV is still held in this tab.");
+    expect(main().textContent).toContain("No reasons were written.");
+  });
+
+  it("25 · the budget ran out between the calls: no Match again, the sentence in its place", async () => {
+    await run("failed-budget");
+    expect(banner().textContent).toContain("Matching is paused until tomorrow, so a new match cannot start now. Search still works, with filters set by hand.");
+    expect(screen.queryByRole("button", { name: "Match again" })).toBeNull();
+  });
+
+  it("Match again runs a new match with the same CV", async () => {
+    await run("failed-timeout");
+    answerWith("result");
+    fireEvent.click(screen.getByRole("button", { name: "Match again" }));
+    await waitFor(() => expect(h1().textContent).toBe("4 of 8 jobs fit your CV"));
+    expect(JSON.parse((fetchMock.mock.calls[1]![1] as RequestInit).body as string)).toEqual({ cv: CV });
+  });
+});
+
+describe("user typing, end to end", () => {
+  it("a typed CV, Enter in no field submits nothing by itself; the button does", async () => {
+    const user = userEvent.setup();
+    answerWith("one");
+    show();
+    await user.type(box(), "An invented CV.");
+    expect(fetchMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Match my CV" }));
+    await waitFor(() => expect(h1().textContent).toBe("The one job found fits your CV"));
+  });
+});

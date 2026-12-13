@@ -1,0 +1,85 @@
+// The result's layout and the slot table's rows (design 10 handoff 3.10 to 3.14, section 7), as pure
+// functions of a wire outcome. PR 10d. The synthetic outcomes are the route's test states.
+
+import { describe, expect, it } from "vitest";
+import type { WireOutcomeLine } from "../llm/match/wire";
+import { matchTestLines, type MatchTestState } from "./server/match-test-states";
+import { answeredParts, droppedLine, givenLine, jobView, layout, resultAsText, resultHeading, resultLead, resultNote, spendLine, type Matched } from "./match-view";
+
+const NOW = new Date("2026-12-13T14:48:00.000Z");
+const matched = (s: MatchTestState) => {
+  const o = (matchTestLines(s, NOW).at(-1)!.line as WireOutcomeLine).outcome;
+  if (o.status !== "matched") throw new Error(`${s} is not matched`);
+  return o as Matched;
+};
+
+describe("layout and the heading (3.10)", () => {
+  it("the ordinary result: strong, possible, stretch, then the section without a verdict", () => {
+    const m = matched("result");
+    const l = layout(m);
+    expect(l.cards.map((j) => j.job.jobId)).toEqual(["ql-ledger", "cr-python", "fh-feeds", "pm-billing", "om-design"]);
+    expect(l.notFits.map((j) => j.job.jobId)).toEqual(["ks-platform", "nw-mobile"]);
+    expect(l.noSection).toEqual([{ job: m.jobs[6], unreached: false }]);
+    expect(resultHeading(8, l)).toBe("4 of 8 jobs fit your CV");
+    expect(resultNote(m, l, 199)).toEqual(["3 search phrases drafted from your CV", "199 jobs searched · hybrid · 8 kept, at most 2 per company", "8 sent to the model · 4 fit · 2 not · 1 without a verdict · 1 not mentioned"]);
+  });
+
+  it("15 · fewer than 8, 16 · one, inside filters", () => {
+    expect(resultLead(5, false)).toBe("The search found 5 open jobs close to your CV, and a model read each.");
+    expect(resultLead(1, true)).toBe("The search found one open job close to your CV inside your filters, and a model read it.");
+    expect(resultLead(8, true)).toBe("A model read the 8 open jobs closest to your CV inside your filters.");
+  });
+
+  it("27 · cut: the job it was cut in, and the ones not reached", () => {
+    const l = layout(matched("cut"));
+    expect(l.unreached).toBe(3);
+    // The fifth job's section is the last one written.
+    expect(l.cutIn).toBe("cr-python");
+  });
+});
+
+describe("one job's sources (3.12)", () => {
+  it("numbers by first appearance, per job; the facts are their own source", () => {
+    const v = jobView(matched("result").jobs[0]!, matched("result").jobs);
+    expect(v.reasons.map((r) => r.spans.flatMap((s) => s.numbers))).toEqual([[1], [2], [3, 4]]);
+    expect(v.gaps[0]!.spans[0]!.numbers).toEqual([1]);
+    const facts = v.reasons[2]!.sources.find((s) => s.facts)!;
+    expect(facts.where).toBe("job facts, written by this site");
+    expect(facts.caption).toBe("Written by this site from the job’s fields: title, company, location, workplace, pay. Not the employer’s wording.");
+  });
+
+  it("29 · another job's ad: row and caption", () => {
+    const m = matched("worst");
+    const v = jobView(m.jobs[1]!, m.jobs);
+    const other = v.reasons[3]!.sources.find((s) => s.caption.startsWith("From a different"))!;
+    expect(other.where.startsWith("another job’s ad: ")).toBe(true);
+    expect(other.caption).toBe(`From a different job’s ad: ${m.jobs[2]!.job.title}, ${m.jobs[2]!.job.company.name}. Not this job’s ad.`);
+  });
+
+  it("33 · read on its facts alone; otherwise passages out of the ad's total", () => {
+    const j = matched("result").jobs[0]!;
+    expect(givenLine(j)).toBe("read by the model: job facts + 3 of the ad’s 10 passages");
+    expect(givenLine({ ...j, excerpts: [] })).toBe("read by the model: job facts only");
+  });
+});
+
+describe("the closing block (3.14)", () => {
+  it("22 · the fallback, and the parser's word for a model the API did not name", () => {
+    expect(answeredParts(matched("fallback"))).toEqual({ model: "claude-opus-5", declined: ["claude-opus-5-5"] });
+    expect(answeredParts(matched("worst"))!.declined[1]).toBe("another model");
+  });
+  it("the spend, and the worst-case booking", () => {
+    expect(spendLine(matched("result").spend)).toBe("2 model calls · $0.0943, paid by this site");
+    expect(spendLine(matched("worst").spend)).toBe("2 model calls · at most $0.4151, paid by this site · booked at the worst case: the model that answered has no price in this site’s table");
+  });
+  it("32 · dropped parts, each only above 0", () => {
+    expect(droppedLine(matched("cut"))).toBe("dropped from the answer: 2 citations that matched nothing this site sent · 1 section for a job not sent, or sent once and answered twice");
+    expect(droppedLine(matched("result"))).toBeNull();
+  });
+  it("the text copy: heading, then each job with its lines and passages", () => {
+    const text = resultAsText(matched("one"), "The one job found fits your CV");
+    expect(text.split("\n").slice(0, 4)).toEqual(["The one job found fits your CV", "", "Strong fit: Senior Backend Engineer, Ledger, Quarrylane", "https://jobs.example.com/ql-ledger"]);
+    expect(text).toContain("- You have seven years of backend work in Python and Django; the ad asks for six or more, with Django in production [1].");
+    expect(text).toContain("[1] From the ad, under “You’ll need”");
+  });
+});

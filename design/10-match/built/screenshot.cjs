@@ -13,6 +13,13 @@
 //
 // Writes measurements.txt beside this file and <view>-<width>-<theme>.png into screenshots/.
 //
+// PR 10d adds `--match`: the BUILT match page (parts A and C) instead, every view reached through the
+// test states (`?state=avail-…` for the first load, `?state=match-…` for what the route streams), with
+// an invented CV typed into the box. It writes measurements-match.txt and match-*.png, and leaves PR
+// 9c's files alone. It also checks, in a real browser, what jsdom can't: the leave guard's dialog,
+// that Back after a jump link keeps the result, and that nothing of the CV reaches the address,
+// localStorage, sessionStorage or a cookie.
+//
 // CommonJS on purpose: NODE_PATH lets require() find Playwright outside the repo.
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { chromium } = require('playwright');
@@ -29,6 +36,7 @@ const SHOTS = path.join(HERE, 'screenshots');
 const argv = process.argv.slice(2);
 const BASE = argv.includes('--base') ? argv[argv.indexOf('--base') + 1] : 'http://localhost:3129';
 const CHECKS_ONLY = argv.includes('--checks-only');
+const MATCH = argv.includes('--match');
 const WIDTHS = [360, 1280];
 const REFLOW_WIDTHS = [320, 640];
 const THEMES = ['light', 'dark'];
@@ -60,7 +68,50 @@ const VIEWS = {
 
 // What is kept in git (CTO review of PR 9c: under 2.5 MB): light for every mock view, dark only for
 // the open panel, whose colours differ the most. Every view and theme is still measured.
-const KEEP = (view, theme) => view !== 'parsed-stress-explain' && (theme === 'light' || view === 'parsed-explain');
+const KEEP_SEARCH = (view, theme) => view !== 'parsed-stress-explain' && (theme === 'light' || view === 'parsed-explain');
+
+// ---- PR 10d: the match page ----
+
+// An invented CV (CLAUDE.md: never a real person's), with an address, a phone and a link to remove.
+const CV_TEXT = [
+  'Rita Inventada. Backend engineer. rita@example.com, +351 900 000 000, https://example.com/rita',
+  'Seven years of backend work in Python and Django, five of them on money-moving systems.',
+  'Rebuilt an invoicing ledger as double-entry postings; owned the PostgreSQL migrations and the on-call rota.',
+  'Celery workers, idempotent webhooks, queues. Some Go for internal tools. Lives in Porto; wants remote work in the EU.',
+].join('\n');
+const longText = (n) => (CV_TEXT + '\n').repeat(Math.ceil(n / (CV_TEXT.length + 1))).slice(0, n);
+// `clip`: the picture stops there (the 2.5 MB budget). A notice over the form is clipped under the
+// notice and the box; the form below is the same as match-form. Everything is still measured whole.
+const N = 1000;
+const MATCH_VIEWS = {
+  'match-form': { path: '/match' },
+  'match-near': { path: '/match', act: 'type', chars: 13_800, clip: 1100 },
+  'match-over': { path: '/match', act: 'type', chars: 15_204, clip: 1100 },
+  'match-limit': { path: '/match?state=avail-ip', clip: N },
+  'match-config': { path: '/match?state=avail-config', clip: N },
+  'match-wait': { path: '/match?state=match-slow', act: 'wait' },
+  'match-slow': { path: '/match?state=match-slow', act: 'slow' },
+  'match-cancelled': { path: '/match?state=match-slow', act: 'cancel', clip: N },
+  'match-result': { path: '/match?state=match-result', act: 'run', clip: 1800 },
+  'match-result-open': { path: '/match?state=match-result', act: 'open', clip: 1800 },
+  'match-cut': { path: '/match?state=match-cut', act: 'run', clip: 1300 },
+  'match-one': { path: '/match?state=match-one', act: 'run', clip: 1500 },
+  'match-none': { path: '/match?state=match-none-fit', act: 'run', clip: 1300 },
+  'match-words': { path: '/match?state=match-words-only', act: 'run', clip: 1100 },
+  'match-worst': { path: '/match?state=match-worst', act: 'run', clip: 1800 },
+  'match-failed': { path: '/match?state=match-failed-timeout', act: 'run', clip: 1300 },
+  'match-failed-budget': { path: '/match?state=match-failed-budget', act: 'run', clip: 1100 },
+  'match-profile': { path: '/match?state=match-profile-timeout', act: 'run', clip: N },
+  'match-search-down': { path: '/match?state=match-search-down', act: 'run', clip: N },
+  'match-no-jobs': { path: '/match?state=match-no-jobs', act: 'run', clip: N },
+  'match-internal': { path: '/match?state=match-garbled', act: 'run', clip: N },
+  'match-home': { path: '/', clip: 1100 },
+};
+// Kept in git: light for every view at both widths, dark for the form and the result only. The rest
+// is measured in both themes and not kept (the 2.5 MB budget).
+const KEEP_MATCH = (view, theme, width) => theme === 'light' || (width === 360 && (view === 'match-form' || view === 'match-result'));
+const VIEWS_ALL = MATCH ? MATCH_VIEWS : VIEWS;
+const KEEP = MATCH ? KEEP_MATCH : KEEP_SEARCH;
 
 let ipSeq = 1;
 const nextIp = () => `198.51.100.${(ipSeq++ % 250) + 1}`;
@@ -108,6 +159,9 @@ function measure(minTap) {
     chips: [...document.querySelectorAll('.chips .chip:not(.chip-add)')].map((c) => `${c.getAttribute('data-by') || '-'}:${c.getAttribute('aria-pressed')}`).join(' '),
     busy: document.querySelector('main')?.getAttribute('aria-busy') ?? null,
     stages: document.querySelector('p.stages')?.textContent ?? null,
+    h1: document.querySelector('h1')?.textContent ?? null,
+    cvLeak: ['Rita Inventada', 'double-entry postings'].some((m) => location.href.includes(encodeURIComponent(m)) || location.href.includes(m) || document.cookie.includes(m)
+      || Object.keys(localStorage).some((k) => (localStorage.getItem(k) || '').includes(m)) || Object.keys(sessionStorage).some((k) => (sessionStorage.getItem(k) || '').includes(m))),
   };
 }
 
@@ -129,17 +183,39 @@ function compress(buffer) {
   const rows = [];
   const lowest = {};
   let shots = 0, bytes = 0;
+  const kept = [];
+  const dialogs = [];
   const newContext = (opts) => browser.newContext({ deviceScaleFactor: 1, ...opts, extraHTTPHeaders: { 'x-real-ip': nextIp() } });
   const watch = (page) => {
     page.on('request', (r) => { const u = new URL(r.url()); if (u.host !== host && !['data:', 'about:', 'blob:'].includes(u.protocol)) problems.push(`REMOTE: ${r.url().slice(0, 100)}`); });
     page.on('pageerror', (e) => problems.push(`ERROR: ${String(e.message).slice(0, 120)}`));
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`CONSOLE: ${m.text().slice(0, 120)}`); });
+    // The leave guard (beforeunload) asks before a wait or a result is left: accept, and count it.
+    page.on('dialog', (d) => { dialogs.push(d.type()); d.accept().catch(() => {}); });
   };
   const open = async (page, view) => {
-    const v = VIEWS[view];
+    const v = VIEWS_ALL[view];
     await page.goto(BASE + v.path, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
-    if (v.act === 'explain') {
+    const fillCv = async (text) => {
+      // As a paste: the whole text at once, then React's change event.
+      await page.locator('#cv').fill(text);
+    };
+    const submit = () => page.locator('form .go button').click();
+    if (MATCH && v.act) {
+      if (v.act === 'type') await fillCv(longText(v.chars));
+      else {
+        await fillCv(CV_TEXT);
+        await submit();
+        if (v.act === 'wait') await page.waitForTimeout(2600);
+        else if (v.act === 'slow') await page.getByText('Taking longer than usual.', { exact: true }).first().waitFor({ timeout: 30000 });
+        else if (v.act === 'cancel') { await page.waitForTimeout(1500); await page.getByRole('button', { name: 'Cancel' }).click(); }
+        else {
+          await page.waitForFunction(() => { const h = document.querySelector('h1')?.textContent; return h && h !== 'Matching your CV'; }, null, { timeout: 30000 });
+          if (v.act === 'open') await page.locator('.fit .note .all').first().click();
+        }
+      }
+    } else if (v.act === 'explain') {
       await page.locator('.hood-btn:visible').first().click();
     } else if (v.act === 'edit') {
       // #parsed-edited: one value changed in the editor (salary to €90k), one model chip switched off.
@@ -163,14 +239,18 @@ function compress(buffer) {
     await page.waitForTimeout(150);
   };
   const save = async (page, name, view, theme) => {
-    if (CHECKS_ONLY || !KEEP(view, theme)) return;
+    if (CHECKS_ONLY || !KEEP(view, theme, page.viewportSize().width)) return;
     let shot = { fullPage: true, animations: 'disabled' };
-    if (VIEWS[view].top) {
+    if (VIEWS_ALL[view].clip) {
+      const full = await page.evaluate(() => document.documentElement.scrollHeight);
+      shot = { ...shot, clip: { x: 0, y: 0, width: page.viewportSize().width, height: Math.min(full, VIEWS_ALL[view].clip) } };
+    } else if (VIEWS_ALL[view].top) {
       const bottom = await page.evaluate(() => { const c = document.querySelector('li.card'); return c ? Math.ceil(c.getBoundingClientRect().bottom + window.scrollY) + 16 : null; });
       if (bottom) shot = { ...shot, clip: { x: 0, y: 0, width: page.viewportSize().width, height: bottom } };
     }
     const out = compress(await page.screenshot(shot));
     fs.writeFileSync(path.join(SHOTS, `${name}.png`), out);
+    if (MATCH) kept.push([`${name}.png`, out.length]);
     bytes += out.length; shots += 1;
   };
 
@@ -179,7 +259,7 @@ function compress(buffer) {
       const context = await newContext({ viewport: { width, height: 800 }, colorScheme: theme });
       const page = await context.newPage();
       watch(page);
-      for (const view of Object.keys(VIEWS)) {
+      for (const view of Object.keys(VIEWS_ALL)) {
         await open(page, view);
         const name = `${view}-${width}-${theme}`;
         const m = await page.evaluate(measure, MIN_TAP);
@@ -187,6 +267,7 @@ function compress(buffer) {
         if (width === 360) for (const s of m.small) problems.push(`TAP ${name}: ${s}`);
         if (m.lowest < MIN_TEXT) problems.push(`CONTRAST ${name}: ${m.lowest.toFixed(2)} "${m.lowestSample}"`);
         if (m.madeFromModel) problems.push(`MARKUP ${name}: ${m.madeFromModel} elements made from the model's strings`);
+        if (m.cvLeak) problems.push(`CV ${name}: the CV reached the address, storage or a cookie`);
         lowest[theme] = Math.min(lowest[theme] ?? Infinity, m.lowest);
         rows.push({ name, view, width, theme, ...m });
         await save(page, name, view, theme);
@@ -202,20 +283,84 @@ function compress(buffer) {
     const page = await context.newPage();
     watch(page);
     let over = 0;
-    for (const view of Object.keys(VIEWS)) {
-      if (view === 'parse-loading') continue; // a held request, not a page
+    for (const view of Object.keys(VIEWS_ALL)) {
+      if (view === 'parse-loading' || view === 'match-slow') continue; // a held request; a 21 s wait
       await open(page, view);
       const m = await page.evaluate(measure, MIN_TAP);
       if (m.scrollWidth > m.innerWidth) { over += 1; problems.push(`OVERFLOW ${view}-${width}`); }
       if (m.small.length) for (const s of m.small) problems.push(`TAP ${view}-${width}: ${s}`);
     }
-    reflow.push(`${width} px  ${Object.keys(VIEWS).length - 1} views, ${over} with horizontal scrolling`);
+    reflow.push(`${width} px  ${Object.keys(VIEWS_ALL).length - 1} views, ${over} with horizontal scrolling`);
+    await context.close();
+  }
+  const browserChecks = [];
+  if (MATCH) {
+    const context = await newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light' });
+    const page = await context.newPage();
+    watch(page);
+    // Back after a jump link: the fragment changes, Back returns to the list, the result stays.
+    await open(page, 'match-result');
+    const before = await page.locator('h1').textContent();
+    await page.locator('nav.index a').nth(2).click();
+    await page.waitForTimeout(300);
+    const hash = await page.evaluate(() => location.hash);
+    const focused = await page.evaluate(() => document.activeElement?.id || '');
+    await page.goBack();
+    await page.waitForTimeout(500);
+    const after = await page.locator('h1').textContent();
+    const ok = before === after && hash.startsWith('#job-') && focused === hash.slice(1);
+    browserChecks.push(`Back after a jump link: ${ok ? 'result kept' : 'FAILED'} (jumped to ${hash}, focus on #${focused}; heading before "${before}", after "${after}")`);
+    if (!ok) problems.push('BACK: the result did not survive Back after a jump link');
+    // Leaving a result asks first; leaving the form does not.
+    const n0 = dialogs.length;
+    await page.goto(BASE + '/match', { waitUntil: 'networkidle' });
+    const asked = dialogs.length - n0;
+    const n1 = dialogs.length;
+    await page.locator('#cv').fill(CV_TEXT);
+    await page.goto(BASE + '/match', { waitUntil: 'networkidle' });
+    const askedOnForm = dialogs.length - n1;
+    browserChecks.push(`Leave guard: leaving a result asked ${asked} time(s) (beforeunload); leaving the filled form asked ${askedOnForm}`);
+    if (asked !== 1 || askedOnForm !== 0) problems.push('GUARD: the leave guard did not behave');
+    // A reload is an empty form.
+    await page.locator('#cv').fill(CV_TEXT);
+    await page.reload({ waitUntil: 'networkidle' });
+    const afterReload = await page.locator('#cv').inputValue();
+    browserChecks.push(`Reload with a CV typed: the box holds ${afterReload.length} characters afterwards`);
+    if (afterReload.length) problems.push('RELOAD: the CV came back after a reload');
     await context.close();
   }
   await browser.close();
 
   const pad = (s, n) => String(s).padEnd(n);
   const out = [];
+  if (MATCH) {
+    out.push('Design 10, parts A and C, the BUILT match page (PR 10d): measured checks');
+    out.push('Generated by built/screenshot.cjs --match against next start on the synthetic fixture corpus; every match is a test state (no model, no database for the match).');
+    out.push('');
+    out.push(`Problems (overflow, tap targets under 44 px at 360, text contrast under 4.5:1, markup made from model or ad strings, the CV in the address/storage/cookie, requests off the app's host, script errors): ${problems.length}`);
+    for (const p of problems) out.push(`  ${p}`);
+    out.push('');
+    out.push('Heading and page height, light');
+    out.push(`${pad('view', 22)}${pad('height 360', 12)}${pad('height 1280', 13)}h1`);
+    for (const view of Object.keys(VIEWS_ALL)) {
+      const a = rows.find((r) => r.view === view && r.width === 360 && r.theme === 'light');
+      const b = rows.find((r) => r.view === view && r.width === 1280 && r.theme === 'light');
+      out.push(`${pad(view, 22)}${pad(a.height, 12)}${pad(b.height, 13)}${(a.h1 || '').slice(0, 70)}`);
+    }
+    out.push('');
+    out.push(`Lowest text contrast: light ${lowest.light.toFixed(2)}, dark ${lowest.dark.toFixed(2)}`);
+    out.push(`Smallest text: ${Math.min(...rows.map((r) => r.smallestText))} px`);
+    out.push(`Smallest tap target at 360 px: ${Math.round(Math.min(...rows.filter((r) => r.width === 360).map((r) => r.minTapSeen)))} px`);
+    out.push(`Elements made from model or ad strings (<script>, <img onerror>, <b>bold</b> in match-worst), all views: ${rows.reduce((n, r) => n + r.madeFromModel, 0)}`);
+    out.push('Reflow:');
+    for (const r of reflow) out.push(`  ${r}`);
+    out.push('In a real browser:');
+    for (const c of browserChecks) out.push(`  ${c}`);
+    if (!CHECKS_ONLY) out.push(`\n${shots} screenshots kept, ${(bytes / 1e6).toFixed(2)} MB`);
+    fs.writeFileSync(path.join(HERE, 'measurements-match.txt'), `${out.join('\n')}\n`);
+    console.log(out.join('\n'));
+    return;
+  }
   out.push('Design 10, part B, the BUILT search page with parsed filters (PR 9c): measured checks');
   out.push('Generated by built/screenshot.cjs against next start on the synthetic fixture corpus, readings from the test-states flag.');
   out.push('');

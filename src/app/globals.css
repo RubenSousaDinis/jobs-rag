@@ -2,7 +2,7 @@
    Ported from the mock's <style> block (design/07-search/final/index.html), which the handoff makes
    the specification of every size where it is silent. The selectors are the mock's, so handoff.md's
    references ("`.chips`", "`li.card`") point at this file too. Left out: the mock's own chrome
-   (.scope, .mockbar, .toast), the CV match screens (PR 10) and the sentence reading (PR 9).
+   (.scope, .mockbar, .toast). PR 9c and PR 10d append design 10's rules at the end, as its mock does.
    Changed against the mock, each marked "handoff 0" or "PR 7" below: the frame is centred at every
    width, and the home examples are links. */
 
@@ -287,4 +287,143 @@ mark { background: none; color: inherit; text-decoration: underline; text-decora
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+}
+
+/* ---- CV match (PR 10d; design 10 mock, section 3, parts C and A, unchanged but for the mock's
+   chrome, left out). The selectors are the mock's, so handoff.md's names point here too. ---- */
+/* ---- C. getting there: the header's one link, and the home page's link ---- */
+.nav { display: flex; gap: var(--space-5); }
+.nav a { min-height: var(--tap); display: inline-flex; align-items: center; font-weight: 500; font-size: var(--text-sm); text-underline-offset: 4px; }
+.nav a[aria-current="page"] { font-weight: 600; text-decoration-thickness: 2px; }
+.hero .more { margin-top: var(--space-2); }
+
+/* ---- A. CV match (PR 10): the form ---- */
+.match { padding-top: var(--space-5); }
+.match .lead { margin-top: var(--space-2); max-width: var(--col-main); }
+.match .notice { margin-top: var(--space-4); }
+.cv-label { display: block; margin-top: var(--space-5); font: 600 var(--text-sm)/1.3 var(--font-sans); }
+.cv-hint { margin-top: 2px; font-size: var(--text-sm); color: var(--c-muted); max-width: var(--col-main); }
+.cv { display: block; width: 100%; max-width: var(--col-main); margin-top: var(--space-2); height: calc(var(--text-input) * var(--leading) * var(--cv-lines) + 2 * var(--space-4)); min-height: calc(var(--text-input) * var(--leading) * 3 + 2 * var(--space-4)); padding: calc(var(--space-4) - var(--rule)) calc(var(--space-4) - var(--rule)); border: var(--rule) solid var(--c-control); border-radius: var(--radius); background: var(--c-bg); font: 400 var(--text-input)/var(--leading) var(--font-sans); resize: vertical; overflow-wrap: anywhere; }
+.cv:focus-visible { border-radius: var(--radius); }
+.cv::placeholder { color: var(--c-muted); opacity: 1; }
+/* As the search box: an error thickens the border by 1 px and the padding gives it back. */
+.cv[aria-invalid="true"] { border: 2px solid var(--c-ink); padding: calc(var(--space-4) - 2px); }
+.cv-count { margin-top: var(--space-1); font: 400 var(--text-note)/1.5 var(--font-mono); color: var(--c-muted); max-width: var(--col-main); }
+.cv-filters { margin-top: var(--space-5); }
+.cv-filters h2 { font: 600 var(--text-sm)/1.3 var(--font-sans); }
+.cv-filters h2 span { font-weight: 400; color: var(--c-muted); }
+.cv-filters .chips { margin-top: 0; }
+.privacy { margin-top: var(--space-5); padding-left: var(--space-4); border-left: var(--rule-strong) solid var(--c-ink); display: grid; gap: var(--space-2); max-width: var(--col-main); }
+.privacy h2 { font: 600 var(--text-base)/1.3 var(--font-sans); }
+.privacy b { font-weight: 600; }
+.go { margin-top: var(--space-5); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); max-width: var(--col-main); }
+.go p { font-size: var(--text-sm); color: var(--c-muted); flex: 1 1 200px; min-width: 0; }
+/* Refused, not removed: the button stays in the tab order and says why beside it. */
+.btn[aria-disabled="true"] { background: var(--c-surface); color: var(--c-muted); border: var(--rule) dashed var(--c-control); cursor: not-allowed; }
+.btn[aria-disabled="true"]:active { translate: none; }
+
+/* ---- the wait: three steps, the running one marked, real seconds, no bar ---- */
+.steps { margin-top: var(--space-5); max-width: var(--col-main); border-top: var(--rule) solid var(--c-ink); }
+.step { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: var(--space-2); padding: var(--space-3) 0; border-bottom: var(--rule) solid var(--c-line); }
+.step .n { font: 600 var(--text-sm)/22.5px var(--font-mono); color: var(--c-machine); }
+.step b { font-weight: 600; }
+.step .st { font: 500 var(--text-note)/22.5px var(--font-mono); color: var(--c-machine); white-space: nowrap; }
+.step p { grid-column: 2 / -1; font-size: var(--text-sm); color: var(--c-muted); }
+.step[data-state="waiting"] b { font-weight: 400; color: var(--c-muted); }
+.step[data-state="waiting"] .st { font-weight: 400; }
+.step[data-state="running"]::before { content: ''; position: absolute; left: -8px; top: var(--space-3); width: 2px; height: 22px; background: var(--c-machine); }
+.wait-note { margin-top: var(--space-3); font-size: var(--text-sm); max-width: var(--col-main); }
+.wait-note .link { font-size: var(--text-sm); display: inline; min-height: 0; }
+/* PR 10d: the mock lets this inline link be short (WCAG's inline exception); vertical padding on an
+   inline box moves no text and makes the hit area 44 px tall, as the team's rule asks. */
+.wait-note .link { padding-block: 4px; }
+
+/* ---- the result: one job, its verdict, its lines and the passages they rest on ---- */
+.verdict { display: inline-block; font: 600 var(--text-note)/1 var(--font-sans); padding: var(--space-1) 6px; border: var(--rule) solid var(--c-ink); border-radius: var(--radius-sm); margin-bottom: var(--space-1); white-space: nowrap; }
+.verdict-strong { background: var(--c-ink); color: var(--c-on-ink); }
+.verdict-stretch, .verdict-none { border-style: dashed; border-color: var(--c-control); color: var(--c-muted); font-weight: 500; }
+.vnote { margin-top: var(--space-2); overflow-wrap: anywhere; }
+.fit .note { margin-top: var(--space-2); }
+.fit .note p { overflow-wrap: anywhere; }
+.fit .facts-only { margin: 0 0 var(--space-3); max-width: var(--col-main); }
+/* On a phone the dashed "uncited" tag already says it; the margin's empty slot needs the words. */
+.item .src-none { display: none; }
+.fit .note .all { min-height: var(--tap); width: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+.items { grid-column: 2; min-width: 0; }
+.items h3 { margin-top: var(--space-3); padding-bottom: var(--space-2); font: 600 var(--text-sm)/1.3 var(--font-sans); color: var(--c-muted); max-width: var(--col-main); }
+.item { padding: var(--space-3) 0 var(--space-1); border-top: var(--rule) solid var(--c-line); }
+.claim { min-width: 0; overflow-wrap: anywhere; }
+.pair { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-3); }
+.pair dt { font: 600 var(--text-sm)/22.5px var(--font-sans); color: var(--c-muted); }
+/* The number after a cited claim. Not a control: the control is the source line (.src-btn). */
+.cn { display: inline-block; font: 600 var(--text-note)/1 var(--font-mono); color: var(--c-machine); border: var(--rule) solid var(--c-machine); border-radius: var(--radius-sm); padding: 2px var(--space-1); margin-left: var(--space-1); vertical-align: 1px; white-space: nowrap; }
+.unc { margin-left: 6px; }
+.srcs { min-width: 0; }
+.src-btn { width: 100%; min-height: var(--tap); display: flex; align-items: center; gap: var(--space-2); }
+.src-btn .cn { margin-left: 0; flex: none; }
+.src-what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.src-btn .chev { flex: none; margin-right: 2px; }
+.src-none { padding: var(--space-1) 0 var(--space-2); }
+/* The passage a citation points at. Serif when the employer wrote it; sans when this site did. */
+.cited { margin: 0 0 var(--space-3); padding-left: var(--space-4); border-left: var(--rule) solid var(--c-control); animation: rise var(--dur) var(--ease); }
+.cited p { font: 400 var(--text-base)/1.45 var(--font-serif); white-space: pre-line; overflow-wrap: anywhere; }
+.cited cite { display: block; margin-top: 2px; font: 400 var(--text-sm)/1.4 var(--font-sans); font-style: normal; color: var(--c-muted); }
+.cited-facts p { font: 400 var(--text-sm)/1.5 var(--font-sans); }
+.fit .acts { margin-top: var(--space-2); }
+.fit .notice { margin: var(--space-2) 0 var(--space-3); }
+.plain { padding: var(--space-2) 0; font-size: var(--text-sm); color: var(--c-muted); max-width: var(--col-main); }
+
+/* jobs the model read and did not recommend: one line each */
+.rest { margin-top: var(--space-6); }
+.rest > h2 { font: 600 var(--text-base)/1.3 var(--font-sans); max-width: var(--col-main); }
+.rest > p { font-size: var(--text-sm); color: var(--c-muted); max-width: var(--col-main); padding-bottom: var(--space-2); }
+.rest-item { border-top: var(--rule) solid var(--c-line); padding-top: var(--space-2); }
+.rest-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); max-width: var(--col-main); }
+.rest-head p { min-width: 0; overflow-wrap: anywhere; }
+.rest-head b { font-weight: 600; }
+.rest-head .link { font-size: var(--text-sm); }
+.rest-item .item { border-top: 0; padding-top: 0; }
+
+.answered { margin-top: var(--space-6); padding-top: var(--space-4); border-top: var(--rule) solid var(--c-ink); max-width: var(--col-main); display: grid; gap: var(--space-1); }
+.answered .mono { font-size: var(--text-sm); }
+.answered .machine { margin-top: var(--space-1); overflow-wrap: anywhere; }
+
+/* ---- review round 1 ---- */
+/* The list of the jobs at the top of a result: the one place the whole answer is visible at once.
+   Each row is a link to its job. On a phone it sits under the head; from 1180 px it is in the margin
+   beside the head, where it costs no height. */
+.index { margin-top: var(--space-4); max-width: var(--col-main); border-top: var(--rule) solid var(--c-ink); }
+.index a { display: grid; grid-template-columns: 88px minmax(0, 1fr); column-gap: var(--space-2); align-items: center; min-height: var(--tap); padding: var(--space-1) 0; border-bottom: var(--rule) solid var(--c-line); font-size: var(--text-sm); line-height: 1.4; text-decoration: none; overflow-wrap: anywhere; }
+.index .verdict { margin: 0; justify-self: start; }
+/* Two lines at most: the whole title is on the job the row links to, and in the link's name. */
+.index .ix-what { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.index b { font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.index a:hover b, .index a:hover .ix-t { text-decoration-thickness: 2px; }
+.index .ix-co { color: var(--c-muted); }
+/* Plainer: a job that is not a fit, not mentioned or not reached has no box and no weight. */
+.index .ix-v { color: var(--c-muted); }
+.index .ix-rest .ix-t { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+/* The cited part of a passage, when the citation is shorter than the passage (one block per sentence).
+   Tint and a blue underline: not by colour alone, and the caption says what the mark means. */
+.cited mark { background: var(--c-tint); text-decoration-thickness: 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+/* A section the parser could not split: the model's text, whole, as it wrote it. */
+.raw { white-space: pre-line; overflow-wrap: anywhere; }
+.step .removed { margin-top: 2px; font-size: var(--text-note); color: var(--c-machine); overflow-wrap: anywhere; }
+.rest-item { scroll-margin: 80px 0; }
+
+/* ---- 1180 px and up: the sources move into the margin, beside the line they back ---- */
+@media (min-width: 1180px) {
+  .items { grid-column: 2 / 4; }
+  .item { display: grid; grid-template-columns: var(--col-main) var(--col-margin); }
+  .srcs { margin-left: var(--gutter); border-left: var(--rule) solid var(--c-machine); padding-left: var(--space-4); align-self: start; }
+  .src-btn { min-height: 28px; }
+  .src-none, .item .src-none { display: block; padding: var(--space-1) 0; }
+  .fit .note { margin-top: 0; }
+  .fit .note .all { min-height: 28px; justify-content: flex-start; }
+  .index { margin-top: 0; margin-bottom: var(--space-4); }
+  .index a { min-height: 28px; padding: 2px 0; }
+  .rest { margin-left: 0; }
+}
+@media (min-width: 1180px) and (pointer: coarse) {
+  .src-btn, .fit .note .all, .index a { min-height: var(--tap); }
 }

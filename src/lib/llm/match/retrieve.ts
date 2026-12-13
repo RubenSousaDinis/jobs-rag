@@ -22,8 +22,9 @@ import { rrf } from "../../rag/fuse";
 import type { SearchRequestInput } from "../../rag/filters";
 import type { JobCard, SearchResult } from "../../rag/search-schema";
 import type { SearchClient, SearchOutcome } from "../../search/client";
+import { MATCH_JOBS } from "./constants";
 
-export const MATCH_JOBS = 8;
+export { MATCH_JOBS } from "./constants";
 export const MAX_JOBS_PER_COMPANY = 2;
 /** Passages of the ad sent per job, after its facts (spec §9.4: "that job's 3 best chunks"). */
 export const PASSAGES_PER_JOB = 3;

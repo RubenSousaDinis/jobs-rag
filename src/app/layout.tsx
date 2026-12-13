@@ -2,12 +2,14 @@
 //
 // Fonts are self-hosted by next/font at build time (handoff 2): the browser asks no third party for
 // anything. PR 7's header is the wordmark alone and its footer the disclaimer alone: a link ships in
-// the PR that ships its target (handoff 1).
+// the PR that ships its target (handoff 1). PR 10d adds the header's "Match my CV", shown only when a
+// match can run (match-page.ts, matchLinksShown).
 
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Newsreader, Schibsted_Grotesk } from "next/font/google";
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { SiteNav, Wordmark } from "@/components/site-nav";
+import { matchLinksShown } from "@/lib/ui/server/match-page";
 import "./tokens.css";
 import "./globals.css";
 
@@ -32,9 +34,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           Skip to content
         </a>
         <header className="frame top">
-          <Link className="wordmark" href="/" aria-label="jobs-rag, home">
-            jobs<i>-</i>rag
-          </Link>
+          <Wordmark />
+          {matchLinksShown(process.env) ? <SiteNav /> : null}
         </header>
         {children}
         <footer className="frame">

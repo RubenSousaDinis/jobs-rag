@@ -30,11 +30,12 @@ import { FALLBACK_TARGETS } from "../budget";
 import { priceOf } from "../prices";
 import { wrapCv } from "./profile";
 import type { MatchJob } from "./retrieve";
+import { ANSWER_MAX_TOKENS } from "./constants";
 
 export const DEFAULT_ANSWER_MODEL = "claude-opus-5-5";
 /** The env var naming the answer model (spec §9: "The answer model is an env var"). */
 export const ANSWER_MODEL_ENV = "CV_ANSWER_MODEL";
-export const ANSWER_MAX_TOKENS = 8_000;
+export { ANSWER_MAX_TOKENS } from "./constants";
 export const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
 /**
