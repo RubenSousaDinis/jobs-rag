@@ -138,12 +138,54 @@ export function goldVersion(path: string): string {
 }
 
 export type Mode = "text" | "vector" | "hybrid";
+export const MODES: readonly Mode[] = ["text", "vector", "hybrid"];
+
+/** The corpora a run may be saved for. `snapshot` is the frozen real-ads snapshot of PR 6b. */
+export type Corpus = "fixture" | "snapshot";
+export const CORPORA: readonly Corpus[] = ["fixture", "snapshot"];
+
+/**
+ * The gold query of the worked example on /eval (design 12, handoff 5.3): its three right answers
+ * come back at ranks 3, 4 and 8, so recall and hit call it perfect and MRR does not.
+ */
+export const EXAMPLE_ID = "M05";
+
+/** One gold query's outcome as saved (design 12, handoff 5.2). Ids and numbers only: safe on every corpus. */
+export interface SavedQuery {
+  /** The gold query's id, e.g. "M05". */
+  id: string;
+  /** QueryScore.ranks as it is: per right answer, in gold order, the 1-based rank of the first
+   *  card carrying it, or null when no returned card does. Its length is the number of answers. */
+  ranks: (number | null)[];
+  /** How many cards the search returned for this question: 0 to depth. */
+  returned: number;
+}
+
+/** The worked example's cards (design 12, handoff 5.2). Titles: saved for the fixture corpus only. */
+export interface SavedExample {
+  /** The gold query's id. The constant EXAMPLE_ID. */
+  id: string;
+  /** The first k cards returned, in order. */
+  cards: { rank: number; title: string; company: string; right: boolean }[];
+  /** The right answers that are not among those k cards: rank k+1 to depth, or null when not returned. */
+  missing: { title: string; company: string; rank: number | null }[];
+}
+
+/** The corpus the run searched, counted in the database it searched (design 12, handoff 5.2). */
+export interface CorpusStats {
+  /** The jobs in it. */
+  jobs: number;
+  /** The companies with at least one job: `readCorpus().companies`, the home page's count. */
+  boards: number;
+  /** YYYY-MM-DD, the day a snapshot was frozen; absent for the fixture corpus. */
+  capturedOn?: string;
+}
 
 /** One saved run of one mode: a line of eval/results.json. Never edited once committed (spec §20.4). */
 export interface ResultRow {
   date: string;
   commit: string;
-  corpus: "fixture";
+  corpus: Corpus;
   mode: Mode;
   gold: { file: string; version: string; queries: number; answers: number };
   /** "none" for text mode; else where the vectors came from (file and its sha256). */
@@ -154,11 +196,19 @@ export interface ResultRow {
   hitAtK: number;
   mrr: number;
   perGroupRecall: Record<Group, number>;
+  // Added in PR 12a; optional because the rows saved before it have none of them, and saved rows
+  // are never edited.
+  /** One entry per gold query, in gold order. On every newly saved row, every corpus. */
+  perQuery?: SavedQuery[];
+  /** On newly saved rows of the fixture corpus only: its ads are synthetic, so titles may be saved. */
+  example?: SavedExample;
+  corpusStats?: CorpusStats;
 }
 
 export function resultRow(
   meta: Pick<ResultRow, "date" | "commit" | "corpus" | "mode" | "vectors"> & { goldFile: string; goldVersion: string },
   s: Summary,
+  extra: Pick<ResultRow, "perQuery" | "example" | "corpusStats"> = {},
 ): ResultRow {
   return {
     date: meta.date,
@@ -173,6 +223,9 @@ export function resultRow(
     hitAtK: s.hitAtK,
     mrr: s.mrr,
     perGroupRecall: Object.fromEntries(GROUPS.map((g) => [g, s.perGroup[g].recall])) as Record<Group, number>,
+    ...(extra.perQuery ? { perQuery: extra.perQuery } : {}),
+    ...(extra.example ? { example: extra.example } : {}),
+    ...(extra.corpusStats ? { corpusStats: extra.corpusStats } : {}),
   };
 }
 
@@ -196,7 +249,7 @@ export function markdownRow(r: ResultRow): string {
  * version. Null when there is none, which the gate treats as a failure (a changed gold set must
  * save a new baseline row in the same PR).
  */
-export function baselineFor(rows: readonly ResultRow[], corpus: string, mode: Mode, version: string): ResultRow | null {
+export function baselineFor<R extends { corpus: string; mode: string; gold: { version: string } }>(rows: readonly R[], corpus: string, mode: Mode, version: string): R | null {
   const matching = rows.filter((r) => r.corpus === corpus && r.mode === mode && r.gold.version === version);
   return matching.at(-1) ?? null;
 }

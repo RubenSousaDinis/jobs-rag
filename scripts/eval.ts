@@ -6,7 +6,9 @@
 //                                               once fixture vectors are committed)
 //   pnpm eval --corpus fixture --mode text      one mode
 //   pnpm eval --corpus fixture --save           also append one row per mode to eval/results.json
-//                                               and docs/eval-results.md
+//                                               and docs/eval-results.md; since PR 12a a row also
+//                                               carries each query's ranks, the worked example's
+//                                               cards and the corpus counts (eval/results.ts)
 //
 // No keys, no network, $0: the corpus loads from fixtures/corpus into a throwaway database
 // (jobsrag_test_eval_*, dropped at the end), never the jobsrag database; query vectors come from a
@@ -15,11 +17,22 @@
 
 import { execFileSync } from "node:child_process";
 import { GOLD_FIXTURE } from "../eval/gold-fixture";
-import { answerLabels, appendResults, fixtureDatabase, formatRun, GOLD_FIXTURE_FILE, prepareVectors, runFixtureEval } from "../eval/run";
-import { goldVersion, K, markdownRow, resultRow, type Mode } from "../eval/score";
+import {
+  answerJobs,
+  answerLabels,
+  appendResults,
+  fixtureCorpusStats,
+  fixtureDatabase,
+  formatRun,
+  GOLD_FIXTURE_FILE,
+  prepareVectors,
+  runFixtureEval,
+  savedExample,
+  savedQueries,
+} from "../eval/run";
+import { goldVersion, K, markdownRow, MODES, resultRow, type Mode } from "../eval/score";
 
 const USAGE = "usage: pnpm eval --corpus fixture [--mode text|vector|hybrid] [--save]";
-const MODES: readonly Mode[] = ["text", "vector", "hybrid"];
 
 function parseArgs(argv: readonly string[]): { mode: Mode | null; save: boolean } {
   let corpus: string | null = null;
@@ -60,7 +73,9 @@ async function main() {
       console.log(`${vectors.reason}: vector and hybrid need them, running text only`);
       modes = ["text"];
     }
-    const labels = await answerLabels(db.sql, GOLD_FIXTURE);
+    const answers = await answerJobs(db.sql, GOLD_FIXTURE);
+    const labels = answerLabels(answers);
+    const corpusStats = await fixtureCorpusStats(db.sql);
     const date = new Date().toISOString().slice(0, 10);
     const commit = save ? commitLabel() : "unsaved";
     const rows = [];
@@ -72,7 +87,15 @@ async function main() {
       const groups = Object.entries(s.perGroup).map(([g, v]) => `${g} ${pct(v.recall)} (${v.queries}q)`).join(" · ");
       console.log(`\n${m} · recall@${K} ${pct(s.recallAtK)} · hit@${K} ${pct(s.hitAtK)} · MRR ${s.mrr.toFixed(3)} · ${s.queries} queries, ${s.answers} answers`);
       console.log(`recall@${K} by group: ${groups}`);
-      rows.push(resultRow({ date, commit, corpus: "fixture", mode: m, vectors: m === "text" || !vectors.ok ? "none" : vectors.label, goldFile: GOLD_FIXTURE_FILE, goldVersion: version }, s));
+      console.log(`corpus: ${corpusStats.jobs} jobs at ${corpusStats.boards} companies`);
+      // The fixture's ads are synthetic, so the worked example's titles may be saved (handoff 5.2).
+      rows.push(
+        resultRow(
+          { date, commit, corpus: "fixture", mode: m, vectors: m === "text" || !vectors.ok ? "none" : vectors.label, goldFile: GOLD_FIXTURE_FILE, goldVersion: version },
+          s,
+          { perQuery: savedQueries(run), example: savedExample(run, answers), corpusStats },
+        ),
+      );
     }
     if (save) {
       await appendResults(rows);

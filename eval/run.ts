@@ -22,10 +22,28 @@ import { EMBEDDING_MODEL_LABEL } from "../src/lib/embedding-config";
 import { andFilters, parseSearchRequest } from "../src/lib/rag/filters";
 import { decodeFixtureVectors, encodeFixtureVectors, fixtureVectorPaths, loadFixtureVectors, type VectorEntry } from "../src/lib/rag/fixture-vectors";
 import { queryHash, type QueryEmbedder } from "../src/lib/rag/query-cache";
+import { readCorpus } from "../src/lib/rag/corpus";
 import { search, type SearchResult } from "../src/lib/rag/search";
 import { loadFixtureCorpus } from "../src/lib/rag/test-support/corpus";
 import type { GoldQuery } from "./gold-fixture";
-import { DEPTH, MARKDOWN_HEADER, markdownRow, scoreQuery, summarise, type Card, type Mode, type QueryScore, type ResultRow, type Summary } from "./score";
+import { assertSavable, parseResultRows, RESULTS_JSON, type SavedRow } from "./results";
+import {
+  DEPTH,
+  EXAMPLE_ID,
+  K,
+  MARKDOWN_HEADER,
+  markdownRow,
+  scoreQuery,
+  summarise,
+  type Card,
+  type CorpusStats,
+  type Mode,
+  type QueryScore,
+  type ResultRow,
+  type SavedExample,
+  type SavedQuery,
+  type Summary,
+} from "./score";
 
 export const GOLD_FIXTURE_FILE = path.join("eval", "gold-fixture.ts");
 export const FIXTURE_EMBEDDINGS_DIR = path.join(process.cwd(), "fixtures", "embeddings");
@@ -125,8 +143,10 @@ export async function prepareVectors(sql: Sql, gold: readonly GoldQuery[], dir =
 export interface QueryRun {
   query: GoldQuery;
   score: QueryScore;
-  /** The top cards, for the per-query output: title and company of each. */
-  top: { jobId: string; title: string; company: string }[];
+  /** How many cards the search returned: the saved row's `returned`. */
+  returned: number;
+  /** The first K cards: for the per-query output (its first three) and the saved worked example. */
+  top: { jobId: string; title: string; company: string; companyName: string; right: boolean }[];
 }
 
 export interface ModeRun {
@@ -137,6 +157,21 @@ export interface ModeRun {
 
 /** A card as scoring sees it: its own job id, then its copies'. */
 export const cardIds = (job: SearchResult["jobs"][number]): Card => [job.jobId, ...job.copies.map((c) => c.jobId).filter((id) => id !== job.jobId)];
+
+/**
+ * A returned card as the run keeps it. `right` is decided by `cardIds`, the same ids scoring uses,
+ * so a card that carries an answer only through a collapsed copy is right in the saved example
+ * exactly where its rank counts in `perQuery`: the page's strip and card list cannot disagree.
+ */
+export function topCard(job: SearchResult["jobs"][number], answers: readonly string[]): QueryRun["top"][number] {
+  return {
+    jobId: job.jobId,
+    title: job.title,
+    company: job.company.slug,
+    companyName: job.company.name,
+    right: cardIds(job).some((id) => answers.includes(id)),
+  };
+}
 
 /**
  * Every gold query through `search()` in `mode`. Throws when the search ran another mode than asked
@@ -153,10 +188,48 @@ export async function runFixtureEval(sql: Sql, gold: readonly GoldQuery[], mode:
     queries.push({
       query: q,
       score: scoreQuery(q, result.jobs.map(cardIds)),
-      top: result.jobs.slice(0, 3).map((j) => ({ jobId: j.jobId, title: j.title, company: j.company.slug })),
+      returned: result.jobs.length,
+      top: result.jobs.slice(0, K).map((j) => topCard(j, q.answers)),
     });
   }
   return { mode, queries, summary: summarise(queries.map((r) => r.score)) };
+}
+
+/** The saved row's `perQuery`: ids and ranks, in gold order. */
+export function savedQueries(run: ModeRun): SavedQuery[] {
+  return run.queries.map((r) => ({ id: r.query.id, ranks: [...r.score.ranks], returned: r.returned }));
+}
+
+/**
+ * The saved row's `example`: the first k cards of query `id`, and its right answers outside them.
+ * Only for the fixture corpus (results.ts refuses it elsewhere); `answers` gives an answer's title
+ * and company when the search did not return it in the top k.
+ */
+export function savedExample(run: ModeRun, answers: ReadonlyMap<string, AnswerJob>, id = EXAMPLE_ID, k = K): SavedExample {
+  const r = run.queries.find((x) => x.query.id === id);
+  if (!r) throw new Error(`the worked example's query ${id} is not in the run`);
+  const missing = r.query.answers.flatMap((jobId, i) => {
+    const rank = r.score.ranks[i] ?? null;
+    if (rank !== null && rank <= k) return [];
+    const job = answers.get(jobId);
+    if (!job) throw new Error(`${id}: answer ${jobId} is not in the corpus`);
+    return [{ title: job.title, company: job.companyName, rank }];
+  });
+  return {
+    id,
+    cards: r.top.slice(0, k).map((c, i) => ({ rank: i + 1, title: c.title, company: c.companyName, right: c.right })),
+    missing,
+  };
+}
+
+/**
+ * The saved row's `corpusStats`, counted in the database the run searched by the home page's own
+ * query (`readCorpus`), so /eval and the home page cannot disagree. No `capturedOn`: the fixture
+ * corpus was never frozen from a crawl.
+ */
+export async function fixtureCorpusStats(sql: Sql): Promise<CorpusStats> {
+  const corpus = await readCorpus(sql);
+  return { jobs: corpus.jobs, boards: corpus.companies };
 }
 
 /** Per filter-heavy query, the listed jobs that pass its filters, by the search's own SQL. */
@@ -166,11 +239,26 @@ export async function jobsPassingFilters(sql: Sql, q: GoldQuery): Promise<string
   return rows.map((r) => r.id).sort();
 }
 
-/** `id → "slug · title"` for the gold answers, for the per-query output. */
-export async function answerLabels(sql: Sql, gold: readonly GoldQuery[]): Promise<Map<string, string>> {
+export interface AnswerJob {
+  title: string;
+  companySlug: string;
+  /** As a search card names it: the company's name, or its slug before the first crawl names it. */
+  companyName: string;
+}
+
+/** `id → title and company` for the gold answers. */
+export async function answerJobs(sql: Sql, gold: readonly GoldQuery[]): Promise<Map<string, AnswerJob>> {
   const ids = [...new Set(gold.flatMap((q) => q.answers))];
-  const rows = await sql<{ id: string; company_slug: string; title: string }[]>`select id, company_slug, title from jobs where id = any(${ids}::uuid[])`;
-  return new Map(rows.map((r) => [r.id, `${r.company_slug} · ${r.title}`]));
+  const rows = await sql<{ id: string; company_slug: string; company_name: string | null; title: string }[]>`
+    select j.id, j.company_slug, c.name as company_name, j.title
+    from jobs j join companies c on c.slug = j.company_slug
+    where j.id = any(${ids}::uuid[])`;
+  return new Map(rows.map((r) => [r.id, { title: r.title, companySlug: r.company_slug, companyName: r.company_name ?? r.company_slug }]));
+}
+
+/** `id → "slug · title"` for the per-query output. */
+export function answerLabels(jobs: ReadonlyMap<string, AnswerJob>): Map<string, string> {
+  return new Map([...jobs].map(([id, j]) => [id, `${j.companySlug} · ${j.title}`]));
 }
 
 /** The per-query lines: the rank of each right answer, and what came first when one was missed. */
@@ -185,7 +273,7 @@ export function formatRun(run: ModeRun, labels: ReadonlyMap<string, string>, k: 
       lines.push(`    ${where.padEnd(34)} ${labels.get(id) ?? id}`);
     });
     if (score.recall < 1) {
-      for (const [i, t] of top.entries()) {
+      for (const [i, t] of top.slice(0, 3).entries()) {
         if (q.answers.includes(t.jobId)) continue;
         lines.push(`      got #${i + 1}: ${t.company} · ${t.title}`);
       }
@@ -194,26 +282,39 @@ export function formatRun(run: ModeRun, labels: ReadonlyMap<string, string>, k: 
   return lines;
 }
 
-export const RESULTS_JSON = path.join("eval", "results.json");
+export { RESULTS_JSON };
 export const RESULTS_MD = path.join("docs", "eval-results.md");
 
-/** Reads eval/results.json; an absent file is no rows. */
-export async function readResults(file = RESULTS_JSON): Promise<ResultRow[]> {
+/** The saved rows as they are in the file, unchecked; an absent file is no rows. */
+async function readRawResults(file: string): Promise<unknown[]> {
   try {
-    return JSON.parse(await readFile(file, "utf8")) as ResultRow[];
+    const data: unknown = JSON.parse(await readFile(file, "utf8"));
+    if (!Array.isArray(data)) throw new Error(`${file}: expected an array of rows`);
+    return data;
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw err;
   }
 }
 
+/** Reads and checks eval/results.json (results.ts); an absent file is no rows. */
+export async function readResults(file = RESULTS_JSON): Promise<SavedRow[]> {
+  return parseResultRows(await readRawResults(file), file);
+}
+
 /**
  * Appends rows to both results files; never rewrites an existing row. Refuses a row measured on
- * stand-in vectors: those prove the code path, never a ranking, and must not become history.
+ * stand-in vectors (those prove the code path, never a ranking, and must not become history), and
+ * any row `assertSavable` refuses, such as an `example` on a corpus other than the fixture.
  */
 export async function appendResults(rows: readonly ResultRow[], files = { json: RESULTS_JSON, md: RESULTS_MD }): Promise<void> {
   for (const r of rows) if (/stand-in/i.test(r.vectors)) throw new Error("refusing to save a row measured on stand-in vectors");
-  const existing = await readResults(files.json);
+  for (const r of rows) assertSavable(r);
+  // The old rows are written back as they were read, not as the reader returns them: zod drops keys
+  // it does not know, and a saved row is never edited. They are still checked, so nothing is ever
+  // appended to a file the page could not read.
+  const existing = await readRawResults(files.json);
+  parseResultRows(existing, files.json);
   await writeFile(files.json, `${JSON.stringify([...existing, ...rows], null, 2)}\n`);
   const md = await readFile(files.md, "utf8").catch((err: NodeJS.ErrnoException) => {
     if (err.code === "ENOENT") return `${MARKDOWN_HEADER}\n`;
