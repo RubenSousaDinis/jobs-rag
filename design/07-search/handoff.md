@@ -17,8 +17,52 @@ Serif is the employer's ad, quoted. Sans is this site. Blue monospace is the mac
 ranks, scores, timings. Blue is used for nothing else, so no link, button or chip is ever blue. On a
 phone the margin folds under each result as one line that opens.
 
-Contents: 1 scope · 2 tokens · 3 components · 4 screens · 5 data contract · 6 states and copy ·
-7 accessibility · 8 what to cut first.
+Contents: 0 decisions after review · 1 scope · 2 tokens · 3 components · 4 screens · 5 data contract ·
+6 states and copy · 7 accessibility · 8 what to cut first.
+
+---
+
+## 0. Decisions after review (CTO, 2026-12-13)
+
+Added by the CTO when this handoff was merged. **Where this section and the rest of the file disagree,
+this section wins.** The rest is the designer's and is unchanged, apart from one corrected row in 5.6.
+
+1. **Wide screens: the frame is centred from 1180 px up.** The mock left-anchors it
+   (`margin-inline: 0` in the `min-width: 1180px` rule), which at 1440 and 1920 px puts all the empty
+   space on the right. Build it with `margin-inline: auto` at every width. PR 7 shows screenshots at
+   1440 and 1920 px as well as 360 and 1280.
+2. **Missing fields: PR 5e adds them before PR 7 starts.** The names are fixed:
+
+   | Section 5.7 | Field | Notes |
+   |---|---|---|
+   | M2 | `R.corpus.jobs` | Jobs in the corpus. "**5 of 199 jobs** pass your filters": the 199 |
+   | M4 | `R.corpus.chunks`, `terms.*[].chunks` | "the 1,592 passages" and the word table's "passages" column |
+   | M5 | `terms.*[].typed` | The query's own words behind a stem, lower-cased, in the order typed. Name words by `typed` (join several with " / "); the table shows `typed`, not the stem |
+   | M3 | `R.counts.jobsNoSalary` | A number only when a salary floor is set and "Include no-salary jobs" is off; otherwise null. 0: leave the sentence and the "(n)" out |
+   | M7 | `copies[].publishedAt` | |
+   | M8 | `copies[].applyUrl` | Every copy row gets "Apply". PR 7's acceptance line "cards link to `jobUrl` and `applyUrl`" holds for cards with copies too |
+   | M1 | `client.corpus()` → `{ jobs, companies, chunks, lastCrawlAt }` | The home page's numbers, from the search service's `GET /v1/corpus`. Cache it on the page for five minutes. Unavailable: the heading without a number and no corpus line, as in 5.7 |
+
+   **Every one of these is optional in the app's schema** (the service and the app deploy separately),
+   so the "meanwhile" column of 5.7 is not temporary: it is what the page shows when a field is
+   absent. Build both, and test both.
+3. **M6, M9 and M13 stay rules in the browser**, as 5.7 specifies them. With `typed` available, M6's
+   rule matches on the stems (as written) and M13's excerpt rule is unchanged. PR 7 runs the excerpt
+   and underline functions over the pilot database's real passages, read-only, and reports numbers
+   (how many excerpts are cut, how many have no underlined word, the longest), never the text.
+4. **The search limit is called in PR 7.** Before asking for search by meaning, the page asks the
+   limiter for the `search` action. A refusal means the request goes out as `mode: "text"` with the
+   paused notice (section 6, state 8). This handoff's words replace "Showing keyword matches only
+   right now." in `src/lib/limits/messages.ts`, so the string has one source; update its test.
+5. **The address format of section 4 is accepted.** Write the query string by hand so `:`, `;` and `,`
+   stay readable (`URLSearchParams` would percent-encode them), and test that an address read back
+   gives the same search.
+6. **Fonts:** `next/font/google` first, as written. If the build cannot fetch them in CI, switch to
+   `next/font/local` with the files and their licence texts committed; say which in the PR.
+7. **"View ad"** stays, in place of the spec's "View on Ashby".
+
+Carried to PR 7 as unverified: Firefox and Safari, a screen reader, a larger default font size, and
+the excerpt rule on real ad text (item 3).
 
 ---
 
@@ -786,7 +830,7 @@ row.
 |---|---|---|
 | PR 9: chips read from the sentence | `P.filters` | yes (PR 9a, merged; no page calls it yet) |
 | PR 9: "sentence read by claude-haiku-5-5 (cached)" | `P.model`, `P.source` | yes |
-| PR 9: cost of the call | `P.call.costUsd` (null on a cache hit) | yes |
+| PR 9: cost of the call | `P.call.costUsd`, a decimal string (`P.call` is null on a cache hit) | yes |
 | PR 9: "Not filtered: visa sponsorship" | `P.notFilterable[]` | yes |
 | PR 9: values the validation dropped | `P.dropped[]` | yes |
 | PR 9: the line shown when the parse failed | `P.message` (when `P.ok === false`) | yes |

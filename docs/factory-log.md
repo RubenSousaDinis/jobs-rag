@@ -485,3 +485,29 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
   (PR 5d). Same gold version, so the same series. The numbers match what the engineer reported
   through the wrapper, which is the first time the script's result is confirmed by its own name.
 - **Spend:** $0. Pilot untouched (0 vectors, 0 cache rows, 33,625 chunks, 4,191 jobs).
+
+## 2026-12-13: Design 07, final mock and handoff (GitHub #32)
+
+- **Agent:** designer, a fresh one. ~44 min, 107 tool calls. **Review rounds:** 1.
+- **What it is:** the picked design as one mock (18 views, phone and desktop, light and dark) and a
+  1,132-line handoff: tokens, components with their states and keys, screens, every state of the
+  search with its exact words, measured contrast, and what to cut first.
+- **The part the CTO asked for hardest:** a table of every text and number a screen shows, the
+  field it comes from, and whether the search sends it today. The CTO knew of four missing fields.
+  The table found fourteen gaps. Two would have been found only on a real screen: the words the
+  result reports are stems ("engin"), so the page could not say which of your words was dropped;
+  and a card that collapses copies had no Apply link at all, against PR 7's own acceptance line.
+- **Review:** every "yes" row checked against the two schemas, no wrong one found (one type slip).
+  The measurement script re-run: the committed numbers come out byte for byte. Eight screens read.
+- **Changed from what Rúben saw:** the search box wraps at every width, not only on the phone; two
+  suggestion chips with no data behind them became one "+ Filter" editor; hand-written teaching
+  lines with no field behind them are gone. Listed in the PR.
+- **Overruled by the CTO, written into the handoff as section 0 instead of a second round:** the
+  frame was left-anchored above 1280 px, which nobody had looked at on a wider screen; it is
+  centred. A second round would have re-read the designer's whole context to change one line.
+- **What it led to:** PR 5e (ai-engineer) adds the missing fields and a small read for the home
+  page before PR 7 starts. The names were fixed in the handoff first, so the UI and the search are
+  built to one list.
+- **Not verified by anyone yet:** Firefox, Safari, a screen reader, and the excerpt rule on real ad
+  text. Carried to PR 7.
+- **Spend:** $0.
