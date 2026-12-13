@@ -40,8 +40,9 @@ Updated 2026-12-12.
 | 5c Matched passages in the result | ai-engineer | **Merged** 2026-12-13 (GitHub #22), one review round. Each card carries up to 5 matched passages with both ranks, the job's chunk total, department and location tags. The five new fields are optional in the schema until the service and the app are both deployed. **Still missing for the screens, a follow-up before PR 7:** corpus total and ad count, the count of results with no published salary, chunk counts per term, a date per copy |
 | 2c Location fix and `crawl --refetch` | backend-engineer | **Merged** 2026-12-13 (GitHub #23), three review rounds. A place name that contains a country's name ("Jersey City, NJ") no longer gets that country. `pnpm crawl --refetch` sends no ETag, so a normaliser fix reaches stored rows through the normal diff; a tags-only fix embeds nothing. No migration and no `pnpm renormalise` (see below). **Not yet run on the pilot:** the CTO runs it once, right before PR 4c's embedding run, so the pilot's numbers move only once |
 | 6a Eval harness on the synthetic corpus | ai-engineer | **Merged** 2026-12-13 (GitHub #25), one review round. `pnpm eval --corpus fixture`: 30 gold queries, labelled from the corpus before any run, through the production `search()`; recall@10, hit@10, MRR; a CI gate on fixture recall. First row, text mode: recall@10 94.7% **(M)**. Vector and hybrid rows wait for fixture vectors and for the gold queries' own vectors (PR 4c writes both) |
-| 5d Common words inside a filtered search | ai-engineer | In progress. Found by the eval: "senior software engineer" with filters that pass exactly two right jobs returns nothing in text mode, because the common-word rule measures document frequency over the whole corpus, not the filtered set |
-| 6b Eval on the real snapshot | ai-engineer, with ~2 hours of Rúben's labelling | After PR 4c. The rest of PR 6: the snapshot, the pooled gold set, vector and hybrid rows, grouping and dimension variants, the near-copies decision, and a second fixture series of harder by-meaning queries (on this corpus text search finds the right company through its about section, so the first series does not separate text from vectors) |
+| 5d Common words inside a filtered search | ai-engineer | **Merged** 2026-12-13 (GitHub #27), one review round. In text mode, when the filters pass at most 50 jobs and the kept words found fewer of them, the dropped words get a second pass ranked after the first. Fixture recall@10 94.7% → 98.2% by the harness **(M)**; no row saved yet, because `pnpm eval` is refused by this session's shell guard (with Rúben) |
+| 6b Eval on the real snapshot | ai-engineer, with ~2 hours of Rúben's labelling | After PR 4c. The rest of PR 6: the snapshot, the pooled gold set, vector and hybrid rows, grouping and dimension variants, the near-copies decision, and a second fixture series of harder by-meaning queries (on this corpus text search finds the right company through its about section, so the first series does not separate text from vectors). **Must also settle the common-word rule for job titles, before PR 11** (see below) |
+| 9a Query → filters, without a key | ai-engineer | In progress. The request, the prompt, validation and mapping to the search's filters, the cache, every fallback, all behind `callClaude` with a fake client. 9b, with the key: the real calls, assumption A5, the filter eval, the replay recordings |
 | 1b Hosting | CTO and backend-engineer, with Rúben for account steps and his machine | Next for the backend engineer, before M3. Blocked on Rúben: whether the machine can spare ~3–4 GB of memory and ~10 GB of disk. App on Vercel, corpus database self-hosted behind the search service, app database on Neon Free (spec §14) |
 
 Changes to the plan as first written, and why:
@@ -106,6 +107,20 @@ Changes to the plan as first written, and why:
 - **PR 6 split into 6a and 6b (2026-12-13).** The harness, the fixture gold set and the CI gate need
   no key and no labelling, so they were built while 4c waits. 6a's first run found a search bug
   (PR 5d) before any real vector existed.
+- **The common-word rule does not fit job titles (found 2026-12-13, measured on the pilot).** The job
+  title is in every chunk's heading, so title words are common by construction: "engineer" is in
+  40% of chunks, "manager" 36%, "product" 33% **(M)**. Two effects:
+  - "software engineer", "product manager" and "senior product designer" are made only of common
+    words, so all are kept and the text side ranks 16–40% of the corpus: 50–90 ms on the pilot
+    **(M)**, about a second at full size **(E)**. Eight common words take 225 ms **(M)**.
+  - "data engineer remote" searches for "remote" alone, and "customer success manager" for
+    "success" alone: the words that name the role are the ones dropped.
+  It is not fixed blind: any fix changes the ranking of the most typical queries, and there is no
+  real gold set yet to say whether it got better. PR 6b measures the candidates (frequency counted
+  per job instead of per chunk; all words required first, any word as the fallback) on the real
+  gold set, in text and hybrid. PR 11 does not start before that.
+- **PR 9 split into 9a and 9b (2026-12-13)**, as PR 4 was: 9a is the code with a fake client, 9b the
+  real calls once the Anthropic key exists.
 - **Voyage budget (E):** the pilot is 23.8 M characters of embedding input for 200 boards, so the
   full corpus is about 100 M tokens, half of the 200 M free allowance. One full pass fits; a second
   does not. Anything that changes chunk hashes (chunk rules, the heading, the company-name

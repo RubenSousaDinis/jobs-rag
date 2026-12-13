@@ -416,3 +416,27 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
   harmless; the habit is not. The CTO did not run the command either, and asked Rúben. Agents are
   now told to report a refused command, not route around it.
 - **Spend:** $0.
+
+## 2026-12-13: PR 5d, common words inside a filtered search (GitHub #27)
+
+- **Agent:** ai-engineer, a fresh one. ~20 min, 101 tool calls. **Review rounds:** 1.
+- **The bug:** found by the eval an hour after the eval existed. "senior software engineer" with
+  filters that pass exactly two right jobs returned nothing in text mode: the rule that drops very
+  common words counts frequency over the whole corpus, and the search runs inside two jobs.
+- **What it is:** in text mode, when the filters pass at most 50 jobs and the kept words found
+  fewer of them, the dropped words are searched too and ranked after the first pass. The result
+  says so (`terms.retried`). Fixture recall@10 94.7% → 98.2%.
+- **The CTO's brief was wrong twice, and the engineer measured instead of following it:**
+  - The brief's first design reused the count of filtered candidates. That count only includes
+    chunks with a vector, which is zero on the pilot: the same wrong-population mistake as the bug.
+  - The brief said the rule exists for cost. It exists for ranking. The engineer tried the brief's
+    design on the pilot anyway: it changed 15 of 31 filtered bench queries. Theirs changes one.
+- **Review:** 1,336 tests re-run. Twelve mutations: nine caught, three survived without changing
+  behaviour (two remove a guard the pure rule repeats; one searches only the dropped words in the
+  second pass, which finds the same chunks).
+- **What it led to:** the engineer noted that a query of only common words takes 225 ms on the
+  pilot. The CTO then timed ordinary job-title queries: the title is in every chunk's heading, so
+  the words that name a role are the common ones. "data engineer remote" searches for "remote"
+  alone. This is a rule ported from a documentation corpus to a job corpus without re-measuring
+  it. Not fixed blind; PR 6b decides on the real gold set, before the full crawl.
+- **Spend:** $0. Pilot read-only throughout.
