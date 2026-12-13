@@ -9,15 +9,18 @@
 
 import "server-only";
 import { connect, type DbHandle } from "../../db/client";
-import { resolveDatabaseUrl } from "../../db/config";
+import { resolveAppDatabaseUrl } from "../../db/config";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
 let handle: DbHandle | null = null;
 
-/** Throws when DATABASE_URL is missing in production (db/config.ts); callers treat that as config. */
+/**
+ * The app database (APP_DATABASE_URL, else DATABASE_URL; PR 1b): the budget's ledger lives next to
+ * the limits. Throws when neither is set in production (db/config.ts); callers treat that as config.
+ */
 export function matchSql(env: Env) {
-  handle ??= connect(resolveDatabaseUrl(env), {
+  handle ??= connect(resolveAppDatabaseUrl(env), {
     max: 5,
     connectTimeoutSeconds: 2,
     queueTimeoutSeconds: 5,

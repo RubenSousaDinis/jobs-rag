@@ -216,7 +216,7 @@ export async function handleMatchPost(request: Request, deps: MatchRouteDeps): P
     sql = deps.sql();
     search = deps.search();
   } catch (error) {
-    // A missing DATABASE_URL or a bad SEARCH_SERVICE_URL: a deployment mistake, said as config.
+    // No app database URL or a bad SEARCH_SERVICE_URL: a deployment mistake, said as config.
     log({ step: "internal", kind: `config_${errorKind(error)}` });
     return oneLine(unavailableConfig());
   }

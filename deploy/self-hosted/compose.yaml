@@ -18,8 +18,39 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+    # Memory (PR 1b). The machine can give the database about 2.5 GB, and an HNSW build must not take
+    # the machine down. So the container has a hard limit, swap included (a limit that can spill to
+    # swap still drags the host down), and Postgres is sized to stay well inside it:
+    #
+    #   shared_buffers         512MB  the page cache Postgres owns; counts against the limit
+    #   maintenance_work_mem   512MB  what one HNSW build (or VACUUM) may use; the graph that doesn't
+    #                                 fit is built more slowly, not with more memory
+    #   max_parallel_maintenance_workers 1  one helper: a parallel build shares the memory above
+    #                                 through /dev/shm, so shm_size must stay above it
+    #   work_mem               16MB   per sort or hash, per query: small, the search sorts little
+    #   effective_cache_size   1GB    a hint to the planner, allocates nothing
+    #
+    # Worst case ~512 + 512 + a few connections × work_mem ≈ 1.2–1.4 GB, under the 2 GB default
+    # limit. If the build or a query pushes past the limit, the kernel kills a Postgres process inside
+    # the container (Postgres restarts its backends), not something else on the host. Raise these
+    # together, from .env, if the machine has more to give.
+    mem_limit: ${DB_MEMORY_LIMIT:-2g}
+    memswap_limit: ${DB_MEMORY_LIMIT:-2g}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${DB_SHARED_BUFFERS:-512MB}
+      - -c
+      - effective_cache_size=${DB_EFFECTIVE_CACHE_SIZE:-1GB}
+      - -c
+      - maintenance_work_mem=${DB_MAINTENANCE_WORK_MEM:-512MB}
+      - -c
+      - max_parallel_maintenance_workers=${DB_MAX_PARALLEL_MAINTENANCE_WORKERS:-1}
+      - -c
+      - work_mem=${DB_WORK_MEM:-16MB}
     # A parallel HNSW build keeps its graph in shared memory (up to maintenance_work_mem); Docker's
-    # default 64 MB /dev/shm made the build fail on this project.
+    # default 64 MB /dev/shm made the build fail on this project. /dev/shm pages count against
+    # mem_limit too.
     shm_size: ${DB_SHM_SIZE:-1g}
     volumes:
       - db-data:/var/lib/postgresql/data
@@ -36,6 +67,11 @@ services:
     image: jobs-rag-search:local
     restart: unless-stopped
     init: true
+    # A cap keeps a leak from reaching the database's share (PR 1b). The batch commands
+    # (`docker compose run --rm service pnpm crawl`, `pnpm embed`) run under the same cap; their peak
+    # at full size is not measured yet, hence the room. Raise it in .env if one is killed (exit 137).
+    mem_limit: ${SERVICE_MEMORY_LIMIT:-768m}
+    memswap_limit: ${SERVICE_MEMORY_LIMIT:-768m}
     depends_on:
       db:
         condition: service_healthy

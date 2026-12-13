@@ -17,19 +17,23 @@
 
 import "server-only";
 import { connect, type DbHandle } from "../../db/client";
-import { resolveDatabaseUrl } from "../../db/config";
+import { resolveAppDatabaseUrl } from "../../db/config";
 import { limitRequest, type RateLimitResult } from "../../limits/rate-limit";
 import type { Refusal } from "../../limits/refusal";
 import type { Action } from "../../limits/rules";
 
-export const LIMIT_TIMEOUT_MS = 1_500;
+import { LIMIT_TIMEOUT_MS } from "../../limits/timeout";
+
+export { LIMIT_TIMEOUT_MS };
 
 type Env = Readonly<Record<string, string | undefined>>;
 
 let handle: DbHandle | null = null;
 
+// The app database (APP_DATABASE_URL, else DATABASE_URL; PR 1b), never the corpus: on Vercel the app
+// holds no corpus URL, and the limits must keep working while the self-hosted machine is down.
 function sqlFor(env: Env) {
-  handle ??= connect(resolveDatabaseUrl(env), {
+  handle ??= connect(resolveAppDatabaseUrl(env), {
     max: 3,
     connectTimeoutSeconds: 2,
     queueTimeoutSeconds: 2,

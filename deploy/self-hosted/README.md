@@ -21,6 +21,19 @@ Check it from the host:
 curl -s http://127.0.0.1:$SEARCH_SERVICE_PUBLISH_PORT/v1/health    # no secret needed
 ```
 
+The whole deployment, both sides, in order (variables, restoring a dump, migrations, the checks
+after): `deploy/README.md`.
+
+## Memory
+
+The database container has a hard memory limit, swap included, and Postgres is sized inside it
+(`compose.yaml` explains each setting). The defaults fit a machine that gives the database about
+2.5 GB: limit 2 GB, `shared_buffers` 512MB, `maintenance_work_mem` 512MB (one HNSW build), one
+parallel maintenance worker, `work_mem` 16MB. Change them together in `.env` (`DB_MEMORY_LIMIT`,
+`DB_SHARED_BUFFERS`, `DB_EFFECTIVE_CACHE_SIZE`, `DB_MAINTENANCE_WORK_MEM`,
+`DB_MAX_PARALLEL_MAINTENANCE_WORKERS`, `DB_WORK_MEM`, `DB_SHM_SIZE`). The service and the batch
+commands share `SERVICE_MEMORY_LIMIT` (768 MB by default).
+
 ## Deploy order
 
 The service and the Vercel app deploy separately, and the app parses the service's answer with

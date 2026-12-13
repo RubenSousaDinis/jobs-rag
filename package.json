@@ -29,7 +29,9 @@
     "service": "tsx scripts/service.ts",
     "dev:setup": "tsx scripts/dev-setup.ts",
     "measure:chunks": "tsx scripts/measure-chunks.ts",
-    "storage:report": "tsx scripts/storage-report.ts"
+    "storage:report": "tsx scripts/storage-report.ts",
+    "measure:hop": "tsx scripts/measure-hop.ts",
+    "measure:cold-limit": "tsx scripts/measure-cold-limit.ts"
   },
   "dependencies": {
     "domhandler": "6",

@@ -688,6 +688,33 @@ describe("GET /v1/corpus (PR 5e)", () => {
   });
 });
 
+describe("the last-resort error line (PR 1b review)", () => {
+  it("a throw that escapes the handler is logged by kind, never by message, and answers 503", async () => {
+    const marker = "MARKER-last-resort-91b3";
+    // The corpus value can't be serialised, so `send` throws inside the handler, outside every
+    // route's own error mapping: the path only the request listener's catch covers.
+    const unserialisable = {
+      toJSON() {
+        throw Object.assign(new Error(`query text ${marker}`), { code: "E_TEST_BUG" });
+      },
+    } as unknown as Corpus;
+    const logs: string[] = [];
+    const service = createSearchService({ sql: postgres("postgres://x:y@127.0.0.1:1/none", { max: 1 }), embedder: null, secret, log: (l) => logs.push(l), corpus: async () => unserialisable });
+    await new Promise<void>((r) => service.server.listen(0, "127.0.0.1", r));
+    const port = (service.server.address() as { port: number }).port;
+    try {
+      const res = await request(port, { path: "/v1/corpus", headers: { authorization: `Bearer ${secret}` } });
+      expect(res.status).toBe(503);
+      expect(res.body).not.toContain(marker);
+      await sleep(50);
+      expect(logs).toContain("internal error: E_TEST_BUG");
+      for (const line of logs) expect(line).not.toContain(marker);
+    } finally {
+      await service.close(1_000);
+    }
+  });
+});
+
 describe("requests in flight", () => {
   it("past the cap → 503 with Retry-After; the slots free up when the searches finish", async () => {
     const { port } = await start({ maxInFlight: 2, requestTimeoutMs: 5_000 });
