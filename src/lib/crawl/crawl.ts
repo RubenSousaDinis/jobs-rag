@@ -21,6 +21,13 @@
 // tokens no longer fit is written with null vectors (pending for `pnpm embed`) instead of being
 // embedded, and so is every board after it: the run never passes the cap by more than one
 // estimate's error. At the end of every run that wrote, term_stats is rebuilt (spec §7).
+//
+// PR 2c: `refetch` is how a normaliser fix reaches stored rows (spec §5.3). It only stops sending
+// the stored ETag, so every board answers 200 and every job goes through today's normalisers.
+// `content_hash` covers every derived column (normalise/job.ts), so a job whose tags change is a
+// changed job: its row and its chunks' filter columns are rewritten in the board's transaction,
+// and only chunks whose text changed (the facts chunk, for workplace or salary) are embedded.
+// Everything else is the normal crawl: the lock, the 20% guard, the token budget.
 
 import type { Sql } from "postgres";
 import { fetchBoard, type Clock, type FetchBoardResult } from "../ashby/client";
@@ -95,6 +102,11 @@ export interface CrawlOptions {
   maxEmbedTokens?: number | null;
   /** Rebuild term_stats after a run that wrote (default true). */
   termStats?: boolean;
+  /**
+   * Send no `If-None-Match`: every board answers 200 and is re-normalised (PR 2c). Costs one full
+   * response per board instead of a 304; the stored ETags are still replaced by the new ones.
+   */
+  refetch?: boolean;
 }
 
 export type BoardAction = "not_modified" | "ok" | "not_found" | "error" | "embed_failed" | "write_failed" | "blocked";
@@ -251,7 +263,8 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
     }
     counters.tenants = companies.length;
     log(
-      `${dryRun ? "DRY RUN: " : ""}crawling ${companies.length} boards; ${summary.totalJobsAtStart} jobs stored; ` +
+      `${dryRun ? "DRY RUN: " : ""}${options.refetch ? "REFETCH (no If-None-Match): " : ""}` +
+        `crawling ${companies.length} boards; ${summary.totalJobsAtStart} jobs stored; ` +
         `embedder: ${deps.embed ? "yes" : "none (chunks stay pending)"}`,
     );
 
@@ -311,7 +324,9 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
     };
 
     const processBoard = async (company: CompanyState): Promise<void> => {
-      const result = await fetchBoard(company.slug, company.etag, { fetch: fetchFn, clock });
+      // Under refetch the stored ETag is withheld from the request only: an error keeps it
+      // (nextCompanyState), and a 200 replaces it as usual.
+      const result = await fetchBoard(company.slug, options.refetch ? null : company.etag, { fetch: fetchFn, clock });
       summary.requests += result.attempts;
       const outcome = decideOutcome(company, result);
       const report = emptyReport(company.slug, result);

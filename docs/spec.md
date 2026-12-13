@@ -296,6 +296,21 @@ with an empty body; gzip cuts the `ashby` board from 2.88 MB to 0.83 MB; unknown
 - Each board is one transaction. Embedding happens before the transaction opens, so a Voyage
   failure leaves the board untouched for tomorrow.
 
+**How a normaliser fix reaches stored rows (PR 2c).** An unchanged board answers `304`, and an
+unchanged job is only touched, so a fixed rule never reaches rows already stored. It can't be
+recomputed from the database either: `countries` and `regions` also come from `addressCountry`
+and `secondaryLocations`, which are not stored (56% of the pilot's jobs carry a tag from them
+**(M)**), and `workplace`, salary, `lang` and `dedupe_key` need fields that aren't stored either.
+So the fix goes through the crawl: `pnpm crawl --refetch` sends no `If-None-Match`, every board
+answers `200`, and every job goes through today's normalisers. `content_hash` covers every derived
+column, so a job whose tags change is a changed job: its row and its chunks' filter columns are
+rewritten in the board's transaction. Chunk text and hashes don't depend on `countries`, `regions`,
+`function` or `seniority`, so a fix to those embeds nothing. A fix to `workplace` or salary changes
+the facts chunk, and only that chunk is embedded again (one per affected job). Cost: one full
+response per board instead of a `304`, about 3,600 requests at the daily crawl's pace, ~30 min
+**(E)**. Everything else is the normal crawl: the lock, the 20% guard, `--no-embed` or
+`--max-tokens`. `--refetch --dry-run` shows how many jobs would change before anything is written.
+
 ### 5.4 Normalisation (pure functions, unit-tested on real fixtures)
 
 - **Salary:** the `Salary` component → EUR per year (hour × 2,080, week × 52, month × 12; `1 TIME`

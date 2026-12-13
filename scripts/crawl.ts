@@ -1,9 +1,11 @@
-// `pnpm crawl [--limit N] [--dry-run] [--fixtures <dir>] [--max-tokens N | --no-embed]`. PR 3; lesson 01;
-// spec §5.3.
+// `pnpm crawl [--limit N] [--dry-run] [--refetch] [--fixtures <dir>] [--max-tokens N | --no-embed]`.
+// PR 3; lesson 01; spec §5.3.
 //
 //   pnpm crawl --limit 20               20 live boards from Ashby (md5(slug) order), politely
 //   pnpm crawl --fixtures fixtures/synthetic   no network: <dir>/<slug>.json answers each board
 //   pnpm crawl --fixtures fixtures/synthetic --dry-run   print the plan, write nothing
+//   pnpm crawl --refetch --no-embed      no If-None-Match: every board answers 200, so a normaliser
+//                                        fix reaches stored rows (PR 2c; spec §5.3)
 //
 // Embedding (PR 4b): with no VOYAGE_API_KEY, chunks are written with `embedding = null` and
 // reported as pending (`pnpm embed` fills them later). With a key, the crawl embeds new chunks
@@ -27,15 +29,17 @@ interface Args {
   fixtures: string | null;
   maxTokens: number | null;
   noEmbed: boolean;
+  refetch: boolean;
 }
 
-const USAGE = "usage: pnpm crawl [--limit N] [--dry-run] [--fixtures <dir>] [--max-tokens N | --no-embed]";
+const USAGE = "usage: pnpm crawl [--limit N] [--dry-run] [--refetch] [--fixtures <dir>] [--max-tokens N | --no-embed]";
 
 function parseArgs(argv: readonly string[]): Args {
-  const args: Args = { limit: null, dryRun: false, fixtures: null, maxTokens: null, noEmbed: false };
+  const args: Args = { limit: null, dryRun: false, fixtures: null, maxTokens: null, noEmbed: false, refetch: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--dry-run") args.dryRun = true;
+    else if (a === "--refetch") args.refetch = true;
     else if (a === "--limit") {
       const n = Number(argv[++i]);
       if (!Number.isInteger(n) || n < 1) throw new Error("--limit needs a positive integer");
@@ -87,6 +91,7 @@ async function main(): Promise<void> {
         slugs: args.fixtures ? await fixtureSlugs(args.fixtures) : null,
         minGapMs: args.fixtures ? 0 : undefined,
         maxEmbedTokens: args.maxTokens,
+        refetch: args.refetch,
       },
     );
 

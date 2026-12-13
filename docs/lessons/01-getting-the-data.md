@@ -102,6 +102,26 @@ board with deletions keeps its old ETag until they are applied.
 - On a small corpus the 20% guard trips easily: emptying one of the three synthetic boards would
   delete 3 of 7 jobs, and the run aborts.
 
+### A rule fix and the rows already stored (PR 2c)
+
+"Jersey City, NJ" was tagged with Jersey, the Channel Island, so a US job passed a Europe filter.
+The cause is a class, not a string: place names that contain a country's name. The fix has three
+parts: the longest place name wins ("New South Wales" is Australia, never Wales); a short list of
+such names; and a US state next to a name beats a country of the same name ("Lebanon, NH"), but
+only where a town can stand. The first version applied that last rule anywhere, and review found
+it hid jobs: "London, UK, New York, NY" lost GB. Hiding a job from the right person is worse than
+showing it to one extra, so an ambiguous part now keeps its country. On the pilot the fix changed
+3 of 571 distinct location strings and dropped no correct country **(M)**.
+
+Then the harder question: how does the fix reach the 4,191 jobs already stored? Recomputing from
+the database looked obvious, and it was wrong. The location tags also come from the address
+country and the secondary locations, which are not stored, and 56% of jobs carry a tag from them
+**(M)**. A recompute would have deleted a country from more than half the corpus. The fix goes
+through the crawl instead: `pnpm crawl --refetch` skips the ETag, so every board is normalised
+again. Because `content_hash` covers every derived column, the normal diff does the rest, and a
+tags-only fix embeds nothing. The lesson: before you write a "recompute" command, check that every
+input to the function is stored.
+
 ## Try it
 
 Crawl the synthetic boards with no network and no key, change two ads, and predict what the crawl
