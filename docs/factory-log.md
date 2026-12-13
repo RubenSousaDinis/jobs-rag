@@ -544,3 +544,50 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
   behaviour, the same in ads and queries. On PR 6b's list.
 - **Spend:** $0.
 - **Next:** PR 7, the search UI, started with the frontend engineer from the merged handoff.
+
+## 2026-12-13: PR 7, the search UI without a model, merged in round 2 (GitHub #36)
+
+- **Agent:** frontend-engineer, its first PR. Round 0: ~50 min, 193 tool calls. Round 1: ~15 min,
+  62 tool calls. **Review rounds:** 2.
+- **What it is:** the home page and the results page of the Margin design. The address is the only
+  place a search's state lives; results arrive in the first response, so the page works without
+  JavaScript; every state of the handoff is reachable, the degraded ones through a flag that needs
+  a server variable; the search limit is asked before the embedding, and a refusal or a dead
+  counter means a words-only search with a notice, never a blocked one. 46 files, about 5,500
+  lines, no new runtime dependency.
+- **Review, round 0:** 1,638 tests re-run, the eval line unchanged, the browser bundle searched for
+  server names (none), the built app probed with hostile queries and filter values (text only),
+  57 mutations (47 caught). Sent back with three defects and five test gaps:
+  - **The page quoted itself.** A card whose best passage was the "facts" passage the chunker
+    writes showed that sentence in the ad's serif face, signed "From the ad, under “Facts”". On the
+    pilot that is 89 of 975 cards. Nobody had asked what the quote shows when the best passage is
+    not the employer's: not the designer, not the CTO reviewing the handoff, not the engineer. The
+    CTO saw it on a screenshot, on a page whose one promise is that serif means the ad said it.
+  - **A search from the home page looked dead**: nothing on screen for the 1.5 s the response was
+    held back. The loading state had been built for the results page only.
+  - **Enter while an input method is composing sent the search.**
+  - Untested: the visitor's address reaching the limiter, the note's rank by meaning, the
+    no-index tag on result pages, the home page's cache.
+- **Round 1:** all 11 items done. The facts rule recognises all 89 pilot cards; 69 quote the next
+  passage of the ad, 20 show a plain line. 1,665 tests. 22 more mutations, 18 caught, 4 survivors
+  equivalent or minor (one was the CTO's own weak mutation). Merged.
+- **Where the CTO was wrong:** the handoff review (#32) checked the mock against the spec and the
+  data contract, and never asked what each slot shows for each kind of passage the search can
+  return. The mock used hand-picked passages, so the case was invisible there. Rule from now on:
+  a mock is reviewed against the real result's worst cases, not its examples.
+- **The eval command, answered:** a test agent captured the refusal. A worktree-isolated agent
+  refuses any command with the bare word `eval` in it, reading it as the shell builtin. No setting
+  lifts it. Agents run `pnpm exec tsx scripts/eval.ts …` instead (plan). Rúben's "change the eval
+  settings" ends here: there was no setting, and the command now has a form that runs.
+- **Refused commands in round 1:** two compound commands (an edit, a test run and a `git status`
+  chained in one line) were refused by the same isolation check. The engineer split them into
+  plain commands and said so; nothing ran that had been refused.
+- **Not verified:** Firefox, Safari, a screen reader, a larger default font, a real input method,
+  the remote service over HTTP, real vectors (the screenshots' ranks by meaning come from stand-in
+  vectors and mean nothing), `x-real-ip` on Vercel. All in the plan.
+- **Spend:** $0. The pilot was read twice, read-only, counts only; it is intact
+  (0 vectors, 0 cache rows, 33,625 chunks, 4,191 jobs).
+- **Next:** what needs no key: Design 10 (the CV match screens and the search page's parsed-chips
+  state) with the designer, and PR 10a (the CV match code against a fake client, as 9a was) with
+  the AI engineer. Still waiting on Rúben: PR 4c for the Voyage key, PR 9b and 10b for the
+  Anthropic key, PR 1b for the answer on the machine's memory and disk.

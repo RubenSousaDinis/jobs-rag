@@ -42,11 +42,13 @@ Updated 2026-12-12.
 | 2c Location fix and `crawl --refetch` | backend-engineer | **Merged** 2026-12-13 (GitHub #23), three review rounds. A place name that contains a country's name ("Jersey City, NJ") no longer gets that country. `pnpm crawl --refetch` sends no ETag, so a normaliser fix reaches stored rows through the normal diff; a tags-only fix embeds nothing. No migration and no `pnpm renormalise` (see below). **Not yet run on the pilot:** the CTO runs it once, right before PR 4c's embedding run, so the pilot's numbers move only once |
 | 6a Eval harness on the synthetic corpus | ai-engineer | **Merged** 2026-12-13 (GitHub #25), one review round. `pnpm eval --corpus fixture`: 30 gold queries, labelled from the corpus before any run, through the production `search()`; recall@10, hit@10, MRR; a CI gate on fixture recall. First row, text mode: recall@10 94.7% **(M)**. Vector and hybrid rows wait for fixture vectors and for the gold queries' own vectors (PR 4c writes both) |
 | 5e The fields the search screens show | ai-engineer | **Merged** 2026-12-13 (GitHub #34), one review round. Corpus totals, chunk counts and the typed words per term, the no-salary count, a date and an apply link per copy, and `GET /v1/corpus` for the home page. All optional in the app's schema. Ranking unchanged: 53 of 53 pilot queries identical to main, the fixture eval prints the saved row **(M)**. The median search is 0.4 ms slower on the pilot **(M)** |
-| 7 Search UI, no LLM | frontend-engineer | **In progress** (started 2026-12-13), from `design/07-search/handoff.md` |
+| 7 Search UI, no LLM | frontend-engineer | **Merged** 2026-12-13 (GitHub #36), two review rounds. Home and results pages from the handoff, every state of its section 6, the address as the search's only state, results in the first response without JavaScript, the search limit asked before the embedding (a refusal means words only). Built pages measure the same as the mock **(M)**. Runs locally only: the private URL (M3) waits for PR 1b. Lesson 08 is a draft, untagged until real vectors (PR 4c), like 04–06 |
 | 5d Common words inside a filtered search | ai-engineer | **Merged** 2026-12-13 (GitHub #27), one review round. In text mode, when the filters pass at most 50 jobs and the kept words found fewer of them, the dropped words get a second pass ranked after the first. Fixture recall@10 94.7% → 98.2% **(M)**, row saved 2026-12-13 by `pnpm eval --corpus fixture --save`, run by name |
 | 6b Eval on the real snapshot | ai-engineer, with ~2 hours of Rúben's labelling | After PR 4c. The rest of PR 6: the snapshot, the pooled gold set, vector and hybrid rows, grouping and dimension variants, the near-copies decision, and a second fixture series of harder by-meaning queries (on this corpus text search finds the right company through its about section, so the first series does not separate text from vectors). **Must also settle the common-word rule for job titles, before PR 11** (see below) |
 | 9a Query → filters, without a key | ai-engineer | **Merged** 2026-12-13 (GitHub #29), two review rounds. `parseQuery`: the request for `claude-haiku-5-5`, the prompt, validation against the closed lists, mapping to the search's filters, the cache (`query_cache.parsed` in the app database, spec §14), a typed fallback for every failure, all through `callClaude` with a fake client. Nothing about the real model is proven |
 | 9b Query → filters, the real calls | ai-engineer | **Blocked on an Anthropic key from Rúben.** Adds the SDK and the real client; checks assumption A5 (Haiku 5.5 accepts the structured-output request); ten real queries with latency and cost; the filter eval on a new gold series with natural-language phrasings; prompt tuning; the replay recordings; lesson 10. Needs the CTO's OK with a cost estimate first |
+| Design 10: CV match screens, and the search page with parsed filters | designer | **Next** (2026-12-13). In the Margin system of Design 07: the CV input, the match result with its citations, every refusal and fallback state of spec §9 and §11, and how the chips look when a model set them (PR 9). Mock and handoff, as Design 07 |
+| 10a CV match, without a key | ai-engineer | **Next** (2026-12-13). PR 10 split as PR 9 was: the request, the redaction of e-mail addresses, phone numbers and URLs, the mapping of citations to jobs and passages, every fallback, the limits through PR 8's wrapper, all with a fake client. 10b is the five real runs, the replay recording and lesson 11, once the Anthropic key exists |
 | 1b Hosting | CTO and backend-engineer, with Rúben for account steps and his machine | Next for the backend engineer, before M3. Blocked on Rúben: whether the machine can spare ~3–4 GB of memory and ~10 GB of disk. App on Vercel, corpus database self-hosted behind the search service, app database on Neon Free (spec §14) |
 
 Changes to the plan as first written, and why:
@@ -131,13 +133,30 @@ Changes to the plan as first written, and why:
   that use postgres.js; only psql honours it. A script that must not write to the pilot appends
   `?default_transaction_read_only=on` to the database URL and prints
   `show default_transaction_read_only` before it does anything else.
-- **`pnpm eval` in agent worktrees.** The command runs in the CTO's session and is refused for an
-  agent working in its own worktree (any command line containing "eval", a `grep` under `eval/`
-  included). Until that is solved, the CTO runs the eval on each PR branch at review. PR 6b lives in
-  that directory, so it needs an answer first: a permission rule if one lifts the guard, else a
-  rename of the directory and the script.
+- **`pnpm eval` in agent worktrees (answered 2026-12-13).** An agent isolated in its own worktree
+  has a check that reads the bare word `eval` in a command as the shell's `eval` and refuses the
+  command ("runs a string through eval, which can't be verified to stay inside the worktree").
+  `pnpm eval …` and `ls eval` are refused; `grep … eval/run.ts` and
+  `pnpm exec tsx scripts/eval.ts --corpus fixture` run **(M, one test agent)**. It is not a
+  permission setting, so no rule lifts it. **Agents run the eval by its file:
+  `pnpm exec tsx scripts/eval.ts …`**, and write paths under `eval/` with a file name. `pnpm eval`
+  stays the public name. Every brief that needs the eval says so.
+- **Carried from PR 7 (2026-12-13):**
+  - *Before launch (PR 13's checklist):* Firefox and Safari; a screen reader (the status lines are
+    inserted together with their text, which some readers do not announce); a larger default font
+    size; typing with a real input method on a device.
+  - *PR 1b:* the pages against the remote search service over HTTP, and `x-real-ip` as Vercel sets
+    it. A server without `IP_HASH_SECRET` shows every search as "paused" (the limiter fails closed,
+    the search degrades to words only): the deploy checklist sets the secret first.
+  - *PR 4c:* regenerate the `results`, `explain` and `results-meaning` screenshots on real vectors,
+    then tag `lesson-08`.
+  - *PR 6b's list:* the page tells the job's facts passage from the ad by its section name and its
+    opening sentence (handoff section 0, item 8). A field on the passage saying who wrote it would
+    be sturdier; add it when the chunk rule is next touched.
+  - *Rule for UI PRs:* commit only the screenshots of views the PR changed. A full set is 8 MB.
 - **PR 9 split into 9a and 9b (2026-12-13)**, as PR 4 was: 9a is the code with a fake client, 9b the
   real calls once the Anthropic key exists.
+- **PR 10 split into 10a and 10b (2026-12-13)**, for the same reason.
 - **Voyage budget (E):** the pilot is 23.8 M characters of embedding input for 200 boards, so the
   full corpus is about 100 M tokens, half of the 200 M free allowance. One full pass fits; a second
   does not. Anything that changes chunk hashes (chunk rules, the heading, the company-name
