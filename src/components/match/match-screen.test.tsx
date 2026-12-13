@@ -56,6 +56,12 @@ const submit = () => fireEvent.click(screen.getByRole("button", { name: "Match m
 const h1 = () => screen.getByRole("heading", { level: 1 });
 const banner = () => document.getElementById("banner")!;
 const main = () => document.querySelector("main")!;
+/**
+ * Focus moves in an effect after the screen it belongs to is committed. Wait for the focus itself:
+ * waiting for the screen's words and then reading `document.activeElement` at once reads between
+ * the commit and the effect on a slow machine (the CI flake of PR 10e).
+ */
+const focusLandsOn = (target: () => Element) => waitFor(() => expect(document.activeElement).toBe(target()));
 
 async function run(state: MatchTestState, over: Partial<MatchScreenProps> = {}) {
   answerWith(state);
@@ -88,12 +94,12 @@ describe("the form", () => {
     expect(main().textContent).toContain("What is stored: nothing of the CV. Not its text, not the result.");
   });
 
-  it("1 · an empty CV: the error under the box, focus in the box, nothing sent", () => {
+  it("1 · an empty CV: the error under the box, focus in the box, nothing sent", async () => {
     show();
     submit();
     expect(document.getElementById("cv-error")!.textContent).toBe("Paste your CV first: there is nothing to match yet.");
     expect(box().getAttribute("aria-invalid")).toBe("true");
-    expect(document.activeElement).toBe(box());
+    await focusLandsOn(box);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -117,7 +123,7 @@ describe("the form", () => {
     expect(live.textContent).toBe("At the limit");
   });
 
-  it("a refusal on arrival (state 3): the button is refused, stays focusable, and points at the notice", () => {
+  it("a refusal on arrival (state 3): the button is refused, stays focusable, and points at the notice", async () => {
     show({ initialLeft: 0, initialRefusal: { reason: "rate_limited", action: "cv_match", scope: "ip", retryAt: "2026-12-14T00:00:00.000Z" } });
     expect(banner().textContent).toContain("Today’s matches are used up for this address.");
     const button = screen.getByRole("button", { name: "Match my CV" });
@@ -125,7 +131,7 @@ describe("the form", () => {
     paste();
     fireEvent.click(button);
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(banner());
+    await focusLandsOn(banner);
     expect(document.getElementById("left")!.textContent).toBe("3 a day per address · none left today. Back at 00:00 UTC.");
   });
 
@@ -260,7 +266,7 @@ describe("the wait", () => {
     submit();
     await waitFor(() => expect(screen.getAllByText(/^done · 1\.1 s$/)).toHaveLength(1));
     expect(h1().textContent).toBe("Matching your CV");
-    expect(document.activeElement).toBe(h1());
+    await focusLandsOn(h1);
     expect(main().getAttribute("aria-busy")).toBe("true");
     expect(screen.getByText("Searching 199 jobs")).toBeTruthy();
     const step2 = screen.getByText("Searching 199 jobs").closest("li")!;
@@ -304,7 +310,7 @@ describe("the wait", () => {
     expect(banner().getAttribute("role")).toBe("status");
     expect(banner().textContent).toBe("Match cancelled.Your CV is still in the box. The cancelled match counted as one of today’s 3: the limit counts starts, not answers.2 of 3 used · 1 left today");
     expect(document.getElementById("left")!.textContent).toBe("3 a day per address · 1 left today");
-    expect(document.activeElement).toBe(banner());
+    await focusLandsOn(banner);
   });
 
   it("8 · Cancel before any step: the count is unknown, and the page says nothing it can't know", async () => {
@@ -381,13 +387,13 @@ describe("each ending reaches the page with its heading (6.1)", () => {
     expect(banner().querySelector("strong")!.textContent).toBe(heading);
     expect(banner().textContent).toContain(part);
     expect(box().value).toBe(CV);
-    expect(document.activeElement).toBe(banner());
+    await focusLandsOn(banner);
   });
 
   it("cv-empty and cv-too-long from the server: the error under the box, focus in the box", async () => {
     await run("cv-too-long");
     expect(document.getElementById("cv-error")!.textContent).toBe("15,204 characters: 204 over the limit of 15,000. Shorten it and match again.");
-    expect(document.activeElement).toBe(box());
+    await focusLandsOn(box);
   });
 
   it("a refusal that refuses the button: the button is refused afterwards", async () => {
@@ -425,7 +431,7 @@ describe("the result", () => {
   it("3.10 · heading, lead, the “not saved” notice with the window from `limit`, the index and the closing block", async () => {
     await run("result");
     expect(h1().textContent).toBe("4 of 8 jobs fit your CV");
-    expect(document.activeElement).toBe(h1());
+    await focusLandsOn(h1);
     const text = main().textContent!;
     expect(text).toContain("A model read the 8 open jobs closest to your CV.");
     expect(text).toContain("This result is not saved.It lives in this tab: reload or leave the page and it is gone.");

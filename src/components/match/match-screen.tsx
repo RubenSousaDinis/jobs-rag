@@ -14,7 +14,7 @@
 // The answer is read as it streams (wire.ts): step lines move the wait on, the outcome line picks
 // the screen. Whether an attempt counted is the outcome's `counted`, never a guess.
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_CV_CHARS } from "@/lib/llm/match/redact";
 import type { WireOutcome, WireOutcomeLine } from "@/lib/llm/match/wire";
 import {
@@ -145,7 +145,12 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
   const setFocus = (to: "h1" | "banner" | "cv" | null) => setFocusReq(to ? { to } : null);
 
   // Focus moves with the screen (handoff section 8): the h1 of a new screen, or the notice.
-  useEffect(() => {
+  // A layout effect, not a passive one (PR 10e): the commit that swaps the screen removes the element
+  // that had focus (the wait's heading, Cancel), and focus falls to <body>. A passive effect runs
+  // after the browser may have painted, so for a moment the notice is on screen with focus on <body>,
+  // and a screen reader can announce that drop before the move. A layout effect runs in the same
+  // commit, before paint, so focus goes from the old screen straight to the new one.
+  useLayoutEffect(() => {
     if (!focusReq) return;
     if (focusReq.to === "h1") h1.current?.focus();
     else if (focusReq.to === "cv") box.current?.focus();
