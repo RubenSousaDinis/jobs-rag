@@ -55,14 +55,46 @@ export const PRICES: Readonly<Record<string, ModelPrice>> = {
   },
 };
 
-/** The `usage` object of a Messages API response, as far as pricing needs it. */
-export interface LlmUsage {
+/**
+ * Models the app never requests, which may still *answer* one of its requests: the targets of a
+ * server-side refusal fallback (PR 10a; budget.ts, FALLBACK_TARGETS). Kept out of PRICES so a
+ * request naming one of them is still refused as unpriced. Same pricing page, read 2026-12-13:
+ * Opus 5 and Opus 4.8 are $5 / $25, cache writes $6.25 (5m) and $10 (1h), cache hits $0.50.
+ */
+export const FALLBACK_ONLY_PRICES: Readonly<Record<string, ModelPrice>> = {
+  "claude-opus-5": {
+    standard: { input: usd(5), cacheWrite5m: usd(6.25), cacheWrite1h: usd(10), cacheRead: usd(0.5), output: usd(25) },
+  },
+  "claude-opus-4-8": {
+    standard: { input: usd(5), cacheWrite5m: usd(6.25), cacheWrite1h: usd(10), cacheRead: usd(0.5), output: usd(25) },
+  },
+};
+
+/** One attempt of a call, as `usage.iterations` reports it when a server-side fallback ran. */
+export interface LlmIteration extends LlmUsageTokens {
+  /** "message" for an attempt that declined, "fallback_message" for the one that served the turn. */
+  type: string;
+  model: string;
+}
+
+interface LlmUsageTokens {
   input_tokens: number;
   output_tokens: number;
   cache_creation_input_tokens?: number | null;
   cache_read_input_tokens?: number | null;
   /** The split of cache writes by TTL. When absent, every write is priced at the 1-hour rate. */
   cache_creation?: { ephemeral_5m_input_tokens?: number | null; ephemeral_1h_input_tokens?: number | null } | null;
+}
+
+/** The `usage` object of a Messages API response, as far as pricing needs it. */
+export interface LlmUsage extends LlmUsageTokens {
+  /**
+   * Every attempt of a call that used server-side fallback (refusals-and-fallback docs, "Billing
+   * and rate limits", read 2026-12-13): "The `usage.iterations` array is the per-attempt record of
+   * what you're billed. The top-level `usage` counts describe only the attempt that produced the
+   * returned message." So when it is present, the cost is the sum of its entries (budget.ts).
+   */
+  iterations?: readonly LlmIteration[] | null;
 }
 
 /**
@@ -77,6 +109,18 @@ export function priceOf(model: string): ModelPrice | undefined {
   return base !== undefined && Object.hasOwn(PRICES, base) ? PRICES[base] : undefined;
 }
 
+/**
+ * The price of a model that answered a call: one the app may request, or a fallback target. Used
+ * to settle, never to decide whether a request may be sent (that is `priceOf`).
+ */
+export function answerPriceOf(model: string): ModelPrice | undefined {
+  const own = priceOf(model);
+  if (own) return own;
+  if (Object.hasOwn(FALLBACK_ONLY_PRICES, model)) return FALLBACK_ONLY_PRICES[model];
+  const base = /^(.+)-\d{8}$/.exec(model)?.[1];
+  return base !== undefined && Object.hasOwn(FALLBACK_ONLY_PRICES, base) ? FALLBACK_ONLY_PRICES[base] : undefined;
+}
+
 function tierFor(price: ModelPrice, promptTokens: number): PriceTier {
   return price.long && promptTokens > price.long.threshold ? price.long.tier : price.standard;
 }
@@ -89,7 +133,7 @@ function toMicro(microPerMillion: number): number {
 const n = (v: number | null | undefined): number => (typeof v === "number" && v > 0 ? v : 0);
 
 /** The real cost of a finished call, in micro-dollars. */
-export function costMicros(price: ModelPrice, usage: LlmUsage): number {
+export function costMicros(price: ModelPrice, usage: LlmUsageTokens): number {
   const input = n(usage.input_tokens);
   const output = n(usage.output_tokens);
   const read = n(usage.cache_read_input_tokens);

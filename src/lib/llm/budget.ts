@@ -28,6 +28,7 @@ import type { Sql } from "postgres";
 import type { Refusal } from "../limits/refusal";
 import { BUDGET_CAPS, decideReservation, failedCallMicros, periodsAt, type BudgetCaps } from "./budget-rules";
 import {
+  answerPriceOf,
   costMicros,
   inputTokensUpperBound,
   microsToUsd,
@@ -103,11 +104,44 @@ export type LlmResult<R> =
 const BUDGET_LOCK: readonly [number, number] = [0x6c6c6d, 1]; // "llm", ledger
 
 /** Request options the budget can't price. Sending them would make the reservation wrong. */
-const UNPRICED_OPTIONS = ["fallbacks", "speed", "inference_geo", "service_tier", "stream"] as const;
+const UNPRICED_OPTIONS = ["speed", "inference_geo", "service_tier", "stream"] as const;
+
+/**
+ * Where `fallbacks: "default"` may send a refused request, per requested model (PR 10a). The API
+ * picks the model by refusal category ("server-defined default routing"), so the reservation
+ * covers the dearest of these.
+ *
+ * NOT VERIFIED against the API: the refusals-and-fallback page (read 2026-12-13) names no targets
+ * for the default mode; the claude-api reference says to read them from `allowed_fallback_models`
+ * on the model's /v1/models entry and to "expect Claude Opus 5 / claude-opus-4-8". PR 10b reads
+ * that field with the key. A target missing here still settles safely: an answer from a model
+ * with no price keeps the worst case and is reported.
+ */
+export const FALLBACK_TARGETS: Readonly<Record<string, readonly string[]>> = {
+  "claude-opus-5-5": ["claude-opus-5", "claude-opus-4-8"],
+};
 
 export interface PlannedCall {
   worstCaseMicros: number;
   inputTokensBound: number;
+}
+
+/** The models a request's `fallbacks` may run, or [] without one. Throws for a shape it can't price. */
+function fallbackModels(model: string, fallbacks: unknown): readonly string[] {
+  if (fallbacks === undefined) return [];
+  if (fallbacks === "default") {
+    const targets = FALLBACK_TARGETS[model];
+    if (!targets) throw new Error(`fallbacks "default" on ${model}: no known targets in FALLBACK_TARGETS`);
+    return targets;
+  }
+  if (Array.isArray(fallbacks) && fallbacks.length > 0) {
+    return fallbacks.map((f: unknown) => {
+      const m = (f as { model?: unknown } | null)?.model;
+      if (typeof m !== "string") throw new Error("fallbacks: every entry needs a model");
+      return m;
+    });
+  }
+  throw new Error("fallbacks must be \"default\" or a list of { model }");
 }
 
 /** Checks a request can be priced and returns its worst case. Throws on a programming error. */
@@ -119,21 +153,60 @@ export function planCall(params: LlmParams): PlannedCall {
   }
   const record = params as unknown as Record<string, unknown>;
   for (const option of UNPRICED_OPTIONS) {
-    // `fallbacks` reruns the request on another model (billed twice), `speed: fast` and
-    // `inference_geo: us` change the rates, `service_tier` too, and `stream` is a different
-    // response shape. None is needed yet; supporting one means extending prices.ts first.
+    // `speed: fast` and `inference_geo: us` change the rates, `service_tier` too, and `stream` is
+    // a different response shape. None is needed yet; supporting one means extending prices.ts.
     if (record[option] !== undefined) throw new Error(`${option} is not priced by the budget yet`);
   }
   const json = JSON.stringify(params);
   const inputTokensBound = inputTokensUpperBound(json);
-  return {
-    inputTokensBound,
-    worstCaseMicros: worstCaseMicros(price, {
-      inputTokensBound,
-      maxTokens: params.max_tokens,
-      usesCache: json.includes('"cache_control"'),
-    }),
-  };
+  const request = { inputTokensBound, maxTokens: params.max_tokens, usesCache: json.includes('"cache_control"') };
+  // A server-side fallback is a second attempt, billed on its own at its own model's rates, and a
+  // non-streaming decline mid-output still bills the declined attempt's tokens (refusals-and-
+  // fallback docs, "How refusals are billed" and "Non-streaming responses", read 2026-12-13). So
+  // the worst case is the requested model's worst case plus the dearest fallback's. With default
+  // routing only one fallback runs per call; a named list could run each of its models in turn.
+  const targets = fallbackModels(params.model, record.fallbacks);
+  const targetWorst = targets.map((m) => {
+    const p = answerPriceOf(m);
+    if (!p) throw new Error(`no price for fallback model ${m}; add it to FALLBACK_ONLY_PRICES in src/lib/llm/prices.ts`);
+    return worstCaseMicros(p, request);
+  });
+  const fallbackMicros = fallbackReserveMicros(record.fallbacks === "default" ? "default" : "list", targetWorst);
+  return { inputTokensBound, worstCaseMicros: worstCaseMicros(price, request) + fallbackMicros };
+}
+
+/**
+ * What the fallbacks add to a reservation, given each target's worst case: the dearest with default
+ * routing (one fallback runs), the sum with a named list (each may run in turn). Exported so a test
+ * can pin it with targets of different prices: today's two default targets cost the same.
+ */
+export function fallbackReserveMicros(mode: "default" | "list", targetWorstMicros: readonly number[]): number {
+  return mode === "default" ? Math.max(0, ...targetWorstMicros) : targetWorstMicros.reduce((a, b) => a + b, 0);
+}
+
+/**
+ * The real cost of a finished call: the sum of `usage.iterations` when the API reports attempts
+ * (a fallback ran), else the top-level usage at the answering model's price. Null when a model in
+ * it has no price: the caller then keeps the worst case.
+ *
+ * Over-counts one case, on purpose: a refusal before any output in a category that is not billed
+ * still reports its tokens in `iterations` ("its tokens are reported on its usage.iterations entry
+ * either way"), and is summed here. The response doesn't say which categories were billed in a
+ * form this code can trust to stay fixed, and over-counting is the safe direction.
+ */
+export function responseCostMicros(response: LlmResponse): { micros: number } | { unpriced: string } {
+  const iterations = response.usage.iterations;
+  if (Array.isArray(iterations) && iterations.length > 0) {
+    let micros = 0;
+    for (const it of iterations) {
+      const p = answerPriceOf(it.model);
+      if (!p) return { unpriced: it.model };
+      micros += costMicros(p, it);
+    }
+    return { micros };
+  }
+  const p = answerPriceOf(response.model);
+  return p ? { micros: costMicros(p, response.usage) } : { unpriced: response.model };
 }
 
 type Reservation = { ok: true; id: number } | Refusal;
@@ -248,12 +321,13 @@ export async function callClaude<P extends LlmParams, R extends LlmResponse>(
     throw error;
   }
 
-  // Price by the model that answered. If it isn't one we know, keep the worst case rather than guess,
-  // and say so: every call settled at its worst case spends the day's budget several times too fast.
-  const answeredPrice = priceOf(response.model);
-  const micros = answeredPrice ? costMicros(answeredPrice, response.usage) : plan.worstCaseMicros;
-  if (!answeredPrice) {
-    report(new Error(`response model ${response.model} has no price; settled at the worst case`), id);
+  // Price by the model(s) that ran. If one isn't known, keep the worst case rather than guess, and
+  // say so: every call settled at its worst case spends the day's budget several times too fast.
+  const cost = responseCostMicros(response);
+  const answeredPrice = "micros" in cost;
+  const micros = "micros" in cost ? cost.micros : plan.worstCaseMicros;
+  if ("unpriced" in cost) {
+    report(new Error(`response model ${cost.unpriced} has no price; settled at the worst case`), id);
   }
   await settleQuietly({
     micros,

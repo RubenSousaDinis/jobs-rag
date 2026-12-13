@@ -1,0 +1,385 @@
+// The CV match, end to end (spec §9). PR 10a, lesson 11.
+//
+//   guard ─ config ─ limit (cv_match) ─ profile (Haiku) ─ 3 searches ─ RRF ─ answer (Opus) ─ parse
+//     │        │          │                 │                 │                    │
+//   refused  refused    refused           failed            failed      matched, without reasons
+//   ($0)     ($0)       ($0)          (profile cost)    (profile cost)    (8 jobs + excerpts)
+//
+// One entry point, `matchCv`, that never throws: every way a match can end is a value of
+// `MatchOutcome`, and the page renders each one (spec §3.2). Nothing is retried (spec §9.5: cost).
+//
+// Privacy (spec §11), and what keeps it:
+//   - The CV lives in this function's memory for one request. It is passed to Anthropic (profile,
+//     answer) after redaction, and to nothing else. The search service gets only the three derived
+//     queries, redacted again, and the visitor's filters (retrieve.ts). No SQL statement in this
+//     path holds it: the ledger rows (llm_usage) and the limit rows (rate_limits) are kind, model,
+//     tokens, cost, a daily-rotating IP hash and counters.
+//   - Errors are logged by kind, never by message: a client error can carry the request body, and
+//     the request body is the CV. `onError` receives `{ step, kind }` and nothing else; the hooks
+//     handed to the ledger and the limiter are wrapped the same way.
+//   - The outcome holds the profile and the answer: it goes back to the visitor's own browser and
+//     is not stored. The page renders it as escaped text (spec §20.5).
+//
+// When is the day's match counted? At the start, after the CV passes the guard and before the first
+// model call; a match that fails later still uses it. Every attempt that reaches the profile call
+// can spend money, nothing is retried for the visitor, and a slot given back on failure would let
+// a client that makes the model fail (an injected CV, a refusal) try without limit. Spec §14 makes
+// the same choice for search ("The limit slot already taken is not given back").
+
+import type { Sql } from "postgres";
+import { describeRefusal } from "../../limits/messages";
+import { limitRequest } from "../../limits/rate-limit";
+import type { Refusal } from "../../limits/refusal";
+import { LIMITS } from "../../limits/rules";
+import { REMOTE_TIMEOUT_MS, type SearchClient } from "../../search/client";
+import { errorKind } from "../../search/error-kind";
+import { callClaude, type BudgetDeps, type LlmClient, type LlmKind } from "../budget";
+import { microsToUsd, usdToMicros } from "../prices";
+import { answerModelFrom, buildAnswerRequest, type AnswerRequest } from "./answer-request";
+import { parseAnswer, type JobAssessment, type ParsedAnswer } from "./parse-answer";
+import { buildProfileRequest, readProfileResponse, type Profile, type ProfileInvalidDetail, type ProfileRequest } from "./profile";
+import { guardCv, redactContacts, type CvRefusal, type Redaction } from "./redact";
+import type { MatchResponse } from "./response";
+import { retrieve, type MatchJob, type MatchPassage, type MatchSearchMode, type VisitorFilters } from "./retrieve";
+
+/** Not in the spec. Haiku answers a parse in about a second; a CV is ~4k tokens in (spec §9 table). */
+export const PROFILE_TIMEOUT_MS = 15_000;
+/** Spec §9.5. */
+export const ANSWER_TIMEOUT_MS = 60_000;
+/**
+ * The longest a match can take with every step at its limit: the profile, the three searches (run
+ * together, each bounded by the search client's REMOTE_TIMEOUT_MS) and the answer, plus slack for
+ * the limit and ledger queries. The route that serves the match sets its function's maximum
+ * duration from this, not from a number of its own: these timeouts are only real if the platform
+ * lets them run out (review round 1).
+ */
+export const MATCH_WORST_CASE_MS = PROFILE_TIMEOUT_MS + REMOTE_TIMEOUT_MS + ANSWER_TIMEOUT_MS + 5_000;
+
+export type MatchRequest = ProfileRequest | AnswerRequest;
+export type MatchClient = LlmClient<MatchRequest, MatchResponse>;
+
+/** Where a match stopped, for the log. Never carries a message, a request or the CV. */
+export interface MatchErrorEvent {
+  step: "limit" | "ledger" | "profile" | "search" | "answer" | "internal";
+  /** An error's name or code (search/error-kind.ts), or a kind from a closed list. */
+  kind: string;
+}
+
+export interface MatchDeps {
+  /** The app database: rate_limits and llm_usage (spec §14). */
+  sql: Sql;
+  /** IP_HASH_SECRET (limits) and CV_ANSWER_MODEL (answer-request.ts). */
+  env: Readonly<Record<string, string | undefined>>;
+  clock: { now(): number };
+  /** The Anthropic client's `messages.create`, or a fake with that shape (PR 10b adds the real one). */
+  client: MatchClient;
+  search: Pick<SearchClient, "search">;
+  /** Default: one console.error line with the step and the kind. */
+  onError?: (event: MatchErrorEvent) => void;
+  /** Tests only. */
+  timeouts?: { profileMs?: number; answerMs?: number };
+}
+
+export interface MatchInput {
+  cv: string;
+  /** The visitor's chips: the same filters a search takes. */
+  filters?: VisitorFilters;
+  /** The visitor's address, as the request handler read it; hashed by the limiter, never stored. */
+  ip: string | null;
+}
+
+/** One model call of the match, for the footer and the panel. */
+export interface MatchCall {
+  kind: Extract<LlmKind, "cv_profile" | "cv_answer">;
+  /** The model that answered; for the answer, a fallback model if one served it. */
+  model: string;
+  costUsd: string;
+  /** True when the answering model had no price and the call was settled at its worst case. */
+  costIsWorstCase: boolean;
+}
+
+export interface MatchSpend {
+  calls: MatchCall[];
+  /** Sum of the calls' costs, in dollars, six decimals. A call that failed is in the ledger, not here. */
+  totalUsd: string;
+}
+
+/** What the guard removed, for the line "We removed 1 e-mail address and 1 link before sending". */
+export type RemovedCounts = Redaction["removed"];
+
+/** Why a model call gave no usable answer. */
+export type CallFailure =
+  /** The budget said no, or the ledger is unreachable (callClaude's refusals). */
+  | { reason: "not_allowed"; refusal: Refusal }
+  /** No answer in time; the request was aborted. */
+  | { reason: "timeout" }
+  /** A final stop_reason "refusal": the requested model and every fallback declined. */
+  | { reason: "model_refused"; category: string | null }
+  /** The API answered with an HTTP error (status), or the connection failed (null). */
+  | { reason: "api_error"; status: number | null };
+
+export type ProfileFailure = CallFailure | { reason: "invalid_output"; detail: ProfileInvalidDetail };
+
+export type AnswerFailure = CallFailure | { reason: "invalid_output"; detail: "unexpected_stop" | "no_text" };
+
+/** A job of the result, with what the page shows when there are no reasons. */
+export interface MatchedJob {
+  job: MatchJob["card"];
+  rank: number;
+  /** Rank of the job in each derived query's results, null where absent (the panel). */
+  queryRanks: (number | null)[];
+  /** The ad's passages sent to the model; the excerpts shown when the answer failed. */
+  excerpts: MatchPassage[];
+  /** This site's facts sentence for the job, as sent. Never shown as the ad's words. */
+  facts: string;
+  /** Null when the answer failed or has no section for this job. */
+  assessment: JobAssessment | null;
+}
+
+export type MatchOutcome =
+  /** Nothing ran and nothing was spent: the CV, the configuration or a limit said no. */
+  | {
+      status: "refused";
+      refusal: ({ ok: false } & CvRefusal) | Refusal;
+      message: string;
+    }
+  /** A step before the jobs failed. The day's match is used; the profile call may have cost money. */
+  | {
+      status: "failed";
+      step: "profile";
+      failure: ProfileFailure;
+      message: string;
+      removed: RemovedCounts;
+      spend: MatchSpend;
+    }
+  | {
+      status: "failed";
+      step: "search";
+      failure: { reason: "unavailable" | "invalid_input" };
+      message: string;
+      removed: RemovedCounts;
+      profile: Profile;
+      spend: MatchSpend;
+    }
+  /** A bug: something threw that shouldn't. Logged by kind. */
+  | { status: "failed"; step: "internal"; message: string }
+  /** The searches found nothing inside the visitor's filters. No answer call was made. */
+  | {
+      status: "no_jobs";
+      message: string;
+      removed: RemovedCounts;
+      profile: Profile;
+      searchMode: MatchSearchMode;
+      spend: MatchSpend;
+    }
+  /** Up to 8 jobs, with reasons (`answer.ok`) or, when the answer failed, with excerpts only. */
+  | {
+      status: "matched";
+      jobs: MatchedJob[];
+      answer:
+        | {
+            ok: true;
+            answeredBy: string;
+            declined: ParsedAnswer["declined"];
+            truncated: boolean;
+            droppedSections: number;
+            droppedCitations: number;
+          }
+        | { ok: false; failure: AnswerFailure; message: string };
+      removed: RemovedCounts;
+      profile: Profile;
+      /** Values the profile's validation dropped (an unknown seniority). For the panel. */
+      profileDropped: string[];
+      searchMode: MatchSearchMode;
+      spend: MatchSpend;
+    };
+
+export const MESSAGES = {
+  cvEmpty: "Paste your CV to match it.",
+  cvTooLong: (max: number) => `Your CV is over ${max.toLocaleString("en")} characters. Shorten it and try again.`,
+  profileFailed: "We couldn't read your CV this time. Today's match was used; nothing was stored.",
+  searchFailed: "Search is temporarily down, so we couldn't find jobs for your CV. Today's match was used; nothing was stored.",
+  noJobs: "No open jobs matched your CV inside these filters. Try removing a filter.",
+  answerFailed: "We couldn't write the reasons this time. Here are the jobs that matched your CV.",
+  internal: "Something went wrong on our side. Nothing was stored.",
+} as const;
+
+const statusOf = (error: unknown): number | null => {
+  const status = typeof error === "object" && error !== null ? (error as { status?: unknown }).status : undefined;
+  return typeof status === "number" ? status : null;
+};
+
+function addCall(spend: MatchSpend, call: MatchCall): MatchSpend {
+  return { calls: [...spend.calls, call], totalUsd: microsToUsd(usdToMicros(spend.totalUsd) + usdToMicros(call.costUsd)) };
+}
+
+type CallResult = { ok: true; response: MatchResponse; call: MatchCall } | { ok: false; failure: CallFailure };
+
+/** One budgeted call with its own timeout. The ledger row is settled by callClaude in every case. */
+async function budgetedCall(
+  deps: BudgetDeps<MatchRequest, MatchResponse>,
+  kind: MatchCall["kind"],
+  params: MatchRequest,
+  ipHash: string,
+  timeoutMs: number,
+  log: (e: MatchErrorEvent) => void,
+): Promise<CallResult> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort(new DOMException(`${kind} took over ${timeoutMs} ms`, "TimeoutError"));
+  }, timeoutMs);
+  try {
+    const r = await callClaude(deps, { kind, params, ipHash, signal: controller.signal });
+    if (!r.ok) return { ok: false, failure: { reason: "not_allowed", refusal: r } };
+    return { ok: true, response: r.value, call: { kind, model: r.value.model, costUsd: r.costUsd, costIsWorstCase: r.costIsWorstCase } };
+  } catch (error) {
+    // The error can quote the request (the CV): only its kind leaves this function.
+    const step = kind === "cv_profile" ? "profile" : "answer";
+    if (timedOut) {
+      log({ step, kind: "timeout" });
+      return { ok: false, failure: { reason: "timeout" } };
+    }
+    // Not even the error's name or code: on a client error those are free text too. The status is
+    // a number, and a missing one means the connection itself failed.
+    const status = statusOf(error);
+    log({ step, kind: status === null ? "no_status" : `http_${status}` });
+    return { ok: false, failure: { reason: "api_error", status } };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Matches one CV against the open jobs. Never throws. */
+export async function matchCv(deps: MatchDeps, input: MatchInput): Promise<MatchOutcome> {
+  const log = (e: MatchErrorEvent) => {
+    try {
+      (deps.onError ?? ((ev: MatchErrorEvent) => console.error(`cv match: ${ev.step} ${ev.kind}`)))(e);
+    } catch {
+      // A broken logger is not a reason to fail the match.
+    }
+  };
+  try {
+    return await run(deps, input, log);
+  } catch (error) {
+    log({ step: "internal", kind: errorKind(error) });
+    return { status: "failed", step: "internal", message: MESSAGES.internal };
+  }
+}
+
+async function run(deps: MatchDeps, input: MatchInput, log: (e: MatchErrorEvent) => void): Promise<MatchOutcome> {
+  // 1. The guard: before anything external, and before the limit (a refused CV costs no match).
+  const guarded = guardCv(typeof input.cv === "string" ? input.cv : "");
+  if (!guarded.ok) {
+    return {
+      status: "refused",
+      refusal: guarded,
+      message: guarded.reason === "cv_empty" ? MESSAGES.cvEmpty : MESSAGES.cvTooLong(guarded.maxChars),
+    };
+  }
+  const { cv, removed } = guarded;
+
+  // 2. Configuration: an answer model this code can't price is refused before the slot is taken.
+  const answerModel = answerModelFrom(deps.env);
+  if (!answerModel) {
+    log({ step: "internal", kind: "answer_model_not_allowed" });
+    const refusal: Refusal = { ok: false, reason: "unavailable", cause: "config" };
+    return { status: "refused", refusal, message: describeRefusal("cv_match", refusal).message };
+  }
+
+  // 3. The day's match (3 per address, 30 for the site): taken here, kept on failure (header).
+  const slot = await limitRequest(
+    { sql: deps.sql, clock: deps.clock, env: deps.env, onError: (e) => log({ step: "limit", kind: errorKind(e) }) },
+    { action: "cv_match", ip: input.ip },
+  );
+  if (!slot.ok) return { status: "refused", refusal: slot, message: describeRefusal("cv_match", slot).message };
+
+  const budget: BudgetDeps<MatchRequest, MatchResponse> = {
+    sql: deps.sql,
+    client: deps.client,
+    clock: deps.clock,
+    onError: (e) => log({ step: "ledger", kind: errorKind(e) }),
+  };
+  let spend: MatchSpend = { calls: [], totalUsd: "0.000000" };
+
+  // 4. Profile.
+  const profiled = await budgetedCall(budget, "cv_profile", buildProfileRequest(cv), slot.ipHash, deps.timeouts?.profileMs ?? PROFILE_TIMEOUT_MS, log);
+  if (!profiled.ok) {
+    // A budget refusal at the first call is a refusal: nothing was sent and nothing spent.
+    if (profiled.failure.reason === "not_allowed") {
+      const refusal = profiled.failure.refusal;
+      return { status: "refused", refusal, message: describeRefusal("cv_match", refusal).message };
+    }
+    return { status: "failed", step: "profile", failure: profiled.failure, message: MESSAGES.profileFailed, removed, spend };
+  }
+  spend = addCall(spend, profiled.call);
+  const read = readProfileResponse(profiled.response);
+  if (!read.ok) {
+    log({ step: "profile", kind: read.reason === "model_refused" ? "model_refused" : `invalid_output_${read.detail}` });
+    const failure: ProfileFailure = read.reason === "model_refused" ? { reason: "model_refused", category: read.category } : { reason: "invalid_output", detail: read.detail };
+    return { status: "failed", step: "profile", failure, message: MESSAGES.profileFailed, removed, spend };
+  }
+  // The model could still write a contact detail into a query (it saw only placeholders, but it can
+  // invent one): the queries are redacted again before they leave for the search service.
+  const profile: Profile = { ...read.profile, searchQueries: read.profile.searchQueries.map((q) => redactContacts(q).text) };
+
+  // 5. Retrieve. CV-derived searches don't count against the search limit: the match has its own.
+  const found = await retrieve(deps.search, profile.searchQueries, input.filters);
+  if (!found.ok) {
+    log({ step: "search", kind: found.reason });
+    return { status: "failed", step: "search", failure: { reason: found.reason }, message: MESSAGES.searchFailed, removed, profile, spend };
+  }
+  if (found.jobs.length === 0) {
+    return { status: "no_jobs", message: MESSAGES.noJobs, removed, profile, searchMode: found.mode, spend };
+  }
+
+  const jobsWithout = (assessments: (JobAssessment | null)[] | null): MatchedJob[] =>
+    found.jobs.map((j, i) => ({
+      job: j.card,
+      rank: j.rank,
+      queryRanks: j.queryRanks,
+      excerpts: j.passages,
+      facts: j.facts,
+      assessment: assessments?.[i] ?? null,
+    }));
+  const base = { removed, profile, profileDropped: read.dropped, searchMode: found.mode };
+
+  // 6. Answer.
+  const answered = await budgetedCall(
+    budget,
+    "cv_answer",
+    buildAnswerRequest(found.jobs, cv, answerModel),
+    slot.ipHash,
+    deps.timeouts?.answerMs ?? ANSWER_TIMEOUT_MS,
+    log,
+  );
+  if (!answered.ok) {
+    return { status: "matched", jobs: jobsWithout(null), answer: { ok: false, failure: answered.failure, message: MESSAGES.answerFailed }, ...base, spend };
+  }
+  spend = addCall(spend, answered.call);
+  const parsed = parseAnswer(answered.response, found.jobs);
+  if (!parsed.ok) {
+    log({ step: "answer", kind: parsed.reason === "model_refused" ? "model_refused" : `invalid_output_${parsed.detail}` });
+    const failure: AnswerFailure = parsed.reason === "model_refused" ? { reason: "model_refused", category: parsed.category } : { reason: "invalid_output", detail: parsed.detail };
+    return { status: "matched", jobs: jobsWithout(null), answer: { ok: false, failure, message: MESSAGES.answerFailed }, ...base, spend };
+  }
+  const a = parsed.answer;
+  return {
+    status: "matched",
+    jobs: jobsWithout(a.assessments),
+    answer: {
+      ok: true,
+      answeredBy: a.answeredBy,
+      declined: a.declined,
+      truncated: a.truncated,
+      droppedSections: a.droppedSections,
+      droppedCitations: a.droppedCitations,
+    },
+    ...base,
+    spend,
+  };
+}
+
+/** The per-address daily limit, for the form's button ("3 matches a day"). From LIMITS, not retyped. */
+export const MATCHES_PER_DAY = LIMITS.cv_match.find((r) => r.scope === "ip")!.max;

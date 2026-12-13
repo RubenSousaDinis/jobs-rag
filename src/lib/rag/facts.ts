@@ -28,6 +28,22 @@ export type JobFacts = {
 /** The section name of the facts chunk, after `Company — Title`. */
 export const FACTS_SECTION = "Facts";
 
+/**
+ * Whether a passage is a job's facts chunk, which this site writes, and not the employer's words.
+ * Its section is FACTS_SECTION and its text opens with the first sentence factsText writes for the
+ * job. Both, because an ad can have its own heading called "Facts". Here, not in src/lib/ui, so the
+ * CV match (src/lib/llm) can use it outside Next (PR 10a, review round 1); shapes are structural so
+ * this file imports nothing.
+ */
+export function isFactsPassage(
+  card: { title: string; company: { name: string } },
+  passage: { section: string; text: string },
+): boolean {
+  if (passage.section !== FACTS_SECTION) return false;
+  // With only title and company, factsText writes exactly its opening sentence.
+  return passage.text.startsWith(factsText({ title: card.title, company: card.company.name }));
+}
+
 const EMPLOYMENT_TYPES: Record<string, string> = {
   FullTime: "full-time",
   PartTime: "part-time",

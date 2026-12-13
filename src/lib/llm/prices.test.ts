@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  answerPriceOf,
+  FALLBACK_ONLY_PRICES,
   PRICES,
   REQUEST_OVERHEAD_TOKENS,
   costMicros,
@@ -92,6 +94,20 @@ describe("inputTokensUpperBound", () => {
     expect(inputTokensUpperBound("abc")).toBe(3 + REQUEST_OVERHEAD_TOKENS);
     expect(inputTokensUpperBound("ção")).toBe(5 + REQUEST_OVERHEAD_TOKENS);
     expect(inputTokensUpperBound("日本")).toBe(6 + REQUEST_OVERHEAD_TOKENS);
+  });
+});
+
+describe("answerPriceOf (PR 10a)", () => {
+  it("knows the requestable models and the fallback-only ones, and nothing else", () => {
+    expect(answerPriceOf("claude-opus-5-5")).toBe(opus);
+    expect(answerPriceOf("claude-opus-4-8")).toBe(FALLBACK_ONLY_PRICES["claude-opus-4-8"]);
+    expect(answerPriceOf("claude-opus-5-20261101")).toBe(FALLBACK_ONLY_PRICES["claude-opus-5"]);
+    expect(answerPriceOf("claude-opus-4-8-latest")).toBeUndefined();
+    expect(answerPriceOf("toString")).toBeUndefined();
+    // Opus 5 and 4.8: $5 / $25, cache hits $0.50 (pricing page, read 2026-12-13).
+    expect(costMicros(FALLBACK_ONLY_PRICES["claude-opus-4-8"]!, { input_tokens: 15_000, output_tokens: 2_000, cache_read_input_tokens: 10_000 })).toBe(
+      75_000 + 50_000 + 5_000,
+    );
   });
 });
 

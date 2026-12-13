@@ -27,6 +27,16 @@ const dynamicSdk = [
   },
 ];
 
+// PR 10a, review round 1: the libraries under src/lib/llm, src/lib/rag and src/lib/search run in
+// scripts (the eval, 10b's real runs and replay) as well as in Next, and src/lib/ui is server-only
+// page code. So they never import from it, not even types: the dependency points the other way.
+// src/lib/llm/eslint.test.ts proves the rule fires.
+const LIB_FILES = ["src/lib/llm/**", "src/lib/rag/**", "src/lib/search/**"];
+const uiPattern = {
+  regex: "(^|/)ui(/|$)",
+  message: "src/lib/llm, src/lib/rag and src/lib/search must not import from src/lib/ui (it is server-only page code).",
+};
+
 // PR 7: the search pages show employers' text and visitors' queries; React escapes it as long as
 // nothing bypasses it. No raw HTML under src/app or src/components (handoff section 1).
 // src/components/no-raw-html.test.ts proves the rule fires.
@@ -51,17 +61,24 @@ export default defineConfig([
       "no-restricted-syntax": ["error", ...dynamicSdk],
     },
   },
+  // A later block replaces the rule's options, so each block below repeats what it keeps.
+  {
+    files: LIB_FILES,
+    rules: {
+      "@typescript-eslint/no-restricted-imports": ["error", { paths: sdkPaths, patterns: [...sdkPatterns, clientPattern, uiPattern] }],
+    },
+  },
   {
     files: ["src/lib/llm/anthropic.ts"],
     rules: {
-      "@typescript-eslint/no-restricted-imports": ["error", { patterns: [clientPattern] }],
+      "@typescript-eslint/no-restricted-imports": ["error", { patterns: [clientPattern, uiPattern] }],
       "no-restricted-syntax": "off",
     },
   },
   {
     files: ["src/lib/llm/budget.ts"],
     rules: {
-      "@typescript-eslint/no-restricted-imports": ["error", { paths: sdkPaths, patterns: sdkPatterns }],
+      "@typescript-eslint/no-restricted-imports": ["error", { paths: sdkPaths, patterns: [...sdkPatterns, uiPattern] }],
     },
   },
   {

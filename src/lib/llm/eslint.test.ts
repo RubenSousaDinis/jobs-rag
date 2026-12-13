@@ -43,3 +43,30 @@ describe("only the budget can reach Anthropic", { timeout: 60_000 }, () => {
     expect(ids.filter((id) => id.startsWith("fatal"))).toEqual([]);
   });
 });
+
+// PR 10a, review round 1: the libraries run in scripts too; src/lib/ui is server-only page code.
+describe("src/lib/llm, rag and search never import from src/lib/ui", { timeout: 60_000 }, () => {
+  it.each([
+    ["the CV match, relative", "src/lib/llm/match/retrieve.ts", `import { quotedPassage } from "../../ui/job-facts";\nexport const q = quotedPassage;\n`],
+    ["rag, relative", "src/lib/rag/x.ts", `import { noteView } from "../ui/note";\nexport const n = noteView;\n`],
+    ["search, by alias", "src/lib/search/x.ts", `import { noteView } from "@/lib/ui/note";\nexport const n = noteView;\n`],
+    ["a type-only import", "src/lib/llm/x.ts", `import type { NoteView } from "../ui/note";\nexport type N = NoteView;\n`],
+    ["the budget", "src/lib/llm/budget.ts", `import { noteView } from "../ui/note";\nexport const n = noteView;\n`],
+    ["the client file", "src/lib/llm/anthropic.ts", `import { noteView } from "../ui/note";\nexport const n = noteView;\n`],
+  ])("refuses %s", async (_name, file, code) => {
+    expect(await ruleIds(file, code)).toContain(IMPORT_RULE);
+  });
+
+  it.each([
+    ["the UI importing rag", "src/lib/ui/x.ts", `import { isFactsPassage } from "../rag/facts";\nexport const f = isFactsPassage;\n`],
+    ["a page importing the UI", "src/app/x/page.tsx", `import { noteView } from "@/lib/ui/note";\nexport const n = noteView;\n`],
+    ["the CV match importing rag", "src/lib/llm/match/x.ts", `import { isFactsPassage } from "../../rag/facts";\nexport const f = isFactsPassage;\n`],
+  ])("allows %s", async (_name, file, code) => {
+    expect(await ruleIds(file, code)).not.toContain(IMPORT_RULE);
+  });
+
+  it("keeps the Anthropic rules inside the libraries", async () => {
+    expect(await ruleIds("src/lib/rag/x.ts", `import Anthropic from "@anthropic-ai/sdk";\nexport const c = new Anthropic();\n`)).toContain(IMPORT_RULE);
+    expect(await ruleIds("src/lib/rag/x.ts", `import { client } from "../llm/anthropic";\nexport const c = client;\n`)).toContain(IMPORT_RULE);
+  });
+});

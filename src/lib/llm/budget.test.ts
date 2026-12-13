@@ -5,7 +5,7 @@
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
-import { callClaude, planCall, type BudgetDeps, type LlmClient, type LlmParams, type LlmResponse } from "./budget";
+import { callClaude, fallbackReserveMicros, planCall, type BudgetDeps, type LlmClient, type LlmParams, type LlmResponse } from "./budget";
 import { BUDGET_CAPS } from "./budget-rules";
 import { microsToUsd, usdToMicros } from "./prices";
 
@@ -111,6 +111,77 @@ describe("a call within budget", () => {
     expect(r).toMatchObject({ ok: true, costUsd: microsToUsd(planCall(parse()).worstCaseMicros), costIsWorstCase: true });
     expect(errors).toHaveLength(1);
     expect(String(errors[0])).toContain("claude-unknown");
+  });
+});
+
+describe("server-side fallbacks (PR 10a)", () => {
+  const withFallbacks = (fallbacks: unknown): Params => ({ ...answer(), fallbacks } as unknown as Params);
+
+  it("reserves the requested model's worst case plus the dearest default target's", () => {
+    const both = planCall(withFallbacks("default"));
+    // Opus 5.5 at $4/$20 for the first attempt; its default targets (Opus 5, Opus 4.8) at $5/$25.
+    const primary = Math.ceil((both.inputTokensBound * 4_000_000 + 4_000 * 20_000_000) / 1_000_000);
+    const fallback = Math.ceil((both.inputTokensBound * 5_000_000 + 4_000 * 25_000_000) / 1_000_000);
+    expect(both.worstCaseMicros).toBe(primary + fallback);
+    // Without fallbacks the same request reserves only the first attempt.
+    expect(planCall(answer()).worstCaseMicros).toBeLessThan(primary);
+  });
+
+  it("reserves every model of a named list, which may each run in turn", () => {
+    const one = planCall(withFallbacks([{ model: "claude-opus-4-8" }]));
+    const two = planCall(withFallbacks([{ model: "claude-opus-4-8" }, { model: "claude-opus-5" }]));
+    const perFallback = (bound: number) => Math.ceil((bound * 5_000_000 + 4_000 * 25_000_000) / 1_000_000);
+    const primary = (bound: number) => Math.ceil((bound * 4_000_000 + 4_000 * 20_000_000) / 1_000_000);
+    expect(one.worstCaseMicros).toBe(primary(one.inputTokensBound) + perFallback(one.inputTokensBound));
+    expect(two.worstCaseMicros).toBe(primary(two.inputTokensBound) + 2 * perFallback(two.inputTokensBound));
+  });
+
+  it("with targets at different prices, default routing reserves the dearest and a list reserves them all", () => {
+    // Today's two default targets cost the same, so planCall alone can't tell max from min (review
+    // round 1). The helper planCall uses can.
+    expect(fallbackReserveMicros("default", [300_000, 900_000, 500_000])).toBe(900_000);
+    expect(fallbackReserveMicros("list", [300_000, 900_000, 500_000])).toBe(1_700_000);
+    expect(fallbackReserveMicros("default", [])).toBe(0);
+  });
+
+  it("a request may not name a fallback-only model as its own model", () => {
+    expect(() => planCall({ model: "claude-opus-4-8", max_tokens: 10 })).toThrow(/no price/);
+  });
+
+  it("settles a fallback-served call at the sum of usage.iterations, each at its own model's rates", async () => {
+    const { client } = fakeClient(() => ({
+      model: "claude-opus-4-8",
+      usage: {
+        input_tokens: 10_000,
+        output_tokens: 1_000,
+        iterations: [
+          // Opus 5.5 declined after 200 tokens of output: $0.04 + $0.004.
+          { type: "message", model: "claude-opus-5-5", input_tokens: 10_000, output_tokens: 200 },
+          // Opus 4.8 served the turn: $0.05 + $0.025.
+          { type: "fallback_message", model: "claude-opus-4-8", input_tokens: 10_000, output_tokens: 1_000 },
+        ],
+      },
+    }));
+    const r = await callClaude(deps(client), { kind: "cv_answer", params: withFallbacks("default") });
+    expect(r).toMatchObject({ ok: true, costUsd: "0.119000", costIsWorstCase: false });
+    expect(errors).toEqual([]);
+    expect((await rows())[0]).toMatchObject({ model: "claude-opus-4-8", cost_usd: "0.119000", outcome: "ok" });
+  });
+
+  it("prices an answer from a fallback-only model without iterations at that model's rates", async () => {
+    const { client } = fakeClient(() => ({ model: "claude-opus-5", usage: { input_tokens: 1_000, output_tokens: 0 } }));
+    expect(await callClaude(deps(client), { kind: "cv_answer", params: withFallbacks("default") })).toMatchObject({ ok: true, costUsd: "0.005000" });
+  });
+
+  it("keeps the worst case when an iteration's model has no price, and reports it", async () => {
+    const params = withFallbacks("default");
+    const { client } = fakeClient(() => ({
+      model: "claude-opus-5-5",
+      usage: { input_tokens: 1, output_tokens: 1, iterations: [{ type: "fallback_message", model: "claude-mystery", input_tokens: 1, output_tokens: 1 }] },
+    }));
+    const r = await callClaude(deps(client), { kind: "cv_answer", params });
+    expect(r).toMatchObject({ ok: true, costUsd: microsToUsd(planCall(params).worstCaseMicros), costIsWorstCase: true });
+    expect(String(errors[0])).toContain("claude-mystery");
   });
 });
 
@@ -234,7 +305,10 @@ describe("failing closed", () => {
     ["an unpriced model", { model: "claude-opus-4-8", max_tokens: 10 }],
     ["max_tokens 0", { model: "claude-haiku-5-5", max_tokens: 0 }],
     ["fractional max_tokens", { model: "claude-haiku-5-5", max_tokens: 1.5 }],
-    ["server-side fallbacks", { model: "claude-opus-5-5", max_tokens: 10, fallbacks: "default" }],
+    ["default fallbacks on a model with no known targets", { model: "claude-haiku-5-5", max_tokens: 10, fallbacks: "default" }],
+    ["a fallback list naming an unpriced model", { model: "claude-opus-5-5", max_tokens: 10, fallbacks: [{ model: "claude-unknown" }] }],
+    ["an empty fallback list", { model: "claude-opus-5-5", max_tokens: 10, fallbacks: [] }],
+    ["fallbacks of another shape", { model: "claude-opus-5-5", max_tokens: 10, fallbacks: true }],
     ["fast mode", { model: "claude-opus-5-5", max_tokens: 10, speed: "fast" }],
     ["US-only inference", { model: "claude-opus-5-5", max_tokens: 10, inference_geo: "us" }],
     ["streaming", { model: "claude-opus-5-5", max_tokens: 10, stream: true }],
