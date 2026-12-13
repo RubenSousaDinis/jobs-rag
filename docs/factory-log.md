@@ -324,3 +324,69 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
   The search result carried only the best one. New PR 5c.
 - **Shown to Rúben** in the same review page as round 2, with all five mocks live.
 
+
+## 2026-12-13: a second usage-limit stop, with the "two agents" rule in force
+
+- **What happened:** at about 03:00 the 5-hour usage limit ended both engineers (PR 5c and PR 2c)
+  and the CTO with HTTP 429. Rúben said when it had reset; both agents were resumed with a
+  message and lost no work. PR 5c had in fact finished; PR 2c was in the middle of its docs.
+- **Why it matters:** the rule of at most two agents at a time came from the first stop, and it
+  was not enough. Two Opus engineers plus a CTO that re-runs every test suite and mutation set is
+  still over the limit across a long evening.
+- **What changes:** nothing in the rule. The stops cost minutes, not work, because every agent
+  commits as it goes and can be resumed. The wall-clock times below include the stop.
+
+## 2026-12-13: PR 5c, matched passages in the search result (GitHub #22)
+
+- **Agent:** ai-engineer. 95 tool calls. **Review rounds:** 1.
+- **What it is:** each card now carries up to five of its matched passages, best first, each with
+  its vector rank, text rank and score; the job's total chunk count; department and location
+  tags. Ranking is unchanged and pinned by a test that recomputes it. `pnpm search --passages`
+  prints them. Result size on the pilot: p50 39 KB → 101 KB, max 147 KB; latency unchanged within
+  noise (the engineer's numbers, text mode).
+- **Review:** 1,039 tests re-run. Six mutations of the CTO's, all caught: the cap ignored, the two
+  ranks swapped, the total taken from retrieved chunks, passages not best-first, the total counted
+  only over chunks with a vector, countries dropped from the card. Nothing sent back.
+- **Why it existed at all:** nobody planned it. The designs asked for it, one day after the search
+  result's shape had been reviewed and merged. Designing the screens before the result shape
+  would have saved a PR.
+- **Carried forward:** the cap of five rests on text-mode data. The new fields are optional until
+  both sides are deployed. The screens still need what the result cannot supply: the corpus total
+  and ad count, how many results have no published salary, chunk counts per term, a date per copy.
+- **Spend:** $0.
+
+## 2026-12-13: PR 2c, location fix and `crawl --refetch`, merged in round 3 (GitHub #23)
+
+- **Agent:** backend-engineer, one agent throughout. 115 tool calls. **Review rounds:** 3, plus
+  one stop before any code was reviewed.
+- **The stop, and the CTO's wrong brief:** the brief asked for `pnpm renormalise`, a command that
+  recomputes the derived columns from the database. The engineer measured first: location tags
+  also come from the address country and the secondary locations, which are not stored, and 2,332
+  of 4,191 pilot jobs (56%) carry a tag from them. The command as briefed would have deleted a
+  country from more than half the corpus. The engineer stopped and reported instead of building
+  it. The CTO had written the brief without checking which inputs are stored.
+- **What it became:** `pnpm crawl --refetch`, which only stops sending the stored ETag. Every
+  board answers 200, every job goes through today's normalisers, and because `content_hash`
+  covers every derived column the normal diff does the rest. No migration, no new write path.
+  A tags-only fix embeds nothing; a workplace or salary fix embeds one facts chunk per job.
+- **Review of the crawl half (🔴):** nothing to send back. Six mutations of the CTO's were all
+  caught, among them the ETag still sent, the delete guard skipped and the metadata update
+  clearing a vector.
+- **Review of the location rule, round 1: sent back.** The fix for "Jersey City, NJ" made a comma
+  list of several places lose a correct country: "London, UK, New York, NY" came out as US only.
+  The engineer's measurements were clean (3 of 571 pilot strings changed, none lost a correct
+  country) because the pilot has few such lists. The CTO found it by writing strings, not by
+  reading the tests. The old bug showed a job to the wrong person; this one hid a job from the
+  right one.
+- **Round 2: sent back again, narrower.** "Remote (US, UK, DE)" lost GB, because "UK" before "DE"
+  was read as a town in Delaware. The fix: an all-capitals abbreviation is never a town.
+- **Round 3: merged.** 53 probe strings, old rule against new: no correct country lost. Over the
+  three rounds 32 mutations, two survivors, both now pinned by tests. 1,163 tests.
+- **Lesson for reviews:** a measurement on real data says the rule is right for the data you
+  have. The pilot is 571 strings; the full crawl is about eighteen times that. Adversarial strings
+  found two losses that both data sets missed.
+- **Carried forward:** a town written in capitals ("LEBANON, NH") still keeps the wrong country.
+  Three readings are accepted as ambiguous ("Poland, Ohio" is a US town). `--refetch` has not run
+  against Ashby; the CTO runs it on the pilot once, right before PR 4c's embedding run. PR 11
+  samples the country tags on the full corpus.
+- **Spend:** $0. No network calls, nothing written to the pilot.

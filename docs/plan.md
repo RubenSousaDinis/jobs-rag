@@ -37,8 +37,8 @@ Updated 2026-12-12.
 | 5 Retrieval | ai-engineer | **Merged** 2026-12-12 (GitHub #17), two review rounds. Text mode measured on the pilot; the vector side only on stand-in vectors, so lessons 04–06 are drafts and untagged until 4c and the eval |
 | Design 07, round 3 | designer | **Merged** 2026-12-12 (GitHub #20): Margin, Trace, Braid. **The pick is with Rúben** (CTO and designer recommend Margin, with Trace's wrapping search box). The handoff follows the pick |
 | 5b Search service | backend-engineer | **Merged** 2026-12-12 (GitHub #19), two review rounds |
-| 5c Matched passages in the result | ai-engineer | In progress. Every round-3 direction opens a result to all of its matched passages; `search()` returned only the best one |
-| 2c Normaliser fix and `pnpm renormalise` | backend-engineer | In progress. "Jersey City, NJ" is tagged with the country Jersey (found in PR 5). Also the gap behind it: an unchanged board answers 304, so a normaliser fix never reaches stored rows without a command that recomputes them |
+| 5c Matched passages in the result | ai-engineer | **Merged** 2026-12-13 (GitHub #22), one review round. Each card carries up to 5 matched passages with both ranks, the job's chunk total, department and location tags. The five new fields are optional in the schema until the service and the app are both deployed. **Still missing for the screens, a follow-up before PR 7:** corpus total and ad count, the count of results with no published salary, chunk counts per term, a date per copy |
+| 2c Location fix and `crawl --refetch` | backend-engineer | **Merged** 2026-12-13 (GitHub #23), three review rounds. A place name that contains a country's name ("Jersey City, NJ") no longer gets that country. `pnpm crawl --refetch` sends no ETag, so a normaliser fix reaches stored rows through the normal diff; a tags-only fix embeds nothing. No migration and no `pnpm renormalise` (see below). **Not yet run on the pilot:** the CTO runs it once, right before PR 4c's embedding run, so the pilot's numbers move only once |
 | 1b Hosting | CTO and backend-engineer, with Rúben for account steps and his machine | Next for the backend engineer, before M3. Blocked on Rúben: whether the machine can spare ~3–4 GB of memory and ~10 GB of disk. App on Vercel, corpus database self-hosted behind the search service, app database on Neon Free (spec §14) |
 
 Changes to the plan as first written, and why:
@@ -94,8 +94,12 @@ Changes to the plan as first written, and why:
   filter is set.
 - **Two small PRs nobody planned, 5c and 2c (after PR 5 and design round 3).** 5c adds each job's
   matched passages to the search result, which all three new designs need and the result lacked.
-  2c fixes a location bug and adds `pnpm renormalise`: without it, every normaliser fix after the
-  full crawl would need a full refetch. About half a day each.
+  2c fixes a location bug and gives a normaliser fix a way to reach stored rows. It was planned as
+  `pnpm renormalise`, a recompute from the database, and that was wrong: location tags also come
+  from the address country and the secondary locations, which are not stored, and a recompute
+  would have deleted a country from 56% of the pilot's jobs **(M)**. The engineer measured that and
+  stopped. The fix goes through the crawl instead: `pnpm crawl --refetch` sends no ETag, and the
+  normal diff does the rest. No migration. About half a day each.
 - **Voyage budget (E):** the pilot is 23.8 M characters of embedding input for 200 boards, so the
   full corpus is about 100 M tokens, half of the 200 M free allowance. One full pass fits; a second
   does not. Anything that changes chunk hashes (chunk rules, the heading, the company-name
@@ -377,6 +381,11 @@ and a contract between two deploys. Design: spec §14.
 
 ### PR 7 — Search UI, no LLM 🟡
 
+- **Before it starts:** Rúben's pick from design round 3, then the designer's handoff for it; and a
+  small ai-engineer PR for what the chosen screens show and the search result does not carry yet
+  (found in PR 5c): the corpus total and ad count, how many results have no published salary,
+  chunk counts per term, a date per copy. Scoped from the handoff, so nothing is built for a
+  direction that was not picked.
 - **Acceptance:** the screens of §3.1 with manual chips; shareable URLs; each degraded state
   reachable by a flag; cards link to `jobUrl` and `applyUrl`; keyboard-usable; works at 375 px wide.
   The "under the hood" panel shows the launch list of spec §20.5 from data the request already
@@ -450,6 +459,10 @@ at the free tier's rate limit.
     tokens, database size, crawl minutes, 304 share on day 2.
   - Search p95 on the full corpus for the 30 gold queries, filtered and unfiltered, at the
     service and from Vercel.
+  - A sample of location strings with their country tags from the full corpus, read by a person:
+    PR 2c's rule was measured on 571 pilot strings and 504 sample jobs only, and review found two
+    ways it hid jobs that neither data set showed. Wrong tags are fixed in the rule and applied
+    with `pnpm crawl --refetch`, which embeds nothing for a tags-only change.
 - **Verify:** the `crawl_runs` rows for three consecutive days; the measurements table; one forced
   failure of the health check.
 - **Lesson 12** draft (what changed at full size: the estimates of spec §13–14 beside the measured values), tag `lesson-12`.
