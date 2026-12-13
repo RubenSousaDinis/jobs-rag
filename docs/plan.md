@@ -46,7 +46,7 @@ Updated 2026-12-13.
 | 5d Common words inside a filtered search | ai-engineer | **Merged** 2026-12-13 (GitHub #27), one review round. In text mode, when the filters pass at most 50 jobs and the kept words found fewer of them, the dropped words get a second pass ranked after the first. Fixture recall@10 94.7% → 98.2% **(M)**, row saved 2026-12-13 by `pnpm eval --corpus fixture --save`, run by name |
 | 6b Eval on the real snapshot | ai-engineer, with ~2 hours of Rúben's labelling | After PR 4c. The rest of PR 6: the snapshot, the pooled gold set, vector and hybrid rows, grouping and dimension variants, the near-copies decision, and a second fixture series of harder by-meaning queries (on this corpus text search finds the right company through its about section, so the first series does not separate text from vectors). **Must also settle the common-word rule for job titles, before PR 11** (see below) |
 | 9a Query → filters, without a key | ai-engineer | **Merged** 2026-12-13 (GitHub #29), two review rounds. `parseQuery`: the request for `claude-haiku-5-5`, the prompt, validation against the closed lists, mapping to the search's filters, the cache (`query_cache.parsed` in the app database, spec §14), a typed fallback for every failure, all through `callClaude` with a fake client. Nothing about the real model is proven |
-| 9b Query → filters, the real calls | ai-engineer | After 4c's follow-up (the key exists since 2026-12-13). Adds the SDK and the real client; checks assumption A5 (Haiku 5.5 accepts the structured-output request); ten real queries with latency and cost; the filter eval on a new gold series with natural-language phrasings; prompt tuning; the replay recordings; lesson 10. Needs the CTO's OK with a cost estimate first |
+| 9b Query → filters, the real calls | ai-engineer | **In progress** (2026-12-13), ahead of 4c's follow-up because it needs no embedding. The CTO's OK: up to 300 calls and $1.50, all Haiku 5.5, every call through the budget wrapper against a throwaway database. Adds the SDK and the real client; checks assumption A5; ten real queries with latency and cost; the filter eval on a new gold series of natural-language phrasings; prompt tuning; the replay recordings; lesson 10 |
 | Design 10: CV match screens, and the search page with parsed filters | designer | **Merged** 2026-12-13 (GitHub #39), two review rounds. One design in the Margin system: 46 views, `design/10-match/handoff.md` with every state's exact words, a slot table and a worst-case view. Round 1 added the endings the real match type has (the CV could not be read, a fault of ours, the answer cut off, the budget running out between the two calls, what was removed) and a list of the jobs at the top of the result. Section 9 holds the CTO's decisions |
 | 10a CV match, without a key | ai-engineer | **Merged** 2026-12-13 (GitHub #38), two review rounds. `matchCv`: guard and redaction, the `cv_match` limit, a Haiku profile, three searches with the cache off, fusion to 8 jobs (at most 2 per company), an Opus answer request built from `search_result` blocks with citations and server-side fallbacks, and the answer's reader. Never throws; every ending is a typed value. Fake client only: nothing about the real models is proven. Lesson 11 is a draft |
 | 10b CV match, the real calls | ai-engineer | After 9b (the key exists since 2026-12-13). Adds the SDK and the real client; five real runs on synthetic CVs with latency and cost; the replay recording; lesson 11's measurements. Its checklist is under "Carried from PR 10a" and "Carried from PR 10d" below. Needs the CTO's OK with a cost estimate first |
@@ -56,9 +56,9 @@ Updated 2026-12-13.
 | Design 12: the eval and about pages (feeds PR 12) | designer | **Merged** 2026-12-13 (GitHub #48), two review rounds. `design/12-eval-about/`: one mock in the Margin system and a handoff that names the fields the saved eval row gains, a module for the "what didn't work" entries and one for the site's facts (takedown address, who runs it, retention wordings: all unset today). Review found two sentences on `/about` that said less or more than the code does |
 | 1b Hosting | backend-engineer (the repository side), then CTO with Rúben (the deployment) | **Repository side merged** 2026-12-13 (GitHub #47), two review rounds: `APP_DATABASE_URL` for the limits and usage tables, `pnpm db:migrate --app`, memory limits on the compose file, the deployment checklist in `deploy/README.md`, the two measurement scripts. Rehearsed on one machine with two databases. **The deployment waits on Rúben:** the Vercel project, the Neon project, the tunnel on his machine. The machine's capacity is answered: go, with the database capped at about 2 GB of memory |
 | 10e The match page's focus test | frontend-engineer | **Merged** 2026-12-13 (GitHub #49), one review round. The focus move ran after paint, so a test could read the focused element too early: it failed CI on main and on two unrelated PRs. Now a layout effect, and the seven tests wait for the focus |
-| 12a The saved eval row carries what `/eval` shows | ai-engineer | **In progress** (2026-12-13). Per-query ranks, a worked example (fixture rows only) and corpus counts on the saved row; one validated reader for the page; `eval/tried.ts` |
-| 12b The `/about` page | frontend-engineer | **In progress** (2026-12-13). From Design 12's handoff, with the footer link. Every site fact unset, so the page ships its fallback words |
-| 12c The `/eval` page | frontend-engineer | After 12a and 12b. Adds the header's "Eval" link and the footer's second link |
+| 12a The saved eval row carries what `/eval` shows | ai-engineer | **Merged** 2026-12-13 (GitHub #51), two review rounds. Per-query ranks, the worked example (fixture rows only, refused on any other corpus by the save and by the reader) and corpus counts on the saved row; `eval/results.ts`, the one reader the page imports; `eval/tried.ts`. One new run saved: the same three numbers as before, to the last digit |
+| 12b The `/about` page | frontend-engineer | **Merged** 2026-12-13 (GitHub #52), two review rounds. Static, with the footer link on every page. Every site fact is unset, so it ships its fallback words. Three of the handoff's sentences corrected against the code |
+| 12c The `/eval` page | frontend-engineer | **In progress** (2026-12-13). From the handoff and 12a's reader; adds the header's "Eval" link, the footer's second link and the link in `/about` |
 
 Changes to the plan as first written, and why:
 
@@ -255,6 +255,22 @@ Changes to the plan as first written, and why:
   guarded line does not hold that line; a flaky failure is diagnosed before CI is re-run; a
   sentence a page says about stored data is checked against the column and the line that writes
   it, to its precision.
+- **Carried from PRs 12a and 12b (2026-12-13):**
+  - *PR 13's list:* `/about` says "this is everything it keeps" and names the two model providers
+    and the search server, but not the companies that host the site and the app database, which
+    see every request and keep their own logs. That row is written from the real deployment (what
+    each logs, and for how long). Also: "once a day" on `/about` is true only once PR 11's schedule
+    runs; and whether a usage row's time needs to be finer than a minute.
+  - *The commit a saved row names* is the pull request's commit, which a squash merge leaves off
+    `main` (`db524d0` and `f97a3a1` today). The label is honest and GitHub keeps such commits
+    reachable. `/eval` shows it as text and never says it is on `main`.
+  - *The typed figures in the first "what didn't work" entry* ("ranks 1 and 2", "0 of 2 → 2 of 2")
+    stay typed: the two rows they describe were saved before ranks were. From `f97a3a1` on, what
+    moved between two runs is computed.
+  - *A threshold said in the present tense is tied to the code:* the entry's "10% of passages" is
+    tested against `MAX_DF`. PR 6b may change that number; the test will say so.
+  - *Rule for reviews:* a full-suite run's whole output goes to a file. The CTO twice kept only the
+    tail, and twice could not say which test had failed once.
 - **Voyage budget (E):** the pilot is 23.8 M characters of embedding input for 200 boards, so the
   full corpus is about 100 M tokens, half of the 200 M free allowance. One full pass fits; a second
   does not. Anything that changes chunk hashes (chunk rules, the heading, the company-name

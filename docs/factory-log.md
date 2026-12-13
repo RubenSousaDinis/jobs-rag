@@ -931,3 +931,57 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
 - **Next:** PR 12 in three parts (12a the saved row, 12b `/about`, 12c `/eval`). Waiting on Rúben:
   the takedown address, whether his name appears, spec Q9, and the three hosting steps.
 - **Spend:** $0.
+
+## 2026-12-13: PR 12a, the saved eval row carries what /eval shows, merged in round 2 (GitHub #51)
+
+- **Agent:** ai-engineer. Round 0: ~10 min, 77 tool calls. Round 1: ~7 min, 50 tool calls.
+  **Review rounds:** 2. 10 files, +1,078 −24.
+- **What it is:** a saved run now keeps each question's ranks, the worked example's cards and the
+  corpus counts, so the page can explain a number instead of only printing it. One reader
+  (`eval/results.ts`, no database) that names the row when one is malformed and never drops it.
+  `eval/tried.ts` holds the "what didn't work" entries, which name saved rows and type no result.
+  One new run saved: 98.2% / 96.7% / 0.846, equal to the previous row to the last digit.
+- **The guard that matters:** the worked example carries job titles, so it is refused on any
+  corpus but the synthetic one, by the save and again by the reader. On the real snapshot those
+  titles would be real ads' text in the repository.
+- **Review, round 0:** 21 mutations by the CTO, 14 caught, 7 not. Sent back for tests only. Among
+  the seven: the line that writes old rows back untouched (the engineer's own comment explained
+  why it matters, and no test held it), a save onto a malformed file, and `returned`.
+- **Round 1:** 21 of 21 caught. One refactor, same logic, to make a card's "right" testable.
+- **The real ranks are not the mock's.** Six questions have their first right answer below rank 1
+  and one finds none; the mock had invented 26 of 30 so that the totals matched. The page takes
+  nothing from the mock.
+- **CTO's slip:** the first full run on the merge had 1 failure in 2,399 and the CTO had kept only
+  the last lines of the output. The second run passed, so the failure is unnamed. This is the rule
+  the CTO writes into every brief.
+- **Also the CTO's:** `pnpm typecheck` failed once on the CTO's side from build output left by
+  another branch's build. Removed, passes. A reviewer's checkout carries state too.
+- **Spend:** $0.
+
+## 2026-12-13: PR 12b, the /about page, merged in round 2 (GitHub #52)
+
+- **Agent:** frontend-engineer. Round 0: ~17 min, 102 tool calls. Round 1: ~3 min, 18 tool calls.
+  **Review rounds:** 2. 22 files, +1,461 −12; 8 screenshots, 0.63 MB.
+- **What it is:** `/about`, static, every sentence from the handoff: what the site is, where the
+  jobs come from, what is kept of what a visitor types (six rows, each with the mechanism beside
+  it), who else receives it, how an employer takes a board off, the code. The footer links to it
+  from every page. Every undecided fact shows plain fallback words; a test keeps "to be confirmed"
+  off the site.
+- **The engineer corrected the CTO.** The brief and the handoff said a usage row's time is kept
+  "to the second". The engineer read the line that writes it: a millisecond. Asked mid-task, with
+  a default, and went on building. Two more of the same kind followed ("daily limits" where two
+  of three are hourly). The page, the spec and the lesson now say what the code does.
+- **Review, round 0:** the built app started with an empty environment: 200, no placeholder text,
+  the footer link on every page including a 404, no request off the host, no connection to any
+  database. 19 mutations, 16 caught. **The three sentences that say where a visitor's words go**
+  (Anthropic, Voyage AI, the search server) were held by no test. Sent back.
+- **Round 1:** the three sentences moved beside the rows and pinned whole, with the expected
+  words typed from the handoff, not imported from the file under test. 19 of 19.
+- **Found in review, not fixed here:** the page does not name the companies that host the site.
+  It cannot yet: nothing is deployed. On PR 13's list.
+- **Not verified:** Firefox, Safari, a screen reader; the layout numbers are the engineer's
+  script's.
+- **Spend:** $0.
+- **Next:** PR 12c (the `/eval` page) with the same engineer. PR 9b, the first real model calls,
+  with the AI engineer: approved for up to 300 calls and $1.50. The embedding run is at about a
+  tenth of the pilot, with no error.
