@@ -3,6 +3,9 @@
 //   SEARCH_SERVICE_URL unset → search() in this process (local development, CI, a one-box deploy)
 //   SEARCH_SERVICE_URL set   → POST to the search service, bearer secret, 5 s, no retry
 //
+// `corpus()` (PR 5e) is the home page's read, `GET /v1/corpus`, on the same terms: a `CorpusOutcome`
+// in which `unavailable` is a value, the same secret, timeout, size cap and failure kinds.
+//
 // Both return a `SearchOutcome`, so a page can't tell which mode ran. Failures are values, as PR 8's
 // refusals are (limits/refusal.ts): a caller must handle `unavailable` (the page says search is
 // temporarily down) and `invalid_input` (the request itself was wrong) separately, and the compiler
@@ -17,7 +20,8 @@ import { connect } from "../db/client";
 import { resolveDatabaseUrl } from "../db/config";
 import { SearchInputError, type SearchRequestInput } from "../rag/filters";
 import { search, type SearchDeps } from "../rag/search";
-import { searchResultSchema, type SearchResult } from "../rag/search-schema";
+import { readCorpus } from "../rag/corpus";
+import { corpusSchema, searchResultSchema, type Corpus, type SearchResult } from "../rag/search-schema";
 import { z } from "zod";
 import { parseSearchServiceUrl, requireSearchServiceSecret } from "./config";
 import { queryEmbedderFromEnv } from "./embedder";
@@ -45,9 +49,18 @@ export type SearchOutcome =
   | { ok: false; reason: "invalid_input"; issues: InputIssue[] }
   | SearchUnavailable;
 
+/** The home page's corpus line, or why not. There is no input, so no `invalid_input`. */
+export type CorpusOutcome = { ok: true; corpus: Corpus } | SearchUnavailable;
+
 export interface SearchClient {
   mode: "in-process" | "remote";
   search(input: SearchRequestInput): Promise<SearchOutcome>;
+  /**
+   * Jobs, companies, chunks and the last finished crawl, without a search. Remote: the service's
+   * value, at most a minute old (its own cache). In-process: read now, uncached; the page that
+   * calls it caches it.
+   */
+  corpus(): Promise<CorpusOutcome>;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -124,6 +137,14 @@ function inProcessClient(env: Env, depsFactory: (() => SearchDeps) | undefined, 
         return { ok: false, reason: "unavailable", cause: "database" };
       }
     },
+    async corpus() {
+      try {
+        return { ok: true, corpus: await readCorpus(getDeps().sql) };
+      } catch (err) {
+        report(onError, err, "in-process");
+        return { ok: false, reason: "unavailable", cause: "database" };
+      }
+    },
   };
 }
 
@@ -146,54 +167,73 @@ async function readCapped(res: Response): Promise<string | null> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
+/** What one request to the service gave: a status and a body, or a failed request. */
+type Received = { ok: true; status: number; json: unknown } | { ok: false; unavailable: SearchUnavailable };
+
 function remoteClient(endpoint: URL, secret: string, fetchFn: typeof fetch, timeoutMs: number, onError: OnError): SearchClient {
   const authorization = `Bearer ${secret}`;
+  // A sibling of /v1/search under the same base, so a path prefix (a tunnel route) is kept.
+  const corpusEndpoint = new URL("corpus", endpoint);
+
+  const unavailable = (detail: ServiceDetail, status: number | null): SearchUnavailable => {
+    report(onError, new SearchServiceError(detail, status), "remote");
+    return { ok: false, reason: "unavailable", cause: "search_service", detail };
+  };
+
+  /**
+   * One request, the same for both routes: the timeout, no redirect, the capped body, JSON. A
+   * status outside `expected` (and 401 and 5xx, which no route answers on success) is `unavailable`.
+   * Never throws; each call keeps its own status, so concurrent calls share the client safely.
+   */
+  async function call(url: URL, init: { method: "GET" | "POST"; body?: string }, expected: readonly number[]): Promise<Received> {
+    let status: number;
+    let text: string | null;
+    try {
+      const res = await fetchFn(url, {
+        method: init.method,
+        headers: init.body === undefined ? { authorization, accept: "application/json" } : { authorization, "content-type": "application/json", accept: "application/json" },
+        body: init.body,
+        signal: AbortSignal.timeout(timeoutMs),
+        // A redirect could carry the request (and, across origins, its body) somewhere else. The
+        // service never redirects, so one means something between is wrong.
+        redirect: "error",
+        cache: "no-store",
+      });
+      status = res.status;
+      text = await readCapped(res);
+    } catch (err) {
+      // Only the error's name is looked at, never its message or cause.
+      const name = (err as { name?: unknown } | null)?.name;
+      return { ok: false, unavailable: unavailable(name === "TimeoutError" || name === "AbortError" ? "timeout" : "network", null) };
+    }
+    if (status === 401) return { ok: false, unavailable: unavailable("unauthorized", status) };
+    if (status >= 500) return { ok: false, unavailable: unavailable("server_error", status) };
+    if (!expected.includes(status)) return { ok: false, unavailable: unavailable("unexpected_status", status) };
+    if (text === null) return { ok: false, unavailable: unavailable("bad_response", status) };
+    try {
+      return { ok: true, status, json: JSON.parse(text) };
+    } catch {
+      return { ok: false, unavailable: unavailable("bad_response", status) };
+    }
+  }
+
   return {
     mode: "remote",
     async search(input) {
-      // Per call: concurrent searches share the client.
-      let status: number | null = null;
-      const unavailable = (detail: ServiceDetail): SearchUnavailable => {
-        report(onError, new SearchServiceError(detail, status), "remote");
-        return { ok: false, reason: "unavailable", cause: "search_service", detail };
-      };
-      let text: string | null;
-      try {
-        const res = await fetchFn(endpoint, {
-          method: "POST",
-          headers: { authorization, "content-type": "application/json", accept: "application/json" },
-          body: JSON.stringify(input),
-          signal: AbortSignal.timeout(timeoutMs),
-          // A redirect could carry the request (and, across origins, its body) somewhere else. The
-          // service never redirects, so one means something between is wrong.
-          redirect: "error",
-          cache: "no-store",
-        });
-        status = res.status;
-        text = await readCapped(res);
-      } catch (err) {
-        // Only the error's name is looked at, never its message or cause.
-        const name = (err as { name?: unknown } | null)?.name;
-        return unavailable(name === "TimeoutError" || name === "AbortError" ? "timeout" : "network");
+      const res = await call(endpoint, { method: "POST", body: JSON.stringify(input) }, [200, 400]);
+      if (!res.ok) return res.unavailable;
+      if (res.status === 400) {
+        const parsed = inputErrorSchema.safeParse(res.json);
+        return parsed.success ? { ok: false, reason: "invalid_input", issues: parsed.data.issues } : unavailable("bad_response", res.status);
       }
-
-      if (status === null) return unavailable("network");
-      if (status === 401) return unavailable("unauthorized");
-      if (status >= 500) return unavailable("server_error");
-      if (status !== 200 && status !== 400) return unavailable("unexpected_status");
-      if (text === null) return unavailable("bad_response");
-      let json: unknown;
-      try {
-        json = JSON.parse(text);
-      } catch {
-        return unavailable("bad_response");
-      }
-      if (status === 400) {
-        const parsed = inputErrorSchema.safeParse(json);
-        return parsed.success ? { ok: false, reason: "invalid_input", issues: parsed.data.issues } : unavailable("bad_response");
-      }
-      const parsed = searchResultSchema.safeParse(json);
-      return parsed.success ? { ok: true, result: parsed.data } : unavailable("bad_response");
+      const parsed = searchResultSchema.safeParse(res.json);
+      return parsed.success ? { ok: true, result: parsed.data } : unavailable("bad_response", res.status);
+    },
+    async corpus() {
+      const res = await call(corpusEndpoint, { method: "GET" }, [200]);
+      if (!res.ok) return res.unavailable;
+      const parsed = corpusSchema.safeParse(res.json);
+      return parsed.success ? { ok: true, corpus: parsed.data } : unavailable("bad_response", res.status);
     },
   };
 }

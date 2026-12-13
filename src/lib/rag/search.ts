@@ -19,10 +19,10 @@
 // kind from a closed list (query-cache.ts, EMBED_FAILURES), never the error's message (PR 5b).
 
 import type { Sql } from "postgres";
-import { andFilters, hasFilters, parseSearchRequest, type Filters } from "./filters";
+import { andFilters, filterConditions, hasFilters, parseSearchRequest, type Filters } from "./filters";
 import { collapseCopies, fuseChunks, groupByJob, sectionOf, topChunks, type ChunkHit } from "./group";
 import { embedFailureKind, embedQuery, vectorLiteral, type QueryEmbedder } from "./query-cache";
-import type { JobCard, SearchResult } from "./search-schema";
+import type { JobCard, SearchResult, TermInfo } from "./search-schema";
 
 /**
  * Chunks each side returns before fusion. Deep enough that a job whose best chunk is 150th on one
@@ -111,17 +111,62 @@ const toHit = (r: ChunkRow): ChunkHit => ({ id: Number(r.id), jobId: r.job_id, h
 
 /** The query's stemmed terms with their document frequency, split by MAX_DF. */
 export async function queryTerms(sql: Sql, query: string): Promise<SearchResult["terms"]> {
-  // The same stemming as `chunks.tsv` ('english'), so the words match term_stats' lexemes.
-  const rows = await sql<{ word: string; ndoc: number | null; chunk_count: number }[]>`
-    select t.word, ts.ndoc, cs.chunk_count
-    from unnest(tsvector_to_array(to_tsvector('english', ${query}))) as t(word)
-    left join term_stats ts on ts.word = t.word
-    cross join corpus_stats cs
-    order by t.word`;
-  const terms = rows.map((r) => ({
-    word: r.word,
-    df: r.ndoc === null || r.chunk_count === 0 ? null : r.ndoc / r.chunk_count,
-  }));
+  return (await termsAndCorpus(sql, query)).terms;
+}
+
+/**
+ * `queryTerms`, plus the chunk count the frequencies are computed over (`corpus_stats`), in one
+ * round trip. The count is read even when the query has no term left (only stop words), so the
+ * corpus line never depends on the words.
+ */
+export async function termsAndCorpus(sql: Sql, query: string): Promise<{ terms: SearchResult["terms"]; chunks: number }> {
+  // The stems come from to_tsvector of the whole query, exactly as before PR 5e: the same stemming
+  // as `chunks.tsv` ('english'), so they match term_stats' lexemes. `typed` is only looked up beside
+  // them, so it can never change a stem: the query is split into tokens by the parser 'english'
+  // uses ('default'), and each token is stemmed alone. Ordinality is the token's position; a token
+  // that gives no lexeme (a stop word, punctuation) never joins a stem.
+  //
+  // ts_debug gives the same mapping directly, but cost ~0.6 ms a search on the pilot against
+  // ~0.05 ms for this. The one difference: the parser emits a hyphenated word whole and then its
+  // parts, and the whole word stemmed alone gives every part's stem too ("full-stack" → full-stack,
+  // full, stack). So a token with several lexemes counts for a stem only when no single-lexeme token
+  // gives it: `full` comes from the part "full", `full-stack` from the whole word, as in ts_debug
+  // (a test compares the two).
+  const rows = await sql<{ chunk_count: number; word: string | null; ndoc: number | null; typed: string[] | null }[]>`
+    with words as (
+      select unnest(tsvector_to_array(to_tsvector('english', ${query}))) as word
+    ), tokens as (
+      select l.lex, lower(p.token) as token, p.ord, cardinality(v.lexemes) as n
+      from ts_parse('default', ${query}) with ordinality as p(tokid, token, ord)
+      cross join lateral (select tsvector_to_array(to_tsvector('english', p.token)) as lexemes) v
+      cross join unnest(v.lexemes) as l(lex)
+    ), firsts as (
+      -- A window, not a correlated "not exists": the planner guesses 1,000 rows per function scan,
+      -- and the correlated form's estimated cost (2.5M) switched JIT on: ~270 ms a search.
+      select lex, token, min(ord) as pos
+      from (select *, bool_or(n = 1) over (partition by lex) as has_single from tokens) t
+      where n = 1 or not has_single
+      group by lex, token
+    ), typed as (
+      select lex, array_agg(token order by pos) as typed from firsts group by lex
+    )
+    select cs.chunk_count, w.word, ts.ndoc, ty.typed
+    from corpus_stats cs
+    left join words w on true
+    left join term_stats ts on ts.word = w.word
+    left join typed ty on ty.lex = w.word
+    order by w.word`;
+  const chunks = rows[0]?.chunk_count ?? 0;
+  const terms = rows
+    .filter((r): r is typeof r & { word: string } => r.word !== null)
+    .map((r) => {
+      const df = r.ndoc === null || r.chunk_count === 0 ? null : r.ndoc / r.chunk_count;
+      return { word: r.word, df, chunks: df === null ? 0 : r.ndoc!, typed: r.typed ?? [] };
+    });
+  return { terms: splitByDf(terms), chunks };
+}
+
+function splitByDf(terms: TermInfo[]): SearchResult["terms"] {
   const kept = terms.filter((t) => t.df === null || t.df <= MAX_DF);
   const dropped = terms.filter((t) => t.df !== null && t.df > MAX_DF);
   // vagas returned nothing when every word was common. A job search for "engineer" would then find
@@ -205,6 +250,44 @@ export async function countCandidates(sql: Sql, filters: Filters, now: Date): Pr
       limit ${EXACT_SCAN_MAX_CANDIDATES}
     ) s`;
   return row?.n ?? 0;
+}
+
+export interface JobCounts {
+  /** Every job in the corpus. */
+  total: number;
+  /** Jobs passing the filters. */
+  passing: number;
+  /** Jobs passing every filter but the salary floor, with no published salary; null unless asked (see below). */
+  noSalary: number | null;
+}
+
+/**
+ * The count stage, one statement: every job, the jobs passing the filters, and (with a salary floor
+ * set and `includeNoSalary` off) the jobs the floor turns away only for publishing no salary. One
+ * scan of `jobs` with an aggregate FILTER per count, so the three numbers come from one snapshot:
+ * `total` equals `passing` when nothing filters even while a crawl is writing, and turning
+ * `includeNoSalary` on adds exactly `noSalary`, because the floor's own rule (filters.ts) is
+ * `salary_max_eur >= floor`, or that `or salary_max_eur is null`.
+ *
+ * Cost: `jobs` has no index on its filter columns, so a filtered count already read the whole table
+ * before PR 5e, and the extra aggregates ride on that scan: the count stage's median stayed 1.0 ms
+ * on the pilot (4,191 jobs, 50 bench queries × 10, interleaved with the old code). The exception is
+ * a company filter, which used to read only that company's rows through `jobs_company_slug_idx`
+ * (0.14 ms for the largest board) and now reads every row (0.43 ms), as an unfiltered search always
+ * has. At ~70× the pilot that is a full scan per company-filtered search; measure it there (PR 5e).
+ */
+export async function countJobs(sql: Sql, f: Filters, now: Date): Promise<JobCounts> {
+  const all = (conditions: ReturnType<typeof filterConditions>) =>
+    conditions.length === 0 ? sql`true` : sql`${sql` and `.join(conditions)}`;
+  const askNoSalary = f.salaryMinEur !== null && !f.includeNoSalary;
+  const passing = filterConditions(sql, f, "j", "jobs", now);
+  const others = filterConditions(sql, { ...f, salaryMinEur: null }, "j", "jobs", now);
+  const [row] = await sql<{ total: number; passing: number; no_salary: number | null }[]>`
+    select count(*)::int as total,
+           count(*) filter (where ${all(passing)})::int as passing,
+           ${askNoSalary ? sql`count(*) filter (where ${all(others)} and j.salary_max_eur is null)::int` : sql`null::int`} as no_salary
+    from jobs j`;
+  return { total: row?.total ?? 0, passing: row?.passing ?? 0, noSalary: askNoSalary ? (row?.no_salary ?? 0) : null };
 }
 
 /**
@@ -352,12 +435,8 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
   // Both are awaited later, behind other awaits. If one rejects first (a dead database), the other's
   // rejection would have no handler yet, and in a long-lived service an unhandled rejection exits
   // the process (PR 5 review). `observed` attaches a handler now; awaiting still throws.
-  const termsPromise = observed(timed("terms", () => queryTerms(sql, query)));
-  const countPromise = observed(timed("count", async () => {
-    const [row] = await sql<{ n: number }[]>`
-      select count(*)::int as n from jobs j where true ${andFilters(sql, f, "j", "jobs", now)}`;
-    return row?.n ?? 0;
-  }));
+  const termsPromise = observed(timed("terms", () => termsAndCorpus(sql, query)));
+  const countPromise = observed(timed("count", () => countJobs(sql, f, now)));
 
   let used: ModeUsed = request.mode;
   let degraded: SearchResult["mode"]["degraded"] = null;
@@ -370,7 +449,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
     if (degraded) used = "text";
   }
 
-  const terms = await termsPromise;
+  const { terms, chunks: corpusChunks } = await termsPromise;
   deps.signal?.throwIfAborted();
   let path: SearchResult["vector"]["path"] = null;
   let candidates: number | null = null;
@@ -398,7 +477,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
             used,
             filtered: true,
             droppedWords: terms.dropped.length,
-            jobsPassingFilters: await countPromise,
+            jobsPassingFilters: (await countPromise).passing,
             firstPassHits: first.length,
             firstPassJobs: new Set(first.map((h) => h.jobId)).size,
           };
@@ -408,7 +487,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
           return appendNew(first, all);
         });
 
-  const [byVector, byText, jobsPassingFilters] = await Promise.all([vectorPromise, textPromise, countPromise]);
+  const [byVector, byText, jobCounts] = await Promise.all([vectorPromise, textPromise, countPromise]);
   deps.signal?.throwIfAborted();
 
   const t0 = performance.now();
@@ -434,8 +513,8 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
     // matched" counts the whole ad. One grouped query for the cards returned (PR 5c).
     const [copyRows, totalRows] = await Promise.all([
       keys.length
-        ? sql<{ id: string; location: string; job_url: string; dedupe_key: string }[]>`
-            select j.id, j.location, j.job_url, j.dedupe_key from jobs j
+        ? sql<{ id: string; location: string; job_url: string; apply_url: string; published_at: Date | string | null; dedupe_key: string }[]>`
+            select j.id, j.location, j.job_url, j.apply_url, j.published_at, j.dedupe_key from jobs j
             where j.dedupe_key = any(${keys}::text[]) ${andFilters(sql, f, "j", "jobs", now)}
             order by j.location, j.id`
         : [],
@@ -458,7 +537,15 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
         title: r.title,
         company: { slug: r.company_slug, name: r.company_name ?? r.company_slug },
         location: r.location,
-        copies: [{ jobId: r.id, location: r.location, jobUrl: r.job_url }, ...others.map((c) => ({ jobId: c.id, location: c.location, jobUrl: c.job_url }))],
+        // Each copy carries its own date and apply link (PR 5e): copies of one ad are separate
+        // postings, posted on different days, each with its own application form.
+        copies: [r, ...others].map((c) => ({
+          jobId: c.id,
+          location: c.location,
+          jobUrl: c.job_url,
+          publishedAt: iso(c.published_at),
+          applyUrl: c.apply_url,
+        })),
         workplace: r.workplace,
         salary: { published: r.comp_summary, minEur: r.salary_min_eur, maxEur: r.salary_max_eur },
         publishedAt: iso(r.published_at),
@@ -509,7 +596,8 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
     embedding: embedded ? { source: embedded.source, tokens: embedded.tokens } : { source: "none", tokens: 0 },
     vector: { path, candidates, hits: byVector.length },
     text: { hits: byText.length },
-    counts: { jobsPassingFilters, jobsRetrieved: hits.length, cards: jobs.cards },
+    counts: { jobsPassingFilters: jobCounts.passing, jobsRetrieved: hits.length, cards: jobs.cards, jobsNoSalary: jobCounts.noSalary },
+    corpus: { jobs: jobCounts.total, chunks: corpusChunks },
     timings,
     jobs: jobs.jobs,
   };

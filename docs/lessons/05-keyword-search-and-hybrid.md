@@ -108,6 +108,18 @@ salary index.
   containing `|` or `!` would be read as tsquery operators.
 - **One-letter or numeric words.** "SOC 2" keeps `2` (4.9% of chunks). It matches any chunk with a
   "2" in it. Harmless here; worth watching on real ads.
+- **Showing the word as typed cost a JIT compile (PR 5e).** The panel shows stems ("engin"), so each
+  term now also carries the words that gave it ("engineers", "engineering"). Postgres' `ts_debug`
+  gives that mapping directly but cost ~0.6 ms a search; splitting the query with `ts_parse` and
+  stemming each token alone cost ~0.05 ms, and needs one extra rule for hyphenated words, which the
+  parser emits whole and then in parts. The first version of that rule used a correlated
+  `not exists`, and the terms stage went from 0.5 ms to **163 ms**. Nothing was slow to run:
+  `EXPLAIN ANALYZE` showed a 0.2 ms execution and 277 ms of JIT compilation. The planner guesses
+  1,000 rows for any set-returning function (`ts_parse`, `unnest`), the correlated subquery
+  multiplied that guess to an estimated cost of 2.5 million, and anything over `jit_above_cost`
+  (100,000) gets compiled. The same logic as a window function (`bool_or(...) over (partition by
+  lex)`) is estimated at 7,000 and runs in 0.2 ms. Look at the plan's cost line, not only its
+  timings: a query over a 10-word input can be priced as if it read a big table.
 
 ## Try it
 

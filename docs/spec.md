@@ -665,9 +665,11 @@ browser ─ Vercel: pages, rate limits, both LLM steps
   stays in the corpus database; a parse row has its own key, so the two never share a row.
 - **Search service:** a small Node HTTP server from this repository, running next to the corpus
   database. It wraps `search()` (§7), so query embedding and the query cache happen there and it
-  holds the Voyage key. Later PRs add what they need (a job's chunks for the CV match, corpus
-  counts for `/about`). It is reached over HTTPS through a tunnel, so the machine opens no inbound
-  port. Every request carries a bearer secret of at least 32 characters, compared in constant
+  holds the Voyage key. Routes: `POST /v1/search` (bearer secret), `GET /v1/corpus` (bearer
+  secret; `{ jobs, companies, chunks, lastCrawlAt }` for the home page, cached in the service and
+  refreshed at most once a minute, PR 5e) and `GET /v1/health` (no secret; cached, refreshed at most
+  every 5 s). Later PRs add what they need (a job's chunks for the CV match). It is reached over
+  HTTPS through a tunnel, so the machine opens no inbound port. Every request carries a bearer secret of at least 32 characters, compared in constant
   time; with no secret configured the service refuses to start. Bodies and run time are capped.
 - **One code path:** with `SEARCH_SERVICE_URL` unset the app calls `search()` in-process. That is
   local development, CI and a fully self-hosted deploy. With it set, the same request and result
@@ -899,6 +901,9 @@ rendering.
 
 - The filters the model extracted, as JSON, and whether they came from the cache.
 - The keyword query: which words were kept, which were dropped as too common, and their document frequency.
+  Each term carries its stem (`word`), the words as typed that gave it (`typed`) and the chunks
+  holding it (`chunks`); `corpus.chunks` is the denominator, `corpus.jobs` the whole corpus, and
+  `counts.jobsNoSalary` what the no-salary toggle would add (PR 5e).
 - Per job: its vector rank, text rank, RRF score, how many of its chunks matched, which chunk won.
 - Stage timings: parse, embed, vector, text, fuse.
 - The parse call's model, tokens and cost; the search mode in use (hybrid, text-only, unfiltered).

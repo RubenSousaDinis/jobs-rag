@@ -6,10 +6,11 @@
 // the body, body size, Content-Type, time limit (and the SQL stopping with it), requests in flight,
 // header and idle timeouts, error bodies that echo nothing, logs that hold no query.
 
-import postgres from "postgres";
+import postgres, { type Sql } from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../lib/db/test-support/db";
-import { searchResultSchema } from "../lib/rag/search-schema";
+import { readCorpus } from "../lib/rag/corpus";
+import { corpusSchema, searchResultSchema, type Corpus } from "../lib/rag/search-schema";
 import { loadFixtureCorpus } from "../lib/rag/test-support/corpus";
 import { APPLICATION_NAME, startService, type RunningService } from "./main";
 import { createSearchService, DEFAULT_LIMITS, readLastCrawl, type ServiceLimits } from "./server";
@@ -491,6 +492,198 @@ describe("health costs nothing per request (review round 1)", () => {
       expect(res.body).toBe('{"database":"unreachable"}');
     } finally {
       await service.close(1_000);
+    }
+  });
+});
+
+describe("GET /v1/corpus (PR 5e)", () => {
+  const corpusGet = (port: number, auth: string | null = secret, method = "GET") =>
+    request(port, { method, path: "/v1/corpus", headers: auth === null ? {} : { authorization: `Bearer ${auth}` } });
+  type Probe = () => Promise<Corpus>;
+  async function serve(corpus: Probe, limits: Partial<ServiceLimits> = {}) {
+    const service = createSearchService({ sql: db.sql, embedder: null, secret, log: () => {}, corpus, limits });
+    await new Promise<void>((r) => service.server.listen(0, "127.0.0.1", r));
+    return { service, port: (service.server.address() as { port: number }).port };
+  }
+  const FIXED: Corpus = { jobs: 3, companies: 2, chunks: 30, lastCrawlAt: "2026-12-10T06:10:00.000Z" };
+
+  describe("on the real service", () => {
+    let port: number;
+    beforeAll(async () => ({ port } = await start()));
+
+    it("with the secret: jobs, companies with a job, the df chunk count, the last ok crawl's end; nothing else", async () => {
+      const res = await corpusGet(port);
+      expect(res.status).toBe(200);
+      const body = corpusSchema.strict().parse(JSON.parse(res.body));
+      const [expected] = await db.sql<{ jobs: number; companies: number; chunks: number; last: string }[]>`
+        select (select count(*)::int from jobs) as jobs,
+               (select count(*)::int from companies c where exists (select 1 from jobs j where j.company_slug = c.slug)) as companies,
+               (select chunk_count from corpus_stats) as chunks,
+               (select finished_at from crawl_runs where status = 'ok' order by id desc limit 1) as last`;
+      expect(body).toEqual({ jobs: expected!.jobs, companies: expected!.companies, chunks: expected!.chunks, lastCrawlAt: new Date(expected!.last).toISOString() });
+      // Not vacuous: several companies, each with several jobs (a jobs count in the companies field fails).
+      expect(body.jobs).toBeGreaterThan(body.companies);
+      expect(body.companies).toBeGreaterThan(1);
+      // The same population and denominator as a search's `corpus`.
+      const search = searchResultSchema.parse(JSON.parse((await postSearch(port, { query: "OCaml", mode: "text" }, secret)).body));
+      expect(search.corpus).toEqual({ jobs: body.jobs, chunks: body.chunks });
+    });
+
+    it.each([
+      ["no header", null],
+      ["a wrong secret", testSecret()],
+    ])("%s → 401 with no detail", async (_label, auth) => {
+      const res = await corpusGet(port, auth);
+      expect(res.status).toBe(401);
+      expect(res.body).toBe('{"error":"unauthorized"}');
+      expect(res.headers["www-authenticate"]).toBe("Bearer");
+    });
+
+    it("a wrong method is 405 with Allow: GET, before the secret is looked at", async () => {
+      for (const method of ["POST", "PUT", "DELETE"]) {
+        const res = await corpusGet(port, null, method);
+        expect(res.status, method).toBe(405);
+        expect(res.headers.allow).toBe("GET");
+      }
+    });
+
+    it("a near miss of the path is 404", async () => {
+      for (const path of ["/v1/corpus/", "/v1/corpusx", "/V1/CORPUS"]) expect((await request(port, { path })).status, path).toBe(404);
+    });
+  });
+
+  describe("readCorpus's crawl time", () => {
+    // In a transaction rolled back at the end: the other tests read the fixture's crawl run.
+    const rolledBack = async (fn: (tx: Sql) => Promise<void>) => {
+      const ROLLBACK = new Error("rollback");
+      await expect(
+        db.sql.begin(async (tx) => {
+          await fn(tx as unknown as Sql);
+          throw ROLLBACK;
+        }),
+      ).rejects.toBe(ROLLBACK);
+    };
+
+    it("a failed, aborted or running run after the last ok one doesn't move lastCrawlAt", async () => {
+      await rolledBack(async (tx) => {
+        const before = (await readCorpus(tx)).lastCrawlAt;
+        expect(before).not.toBeNull();
+        await tx`
+          insert into crawl_runs (started_at, finished_at, status) values
+            (now() + interval '1 hour', now() + interval '2 hours', 'failed'),
+            (now() + interval '3 hours', now() + interval '4 hours', 'aborted'),
+            (now() + interval '5 hours', null, 'running')`;
+        expect((await readCorpus(tx)).lastCrawlAt).toBe(before);
+        await tx`insert into crawl_runs (started_at, finished_at, status) values (now(), '2030-01-02T03:04:05Z', 'ok')`;
+        expect((await readCorpus(tx)).lastCrawlAt).toBe("2030-01-02T03:04:05.000Z");
+      });
+    });
+
+    it("no ok run at all → null", async () => {
+      await rolledBack(async (tx) => {
+        await tx`delete from crawl_runs where status = 'ok'`;
+        expect((await readCorpus(tx)).lastCrawlAt).toBeNull();
+      });
+    });
+  });
+
+  it("a burst of 50 requests makes one database query, and the next 50 within the minute none", async () => {
+    let calls = 0;
+    const { service, port } = await serve(async () => {
+      calls++;
+      await sleep(50);
+      return readCorpus(db.sql);
+    });
+    try {
+      expect(DEFAULT_LIMITS.corpusRefreshMs).toBe(60_000);
+      const replies = await Promise.all(Array.from({ length: 50 }, () => corpusGet(port)));
+      expect(replies.map((r) => r.status)).toEqual(Array(50).fill(200));
+      expect(calls).toBe(1);
+      await Promise.all(Array.from({ length: 50 }, () => corpusGet(port)));
+      expect(calls).toBe(1);
+      // Unauthorised requests never reach the probe either.
+      await Promise.all(Array.from({ length: 10 }, () => corpusGet(port, null)));
+      expect(calls).toBe(1);
+    } finally {
+      await service.close(1_000);
+    }
+  });
+
+  it("a stale value is refreshed after the interval", async () => {
+    let calls = 0;
+    const { service, port } = await serve(async () => ({ ...FIXED, jobs: ++calls }), { corpusRefreshMs: 150 });
+    try {
+      expect(JSON.parse((await corpusGet(port)).body).jobs).toBe(1);
+      expect(JSON.parse((await corpusGet(port)).body).jobs).toBe(1);
+      await sleep(200);
+      expect(JSON.parse((await corpusGet(port)).body).jobs).toBe(2);
+    } finally {
+      await service.close(1_000);
+    }
+  });
+
+  it("a failed refresh answers as health does (503 database: unreachable), and searches still answer", async () => {
+    const { service, port } = await serve(async () => {
+      throw Object.assign(new Error("MARKER-corpus-5e1 connection refused"), { code: "ECONNREFUSED" });
+    });
+    try {
+      const res = await corpusGet(port);
+      expect(res.status).toBe(503);
+      expect(res.body).toBe('{"database":"unreachable"}');
+      expect((await postSearch(port, { query: "OCaml", mode: "text" }, secret)).status).toBe(200);
+      expect((await request(port, { path: "/v1/health" })).status).toBe(200);
+    } finally {
+      await service.close(1_000);
+    }
+  });
+
+  it("a slow probe answers 503 at its time limit, and never takes a search slot, even with the cap at 1", async () => {
+    let calls = 0;
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const { service, port } = await serve(
+      async () => {
+        calls++;
+        await held;
+        return FIXED;
+      },
+      { maxInFlight: 1, corpusTimeoutMs: 100, corpusRefreshMs: 50 },
+    );
+    try {
+      const flood = Array.from({ length: 20 }, () => corpusGet(port));
+      await sleep(20);
+      expect((await postSearch(port, { query: "OCaml", mode: "text" }, secret)).status).toBe(200);
+      expect(new Set((await Promise.all(flood)).map((r) => r.status))).toEqual(new Set([503]));
+      await sleep(100); // past the refresh interval, with the first probe still running
+      expect((await corpusGet(port)).status).toBe(503);
+      expect(calls).toBe(1);
+      release();
+      await sleep(20);
+      const late = await corpusGet(port);
+      expect(late.status).toBe(200);
+      expect(JSON.parse(late.body)).toEqual(FIXED);
+    } finally {
+      release();
+      await service.close(1_000);
+    }
+  });
+
+  it("with the database down: 503 database: unreachable, and the process lives on", async () => {
+    const dead = postgres("postgres://x:y@127.0.0.1:1/none", { connect_timeout: 1, max: 2, onnotice: () => {} });
+    const logs: string[] = [];
+    const service = createSearchService({ sql: dead, embedder: null, secret, log: (l) => logs.push(l) });
+    await new Promise<void>((r) => service.server.listen(0, "127.0.0.1", r));
+    const port = (service.server.address() as { port: number }).port;
+    try {
+      const res = await corpusGet(port);
+      expect(res.status).toBe(503);
+      expect(res.body).toBe('{"database":"unreachable"}');
+      expect((await corpusGet(port)).status).toBe(503);
+      await sleep(50);
+      expect(logs[0]).toMatch(/^GET \/v1\/corpus 503 \d+ms error=[A-Za-z0-9_]+$/);
+    } finally {
+      await service.close(1_000);
+      await dead.end({ timeout: 1 });
     }
   });
 });

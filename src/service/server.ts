@@ -1,6 +1,7 @@
 // The search service: `search()` behind HTTP, next to the corpus database. PR 5b; spec §14.
 //
 //   POST /v1/search   bearer secret → JSON search request → SearchResult JSON
+//   GET  /v1/corpus   bearer secret → { jobs, companies, chunks, lastCrawlAt } (PR 5e, for the home page)
 //   GET  /v1/health   no secret → { database, lastCrawl } and nothing else
 //
 // It faces the public internet (through a tunnel) in front of a machine at home, so every request is
@@ -11,6 +12,9 @@
 // Health needs no secret, so it must cost nothing per request (PR 5b review): it answers from a
 // value refreshed at most every `healthRefreshMs`, one refresh at a time, each with its own short
 // time limit, and never takes a search slot. A flood of health requests makes one query per interval.
+// Corpus answers the same way, from a value refreshed at most every `corpusRefreshMs`: its counts
+// read the whole `jobs` table, and the home page calls it on every visit. Its order of checks is
+// route (404) → method (405) → bearer secret (401), and it never takes a search slot either.
 // The secret is checked before a byte of the body is read. A response that leaves the body unread
 // closes the connection, so the socket stops reading whatever the client still sends.
 //
@@ -24,9 +28,11 @@
 
 import http from "node:http";
 import type { Sql } from "postgres";
+import { readCorpus } from "../lib/rag/corpus";
 import { SearchInputError } from "../lib/rag/filters";
 import type { QueryEmbedder } from "../lib/rag/query-cache";
 import { search } from "../lib/rag/search";
+import type { Corpus } from "../lib/rag/search-schema";
 import { errorKind } from "../lib/search/error-kind";
 import { bearerChecker } from "./auth";
 
@@ -55,6 +61,10 @@ export interface ServiceLimits {
   healthRefreshMs: number;
   /** A refresh slower than this answers `unreachable` (and is cached as such until the next one). */
   healthTimeoutMs: number;
+  /** `/v1/corpus` answers from a value at most this old. */
+  corpusRefreshMs: number;
+  /** A corpus refresh slower than this answers `unreachable`, cached as health's is. */
+  corpusTimeoutMs: number;
 }
 
 export const DEFAULT_LIMITS: ServiceLimits = {
@@ -72,6 +82,9 @@ export const DEFAULT_LIMITS: ServiceLimits = {
   maxConnections: 256,
   healthRefreshMs: 5_000,
   healthTimeoutMs: 1_000,
+  // The home page's line moves once a day, with the crawl; a minute old is fresh enough.
+  corpusRefreshMs: 60_000,
+  corpusTimeoutMs: 1_000,
 };
 
 export interface LastCrawl {
@@ -98,6 +111,8 @@ export interface ServiceDeps {
   limits?: Partial<ServiceLimits>;
   /** Health's probe; default `readLastCrawl(sql)`. Tests pass a slow or counting one. */
   lastCrawl?: () => Promise<LastCrawl | null>;
+  /** Corpus's probe; default `readCorpus(sql)`. Tests pass a slow, failing or counting one. */
+  corpus?: () => Promise<Corpus>;
 }
 
 export interface SearchService {
@@ -119,7 +134,7 @@ interface Reply {
 }
 
 const UNAVAILABLE = { error: "unavailable" } as const;
-const ROUTES = new Set(["/v1/search", "/v1/health"]);
+const ROUTES = new Set(["/v1/search", "/v1/health", "/v1/corpus"]);
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
 
 /** `application/json`, with or without parameters (`; charset=utf-8`). */
@@ -250,42 +265,56 @@ export function createSearchService(deps: ServiceDeps): SearchService {
     }
   }
 
-  // Health: a cached reply, refreshed by at most one probe at a time.
-  const probe = deps.lastCrawl ?? (() => readLastCrawl(deps.sql));
-  let healthCache: { reply: Reply; at: number } | null = null;
-  // The probe itself, cleared only when it settles: never two at once, even when one outlives its
-  // time limit (Postgres' statement_timeout ends it).
-  let probing: Promise<Reply> | null = null;
   const UNREACHABLE: Reply = { status: 503, body: { database: "unreachable" } };
 
-  function refreshHealth(): Promise<Reply> {
-    probing ??= probe()
-      .then(
-        (last): Reply => ({ status: 200, body: { database: "ok", lastCrawl: last } }),
-        (err: unknown): Reply => ({ ...UNREACHABLE, errorKind: errorKind(err) }),
-      )
-      .then((reply) => {
-        healthCache = { reply, at: Date.now() };
-        return reply;
-      })
-      .finally(() => {
-        probing = null;
+  /**
+   * A cached reply, refreshed by at most one probe at a time: health's pattern (PR 5b review), also
+   * used by corpus. A value younger than `refreshMs` is served as is. Otherwise the next request
+   * starts the probe, or joins the one running, and waits up to `timeoutMs`.
+   */
+  function cachedReply<T>(probe: () => Promise<T>, toBody: (value: T) => unknown, refreshMs: number, timeoutMs: number): () => Promise<Reply> {
+    let cache: { reply: Reply; at: number } | null = null;
+    // The probe itself, cleared only when it settles: never two at once, even when one outlives its
+    // time limit (Postgres' statement_timeout ends it).
+    let probing: Promise<Reply> | null = null;
+
+    function refresh(): Promise<Reply> {
+      probing ??= probe()
+        .then(
+          (value): Reply => ({ status: 200, body: toBody(value) }),
+          (err: unknown): Reply => ({ ...UNREACHABLE, errorKind: errorKind(err) }),
+        )
+        .then((reply) => {
+          cache = { reply, at: Date.now() };
+          return reply;
+        })
+        .finally(() => {
+          probing = null;
+        });
+      let timer: NodeJS.Timeout | undefined;
+      const timedOut = new Promise<Reply>((resolve) => {
+        timer = setTimeout(() => {
+          // Cached too, so requests until the next interval don't each wait out the limit.
+          cache = { reply: UNREACHABLE, at: Date.now() };
+          resolve(UNREACHABLE);
+        }, timeoutMs);
       });
-    let timer: NodeJS.Timeout | undefined;
-    const timedOut = new Promise<Reply>((resolve) => {
-      timer = setTimeout(() => {
-        // Cached too, so requests until the next interval don't each wait out the limit.
-        healthCache = { reply: UNREACHABLE, at: Date.now() };
-        resolve(UNREACHABLE);
-      }, limits.healthTimeoutMs);
-    });
-    return Promise.race([probing, timedOut]).finally(() => clearTimeout(timer));
+      return Promise.race([probing, timedOut]).finally(() => clearTimeout(timer));
+    }
+
+    return async () => {
+      if (cache && Date.now() - cache.at < refreshMs) return cache.reply;
+      return refresh();
+    };
   }
 
-  async function healthRoute(): Promise<Reply> {
-    if (healthCache && Date.now() - healthCache.at < limits.healthRefreshMs) return healthCache.reply;
-    return refreshHealth();
-  }
+  const healthRoute = cachedReply(
+    deps.lastCrawl ?? (() => readLastCrawl(deps.sql)),
+    (last) => ({ database: "ok", lastCrawl: last }),
+    limits.healthRefreshMs,
+    limits.healthTimeoutMs,
+  );
+  const corpusRoute = cachedReply(deps.corpus ?? (() => readCorpus(deps.sql)), (corpus) => corpus, limits.corpusRefreshMs, limits.corpusTimeoutMs);
 
   async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const started = performance.now();
@@ -308,6 +337,13 @@ export function createSearchService(deps: ServiceDeps): SearchService {
     if (path === "/v1/health") {
       if (req.method !== "GET") return reply({ status: 405, body: { error: "method_not_allowed" }, headers: { allow: "GET" }, close: true });
       return reply(await healthRoute());
+    }
+    if (path === "/v1/corpus") {
+      if (req.method !== "GET") return reply({ status: 405, body: { error: "method_not_allowed" }, headers: { allow: "GET" }, close: true });
+      if (!isAuthorised(req.headers.authorization)) {
+        return reply({ status: 401, body: { error: "unauthorized" }, headers: { "www-authenticate": "Bearer" }, close: true });
+      }
+      return reply(await corpusRoute());
     }
     if (path !== "/v1/search") return reply({ status: 404, body: { error: "not_found" }, close: true });
     if (req.method !== "POST") return reply({ status: 405, body: { error: "method_not_allowed" }, headers: { allow: "POST" }, close: true });

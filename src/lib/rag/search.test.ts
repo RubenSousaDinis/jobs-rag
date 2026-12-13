@@ -683,6 +683,162 @@ describe("query cache", () => {
   });
 });
 
+describe("the fields the search screens show (PR 5e)", () => {
+  const termsOf = (r: SearchResult) => [...r.terms.kept, ...r.terms.dropped];
+  const term = (r: SearchResult, word: string) => {
+    const t = termsOf(r).find((x) => x.word === word);
+    if (!t) throw new Error(`no term ${word} in ${JSON.stringify(termsOf(r).map((x) => x.word))}`);
+    return t;
+  };
+  const storedChunkCount = async () => (await db.sql<{ n: number }[]>`select chunk_count as n from corpus_stats`)[0]!.n;
+
+  describe("corpus", () => {
+    it("with no filter, corpus.jobs is jobsPassingFilters, and both are every job", async () => {
+      const r = await run({ query: "OCaml", mode: "text" });
+      expect(r.corpus!.jobs).toBe(r.counts.jobsPassingFilters);
+      expect(r.corpus!.jobs).toBe(corpus.length);
+    });
+
+    it("with filters, corpus.jobs stays every job while jobsPassingFilters narrows", async () => {
+      const r = await run({ query: "OCaml", mode: "text", filters: { workplace: ["remote"], salaryMinEur: 50_000 } });
+      expect(r.corpus!.jobs).toBe(corpus.length);
+      expect(r.counts.jobsPassingFilters).toBeLessThan(corpus.length);
+      const c = await run({ query: "OCaml", mode: "text", filters: { companies: ["windrow"] } });
+      expect(c.corpus!.jobs).toBe(corpus.length);
+      expect(c.counts.jobsPassingFilters).toBe(corpus.filter((j) => j.ref.startsWith("windrow/")).length);
+    });
+
+    it("corpus.chunks is the count df is computed over, also for a query of stop words only", async () => {
+      const stored = await storedChunkCount();
+      expect(stored).toBeGreaterThan(0);
+      const r = await run({ query: "experience with OCaml", mode: "text" });
+      expect(r.corpus!.chunks).toBe(stored);
+      // df is chunks / corpus.chunks for every term: the panel's two columns agree.
+      for (const t of termsOf(r)) expect(t.df).toBeCloseTo(t.chunks! / stored, 12);
+      const stop = await run({ query: "the and of", mode: "text" });
+      expect(termsOf(stop)).toEqual([]);
+      expect(stop.corpus!.chunks).toBe(stored);
+    });
+  });
+
+  describe("terms: chunks and typed", () => {
+    it("chunks is the stored ndoc of each stem, and 0 for a word in no chunk", async () => {
+      const r = await run({ query: "experience with OCaml zzqxvnotaword", mode: "text" });
+      const stored = await db.sql<{ word: string; ndoc: number }[]>`select word, ndoc from term_stats where word = any(${termsOf(r).map((t) => t.word)})`;
+      const ndoc = new Map(stored.map((s) => [s.word, s.ndoc]));
+      expect(ndoc.get("experi")).toBeGreaterThan(0);
+      expect(ndoc.get("ocaml")).toBeGreaterThan(0);
+      for (const t of termsOf(r)) expect(t.chunks, t.word).toBe(ndoc.get(t.word) ?? 0);
+      const missing = term(r, "zzqxvnotaword");
+      expect(missing.df).toBeNull();
+      expect(missing.chunks).toBe(0);
+    });
+
+    it("two forms of one stem, capitals and punctuation: the stem keeps both words as typed, lower-cased, in order", async () => {
+      const r = await run({ query: "Engineers, engineering the OCaml!", mode: "text" });
+      expect(term(r, "engin").typed).toEqual(["engineers", "engineering"]);
+      expect(term(r, "ocaml").typed).toEqual(["ocaml"]);
+      const reversed = await run({ query: "engineering Engineers", mode: "text" });
+      expect(term(reversed, "engin").typed).toEqual(["engineering", "engineers"]);
+    });
+
+    it("a stop word gives no term and is in no term's typed list; a repeat is listed once", async () => {
+      const r = await run({ query: "the OCaml and the ocaml OCAML", mode: "text" });
+      expect(termsOf(r).map((t) => t.word)).toEqual(["ocaml"]);
+      expect(term(r, "ocaml").typed).toEqual(["ocaml"]);
+      for (const t of termsOf(r)) expect(t.typed).not.toContain("the");
+    });
+
+    it("a dropped word carries its typed form too, and so does every word when all are common", async () => {
+      const r = await run({ query: "Experience with OCaml", mode: "text" });
+      expect(r.terms.dropped.map((t) => t.word)).toContain("experi");
+      expect(r.terms.dropped.find((t) => t.word === "experi")!.typed).toEqual(["experience"]);
+      const all = await run({ query: "Experiences experience", mode: "text" });
+      expect(all.terms.allCommon).toBe(true);
+      expect(all.terms.kept.find((t) => t.word === "experi")!.typed).toEqual(["experiences", "experience"]);
+    });
+
+    // The stems themselves must not move (ranking reads them), and `typed` must say what ts_debug,
+    // Postgres' own token-by-token account of to_tsvector, says. Hyphenated words, URLs, numbers
+    // and non-ASCII letters are where a shortcut would differ.
+    it.each([
+      "senior software engineer",
+      "Engineers, engineering the state-of-the-art OCaml!",
+      "full-stack Full stack developer",
+      "C++ node.js v1.2 example.com/jobs 50k€ Señor",
+      "front-end/back-end e-mail co-founder",
+      "SOC 2 HL7 FHIR",
+    ])("stems are to_tsvector's and typed matches ts_debug: %s", async (query) => {
+      const r = await run({ query, mode: "text" });
+      const [row] = await db.sql<{ stems: string[] }[]>`select tsvector_to_array(to_tsvector('english', ${query})) as stems`;
+      expect(termsOf(r).map((t) => t.word).sort()).toEqual([...row!.stems].sort());
+      const debug = await db.sql<{ lex: string; typed: string[] }[]>`
+        with tokens as (
+          select l.lex, lower(d.token) as token, min(d.ord) as pos
+          from ts_debug('english', ${query}) with ordinality as d(alias, description, token, dictionaries, dictionary, lexemes, ord)
+          cross join unnest(d.lexemes) as l(lex)
+          group by 1, 2
+        )
+        select lex, array_agg(token order by pos) as typed from tokens group by lex`;
+      const expected = new Map(debug.map((d) => [d.lex, d.typed]));
+      for (const t of termsOf(r)) expect(t.typed, t.word).toEqual(expected.get(t.word));
+    });
+
+    it("a hyphenated word gives each part its own typed form, not the whole word", async () => {
+      const r = await run({ query: "full-stack", mode: "text" });
+      expect(term(r, "full-stack").typed).toEqual(["full-stack"]);
+      expect(term(r, "full").typed).toEqual(["full"]);
+      expect(term(r, "stack").typed).toEqual(["stack"]);
+    });
+  });
+
+  describe("counts.jobsNoSalary", () => {
+    const others = { workplace: ["remote"] as string[] };
+    const passesOthers = (j: (typeof corpus)[number]) => j.normalised.row.workplace === "remote";
+
+    it("is what turning includeNoSalary on adds to jobsPassingFilters, under the other filters", async () => {
+      const off = await run({ query: "engineer", mode: "text", filters: { ...others, salaryMinEur: 100_000 } });
+      const on = await run({ query: "engineer", mode: "text", filters: { ...others, salaryMinEur: 100_000, includeNoSalary: true } });
+      const expected = corpus.filter((j) => passesOthers(j) && j.normalised.row.salaryMaxEur === null).length;
+      // Non-zero, and smaller than the corpus-wide figure, so neither half of the rule is vacuous.
+      expect(expected).toBeGreaterThan(0);
+      expect(expected).toBeLessThan(corpus.filter((j) => j.normalised.row.salaryMaxEur === null).length);
+      expect(off.counts.jobsNoSalary).toBe(expected);
+      expect(on.counts.jobsPassingFilters).toBe(off.counts.jobsPassingFilters + off.counts.jobsNoSalary!);
+    });
+
+    it.each([
+      ["no floor", { salaryMinEur: null, includeNoSalary: false }],
+      ["no floor, toggle on", { salaryMinEur: null, includeNoSalary: true }],
+      ["a floor with the toggle on", { salaryMinEur: 100_000, includeNoSalary: true }],
+    ] as const)("is null with %s", async (_name, salary) => {
+      const r = await run({ query: "engineer", mode: "text", filters: { ...others, ...salary } });
+      expect(r.counts.jobsNoSalary).toBeNull();
+    });
+  });
+
+  describe("copies: their own date and apply link", () => {
+    it("each copy carries its own row's publishedAt and applyUrl; the card's own copy is first", async () => {
+      const r = await run({ query: "hub shift lead", mode: "text" });
+      const card = r.jobs.find((j) => j.title === "Hub Shift Lead")!;
+      expect(card.copies).toHaveLength(8);
+      // The connection returns timestamps as strings (src/lib/db/client.ts swaps the parsers).
+      const rows = await db.sql<{ id: string; published_at: string; apply_url: string }[]>`
+        select id, published_at, apply_url from jobs where id = any(${card.copies.map((c) => c.jobId)}::uuid[])`;
+      const byId = new Map(rows.map((x) => [x.id, x]));
+      // The copies differ in both, so a copy showing another's value (or the card's) is caught.
+      expect(new Set(rows.map((x) => new Date(x.published_at).toISOString())).size).toBeGreaterThan(1);
+      expect(new Set(rows.map((x) => x.apply_url)).size).toBe(8);
+      for (const c of card.copies) {
+        const row = byId.get(c.jobId)!;
+        expect(c.publishedAt, c.jobId).toBe(new Date(row.published_at).toISOString());
+        expect(c.applyUrl, c.jobId).toBe(row.apply_url);
+      }
+      expect(card.copies[0]).toEqual({ jobId: card.jobId, location: card.location, jobUrl: card.jobUrl, publishedAt: card.publishedAt, applyUrl: card.applyUrl });
+    });
+  });
+});
+
 describe("the result contract across separate deploys (PR 5b)", () => {
   it("unknown keys, top-level and nested, are stripped rather than rejected", async () => {
     const r = await run({ query: "OCaml", mode: "text" });
@@ -715,6 +871,28 @@ describe("the result contract across separate deploys (PR 5b)", () => {
     expect(searchResultSchema.parse(wire)).toEqual(r);
     delete wire.terms.retried;
     expect(searchResultSchema.parse(wire).terms.retried).toBeUndefined();
+  });
+
+  it("a result from a service older than PR 5e (no corpus, jobsNoSalary, term chunks or typed, copy dates or links) still parses", async () => {
+    const r = await run({ query: "hub shift lead", mode: "text", filters: { salaryMinEur: 10_000 } });
+    expect(r.counts.jobsNoSalary).not.toBeNull();
+    const wire = JSON.parse(JSON.stringify(r)) as {
+      corpus?: unknown;
+      counts: Record<string, unknown>;
+      terms: { kept: Record<string, unknown>[]; dropped: Record<string, unknown>[] };
+      jobs: { copies: Record<string, unknown>[] }[];
+    };
+    expect(searchResultSchema.parse(wire)).toEqual(r);
+    delete wire.corpus;
+    delete wire.counts.jobsNoSalary;
+    for (const t of [...wire.terms.kept, ...wire.terms.dropped]) for (const k of ["chunks", "typed"]) delete t[k];
+    for (const j of wire.jobs) for (const c of j.copies) for (const k of ["publishedAt", "applyUrl"]) delete c[k];
+    const parsed = searchResultSchema.parse(wire);
+    expect(parsed.corpus).toBeUndefined();
+    expect(parsed.counts.jobsNoSalary).toBeUndefined();
+    expect(parsed.terms.kept[0]!.typed).toBeUndefined();
+    expect(parsed.jobs[0]!.copies[0]!.applyUrl).toBeUndefined();
+    expect(parsed.jobs[0]!.copies[0]!.jobUrl).toBe(r.jobs[0]!.copies[0]!.jobUrl);
   });
 });
 

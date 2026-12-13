@@ -193,6 +193,85 @@ describe("in-process mode", () => {
   });
 });
 
+describe("corpus() (PR 5e)", () => {
+  const local = () => createSearchClient({}, { deps: () => ({ sql: db.sql, now }) });
+  const unavailable = (detail: string) => ({ ok: false, reason: "unavailable", cause: "search_service", detail });
+
+  it("remote and in-process give the same corpus, validated", async () => {
+    const a = await remote(serviceUrl()).corpus();
+    const b = await local().corpus();
+    expect(a.ok).toBe(true);
+    expect(b).toEqual(a);
+    if (a.ok) {
+      expect(a.corpus.jobs).toBeGreaterThan(0);
+      expect(a.corpus.lastCrawlAt).not.toBeNull();
+    }
+  });
+
+  it("sends GET with the bearer secret and no body to /v1/corpus, under the URL's path prefix", async () => {
+    let seen: { url?: string; method?: string; auth?: string; type?: string } = {};
+    const url = await stub((req, res) => {
+      seen = { url: req.url, method: req.method, auth: req.headers.authorization, type: req.headers["content-type"] };
+      res.statusCode = 503;
+      res.end();
+    });
+    await remote(url).corpus();
+    expect(seen).toEqual({ url: "/v1/corpus", method: "GET", auth: `Bearer ${secret}`, type: undefined });
+    await remote(`${url}/tunnel/route`).corpus();
+    expect(seen.url).toBe("/tunnel/route/v1/corpus");
+  });
+
+  it("strips keys it doesn't know", async () => {
+    const url = await stub((_req, res) => res.end(JSON.stringify({ jobs: 1, companies: 1, chunks: 9, lastCrawlAt: null, newField: "x" })));
+    expect(await remote(url).corpus()).toEqual({ ok: true, corpus: { jobs: 1, companies: 1, chunks: 9, lastCrawlAt: null } });
+  });
+
+  it("a 401 (the real service, a wrong secret) → unavailable: unauthorized", async () => {
+    const wrong = testSecret();
+    const outcome = await remote(serviceUrl(), wrong).corpus();
+    expect(outcome).toEqual(unavailable("unauthorized"));
+    expect(JSON.stringify(outcome)).not.toContain(wrong);
+  });
+
+  it("the real service with its database down → unavailable: server_error", async () => {
+    const dead = postgres("postgres://x:y@127.0.0.1:1/none", { connect_timeout: 1, max: 1, onnotice: () => {} });
+    const down = createSearchService({ sql: dead, embedder: null, secret, log: () => {} });
+    down.server.listen(0, "127.0.0.1");
+    await once(down.server, "listening");
+    try {
+      expect(await remote(`http://127.0.0.1:${(down.server.address() as AddressInfo).port}`).corpus()).toEqual(unavailable("server_error"));
+    } finally {
+      await down.close(1_000);
+      await dead.end({ timeout: 1 });
+    }
+  });
+
+  it.each([
+    ["a timeout", "timeout", () => {}],
+    ["a 404 (an older service without the route)", "unexpected_status", (_req: http.IncomingMessage, res: http.ServerResponse) => ((res.statusCode = 404), res.end('{"error":"not_found"}'))],
+    ["a body that fails the schema", "bad_response", (_req: http.IncomingMessage, res: http.ServerResponse) => res.end(JSON.stringify({ jobs: "many" }))],
+    ["a body that isn't JSON", "bad_response", (_req: http.IncomingMessage, res: http.ServerResponse) => res.end("<html>a tunnel's error page</html>")],
+    ["an oversized body", "bad_response", (_req: http.IncomingMessage, res: http.ServerResponse) => res.end(Buffer.alloc(3 * 1024 * 1024, 32))],
+  ] as const)("%s → unavailable: %s, as a value", async (_label, detail, handler) => {
+    const url = await stub(handler);
+    const outcome = await remote(url, secret, 300).corpus();
+    expect(outcome).toEqual(unavailable(detail));
+    expectNoSecret(outcome as SearchOutcome);
+  });
+
+  it("in-process with the database down → unavailable: database, reported to onError", async () => {
+    const dead = postgres("postgres://x:y@127.0.0.1:1/none", { connect_timeout: 1, max: 1, onnotice: () => {} });
+    const calls: string[] = [];
+    try {
+      const outcome = await createSearchClient({}, { deps: () => ({ sql: dead }), onError: (_e, mode) => calls.push(mode) }).corpus();
+      expect(outcome).toEqual({ ok: false, reason: "unavailable", cause: "database" });
+      expect(calls).toEqual(["in-process"]);
+    } finally {
+      await dead.end({ timeout: 1 });
+    }
+  });
+});
+
 describe("start-up", () => {
   it("a URL without a secret, or with a short one, is refused when the client is built", () => {
     expect(() => createSearchClient({ SEARCH_SERVICE_URL: "https://search.example.test" })).toThrow(SearchConfigError);

@@ -25,7 +25,8 @@
 // Added in PR 5c, optional here until the service that sends them is deployed (the rule above):
 // `matchedChunks`, `chunksTotal`, `department`, `countries`, `regions`. The service always sends
 // them; a follow-up makes them required once the app that reads them is out. Added in PR 5d, on the
-// same terms: `terms.retried`.
+// same terms: `terms.retried`. Added in PR 5e, on the same terms: `corpus`, `counts.jobsNoSalary`,
+// `chunks` and `typed` on each term, `publishedAt` and `applyUrl` on each copy.
 
 import { z } from "zod";
 import { EMPLOYMENT_TYPES, FUNCTIONS, REGIONS, SENIORITIES, WORKPLACES } from "../normalise/enums";
@@ -58,14 +59,38 @@ const chunkFields = {
   vectorRank: rank,
   textRank: rank,
 };
-const termSchema = z.object({ word: z.string(), df: z.number().min(0).max(1).nullable() });
+const termSchema = z.object({
+  /** The stem, as it is matched against `chunks.tsv` ("engin"), not the word as typed. */
+  word: z.string(),
+  df: z.number().min(0).max(1).nullable(),
+  /** Chunks holding the stem: the numerator of `df` (`term_stats.ndoc`); 0 when `df` is null. PR 5e. */
+  chunks: z.number().int().min(0).optional(),
+  /**
+   * The query's own words that gave this stem, lower-cased, in the order typed, without repeats:
+   * "Engineers engineering" → `engin`, ["engineers", "engineering"]. A hyphenated word gives a stem
+   * for itself and one per part: "full-stack" → `full-stack` ["full-stack"], `full` ["full"],
+   * `stack` ["stack"]. PR 5e.
+   */
+  typed: z.array(z.string()).optional(),
+});
 
 export const jobCardSchema = z.object({
   jobId: z.guid(),
   title: z.string(),
   company: z.object({ slug: z.string(), name: z.string() }),
   location: z.string(),
-  copies: z.array(z.object({ jobId: z.guid(), location: z.string(), jobUrl: z.string() })).min(1),
+  /** Every copy of the ad that passes the filters, the card's own first. `publishedAt`, `applyUrl`: PR 5e. */
+  copies: z
+    .array(
+      z.object({
+        jobId: z.guid(),
+        location: z.string(),
+        jobUrl: z.string(),
+        publishedAt: z.iso.datetime().nullable().optional(),
+        applyUrl: z.string().optional(),
+      }),
+    )
+    .min(1),
   workplace: z.enum(WORKPLACES).nullable(),
   salary: z.object({ published: z.string().nullable(), minEur: z.number().int().nullable(), maxEur: z.number().int().nullable() }),
   publishedAt: z.iso.datetime().nullable(),
@@ -147,7 +172,20 @@ export const searchResultSchema = z.object({
     jobsRetrieved: z.number().int().min(0),
     /** Cards after collapsing copies, before the limit. */
     cards: z.number().int().min(0),
+    /**
+     * Jobs that pass every other filter and publish no salary (`salary_max_eur is null`): what
+     * turning `includeNoSalary` on would add to `jobsPassingFilters`. A number only when a salary
+     * floor is set and `includeNoSalary` is off; null otherwise. PR 5e.
+     */
+    jobsNoSalary: z.number().int().min(0).nullable().optional(),
   }),
+  /**
+   * The whole corpus, whatever the filters. `jobs`: every job, the population `jobsPassingFilters`
+   * counts (equal to it when no filter is on), from the same statement. `chunks`: the chunk count
+   * `df` is computed over (`corpus_stats`, rebuilt with `term_stats` after each crawl), so it can lag
+   * the live chunk table by one crawl. PR 5e.
+   */
+  corpus: z.object({ jobs: z.number().int().min(0), chunks: z.number().int().min(0) }).optional(),
   /** Milliseconds per stage; a stage that did not run is absent. Embed, terms and count overlap. */
   // An object of optional fields, not a record keyed by the stage enum: a record rejects a stage it
   // doesn't know, so a service with a new stage would break every older app (PR 5b review).
@@ -165,6 +203,22 @@ export const searchResultSchema = z.object({
   jobs: z.array(jobCardSchema),
 });
 
+/**
+ * The search service's `GET /v1/corpus` (PR 5e): what the home page says about the corpus without
+ * making a search. Unknown keys are stripped, as in the result.
+ */
+export const corpusSchema = z.object({
+  /** Every job: the same population as a search's `corpus.jobs`. */
+  jobs: z.number().int().min(0),
+  /** Companies with at least one job. */
+  companies: z.number().int().min(0),
+  /** The chunk count `df` is computed over, as in a search's `corpus.chunks`. */
+  chunks: z.number().int().min(0),
+  /** When the last crawl run with status `ok` finished (ISO 8601, UTC); null when none has. */
+  lastCrawlAt: z.iso.datetime().nullable(),
+});
+
+export type Corpus = z.infer<typeof corpusSchema>;
 export type AppliedFilters = z.infer<typeof filtersSchema>;
 export type JobCard = z.infer<typeof jobCardSchema>;
 export type SearchResult = z.infer<typeof searchResultSchema>;
