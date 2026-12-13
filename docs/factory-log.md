@@ -465,3 +465,23 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
   but its request shape (search results, citations) carries more guesses about the real API than
   this one, and the key is expected today. Building it blind risks a second build.
 - **Spend:** $0.
+
+## 2026-12-13: the design pick, and the eval row that could not be saved
+
+- **The pick:** Rúben answered "go with your design choice". That is Margin, with Trace's wrapping
+  search box on the phone, the recommendation the designer and the CTO made after round 3. The
+  designer is now merging the two into one final mock and writing the handoff. The CTO asked for
+  one table above all: every text and number a screen shows, the field it comes from, and whether
+  the search result carries it today. That table becomes the brief for the small result-fields PR,
+  so nothing is built for a field no screen shows.
+- **The eval command:** Rúben also said to change the settings so `pnpm eval` can run. The CTO
+  looked for the rule first and found none: no hook and no deny rule in the user settings, and
+  the project has no settings file. Then ran `pnpm eval --corpus fixture` by name, and it ran.
+  **No setting was changed.** What refused the command for the engineer in PR 6a is not known;
+  the CTO never tried it then, and took the engineer's report as a fact about the session. A
+  refusal one agent reports is a refusal of that call, not a rule: try it once before asking
+  the CEO to change something.
+- **The row:** text mode, recall@10 98.2%, hit@10 96.7%, MRR 0.846; filter group 84.6% → 100%
+  (PR 5d). Same gold version, so the same series. The numbers match what the engineer reported
+  through the wrapper, which is the first time the script's result is confirmed by its own name.
+- **Spend:** $0. Pilot untouched (0 vectors, 0 cache rows, 33,625 chunks, 4,191 jobs).

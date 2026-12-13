@@ -17,3 +17,4 @@ precision, are in `eval/results.json`. Rows are never edited. A changed gold set
 | Date | Commit | Corpus | Mode | Gold | Queries | recall@10 | hit@10 | MRR | meaning | exact-term | filter | cv | Vectors |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 2026-12-13 | db524d0 | fixture | text | 8c6b97bdc810 | 30 | 94.7% | 93.3% | 0.812 | 92.9% | 100.0% | 84.6% | 100.0% | none |
+| 2026-12-13 | 4482ec4 | fixture | text | 8c6b97bdc810 | 30 | 98.2% | 96.7% | 0.846 | 92.9% | 100.0% | 100.0% | 100.0% | none |
