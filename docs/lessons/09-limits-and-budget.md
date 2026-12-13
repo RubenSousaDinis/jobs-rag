@@ -89,6 +89,27 @@ What lost:
 - A worst case is much bigger than a typical cost (the CV answer: ~$0.20 reserved for ~$0.10
   spent). Near the daily cap, the last ~$0.20 of the day can't start a CV match.
 
+## Saying what the ledger keeps (PR 12b, 2026-12-13)
+
+The ledger and the limiter store things about visitors, so the site has to say what they store.
+`/about` lists it in six rows. The rule for those rows: they must say no less than the code stores.
+A sentence you can compare with the spec is not enough. You have to compare it with the INSERT.
+
+The design handoff said `llm_usage` keeps the time of each model call "to the second". It went
+through two rounds of review. Then someone read `reserve` in `budget.ts`, which writes
+`new Date(nowMs).toISOString()` into a `timestamptz`. That is a millisecond. The same reading
+found that "the counts for the daily limits" was wrong too: `rules.ts` has hourly per-address
+windows for search and for reading a search, and a daily one only for the CV match. Both sentences
+now say what the code does ("to the millisecond", "the rate limits"), and a test pins each one.
+That test does not prove the sentence is true. It does make the sentence fail loudly when someone
+edits it, and each test names the line of code the sentence depends on.
+
+One sentence can be tied to the code directly. The crawler's paragraph on `/about` has two forms:
+"names itself" today, and "names itself and this page" once its User-Agent carries the address.
+The page doesn't use a boolean someone has to remember to flip. It reads the crawler's own
+constant: `CRAWLER_NAMES_ABOUT = USER_AGENT.includes("/about")` (`src/lib/ui/site-facts.ts`).
+When PR 13 adds the address to the User-Agent, the page changes without anyone editing it.
+
 ## Try it
 
 Make two calls race for the last dollar and watch the reservation decide. No key needed.

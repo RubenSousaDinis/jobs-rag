@@ -1,16 +1,18 @@
 "use client";
 
-// The header's wordmark and its one link, "Match my CV" (design 10 handoff 3.1). PR 10d.
+// The header's wordmark and links, and the footer's links (design 10 handoff 3.1; design 12 handoff
+// 3.1). PR 10d; PR 12b adds the footer's and takes the lists from site-links.ts.
 //
 // On /match every link out of the page is a plain <a>, never a client-side transition: a result
 // there can't be reloaded, and the `beforeunload` guard only sees real navigations (handoff 3.12,
-// "Leaving"). The link to /match is plain everywhere, so /match always starts a fresh document and
-// the browser's Back leaves it through the same guard.
+// "Leaving"). The header's and footer's links are plain everywhere, so /match always starts a fresh
+// document and the browser's Back leaves it through the same guard.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { MATCH_PATH, type SiteLink } from "@/lib/ui/site-links";
 
-export const MATCH_PATH = "/match";
+export { MATCH_PATH };
 
 export function Wordmark() {
   const onMatch = usePathname() === MATCH_PATH;
@@ -32,13 +34,27 @@ export function Wordmark() {
   );
 }
 
-export function SiteNav() {
-  const onMatch = usePathname() === MATCH_PATH;
+function PlainLinks({ links }: { links: SiteLink[] }) {
+  const pathname = usePathname();
+  return links.map((l) => (
+    <a key={l.href} href={l.href} aria-current={pathname === l.href ? "page" : undefined}>
+      {l.words}
+    </a>
+  ));
+}
+
+export function SiteNav({ links }: { links: SiteLink[] }) {
   return (
     <nav className="nav" aria-label="Site">
-      <a href={MATCH_PATH} aria-current={onMatch ? "page" : undefined}>
-        Match my CV
-      </a>
+      <PlainLinks links={links} />
+    </nav>
+  );
+}
+
+export function FootNav({ links }: { links: SiteLink[] }) {
+  return (
+    <nav className="foot-nav" aria-label="About this site">
+      <PlainLinks links={links} />
     </nav>
   );
 }

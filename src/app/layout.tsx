@@ -3,13 +3,16 @@
 // Fonts are self-hosted by next/font at build time (handoff 2): the browser asks no third party for
 // anything. PR 7's header is the wordmark alone and its footer the disclaimer alone: a link ships in
 // the PR that ships its target (handoff 1). PR 10d adds the header's "Match my CV", shown only when a
-// match can run (match-page.ts, matchLinksShown).
+// match can run (match-page.ts, matchLinksShown). PR 12b adds the footer's links before the
+// disclaimer (design 12 handoff 3.1); both lists are in site-links.ts, where PR 12c adds /eval's.
 
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Newsreader, Schibsted_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
-import { SiteNav, Wordmark } from "@/components/site-nav";
+import { FootNav, SiteNav, Wordmark } from "@/components/site-nav";
 import { matchLinksShown } from "@/lib/ui/server/match-page";
+import { SITE } from "@/lib/ui/site-facts";
+import { footerLinks, headerLinks } from "@/lib/ui/site-links";
 import "./tokens.css";
 import "./globals.css";
 
@@ -27,6 +30,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
+  const header = headerLinks(matchLinksShown(process.env));
   return (
     <html lang="en" className={`${sans.variable} ${serif.variable} ${mono.variable}`}>
       <body>
@@ -35,11 +39,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </a>
         <header className="frame top">
           <Wordmark />
-          {matchLinksShown(process.env) ? <SiteNav /> : null}
+          {header.length > 0 ? <SiteNav links={header} /> : null}
         </header>
         {children}
         <footer className="frame">
           <div className="foot">
+            <FootNav links={footerLinks(SITE.repoUrl)} />
             <p>Jobs come from public job boards hosted on Ashby. Not affiliated with or endorsed by Ashby.</p>
           </div>
         </footer>

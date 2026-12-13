@@ -427,3 +427,260 @@ mark { background: none; color: inherit; text-decoration: underline; text-decora
 @media (min-width: 1180px) and (pointer: coarse) {
   .src-btn, .fit .note .all, .index a { min-height: var(--tap); }
 }
+
+/* ---- Design 12 (PR 12b): the mock's part 3, "NEW IN DESIGN 12", unchanged but for its chrome,
+   left out, and --strip-h, which is in tokens.css. The rules for /eval come with it, so PR 12c adds
+   no CSS. The selectors are the mock's, so handoff.md's names point here too. ---- */
+/* ---- the header's second link, and the footer's links ---- */
+/* "Eval" is narrower than a target: it gets the 44 px a target needs. */
+.nav a { min-width: var(--tap); justify-content: center; }
+.foot-nav { display: flex; flex-wrap: wrap; column-gap: var(--space-5); }
+.foot-nav a { min-height: var(--tap); display: inline-flex; align-items: center; color: var(--c-ink); font-weight: 500; text-underline-offset: 4px; }
+.foot-nav a[aria-current="page"] { font-weight: 600; text-decoration-thickness: 2px; }
+.foot p { flex: 1 1 280px; align-self: center; }
+
+/* ---- a page that is read: /eval and /about ---- */
+.doc { padding-top: var(--space-5); }
+.doc .lead { margin-top: var(--space-2); max-width: var(--col-main); }
+.doc p, .doc li { overflow-wrap: anywhere; }
+.sec { margin-top: var(--space-7); scroll-margin-top: var(--space-4); }
+.sec-h { font: 600 var(--text-title)/1.3 var(--font-sans); letter-spacing: var(--track-tight); position: relative; max-width: var(--col-main); }
+/* The section's number: the blue mono a result's number has, and the number its row has in the list at the top. */
+.sec-n { display: inline-block; min-width: 22px; margin-right: var(--space-2); font: 600 var(--text-sm)/1 var(--font-mono); letter-spacing: 0; color: var(--c-machine); }
+.sec-lead { margin-top: var(--space-2); max-width: var(--col-main); }
+.sub { margin-top: var(--space-6); font: 600 var(--text-quote)/1.3 var(--font-sans); letter-spacing: var(--track-tight); max-width: var(--col-main); scroll-margin-top: var(--space-4); }
+.sub + p { margin-top: var(--space-1); }
+.mini { margin-top: var(--space-5); font: 600 var(--text-sm)/1.3 var(--font-sans); color: var(--c-muted); max-width: var(--col-main); }
+.prose { max-width: var(--col-main); }
+.prose p { margin-top: var(--space-3); }
+.prose p b, .points b { font-weight: 600; }
+.doc a:not(.wordmark):not(.btn):not(.link) { text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.doc a:not(.wordmark):not(.btn):not(.link):hover { text-decoration-thickness: 2px; }
+.sm { font-size: var(--text-sm); }
+code, .path { font: 400 var(--text-sm)/1.4 var(--font-mono); overflow-wrap: anywhere; }
+/* A missing value: a dash in the muted colour. The words that say why are beside it or in a .vh. */
+.none { color: var(--c-muted); }
+
+/* The list of the page's sections reuses Design 10's nav.index: a number where a verdict stood. */
+.toc a { grid-template-columns: 22px minmax(0, 1fr); }
+.toc .ix-n { font: 600 var(--text-note)/1 var(--font-mono); color: var(--c-machine); }
+.toc .ix-t { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.toc a:hover .ix-t { text-decoration-thickness: 2px; }
+/* Under 1180 px the list is folded into one 44 px row, so the numbers are on a phone's first screen.
+   A native <details>: it opens with no script. From 1180 px the list stands open in the margin. */
+.toc-fold { margin-top: var(--space-3); max-width: var(--col-main); border-top: var(--rule) solid var(--c-ink); border-bottom: var(--rule) solid var(--c-line); }
+.toc-fold > summary { list-style: none; cursor: pointer; min-height: var(--tap); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-right: var(--space-1); font: 600 var(--text-sm)/1.3 var(--font-sans); }
+.toc-fold > summary::-webkit-details-marker { display: none; }
+.toc-fold[open] > summary .chev { rotate: 225deg; translate: 0 2px; }
+.toc-fold .index { margin: 0; border-top: var(--rule) solid var(--c-line); }
+.toc-fold .index li:last-child a { border-bottom: 0; }
+.side > .toc { display: none; }
+
+/* ---- a series: one set of questions over one corpus ---- */
+.series-what { margin-top: var(--space-1); color: var(--c-muted); max-width: var(--col-main); }
+.run-line { margin-top: var(--space-2); max-width: var(--col-main); overflow-wrap: anywhere; }
+.shown { margin-top: var(--space-3); max-width: var(--col-main); }
+.shown b { font-weight: 600; }
+/* The mode's mark, as on a result's note: a dot is "by meaning", a diamond is "by words". */
+.mode { white-space: nowrap; }
+.mode .mk { margin-right: 4px; }
+.mode .mk + .mk { margin-left: -1px; }
+
+/* ---- the three numbers ---- */
+.stats { margin-top: var(--space-3); border-top: var(--rule) solid var(--c-ink); max-width: var(--col-main); }
+.stat { display: grid; grid-template-columns: 108px minmax(0, 1fr); column-gap: var(--space-3); padding: var(--space-3) 0; border-bottom: var(--rule) solid var(--c-line); }
+.stat dt { grid-column: 2; grid-row: 1; font: 600 var(--text-note)/1.55 var(--font-mono); color: var(--c-machine); }
+.stat-n { grid-column: 1; grid-row: 1 / span 3; font: 600 var(--text-display-narrow)/1 var(--font-sans); letter-spacing: var(--track-display); white-space: nowrap; }
+.stat-n.none { font-weight: 400; }
+.stat-s { grid-column: 2; }
+.stat-m { grid-column: 2; margin-top: var(--space-1); overflow-wrap: anywhere; }
+
+/* ---- tables of numbers. Each fits 320 px as it is: no table scrolls sideways, and none is restyled into blocks ---- */
+.tbl { width: 100%; max-width: var(--col-main); border-collapse: collapse; margin-top: var(--space-2); font-size: var(--text-base); }
+.tbl th { text-align: left; font-weight: 400; }
+.tbl thead th { font: 500 var(--text-note)/1.4 var(--font-mono); color: var(--c-muted); padding: 0 0 6px; vertical-align: bottom; }
+.tbl tbody th, .tbl td { padding: var(--space-2) 0; border-top: var(--rule) solid var(--c-line); vertical-align: top; overflow-wrap: anywhere; }
+.tbl tbody tr:first-child th, .tbl tbody tr:first-child td { border-top-color: var(--c-ink); }
+.tbl .num { text-align: right; padding-left: var(--space-3); white-space: nowrap; }
+.tbl tbody th b, .tbl td b { font-weight: 600; }
+.tbl .of { display: block; font: 400 var(--text-note)/1.5 var(--font-mono); color: var(--c-muted); white-space: nowrap; }
+.tbl .sub-line { display: block; font-size: var(--text-sm); color: var(--c-muted); }
+.tbl .sub-line.machine { font-size: var(--text-note); color: var(--c-machine); }
+.tbl .chg { display: block; font: 500 var(--text-note)/1.5 var(--font-mono); color: var(--c-machine); }
+.tbl .total th, .tbl .total td { border-top-color: var(--c-control); font-weight: 600; }
+.tbl .g { display: none; }
+/* Three ways of searching side by side still fit 320 px: a column's heading may wrap, its figures may not. */
+.tbl.kinds thead .num, .tbl.kinds thead .mode { white-space: normal; }
+.tbl.kinds .num { padding-left: var(--space-2); }
+/* The run's three facts share one cell on a phone, stacked; from 1180 px they sit side by side under their own words. */
+.run { display: grid; gap: 0 var(--space-2); }
+.run-d, .run-c { font: 400 var(--text-note)/1.6 var(--font-mono); }
+.run-c { color: var(--c-muted); }
+.run-m { font-size: var(--text-sm); }
+.tbl .wide, .wide-only { display: none; }
+.rows-more { margin-top: var(--space-2); max-width: var(--col-main); }
+.rows-more > summary, .q-long > summary { list-style: none; cursor: pointer; }
+.rows-more > summary::-webkit-details-marker, .q-long > summary::-webkit-details-marker { display: none; }
+.rows-more > summary { min-height: var(--tap); display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 600; font-size: var(--text-sm); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.rows-more[open] > summary .chev, .q-long[open] > summary .chev { rotate: 225deg; translate: 0 2px; }
+.rows-more .when-open, .rows-more[open] .when-closed, .q-long .when-open, .q-long[open] .when-closed { display: none; }
+.rows-more[open] .when-open, .q-long[open] .when-open { display: inline; }
+
+/* ---- the rank strip: the 20 results a question got back, best first; the top 10 set apart ---- */
+.strip { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)) 5px repeat(10, minmax(0, 1fr)); gap: 2px; align-items: center; max-width: 324px; }
+.strip i { display: block; height: var(--strip-h); background: var(--c-line); border-radius: 1px; }
+/* Ranks 11 to 20 are returned and do not count for recall@10 or hit@10: hollow. */
+.strip i:nth-child(n + 12) { background: none; border: var(--rule) solid var(--c-line); }
+/* The line where the top 10 ends. */
+.strip i:nth-child(11) { height: calc(var(--strip-h) + 8px); width: 1px; margin: 0 2px; background: var(--c-ink); border-radius: 0; }
+.strip i.on { background: var(--c-machine); }
+.strip i.late { background: none; border: 2px solid var(--c-machine); }
+/* Fewer than 20 came back: the ranks that do not exist are not drawn. */
+.strip i.void { visibility: hidden; }
+.strip-key { margin-top: var(--space-3); max-width: var(--col-main); display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--text-sm); color: var(--c-muted); }
+.strip-key span { display: inline-flex; align-items: center; gap: 6px; }
+.strip-key i { display: inline-block; width: 12px; height: var(--strip-h); border-radius: 1px; flex: none; }
+.strip-key .k-on { background: var(--c-machine); }
+.strip-key .k-late { border: 2px solid var(--c-machine); }
+.strip-key .k-off { background: var(--c-line); }
+.strip-key .k-end { width: 1px; height: calc(var(--strip-h) + 8px); background: var(--c-ink); border-radius: 0; margin: 0 5px; }
+
+/* ---- the two-line definitions, and the question worked through ---- */
+.defs { margin-top: var(--space-3); border-top: var(--rule) solid var(--c-ink); max-width: var(--col-main); }
+.defs div { padding: var(--space-3) 0; border-bottom: var(--rule) solid var(--c-line); }
+.defs dt { font: 600 var(--text-note)/1.55 var(--font-mono); color: var(--c-machine); }
+.defs dt span { font: 400 var(--text-sm)/1.4 var(--font-sans); color: var(--c-muted); margin-left: var(--space-2); }
+.asked { margin-top: var(--space-3); font: 500 var(--text-quote)/1.4 var(--font-sans); max-width: var(--col-main); }
+.asked .q-id { margin-right: var(--space-2); }
+.worked { margin-top: var(--space-3); border-top: var(--rule) solid var(--c-ink); max-width: var(--col-main); }
+.worked li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: var(--space-2); align-items: baseline; padding: 6px 0; border-bottom: var(--rule) solid var(--c-line); font-size: var(--text-base); }
+.worked .pos { line-height: inherit; }
+.worked .w-job { min-width: 0; overflow-wrap: anywhere; color: var(--c-muted); }
+.worked .right .w-job { color: var(--c-ink); }
+.worked .right b { font-weight: 600; }
+.worked .w-co::before { content: '·'; margin: 0 6px; color: var(--c-control); }
+.worked .verdict { margin: 0; }
+.worked .w-rest { grid-template-columns: minmax(0, 1fr); color: var(--c-muted); font-size: var(--text-sm); }
+.calc { margin-top: var(--space-4); max-width: var(--col-main); display: grid; gap: var(--space-3); }
+.calc dt { font: 600 var(--text-note)/1.55 var(--font-mono); color: var(--c-machine); }
+.takeaway { margin-top: var(--space-4); padding-left: var(--space-4); border-left: var(--rule-strong) solid var(--c-ink); max-width: var(--col-main); }
+.w-side { margin-top: var(--space-3); }
+.w-side p { margin-top: var(--space-1); overflow-wrap: anywhere; }
+
+/* ---- each question of a run: the card of a search result, with a question where the job stood ---- */
+.qgroup { margin-top: var(--space-5); }
+.qgroup-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-3); font: 600 var(--text-sm)/1.3 var(--font-sans); max-width: var(--col-main); }
+.qgroup-h span { font: 400 var(--text-note)/1.55 var(--font-mono); color: var(--c-machine); }
+.queries { margin-top: var(--space-2); border-top: var(--rule) solid var(--c-ink); }
+.q { display: grid; grid-template-columns: 36px minmax(0, 1fr); padding: var(--space-3) 0; border-bottom: var(--rule) solid var(--c-line); scroll-margin: var(--space-4) 0; }
+.q-id { font: 600 var(--text-sm)/22.5px var(--font-mono); color: var(--c-machine); }
+.q-body { min-width: 0; grid-column: 2; }
+.q-text { overflow-wrap: anywhere; }
+.q-long > summary { display: block; min-height: var(--tap); }
+.q-long .q-more { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: var(--space-1); font-weight: 600; font-size: var(--text-sm); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; white-space: nowrap; }
+.q-long[open] .q-cut { display: none; }
+/* Open, the summary is the control alone, on a 44 px row of its own above the whole text. */
+.q-long[open] > summary { display: flex; align-items: center; }
+.q-long[open] .q-more { margin-left: 0; }
+.q-long .q-full { margin-top: 0; }
+.q-filters { margin-top: 2px; font-size: var(--text-sm); color: var(--c-muted); }
+.q-found { margin-top: var(--space-1); font-size: var(--text-sm); color: var(--c-muted); }
+.q-found b { font-weight: 600; color: var(--c-ink); }
+.q-found .tag { margin: 0 var(--space-1) 0 0; }
+.q-note { grid-column: 2; min-width: 0; margin-top: var(--space-2); }
+.q-note p { margin-top: var(--space-1); overflow-wrap: anywhere; }
+.q-note .others { color: var(--c-muted); }
+.missed { margin-top: var(--space-2); max-width: var(--col-main); }
+.missed b { font-weight: 600; }
+
+/* ---- what was tried: an entry is what was tried, the numbers before and after, the decision ---- */
+.tried { margin-top: var(--space-3); border-top: var(--rule) solid var(--c-ink); }
+.entry { padding: var(--space-4) 0; border-bottom: var(--rule) solid var(--c-line); }
+.entry-h { font: 600 var(--text-quote)/1.3 var(--font-sans); letter-spacing: var(--track-tight); max-width: var(--col-main); overflow-wrap: anywhere; }
+.entry .verdict { margin-bottom: var(--space-1); }
+.entry-body { max-width: var(--col-main); }
+.entry-body p { margin-top: var(--space-2); }
+.entry-body p b { font-weight: 600; }
+.entry .tbl { margin-top: var(--space-3); }
+.entry-note { margin-top: var(--space-2); }
+.entry-note p { overflow-wrap: anywhere; }
+
+/* ---- commands ---- */
+.cmd { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border: var(--rule) solid var(--c-control); border-radius: var(--radius); font: 400 var(--text-sm)/1.6 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; max-width: var(--col-main); }
+.files { margin-top: var(--space-3); max-width: var(--col-main); border-top: var(--rule) solid var(--c-line); }
+.files li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: var(--space-2) 0; border-bottom: var(--rule) solid var(--c-line); font-size: var(--text-sm); }
+.files .path { color: var(--c-ink); }
+.files span { color: var(--c-muted); }
+/* When the repository's address is known the paths are links, and a link in a list is a full target. */
+.files.linked li { padding: 0 0 var(--space-2); }
+.files.linked a { display: inline-flex; align-items: center; min-height: var(--tap); justify-self: start; }
+.limits { margin-top: var(--space-2); max-width: var(--col-main); }
+.limits li { position: relative; padding: var(--space-2) 0 var(--space-2) var(--space-4); border-bottom: var(--rule) solid var(--c-line); }
+.limits li::before { content: ''; position: absolute; left: 0; top: 17px; width: 7px; height: 1px; background: var(--c-control); }
+
+/* ---- /about ---- */
+.points { margin-top: var(--space-3); max-width: var(--col-main); display: grid; gap: var(--space-2); }
+.doc .notice { margin-top: var(--space-4); }
+.doc .notice a { font-weight: 600; }
+/* What is kept: a list, not a table. Each row says what, whether, and why in plain words; the exact
+   mechanism is the machine's line (in the margin from 1180 px). */
+.kept { margin-top: var(--space-3); border-top: var(--rule) solid var(--c-ink); }
+.kept-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); padding: var(--space-3) 0; border-bottom: var(--rule) solid var(--c-line); }
+.kept-what { font: 600 var(--text-base)/1.4 var(--font-sans); min-width: 0; overflow-wrap: anywhere; }
+.kept-row .verdict { margin: 1px 0 0; align-self: start; }
+.kept-why { grid-column: 1 / -1; margin-top: var(--space-1); }
+.kept-how { grid-column: 1 / -1; margin-top: var(--space-1); overflow-wrap: anywhere; }
+.sent { margin-top: var(--space-2); max-width: var(--col-main); border-top: var(--rule) solid var(--c-line); }
+.sent div { padding: var(--space-3) 0; border-bottom: var(--rule) solid var(--c-line); }
+.sent dt { font-weight: 600; }
+.sent dd + dd { margin-top: var(--space-1); }
+.contact { margin-top: var(--space-3); max-width: var(--col-main); padding: var(--space-3) var(--space-4); border: var(--rule) solid var(--c-control); border-left-width: var(--rule-strong); border-left-color: var(--c-ink); border-radius: var(--radius-sm); }
+.contact b { display: block; font-size: var(--text-sm); font-weight: 600; color: var(--c-muted); }
+.contact a { display: inline-flex; align-items: center; min-height: var(--tap); font: 600 var(--text-input)/1.3 var(--font-mono); overflow-wrap: anywhere; word-break: break-all; }
+
+/* ---- 600 px and up: a little more room for the big numbers ---- */
+@media (min-width: 600px) {
+  .stat { grid-template-columns: 164px minmax(0, 1fr); }
+  .stat-n { font-size: var(--text-display); }
+  .files li { grid-template-columns: 300px minmax(0, 1fr); gap: var(--space-3); }
+  .files.linked li { padding: 0; align-items: center; }
+}
+/* ---- 1180 px and up: the margin appears. The machine's lines move into it, beside what they explain ---- */
+@media (min-width: 1180px) {
+  .sec-n { position: absolute; left: calc(var(--col-pos) * -1); top: 0; margin: 0; line-height: 28.6px; }
+  .toc-fold { display: none; }
+  .side > .toc { display: block; }
+  .wide-row { display: grid; grid-template-columns: var(--col-main) var(--col-margin); column-gap: var(--gutter); align-items: start; }
+  .wide-row > .in-margin { border-left: var(--rule) solid var(--c-machine); padding-left: var(--space-4); margin-top: var(--space-3); }
+  .stats { max-width: none; }
+  .stat { grid-template-columns: 164px calc(var(--col-main) - 164px - var(--space-3)) calc(var(--col-margin) + var(--gutter) - var(--space-3)); }
+  .stat-m { grid-column: 3; grid-row: 1 / span 3; margin: 0 0 0 calc(var(--gutter) - var(--space-3)); border-left: var(--rule) solid var(--c-machine); padding-left: var(--space-4); align-self: start; }
+  /* The runs table grows into the margin: recall per kind of question, in the machine's mono. */
+  .tbl.runs { max-width: none; table-layout: fixed; }
+  .tbl.runs .g { display: table-cell; font: 400 var(--text-note)/1.9 var(--font-mono); color: var(--c-machine); width: 85px; }
+  .tbl.runs thead .g { color: var(--c-muted); line-height: 1.4; }
+  .tbl.runs .g1 { width: calc(var(--gutter) + 125px); background: linear-gradient(var(--c-machine), var(--c-machine)) no-repeat var(--gutter) 0 / 1px 100%; }
+  .tbl.runs .c-run { width: 304px; }
+  .tbl.runs .c-num { width: 96px; }
+  .tbl.runs .c-rec { width: 144px; }
+  .tbl .wide, .wide-only { display: inline; }
+  .tbl .narrow { display: none; }
+  .run, .tbl .run-h.wide { display: grid; grid-template-columns: 84px 124px minmax(0, 1fr); gap: 0 var(--space-2); align-items: baseline; }
+  /* The change sits beside its figure in a column of its own width, so the figures stay in line. */
+  .tbl.runs .chg { display: inline-block; width: 44px; margin-left: var(--space-1); text-align: right; }
+  .rows-more { max-width: none; }
+  .queries, .tried, .kept { margin-left: calc(var(--col-pos) * -1); }
+  .q { grid-template-columns: var(--col-pos) var(--col-main) calc(var(--gutter) + var(--col-margin)); padding: var(--space-3) 0; }
+  .q-id { line-height: 22.5px; }
+  .q-note { grid-column: 3; grid-row: 1; margin: 0 0 0 var(--gutter); border-left: var(--rule) solid var(--c-machine); padding-left: var(--space-4); align-self: start; }
+  .q-note p:first-of-type { margin-top: var(--space-1); }
+  .entry { display: grid; grid-template-columns: var(--col-pos) var(--col-main) calc(var(--gutter) + var(--col-margin)); }
+  .entry-body { grid-column: 2; }
+  .entry-note { grid-column: 3; grid-row: 1; margin: 0 0 0 var(--gutter); border-left: var(--rule) solid var(--c-machine); padding-left: var(--space-4); align-self: start; }
+  .kept-row { grid-template-columns: var(--col-pos) minmax(0, 1fr) auto calc(var(--gutter) + var(--col-margin)); column-gap: 0; }
+  .kept-what { grid-column: 2; }
+  .kept-row .verdict { grid-column: 3; margin-left: var(--space-3); }
+  .kept-why { grid-column: 2 / 4; }
+  .kept-how { grid-column: 4; grid-row: 1 / span 2; margin: 0 0 0 var(--gutter); border-left: var(--rule) solid var(--c-machine); padding-left: var(--space-4); align-self: start; }
+  .w-side { margin-top: var(--space-3); }
+}

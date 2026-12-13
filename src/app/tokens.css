@@ -56,6 +56,7 @@
   --chip-h: 32px;           /* a chip's visible face, inside its 44 px target */
   --field-h: 48px;          /* the search box at one line, and the Search button */
   --field-lines: 5;         /* the search box grows to this many lines, then scrolls inside */
+  --strip-h: 12px;          /* the height of one cell of a rank strip (design 12, /eval) */
 
   /* layout */
   --col-main: 640px;
