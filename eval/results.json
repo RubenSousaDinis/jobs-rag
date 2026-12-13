@@ -1,0 +1,26 @@
+[
+  {
+    "date": "2026-12-13",
+    "commit": "db524d0",
+    "corpus": "fixture",
+    "mode": "text",
+    "gold": {
+      "file": "eval/gold-fixture.ts",
+      "version": "8c6b97bdc810",
+      "queries": 30,
+      "answers": 57
+    },
+    "vectors": "none",
+    "k": 10,
+    "depth": 20,
+    "recallAtK": 0.9473684210526315,
+    "hitAtK": 0.9333333333333333,
+    "mrr": 0.8122222222222223,
+    "perGroupRecall": {
+      "meaning": 0.9285714285714286,
+      "exact-term": 1,
+      "filter": 0.8461538461538461,
+      "cv": 1
+    }
+  }
+]

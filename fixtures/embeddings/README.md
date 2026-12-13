@@ -11,6 +11,11 @@ Two files per model label (`voyage-4@512` today), written by `pnpm embed --expor
 | `chunks.<model>.f16` | `count × dimensions` float16 values, little-endian, rows in the manifest's hash order. No header. |
 | `chunks.<model>.json` | `format`, `model`, `dimensions`, `dtype`, `count`, `sha256` of the `.f16` file, and the chunk `hashes`, sorted |
 
+The fixture eval (`pnpm eval --corpus fixture`, PR 6a) also needs the gold queries' vectors, in the
+same format next to these: `gold-fixture-queries.<model>.{f16,json}`, keyed by `queryHash(query)`
+instead of a chunk hash, written with `encodeQueryVectors` in `eval/run.ts` by whoever runs the
+embedding with a key (PR 4c or 6b). Until both pairs exist, the eval runs text mode only and says so.
+
 A vector is keyed by chunk hash (sha256 of the exact embedded input) and model label, never by a
 row id, so it fits any database that crawled the same corpus. float16 is what the database stores
 (`halfvec`), so export → load → export gives the same bytes. Sizes at 1,402 vectors × 512
