@@ -5,7 +5,7 @@
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
-import { callClaude, fallbackReserveMicros, planCall, type BudgetDeps, type LlmClient, type LlmParams, type LlmResponse } from "./budget";
+import { budgetAllows, callClaude, fallbackReserveMicros, planCall, type BudgetDeps, type LlmClient, type LlmParams, type LlmResponse } from "./budget";
 import { BUDGET_CAPS } from "./budget-rules";
 import { microsToUsd, usdToMicros } from "./prices";
 
@@ -363,5 +363,60 @@ describe("concurrency", () => {
       expect(usdToMicros(sum?.total ?? "0")).toBeLessThanOrEqual(BUDGET_CAPS.dayMicros);
     }
     expect(sentPerRound).toEqual(Array<number>(ROUNDS).fill(1));
+  });
+});
+
+describe("budgetAllows: the same rule as reserve, read only (PR 10c)", () => {
+  const worst = planCall(parse()).worstCaseMicros;
+  const at = (micros: number) => ({ nowMs, micros });
+
+  it("fits: ok, and no row is written", async () => {
+    await spend("2026-12-12T09:00:00Z", "1.000000");
+    const before = await rows();
+    expect(await budgetAllows(tdb.sql, at(worst))).toEqual({ ok: true });
+    expect(await rows()).toEqual(before);
+  });
+
+  it("refuses exactly where reserve would: at the day's cap, with the day's end", async () => {
+    await spend("2026-12-12T09:00:00Z", microsToUsd(BUDGET_CAPS.dayMicros - worst));
+    expect(await budgetAllows(tdb.sql, at(worst))).toEqual({ ok: true });
+    expect(await budgetAllows(tdb.sql, at(worst + 1))).toEqual({ ok: false, reason: "budget_exhausted", period: "day", resetsAt: new Date("2026-12-13T00:00:00.000Z") });
+    // The reservation agrees with the read on both sides of the line: one micro more spent, and
+    // both refuse.
+    const { client } = fakeClient();
+    await spend("2026-12-12T09:00:01Z", "0.000001");
+    expect(await budgetAllows(tdb.sql, at(worst))).toMatchObject({ ok: false, period: "day" });
+    expect(await callClaude(deps(client), { kind: "query_parse", params: parse() })).toMatchObject({ ok: false, period: "day" });
+    await tdb.sql`delete from llm_usage where cost_usd = 0.000001`;
+    expect((await callClaude(deps(client), { kind: "query_parse", params: parse() })).ok).toBe(true);
+  });
+
+  it("counts open reservations, and yesterday not at all", async () => {
+    const almost = microsToUsd(BUDGET_CAPS.dayMicros - worst + 1);
+    await spend("2026-12-11T23:59:59Z", almost);
+    await spend("2026-12-12T10:00:00Z", almost, "reserved");
+    expect(await budgetAllows(tdb.sql, at(worst))).toMatchObject({ ok: false, period: "day" });
+    await tdb.sql`truncate llm_usage`;
+    await spend("2026-12-11T23:59:59Z", almost);
+    expect(await budgetAllows(tdb.sql, at(worst))).toEqual({ ok: true });
+  });
+
+  it("a spent month says month, with the month's end", async () => {
+    await spend("2026-12-01T00:00:00Z", microsToUsd(BUDGET_CAPS.monthMicros));
+    expect(await budgetAllows(tdb.sql, at(worst))).toEqual({ ok: false, reason: "budget_exhausted", period: "month", resetsAt: new Date("2027-01-01T00:00:00.000Z") });
+  });
+
+  it("a call over a cap on its own is call_exceeds_budget; caps can be passed for tests", async () => {
+    expect(await budgetAllows(tdb.sql, at(BUDGET_CAPS.dayMicros + 1))).toMatchObject({ ok: false, reason: "call_exceeds_budget" });
+    expect(await budgetAllows(tdb.sql, { nowMs, micros: 10, caps: { dayMicros: 5, monthMicros: 100 } })).toMatchObject({ ok: false, reason: "call_exceeds_budget" });
+  });
+
+  it("a database error is thrown, for the caller to fail closed", async () => {
+    const dead = postgres("postgres://nobody:nothing@127.0.0.1:1/none", { max: 1, connect_timeout: 1, onnotice: () => {} });
+    try {
+      await expect(budgetAllows(dead, at(worst))).rejects.toThrow();
+    } finally {
+      await dead.end({ timeout: 1 });
+    }
   });
 });

@@ -24,9 +24,9 @@
 // real client; until then no code can reach Anthropic at all. Either way, every call in the app
 // goes through `callClaude`.
 
-import type { Sql } from "postgres";
+import type { Sql, TransactionSql } from "postgres";
 import type { Refusal } from "../limits/refusal";
-import { BUDGET_CAPS, decideReservation, failedCallMicros, periodsAt, type BudgetCaps } from "./budget-rules";
+import { BUDGET_CAPS, decideReservation, failedCallMicros, periodsAt, type BudgetCaps, type Periods } from "./budget-rules";
 import {
   answerPriceOf,
   costMicros,
@@ -211,34 +211,48 @@ export function responseCostMicros(response: LlmResponse): { micros: number } | 
 
 type Reservation = { ok: true; id: number } | Refusal;
 
+/** What the UTC day and month hold in llm_usage: settled rows and open reservations alike. */
+async function spentIn(sql: Sql | TransactionSql, p: Periods): Promise<{ dayMicros: number; monthMicros: number }> {
+  // ISO strings cast to timestamptz: the drizzle-wrapped connection (db/client.ts) replaces
+  // postgres.js's Date serialiser, as in crawl/store.ts.
+  const t = (d: Date) => d.toISOString();
+  const [spent] = await sql<{ day: string; month: string }[]>`
+    select coalesce(sum(cost_usd) filter (where at >= ${t(p.dayStart)}::timestamptz and at < ${t(p.dayEnd)}::timestamptz), 0)::text as day,
+           coalesce(sum(cost_usd), 0)::text as month
+    from llm_usage
+    where at >= ${t(p.monthStart)}::timestamptz and at < ${t(p.monthEnd)}::timestamptz`;
+  return { dayMicros: usdToMicros(spent?.day ?? "0"), monthMicros: usdToMicros(spent?.month ?? "0") };
+}
+
+type BudgetRefusal = Extract<Refusal, { reason: "budget_exhausted" | "call_exceeds_budget" }>;
+
+function refusalFor(spent: { dayMicros: number; monthMicros: number }, micros: number, caps: BudgetCaps, p: Periods): BudgetRefusal | null {
+  const decision = decideReservation({ spentDayMicros: spent.dayMicros, spentMonthMicros: spent.monthMicros, reserveMicros: micros, caps });
+  if (decision.ok) return null;
+  if (decision.reason === "call_exceeds_budget") return { ok: false, reason: "call_exceeds_budget", worstCaseUsd: microsToUsd(micros) };
+  return { ok: false, reason: "budget_exhausted", period: decision.period, resetsAt: decision.period === "day" ? p.dayEnd : p.monthEnd };
+}
+
+/**
+ * Would a call that may cost `micros` fit right now? The same sums and the same rule as `reserve`,
+ * but read-only: no lock, no row. PR 10c asks it before a CV match takes the visitor's daily slot,
+ * so a spent day doesn't also spend a match. It decides nothing: two requests can both read "fits"
+ * and the reservation in `callClaude` still has the last word. Throws on a database error.
+ */
+export async function budgetAllows(sql: Sql, input: { nowMs: number; micros: number; caps?: BudgetCaps }): Promise<{ ok: true } | BudgetRefusal> {
+  const p = periodsAt(input.nowMs);
+  return refusalFor(await spentIn(sql, p), input.micros, input.caps ?? BUDGET_CAPS, p) ?? { ok: true };
+}
+
 export async function reserve(
   sql: Sql,
   input: { kind: LlmKind; model: string; ipHash: string | null; nowMs: number; micros: number; caps: BudgetCaps },
 ): Promise<Reservation> {
   const p = periodsAt(input.nowMs);
-  // ISO strings cast to timestamptz: the drizzle-wrapped connection (db/client.ts) replaces
-  // postgres.js's Date serialiser, as in crawl/store.ts.
-  const t = (d: Date) => d.toISOString();
   return sql.begin(async (tx): Promise<Reservation> => {
     await tx`select pg_advisory_xact_lock(${BUDGET_LOCK[0]}::int, ${BUDGET_LOCK[1]}::int)`;
-    const [spent] = await tx<{ day: string; month: string }[]>`
-      select coalesce(sum(cost_usd) filter (where at >= ${t(p.dayStart)}::timestamptz and at < ${t(p.dayEnd)}::timestamptz), 0)::text as day,
-             coalesce(sum(cost_usd), 0)::text as month
-      from llm_usage
-      where at >= ${t(p.monthStart)}::timestamptz and at < ${t(p.monthEnd)}::timestamptz`;
-    const decision = decideReservation({
-      spentDayMicros: usdToMicros(spent?.day ?? "0"),
-      spentMonthMicros: usdToMicros(spent?.month ?? "0"),
-      reserveMicros: input.micros,
-      caps: input.caps,
-    });
-    if (!decision.ok) {
-      if (decision.reason === "call_exceeds_budget") {
-        return { ok: false, reason: "call_exceeds_budget", worstCaseUsd: microsToUsd(input.micros) };
-      }
-      const resetsAt = decision.period === "day" ? p.dayEnd : p.monthEnd;
-      return { ok: false, reason: "budget_exhausted", period: decision.period, resetsAt };
-    }
+    const refusal = refusalFor(await spentIn(tx, p), input.micros, input.caps, p);
+    if (refusal) return refusal;
     const [row] = await tx<{ id: number }[]>`
       insert into llm_usage (at, kind, model, cost_usd, outcome, ip_hash)
       values (${new Date(input.nowMs).toISOString()}::timestamptz, ${input.kind}, ${input.model}, ${microsToUsd(input.micros)}, 'reserved',

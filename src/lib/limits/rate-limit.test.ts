@@ -4,7 +4,7 @@
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
-import { limitRequest, pruneRateLimits, takeSlot, type RateLimitDeps } from "./rate-limit";
+import { limitRequest, pruneRateLimits, readWindows, takeSlot, visitorHash, type RateLimitDeps } from "./rate-limit";
 import type { Action, WindowRule } from "./rules";
 
 const CONCURRENCY = 20;
@@ -254,5 +254,58 @@ describe("limitRequest", () => {
       expect((await limitRequest({ ...deps(), env }, { action: "parse", ip: `garbage-${i}` })).ok).toBe(true);
     }
     expect(await limitRequest({ ...deps(), env }, { action: "parse", ip: undefined })).toMatchObject({ ok: false, scope: "ip" });
+  });
+});
+
+describe("what a slot leaves (PR 10c): the windows after the request, and a read that takes none", () => {
+  const env = { IP_HASH_SECRET: SECRET };
+
+  it("a taken slot returns each window's max, its count after this request, and its end, in LIMITS order", async () => {
+    await take("cv_match", "ip-other", 4); // 3 taken, the 4th refused and rolled back: the site is at 3
+    const r = await takeSlot(deps(), "cv_match", "ip-a");
+    expect(r).toEqual({
+      ok: true,
+      ipHash: "ip-a",
+      windows: [
+        { scope: "ip", max: 3, used: 1, resetsAt: new Date("2026-12-13T00:00:00.000Z") },
+        { scope: "global", max: 30, used: 4, resetsAt: new Date("2026-12-13T00:00:00.000Z") },
+      ],
+    });
+    const third = (await take("cv_match", "ip-a", 2)).at(-1)!;
+    expect(third.ok && third.windows[0]).toMatchObject({ used: 3 });
+  });
+
+  it("every action reports its windows, hourly ones ending on the hour", async () => {
+    const r = await takeSlot(deps(), "search", "ip-a");
+    expect(r.ok && r.windows).toEqual([
+      { scope: "ip", max: 120, used: 1, resetsAt: new Date("2026-12-12T11:00:00.000Z") },
+      { scope: "global", max: 20_000, used: 1, resetsAt: new Date("2026-12-13T00:00:00.000Z") },
+    ]);
+  });
+
+  it("readWindows reads the same counts and writes nothing; a window with no row reads 0", async () => {
+    expect(await readWindows(deps(), "cv_match", "ip-a")).toEqual([
+      { scope: "ip", max: 3, used: 0, resetsAt: new Date("2026-12-13T00:00:00.000Z") },
+      { scope: "global", max: 30, used: 0, resetsAt: new Date("2026-12-13T00:00:00.000Z") },
+    ]);
+    expect(await tdb.sql`select 1 from rate_limits`).toHaveLength(0);
+    await take("cv_match", "ip-a", 2);
+    await take("cv_match", "ip-b", 1);
+    const before = await tdb.sql`select key, count from rate_limits order by key`;
+    expect((await readWindows(deps(), "cv_match", "ip-a")).map((w) => w.used)).toEqual([2, 3]);
+    expect(await tdb.sql`select key, count from rate_limits order by key`).toEqual(before);
+  });
+
+  it("readWindows looks at the current window only: yesterday's row is 0 today", async () => {
+    await take("cv_match", "ip-a", 3);
+    nowMs = Date.UTC(2026, 11, 13, 0, 0, 1);
+    expect((await readWindows(deps(), "cv_match", "ip-a")).map((w) => w.used)).toEqual([0, 0]);
+  });
+
+  it("visitorHash is the key limitRequest counts under, and null without a secret", async () => {
+    const r = await limitRequest({ ...deps(), env }, { action: "cv_match", ip: "203.0.113.7" });
+    expect(r.ok && r.ipHash).toBe(visitorHash(env, "203.0.113.7", nowMs));
+    expect(visitorHash(env, "not an address", nowMs)).toBe(visitorHash(env, null, nowMs));
+    expect(visitorHash({}, "203.0.113.7", nowMs)).toBeNull();
   });
 });

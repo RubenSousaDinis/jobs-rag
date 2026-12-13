@@ -6,22 +6,36 @@
 // search service runs, so the query-cache claims are proven against the real query_cache table.
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { CORPUS_DATE } from "../../../../scripts/corpus/generate";
 import { createTestDatabase, type TestDatabase } from "../../db/test-support/db";
 import type { SearchRequestInput } from "../../rag/filters";
 import { queryHash, type QueryEmbedder } from "../../rag/query-cache";
 import { fillStandInVectors, loadFixtureCorpus, standInVector } from "../../rag/test-support/corpus";
-import { createSearchClient, type SearchClient, type SearchOutcome } from "../../search/client";
-import type { LlmRequestOptions } from "../budget";
+import type { SearchClient, SearchOutcome } from "../../search/client";
 import type { AnswerRequest } from "./answer-request";
-import { ANSWER_TIMEOUT_MS, MATCH_WORST_CASE_MS, matchCv, MATCHES_PER_DAY, MESSAGES, PROFILE_TIMEOUT_MS, type MatchClient, type MatchDeps, type MatchErrorEvent, type MatchOutcome, type MatchRequest } from "./match";
+import { ANSWER_TIMEOUT_MS, MATCH_WORST_CASE_MS, matchCv, MATCHES_PER_DAY, MESSAGES, PROFILE_TIMEOUT_MS, type MatchClient, type MatchDeps, type MatchErrorEvent, type MatchOutcome, type MatchStepEvent } from "./match";
 import type { ProfileRequest } from "./profile";
 import { PLACEHOLDERS } from "./redact";
-import type { MatchResponse } from "./response";
-import { answerResponse, PROFILE_OUTPUT, profileResponse, textBlock } from "./test-support";
-
-const SECRET = "test-ip-hash-secret-0123456789abcdef0123456789";
-const IP = "203.0.113.7";
+import {
+  answerFor,
+  answerResponse,
+  captureConsole,
+  fakeMatchClient as fake,
+  inProcessSearch as searchOn,
+  isAnswer,
+  MARKED_CV,
+  MARKED_PROFILE as markedProfile,
+  MARKER,
+  PROFILE,
+  profileResponse,
+  QUERIES,
+  standInEmbedder as embedder,
+  tableHits as hitsIn,
+  TEST_CV as CV,
+  TEST_IP as IP,
+  TEST_IP_SECRET as SECRET,
+  textBlock,
+  type Answer,
+} from "./test-support";
 
 let tdb: TestDatabase;
 let nowMs = 0;
@@ -29,63 +43,13 @@ const clock = { now: () => nowMs };
 const events: MatchErrorEvent[] = [];
 const searchErrors: unknown[] = [];
 
-/** A query embedder that turns any text into a stand-in vector: meaningless, but deterministic. */
-const embedder: QueryEmbedder = async (text) => ({ embedding: standInVector([...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)), tokens: 5 });
-
 function inProcessSearch(e: QueryEmbedder | null = embedder): SearchClient {
-  return createSearchClient(
-    {},
-    { deps: () => ({ sql: tdb.sql, embedder: e, now: () => new Date(CORPUS_DATE) }), onError: (err) => searchErrors.push(err) },
-  );
-}
-
-/** Queries that find jobs in the synthetic corpus by their words. */
-const QUERIES = ["Flutter developer building mobile apps in Dart", "Kotlin or Swift platform channel mobile", "OCaml compiler engineer"];
-const PROFILE = { ...PROFILE_OUTPUT, search_queries: QUERIES };
-
-type Answer = (p: MatchRequest, o: LlmRequestOptions) => Promise<MatchResponse> | MatchResponse;
-
-const isAnswer = (p: MatchRequest): p is AnswerRequest => "fallbacks" in p;
-
-/** An answer that writes a section for every job it was sent, citing passage 1 when there is one. */
-function answerFor(p: AnswerRequest, extra = ""): MatchResponse {
-  const results = p.messages[0].content.filter((b) => b.type === "search_result");
-  const content = results.flatMap((r, i) => {
-    const id = r.type === "search_result" ? r.source.slice("job:".length) : "";
-    const hasPassage = r.type === "search_result" && r.content.length > 1;
-    return [
-      textBlock(`### job:${id}\nVerdict: possible\nReasons:\n- ${extra}You have shipped mobile apps; `),
-      hasPassage && r.type === "search_result"
-        ? textBlock("the ad asks for it", [{ type: "search_result_location", source: r.source, title: r.title, cited_text: r.content[1]!.text, search_result_index: i, start_block_index: 1, end_block_index: 2 }])
-        : textBlock("the ad asks for it"),
-      textBlock("\nGaps:\n- No Dart in the CV.\n"),
-    ];
-  });
-  return answerResponse(content);
-}
-
-function fake(answer: Answer = (p) => (isAnswer(p) ? answerFor(p) : profileResponse(PROFILE))) {
-  const calls: { params: MatchRequest; options: LlmRequestOptions }[] = [];
-  const client: MatchClient = {
-    messages: {
-      create: async (params, options) => {
-        calls.push({ params, options });
-        return answer(params, options);
-      },
-    },
-  };
-  return { client, calls, profileCalls: () => calls.filter((c) => !isAnswer(c.params)), answerCalls: () => calls.filter((c) => isAnswer(c.params)) };
+  return searchOn(tdb.sql, e, (err) => searchErrors.push(err));
 }
 
 function deps(client: MatchClient, over: Partial<MatchDeps> = {}): MatchDeps {
   return { sql: tdb.sql, env: { IP_HASH_SECRET: SECRET }, clock, client, search: inProcessSearch(), onError: (e) => events.push(e), ...over };
 }
-
-const CV = [
-  "Senior mobile engineer, 8 years.",
-  "Contact: ana.exemplo+cv@mail.example.org · +351 912 345 678 · linkedin.com/in/ana-exemplo",
-  "Built Flutter apps in Dart for a ferry operator; Kotlin platform channels; some OCaml.",
-].join("\n");
 
 async function usageRows() {
   return tdb.sql<{ kind: string; model: string; outcome: string; cost_usd: string; ip_hash: string | null }[]>`
@@ -179,6 +143,95 @@ describe("a match that works", () => {
   });
 });
 
+describe("steps, timings and the visitor's window (PR 10c)", () => {
+  /** A clock that moves 100 ms each time it is read, so every duration is visible. */
+  function ticking() {
+    let t = Date.UTC(2026, 11, 13, 12, 0);
+    return { now: () => (t += 100) };
+  }
+
+  it("emits started and done for each step, in order, with durations from the clock; the outcome carries the timings and the window", async () => {
+    const steps: MatchStepEvent[] = [];
+    const { client } = fake();
+    const o = matched(await matchCv(deps(client, { clock: ticking(), onStep: (e) => steps.push(e) }), { cv: CV, ip: IP }));
+    expect(steps.map((s) => `${s.step}:${s.state}`)).toEqual(["profile:started", "profile:done", "search:started", "search:done", "answer:started", "answer:done"]);
+    expect(steps.filter((s) => s.state === "started").every((s) => s.ms === undefined)).toBe(true);
+    for (const s of steps.filter((x) => x.state !== "started")) expect(s.ms).toBeGreaterThan(0);
+    expect(o.timings).toEqual({
+      profileMs: steps.find((s) => s.step === "profile" && s.state === "done")!.ms,
+      searchMs: steps.find((s) => s.step === "search" && s.state === "done")!.ms,
+      answerMs: steps.find((s) => s.step === "answer" && s.state === "done")!.ms,
+      totalMs: expect.any(Number),
+    });
+    expect(o.timings.totalMs).toBeGreaterThan(o.timings.profileMs! + o.timings.searchMs! + o.timings.answerMs!);
+    expect(o.limit).toEqual({ max: 3, used: 1, resetsAt: new Date("2026-12-14T00:00:00.000Z") });
+  });
+
+  it("a failed step ends as failed, and the steps after it never start", async () => {
+    const steps: MatchStepEvent[] = [];
+    const { client } = fake(() => {
+      throw Object.assign(new Error("boom"), { status: 500 });
+    });
+    const o = await matchCv(deps(client, { clock: ticking(), onStep: (e) => steps.push(e) }), { cv: CV, ip: IP });
+    expect(steps.map((s) => `${s.step}:${s.state}`)).toEqual(["profile:started", "profile:failed"]);
+    expect(o).toMatchObject({ status: "failed", step: "profile", timings: { profileMs: expect.any(Number), totalMs: expect.any(Number) } });
+    expect(o.status === "failed" && o.step === "profile" && o.timings.searchMs).toBeUndefined();
+  });
+
+  it("the answer failing still says the search was done", async () => {
+    const steps: MatchStepEvent[] = [];
+    const { client } = fake((p) => (isAnswer(p) ? answerResponse([], { stop_reason: "refusal" }) : profileResponse(PROFILE)));
+    matched(await matchCv(deps(client, { onStep: (e) => steps.push(e) }), { cv: CV, ip: IP }));
+    expect(steps.map((s) => `${s.step}:${s.state}`)).toEqual(["profile:started", "profile:done", "search:started", "search:done", "answer:started", "answer:failed"]);
+  });
+
+  it("a refusal before the slot emits no step and has no timings", async () => {
+    const steps: MatchStepEvent[] = [];
+    const { client } = fake();
+    const o = await matchCv(deps(client, { env: {}, onStep: (e) => steps.push(e) }), { cv: CV, ip: IP });
+    expect(o).toMatchObject({ status: "refused", counted: false });
+    expect(o).not.toHaveProperty("timings");
+    expect(o).not.toHaveProperty("limit");
+    expect(steps).toEqual([]);
+  });
+
+  it("an address whose window is full: refused, not counted, and the window with when it opens", async () => {
+    const { client } = fake();
+    for (let i = 0; i < 3; i++) await matchCv(deps(client), { cv: CV, ip: IP });
+    expect(await matchCv(deps(client), { cv: CV, ip: IP })).toMatchObject({ counted: false, limit: { max: 3, used: 3, resetsAt: new Date("2026-12-14T00:00:00.000Z") } });
+  });
+
+  it("the window counts each match: used 1, 2, 3", async () => {
+    const { client } = fake();
+    const used = [];
+    for (let i = 0; i < 3; i++) used.push(matched(await matchCv(deps(client), { cv: CV, ip: IP })).limit.used);
+    expect(used).toEqual([1, 2, 3]);
+  });
+
+  it("a progress listener that throws never fails the match", async () => {
+    const { client } = fake();
+    const o = await matchCv(
+      deps(client, {
+        onStep: () => {
+          throw new Error("the stream is closed");
+        },
+      }),
+      { cv: CV, ip: IP },
+    );
+    expect(matched(o).answer.ok).toBe(true);
+    expect(events).toEqual([]);
+  });
+
+  it("no step event carries text from the CV: only the step, the state and a number", async () => {
+    const steps: MatchStepEvent[] = [];
+    const { client } = fake((p) => (isAnswer(p) ? answerFor(p, `${MARKER} `) : profileResponse(markedProfile)));
+    await matchCv(deps(client, { onStep: (e) => steps.push(e) }), { cv: MARKED_CV, ip: IP });
+    expect(steps.length).toBe(6);
+    for (const s of steps) expect(Object.keys(s).every((k) => ["step", "state", "ms"].includes(k))).toBe(true);
+    expect(JSON.stringify(steps)).not.toContain(MARKER);
+  });
+});
+
 describe("the search service receives the three derived queries and the filters, and nothing else", () => {
   it("the exact payload of every search, with the visitor's filters", async () => {
     const seen: SearchRequestInput[] = [];
@@ -267,8 +320,9 @@ describe("limits: 3 per address per day, 30 for the site, through PR 8's limiter
       status: "refused",
       refusal: { ok: false, reason: "cv_too_long", length: 15_001, maxChars: 15_000 },
       message: MESSAGES.cvTooLong(15_000),
+      counted: false,
     });
-    expect(await matchCv(deps(client), { cv: "  \n ", ip: IP })).toEqual({ status: "refused", refusal: { ok: false, reason: "cv_empty" }, message: MESSAGES.cvEmpty });
+    expect(await matchCv(deps(client), { cv: "  \n ", ip: IP })).toEqual({ status: "refused", refusal: { ok: false, reason: "cv_empty" }, message: MESSAGES.cvEmpty, counted: false });
     expect(calls).toHaveLength(0);
     expect(await limitRows()).toEqual([]);
   });
@@ -299,11 +353,58 @@ describe("the budget: checked before each call, through callClaude", () => {
     await tdb.sql`insert into llm_usage (at, kind, model, cost_usd, outcome) values (${new Date(nowMs).toISOString()}::timestamptz, 'cv_answer', 'claude-opus-5-5', ${usd}, 'ok')`;
   }
 
-  it("a spent day refuses at the profile: nothing sent, a refusal outcome", async () => {
+  it("a spent day refuses before the slot (PR 10c): nothing sent, no slot taken, not counted", async () => {
     await spentToday("1.999000");
     const { client, calls } = fake();
-    expect(await matchCv(deps(client), { cv: CV, ip: IP })).toMatchObject({ status: "refused", refusal: { reason: "budget_exhausted", period: "day" } });
+    const ledgerBefore = await usageRows();
+    expect(await matchCv(deps(client), { cv: CV, ip: IP })).toEqual({
+      status: "refused",
+      refusal: { ok: false, reason: "budget_exhausted", period: "day", resetsAt: new Date("2026-12-14T00:00:00.000Z") },
+      message: "Today's matches are used up. Matching opens again tomorrow (UTC).",
+      counted: false,
+    });
     expect(calls).toHaveLength(0);
+    expect(await limitRows()).toEqual([]);
+    expect(await usageRows()).toEqual(ledgerBefore);
+  });
+
+  it("a spent month: the same, with the month", async () => {
+    await tdb.sql`insert into llm_usage (at, kind, model, cost_usd, outcome) values ('2026-12-01T00:00:00Z', 'cv_answer', 'claude-opus-5-5', 40, 'ok')`;
+    const { client } = fake();
+    expect(await matchCv(deps(client), { cv: CV, ip: IP })).toMatchObject({ status: "refused", refusal: { reason: "budget_exhausted", period: "month" }, counted: false });
+    expect(await limitRows()).toEqual([]);
+  });
+
+  it("a ledger that can't be read before the slot: refused unavailable, no slot, logged by kind", async () => {
+    const { client, calls } = fake();
+    // Only the budget read fails: a plain query. The limiter's transaction would still work.
+    const failing = new Proxy(tdb.sql, {
+      apply: () => Promise.reject(Object.assign(new Error("connection refused"), { code: "ECONNREFUSED" })),
+    });
+    expect(await matchCv(deps(client, { sql: failing }), { cv: CV, ip: IP })).toMatchObject({ status: "refused", refusal: { reason: "unavailable", cause: "database" }, counted: false });
+    expect(calls).toHaveLength(0);
+    expect(await limitRows()).toEqual([]);
+    expect(events).toEqual([{ step: "ledger", kind: "ECONNREFUSED" }]);
+  });
+
+  it("the race the read can't close: spent between the read and the reservation, the slot is lost and the outcome says it counted", async () => {
+    // Another request's spend lands while this one takes its slot (the limiter's transaction).
+    let raced = false;
+    const racing = new Proxy(tdb.sql, {
+      get(target, prop, receiver) {
+        if (prop !== "begin" || raced) return Reflect.get(target, prop, receiver);
+        return async (...args: Parameters<typeof target.begin>) => {
+          raced = true;
+          await spentToday("1.999000");
+          return target.begin(...args);
+        };
+      },
+    });
+    const { client, calls } = fake();
+    const o = await matchCv(deps(client, { sql: racing }), { cv: CV, ip: IP });
+    expect(o).toMatchObject({ status: "refused", refusal: { reason: "budget_exhausted", period: "day" }, counted: true, limit: { max: 3, used: 1 } });
+    expect(calls).toHaveLength(0);
+    expect((await limitRows()).map((r) => r.count)).toEqual([1, 1]);
   });
 
   it("room for the profile but not the answer's worst case: the jobs, without reasons", async () => {
@@ -451,8 +552,16 @@ describe("every failure is a typed outcome, and nothing is retried", () => {
   it("a search client that throws (a bug) is an internal failure, not a throw", async () => {
     const { client } = fake();
     const o = await matchCv(deps(client, { search: { search: async () => { throw new RangeError("bug"); } } }), { cv: CV, ip: IP });
-    expect(o).toEqual({ status: "failed", step: "internal", message: MESSAGES.internal });
+    // The search runs after the slot: the attempt counted, and the outcome says so.
+    expect(o).toEqual({ status: "failed", step: "internal", message: MESSAGES.internal, counted: true, limit: { max: 3, used: 1, resetsAt: new Date("2026-12-14T00:00:00.000Z") } });
     expect(events).toEqual([{ step: "internal", kind: "RangeError" }]);
+  });
+
+  it("something that throws before the slot is an internal failure that did not count", async () => {
+    const { client } = fake();
+    const broken = { ...deps(client), env: Object.defineProperty({}, "IP_HASH_SECRET", { get: () => { throw new RangeError("bug"); } }) };
+    expect(await matchCv(broken, { cv: CV, ip: IP })).toEqual({ status: "failed", step: "internal", message: MESSAGES.internal, counted: false });
+    expect(await limitRows()).toEqual([]);
   });
 
   it("a fallback that answered is reported with who declined", async () => {
@@ -498,39 +607,17 @@ describe("prompt injection is data", () => {
 // in an e-mail address and in a URL. The fake model copies the marker into a search query and into
 // its answer (as a real one may), so it travels as far as anything derived from a CV can.
 describe("privacy: the marker is in no table and in no log line, on every path", () => {
-  const MARKER = "zqxmarker7731";
-  const MARKED_CV = [
-    `Senior mobile engineer ${MARKER}, 8 years.`,
-    `Contact: ${MARKER}.x+cv@mail.${MARKER}.example.org · https://${MARKER}.example.dev/cv · linkedin.com/in/${MARKER}`,
-    "Built Flutter apps in Dart for a ferry operator; Kotlin platform channels; some OCaml.",
-  ].join("\n");
-  const markedProfile = { ...PROFILE, titles: [`Engineer ${MARKER}`], search_queries: [`${QUERIES[0]} ${MARKER}`, QUERIES[1], QUERIES[2]] };
   const logged: string[] = [];
 
   beforeEach(() => {
     logged.length = 0;
-    for (const level of ["log", "info", "warn", "error", "debug", "trace"] as const) {
-      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
-        logged.push(args.map((a) => (a instanceof Error ? `${a.name}: ${a.message} ${a.stack}` : typeof a === "string" ? a : JSON.stringify(a))).join(" "));
-      });
-    }
+    captureConsole(logged);
   });
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  async function tableHits(): Promise<Record<string, number>> {
-    const tables = await tdb.sql<{ schema: string; name: string }[]>`
-      select table_schema as schema, table_name as name from information_schema.tables
-      where table_type = 'BASE TABLE' and table_schema not in ('pg_catalog', 'information_schema')`;
-    expect(tables.length).toBeGreaterThan(5);
-    const hits: Record<string, number> = {};
-    for (const t of tables) {
-      const [row] = await tdb.sql.unsafe<{ n: number }[]>(`select count(*)::int as n from "${t.schema}"."${t.name}" x where x::text ilike $1`, [`%${MARKER}%`]);
-      if (row && row.n > 0) hits[`${t.schema}.${t.name}`] = row.n;
-    }
-    return hits;
-  }
+  const tableHits = () => hitsIn(tdb.sql);
 
   const hostileError = (p: unknown) => Object.assign(new Error(`request failed: ${JSON.stringify(p)}`), { status: 400, name: "BadRequestError", request: p });
 

@@ -62,6 +62,35 @@ A fallback is a second attempt, billed on its own. So the budget (lesson 09) now
 model's worst case **plus** the dearest fallback's, and settles a finished call by summing every
 attempt in `usage.iterations`.
 
+## The route: what to read before any work, and why a cancelled match isn't stopped
+
+PR 10c put the match behind `POST /api/match`
+([`match-route.ts`](../../src/lib/ui/server/match-route.ts)). The answer is a stream of JSON lines:
+one per step as it starts and ends, then one line with the outcome, which says whether the attempt
+used one of the visitor's three daily matches.
+
+**Read the budget before taking the visitor's slot.** In PR 10a a spent day was found at the profile
+call, after the daily match had been taken. The visitor lost a match to a refusal that was certain
+before anything ran. Now the match reads the day's and month's totals first, and a budget that can't
+pay for the profile call ends the request with no slot taken. The read only reads: it doesn't reserve.
+Two requests can both read "it fits", and the reservation before the call still has the last word,
+so in that race a slot is still lost. The outcome says so (`counted: true`), and a test shows the
+common case takes none. The same rule for the page: how many matches are left is read from the
+limiter's counters without taking one.
+
+**Don't abort a match the visitor walked away from.** The obvious design ties the model call to the
+request: the tab closes, the call is aborted, nothing more is spent. Here it is the expensive
+choice. A call cut off midway may still be billed, and we can't know for how much, so the ledger
+keeps it at its reserved worst case: $0.60 to $1.28 for an answer, against about $0.10 for one that
+finishes. Starting a match and closing the tab, from two addresses, would use up the $2 day. So a
+closed stream only stops the writes, the match runs to its end and is settled at its real cost, and
+the platform is asked to keep the function alive until then (`after()`). Whether Vercel honours that
+for a function whose client left is not checked yet (PR 1b).
+
+**A segment config must be a literal.** The route's time limit (85 s) comes from the match's own
+timeouts. Writing it as `Math.ceil(MATCH_WORST_CASE_MS / 1_000)` fails `next build`: Next reads the
+file's `maxDuration` without running it. It is a literal, and a test fails when the two disagree.
+
 ## What was measured
 
 Nothing real yet. What the tests measure (`pnpm exec vitest run src/lib/llm/match`, **measured**):
@@ -99,6 +128,7 @@ would. **[10b]**: the five real runs give the real cost and latency, and so the 
 
 ```sh
 pnpm exec vitest run src/lib/llm/match
+pnpm exec vitest run src/lib/ui/server/match-route.test.ts   # the route, the stream, a visitor who leaves
 ```
 
 No keys needed: every test runs on a fake client and the synthetic fixture corpus. **[10b]** adds a

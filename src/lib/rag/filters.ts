@@ -46,6 +46,38 @@ const list = z.array(value).max(MAX_VALUES).default([]);
 
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
+/**
+ * The visitor's filters, alone: the search request's `filters`, and the CV match route's body (PR 10c)
+ * validates with this same schema, so the two can't drift.
+ */
+export const searchFiltersSchema = z
+  .object({
+    workplace: list,
+    includeUnknownWorkplace: z.boolean().default(false),
+    countries: list,
+    regions: list,
+    functions: list,
+    seniority: list,
+    employmentTypes: list,
+    companies: list,
+    salaryMinEur: z.number().int().min(0).max(10_000_000).nullable().default(null),
+    includeNoSalary: z.boolean().default(false),
+    postedWithinDays: z.number().int().min(1).max(3_650).nullable().default(null),
+  })
+  .default({
+    workplace: [],
+    includeUnknownWorkplace: false,
+    countries: [],
+    regions: [],
+    functions: [],
+    seniority: [],
+    employmentTypes: [],
+    companies: [],
+    salaryMinEur: null,
+    includeNoSalary: false,
+    postedWithinDays: null,
+  });
+
 export const searchRequestSchema = z.object({
   query: z.string().max(MAX_QUERY_CHARS),
   mode: z.enum(["vector", "text", "hybrid"]).default("hybrid"),
@@ -58,33 +90,7 @@ export const searchRequestSchema = z.object({
    * two exist for tests, lesson 04 and EXPLAIN runs.
    */
   vectorPath: z.enum(["auto", "hnsw", "exact"]).default("auto"),
-  filters: z
-    .object({
-      workplace: list,
-      includeUnknownWorkplace: z.boolean().default(false),
-      countries: list,
-      regions: list,
-      functions: list,
-      seniority: list,
-      employmentTypes: list,
-      companies: list,
-      salaryMinEur: z.number().int().min(0).max(10_000_000).nullable().default(null),
-      includeNoSalary: z.boolean().default(false),
-      postedWithinDays: z.number().int().min(1).max(3_650).nullable().default(null),
-    })
-    .default({
-      workplace: [],
-      includeUnknownWorkplace: false,
-      countries: [],
-      regions: [],
-      functions: [],
-      seniority: [],
-      employmentTypes: [],
-      companies: [],
-      salaryMinEur: null,
-      includeNoSalary: false,
-      postedWithinDays: null,
-    }),
+  filters: searchFiltersSchema,
 });
 
 export type SearchRequestInput = z.input<typeof searchRequestSchema>;

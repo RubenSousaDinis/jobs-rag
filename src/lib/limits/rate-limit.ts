@@ -17,7 +17,7 @@ import type { Sql } from "postgres";
 // replaces postgres.js's Date serialiser, as in crawl/store.ts.
 import { hashIp, readIpHashSecret } from "./ip-hash";
 import type { Refusal } from "./refusal";
-import { LIMITS, PRUNE_AFTER_MS, slotsFor, type Action, type WindowRule } from "./rules";
+import { LIMITS, PRUNE_AFTER_MS, slotsFor, type Action, type WindowRule, type WindowSlot } from "./rules";
 
 export interface RateLimitDeps {
   sql: Sql;
@@ -31,7 +31,19 @@ export interface RateLimitDeps {
   onError?: (error: unknown) => void;
 }
 
-export type RateLimitResult = { ok: true; ipHash: string } | Refusal;
+/**
+ * One window of an action after a request, for the page's "2 of 3 matches left today" (PR 10c).
+ * `used` counts this request; `resetsAt` is the window's end.
+ */
+export interface WindowUsage {
+  scope: WindowRule["scope"];
+  max: number;
+  used: number;
+  resetsAt: Date;
+}
+
+/** `windows` is in the order of the action's rules (the address window first in LIMITS). */
+export type RateLimitResult = { ok: true; ipHash: string; windows: WindowUsage[] } | Refusal;
 
 class WindowFull extends Error {
   constructor(readonly index: number) {
@@ -42,8 +54,11 @@ class WindowFull extends Error {
 /** Takes one slot for `ipHash` in every window of `action`, or none. */
 export async function takeSlot(deps: RateLimitDeps, action: Action, ipHash: string): Promise<RateLimitResult> {
   const nowMs = deps.clock.now();
-  const slots = slotsFor(action, ipHash, nowMs, (deps.rules ?? LIMITS)[action]);
+  const rules = (deps.rules ?? LIMITS)[action];
+  const slots = slotsFor(action, ipHash, nowMs, rules);
   let created = false;
+  // RETURNING gives the count after this request's increment: what the page shows, with no read.
+  const used = new Map<WindowRule, number>();
   try {
     await deps.sql.begin(async (tx) => {
       for (const [i, slot] of slots.entries()) {
@@ -56,6 +71,7 @@ export async function takeSlot(deps: RateLimitDeps, action: Action, ipHash: stri
           returning count`;
         const row = rows[0];
         if (!row) throw new WindowFull(i);
+        used.set(slot.rule, row.count);
         if (row.count === 1 && slot.rule.scope === "global") created = true;
       }
     });
@@ -75,7 +91,36 @@ export async function takeSlot(deps: RateLimitDeps, action: Action, ipHash: stri
   if (created) {
     await pruneRateLimits(deps.sql, nowMs).catch((e: unknown) => report(deps, e));
   }
-  return { ok: true, ipHash };
+  return { ok: true, ipHash, windows: usageOf(slots, rules, (slot) => used.get(slot.rule) ?? 0) };
+}
+
+function usageOf(slots: readonly WindowSlot[], rules: readonly WindowRule[], usedOf: (slot: WindowSlot) => number): WindowUsage[] {
+  // slotsFor sorts by key (lock order); the result follows the rules' order instead.
+  return rules.map((rule) => {
+    const slot = slots.find((s) => s.rule === rule)!;
+    return { scope: rule.scope, max: rule.max, used: usedOf(slot), resetsAt: slot.end };
+  });
+}
+
+/**
+ * An action's windows for `ipHash`, read without taking a slot: SELECTs only, nothing written (PR
+ * 10c, for the match page's first load). A window with no row yet has 0 used. Throws on a database
+ * error; the caller decides how to fail.
+ */
+export async function readWindows(
+  deps: Pick<RateLimitDeps, "sql" | "clock" | "rules">,
+  action: Action,
+  ipHash: string,
+): Promise<WindowUsage[]> {
+  const rules = (deps.rules ?? LIMITS)[action];
+  const slots = slotsFor(action, ipHash, deps.clock.now(), rules);
+  const counts = new Map<WindowSlot, number>();
+  for (const slot of slots) {
+    const rows = await deps.sql<{ count: number }[]>`
+      select count from rate_limits where key = ${slot.key} and window_start = ${slot.start.toISOString()}::timestamptz`;
+    counts.set(slot, rows[0]?.count ?? 0);
+  }
+  return usageOf(slots, rules, (slot) => counts.get(slot) ?? 0);
 }
 
 function report(deps: RateLimitDeps, error: unknown): void {
@@ -98,9 +143,17 @@ export async function limitRequest(
   deps: RateLimitDeps & { env: Readonly<Record<string, string | undefined>> },
   request: { action: Action; ip: string | null | undefined },
 ): Promise<RateLimitResult> {
-  const secret = readIpHashSecret(deps.env);
-  if (!secret) return { ok: false, reason: "unavailable", cause: "config" };
-  const nowMs = deps.clock.now();
-  const ipHash = hashIp(request.ip ?? "", secret, nowMs) ?? hashIp("0.0.0.0", secret, nowMs)!;
+  const ipHash = visitorHash(deps.env, request.ip, deps.clock.now());
+  if (ipHash === null) return { ok: false, reason: "unavailable", cause: "config" };
   return takeSlot(deps, request.action, ipHash);
+}
+
+/**
+ * The key a visitor is counted under, or null without a secret. Shared by `limitRequest` and the
+ * read-only availability check (PR 10c), so a read can never look at another bucket than a take.
+ */
+export function visitorHash(env: Readonly<Record<string, string | undefined>>, ip: string | null | undefined, nowMs: number): string | null {
+  const secret = readIpHashSecret(env);
+  if (!secret) return null;
+  return hashIp(ip ?? "", secret, nowMs) ?? hashIp("0.0.0.0", secret, nowMs)!;
 }
