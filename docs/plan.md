@@ -47,8 +47,12 @@ Updated 2026-12-12.
 | 6b Eval on the real snapshot | ai-engineer, with ~2 hours of Rúben's labelling | After PR 4c. The rest of PR 6: the snapshot, the pooled gold set, vector and hybrid rows, grouping and dimension variants, the near-copies decision, and a second fixture series of harder by-meaning queries (on this corpus text search finds the right company through its about section, so the first series does not separate text from vectors). **Must also settle the common-word rule for job titles, before PR 11** (see below) |
 | 9a Query → filters, without a key | ai-engineer | **Merged** 2026-12-13 (GitHub #29), two review rounds. `parseQuery`: the request for `claude-haiku-5-5`, the prompt, validation against the closed lists, mapping to the search's filters, the cache (`query_cache.parsed` in the app database, spec §14), a typed fallback for every failure, all through `callClaude` with a fake client. Nothing about the real model is proven |
 | 9b Query → filters, the real calls | ai-engineer | **Blocked on an Anthropic key from Rúben.** Adds the SDK and the real client; checks assumption A5 (Haiku 5.5 accepts the structured-output request); ten real queries with latency and cost; the filter eval on a new gold series with natural-language phrasings; prompt tuning; the replay recordings; lesson 10. Needs the CTO's OK with a cost estimate first |
-| Design 10: CV match screens, and the search page with parsed filters | designer | **Next** (2026-12-13). In the Margin system of Design 07: the CV input, the match result with its citations, every refusal and fallback state of spec §9 and §11, and how the chips look when a model set them (PR 9). Mock and handoff, as Design 07 |
-| 10a CV match, without a key | ai-engineer | **Next** (2026-12-13). PR 10 split as PR 9 was: the request, the redaction of e-mail addresses, phone numbers and URLs, the mapping of citations to jobs and passages, every fallback, the limits through PR 8's wrapper, all with a fake client. 10b is the five real runs, the replay recording and lesson 11, once the Anthropic key exists |
+| Design 10: CV match screens, and the search page with parsed filters | designer | **In review** (GitHub #39), sent back once on 2026-12-13. One design in the Margin system: 36 views, a handoff with a slot table (what each slot shows for every kind of value) and a worst-case view. Sent back for the endings the real match type has and the screens lacked (the CV could not be read, a fault of ours, the answer cut off, the budget running out between the two calls, what was removed), three sentences untrue against the code, and a list of the jobs at the top of the result |
+| 10a CV match, without a key | ai-engineer | **Merged** 2026-12-13 (GitHub #38), two review rounds. `matchCv`: guard and redaction, the `cv_match` limit, a Haiku profile, three searches with the cache off, fusion to 8 jobs (at most 2 per company), an Opus answer request built from `search_result` blocks with citations and server-side fallbacks, and the answer's reader. Never throws; every ending is a typed value. Fake client only: nothing about the real models is proven. Lesson 11 is a draft |
+| 10b CV match, the real calls | ai-engineer | **Blocked on an Anthropic key from Rúben.** Adds the SDK and the real client; five real runs on synthetic CVs with latency and cost; the replay recording; lesson 11's measurements. Its checklist is under "Carried from PR 10a" below. Needs the CTO's OK with a cost estimate first |
+| 10c The match route | backend-engineer | **In progress** (2026-12-13). `POST /api/match` with the steps streamed as they happen, the matches an address has left, the budget read before the day's slot is taken, and one wire type the page can read. No page, no key |
+| 9c The search page with parsed filters (UI) | frontend-engineer | After Design 10 merges. Needs no key: the parse outcomes come through a test-states flag, as PR 7's degraded states did |
+| 10d The match page (UI) | frontend-engineer | After Design 10 and 10c |
 | 1b Hosting | CTO and backend-engineer, with Rúben for account steps and his machine | Next for the backend engineer, before M3. Blocked on Rúben: whether the machine can spare ~3–4 GB of memory and ~10 GB of disk. App on Vercel, corpus database self-hosted behind the search service, app database on Neon Free (spec §14) |
 
 Changes to the plan as first written, and why:
@@ -157,6 +161,40 @@ Changes to the plan as first written, and why:
 - **PR 9 split into 9a and 9b (2026-12-13)**, as PR 4 was: 9a is the code with a fake client, 9b the
   real calls once the Anthropic key exists.
 - **PR 10 split into 10a and 10b (2026-12-13)**, for the same reason.
+- **Carried from PR 10a (2026-12-13):**
+  - *PR 10b's checklist, none of it confirmed by a real call:* the default fallback targets of
+    `claude-opus-5-5` and their prices; `betas` sent through the SDK's beta client; a non-streaming
+    request with `max_tokens` 8,000 against the SDK's long-request check; whether an HTTP error is
+    billed; the hand-written response types against the SDK's; Haiku 5.5 accepting the profile
+    request; how `usage.iterations` reports an attempt that was refused and not billed.
+  - *The reservation against the $2 day.* An answer reserves $0.60 (6,000-character CV) to $1.28
+    (15,000 characters that all need escaping) **(M, by the tests)**, against the spec's ~$0.10
+    **(E)**: every byte counted as a token, every output token up to `max_tokens`, and a fallback on
+    top. Nothing overspends. But once about $1.10 is really spent in a day, a long CV gets its jobs
+    without reasons, and only about two answers can be in flight at once. 10b measures real input
+    and output tokens on its five runs, then decides `max_tokens` (8,000 looks high for eight short
+    sections) and whether the free token-count call is worth making before the reservation.
+  - *Two experiments for 10b, both asked for by Design 10:* each passage sent as one block per
+    sentence, so a citation is the sentence that backs the claim and not a passage of up to 1,500
+    characters; and a labelled-line convention (`CV:` / `Job:`) for reasons, so the page can set the
+    visitor's fact beside the ad's. Each is kept only if the five real runs parse; the page works
+    without either.
+  - *PR 9b decides which string the search gets* after a sentence is read: the whole sentence (today),
+    the model's `semanticQuery`, or that plus its `keywords`. Measured on the filter eval; the search
+    request gains a field only if the measurement asks for one.
+  - *PR 1b:* whether the deploy target lets a function run 85 s (`MATCH_WORST_CASE_MS`), and what
+    it does with a function whose client has left (10c lets a cancelled match finish, so it is
+    settled at its real cost and not at the reserved worst case).
+  - *The search service must not log request bodies* (PR 1b's checklist): the three phrases drafted
+    from a CV pass through it with the cache off.
+  - *Decided, CTO:* a match is counted when it starts, and nothing runs ahead of the limiter but
+    the guard and a read of the budget. "No job passes these filters" therefore uses one of the
+    day's three, and the page says so (Design 10, open question 6). Revisit with real use.
+  - *Before the repository goes public (PR 13's checklist):* the licence texts of the fonts
+    embedded in the design mocks; verify or remove the links in `design/*-research.md`, which were
+    written from memory.
+  - *Rule for reviews:* a guard that runs before the rate limit is timed on hostile input, not
+    only tested for what it removes.
 - **Voyage budget (E):** the pilot is 23.8 M characters of embedding input for 200 boards, so the
   full corpus is about 100 M tokens, half of the 200 M free allowance. One full pass fits; a second
   does not. Anything that changes chunk hashes (chunk rules, the heading, the company-name

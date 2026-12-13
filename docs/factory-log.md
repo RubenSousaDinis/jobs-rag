@@ -591,3 +591,50 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
   state) with the designer, and PR 10a (the CV match code against a fake client, as 9a was) with
   the AI engineer. Still waiting on Rúben: PR 4c for the Voyage key, PR 9b and 10b for the
   Anthropic key, PR 1b for the answer on the machine's memory and disk.
+
+## 2026-12-13: PR 10a, the CV match without a key, merged in round 2 (GitHub #38)
+
+- **Agent:** ai-engineer. Round 0: ~27 min, 106 tool calls. Round 1: ~14 min (the harness reports
+  136 tool calls, which may be the total). **Review rounds:** 2.
+- **What it is:** `matchCv`, the whole CV match behind one function that never throws: the guard
+  (15,000 characters, e-mail addresses, phone numbers and links replaced by placeholders), the
+  daily limit, a Haiku profile, three searches with the query cache off, fusion to eight jobs, an
+  Opus answer request with one `search_result` per job and citations on, and the reader that maps
+  citations back to passages. The site's own facts sentence is always block 0 of a job, so a
+  citation of it is never shown as the employer's words. The budget learned to reserve a
+  server-side fallback (a second billed attempt) and to settle from `usage.iterations`. Fake client
+  only. 19 files, about 3,000 lines, no dependency added.
+- **Review, round 0:** all checks re-run (1,861 tests), the money diff and the seven source files
+  read line by line, 37 mutations (35 caught), timing probes. Sent back with three defects:
+  - **The guard could be made to burn 0.6 s of CPU per request, ahead of the rate limit.** Two of
+    the redaction patterns retried from every position of a long run of their own characters:
+    15,000 "a"s took 350 ms, "a." repeated 583 ms; prose took 1.5 ms. The guard runs before the
+    limiter on purpose (a refused CV costs no slot), so nothing bounded it. The engineer's tests
+    checked what the patterns remove, and nobody had timed them.
+  - **`matchCv` could not be loaded outside Next.** It imported one function from the page code,
+    which is server-only; vitest's alias hid it. PR 10b's real runs are scripts, and would have
+    failed on their first line.
+  - **One privacy test tested something else.** The path "the embedder throws an error quoting the
+    query" overrode its own search client with `undefined`, ended as an internal failure, and never
+    called the embedder. The claim was true (checked both ways); the test did not prove it. The
+    PR body also named two paths the test did not have.
+  - Smaller: the fallback reservation's `max` was not pinned (both targets cost the same, so `min`
+    passed), and neither was the answer's default timeout.
+- **Round 1:** all fixed. The guard's worst case is 4.4 ms over 160 hostile inputs **(M, the CTO's
+  probe)**; old and new redaction agree on 400,000 fuzzed strings. **The engineer corrected the
+  CTO:** the one-line fix the review suggested (a lookbehind on the e-mail pattern) would have left
+  the second of two glued addresses in the text; the fix that merged has a test for exactly that.
+  A lint rule now stops `src/lib/{llm,rag,search}` importing page code. The privacy test's eleven
+  paths each state their ending, their logged events and their number of model calls. 1,898 tests.
+  Eight more mutations, all caught. Merged.
+- **Flagged, not fixed here:** an answer reserves $0.60 to $1.28 against a $2 day (the spec
+  estimated ~$0.10 real cost). Safe, and tight: PR 10b measures and tunes. In the plan.
+- **Refused commands:** one compound command per round (a heredoc chained with a run) refused by
+  the worktree isolation check. The engineer wrote the file with the file tool and ran one plain
+  command, and said so both times.
+- **Not verified:** everything about the real models (seven named fields, in the plan), the eval
+  on the engineer's side (the CTO ran it: unchanged), any page.
+- **Spend:** $0. The pilot is intact (0 vectors, 0 cache rows, 33,625 chunks, 4,191 jobs).
+- **Next:** PR 10c (the route, the steps as they happen, matches left) with the backend engineer;
+  Design 10 back with the designer for one round; then the two UI PRs. The usage limit of the
+  CTO's own session cut the designer off once mid-round; it was resumed from its saved state.
