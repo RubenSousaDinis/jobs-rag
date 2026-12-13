@@ -1,0 +1,83 @@
+// The search limit, asked before a search by meaning. PR 7; handoff 0, item 4; spec §11.
+//
+// PR 8 built the limiter to fail closed: no IP_HASH_SECRET, or a database it can't reach, is a
+// refusal (`unavailable`), never a pass. For the search that refusal costs only the embedding: the
+// page asks for words only and says so (state 8, "The counter behind the search limit could not be
+// reached…"), exactly as PR 8's `describeRefusal("search_embed", …)` intended. So whatever goes
+// wrong here, the search runs:
+//
+//   ok                     → hybrid, as asked
+//   rate_limited           → words only, the paused notice with the time it comes back
+//   unavailable (config)   → words only: no secret means no counter, and no counter means no Voyage
+//   unavailable (database) → words only: the app database is down or slow
+//   anything thrown, or no answer within LIMIT_TIMEOUT_MS → treated as unavailable (database)
+//
+// The time limit matters because postgres.js waits 30 s for a connection by default: a database that
+// is down must cost a search a moment, not half a minute.
+
+import "server-only";
+import { connect, type DbHandle } from "../../db/client";
+import { resolveDatabaseUrl } from "../../db/config";
+import { limitRequest } from "../../limits/rate-limit";
+import type { Refusal } from "../../limits/refusal";
+
+export const LIMIT_TIMEOUT_MS = 1_500;
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+let handle: DbHandle | null = null;
+
+function sqlFor(env: Env) {
+  handle ??= connect(resolveDatabaseUrl(env), {
+    max: 3,
+    connectTimeoutSeconds: 2,
+    queueTimeoutSeconds: 2,
+    statementTimeoutMs: LIMIT_TIMEOUT_MS,
+    applicationName: "jobs-rag app: search limit",
+  });
+  return handle.sql;
+}
+
+const UNAVAILABLE: Refusal = { ok: false, reason: "unavailable", cause: "database" };
+
+export interface LimitDeps {
+  env: Env;
+  /** Tests pass their own; the app uses the shared pool above. */
+  sql?: () => ReturnType<typeof sqlFor>;
+  timeoutMs?: number;
+  onError?: (error: unknown) => void;
+}
+
+/** Null when the search may embed its query; the refusal otherwise. Never throws. */
+export async function checkSearchLimit(deps: LimitDeps, ip: string | null): Promise<Refusal | null> {
+  const onError = deps.onError ?? ((e: unknown) => console.error("search limit:", e instanceof Error ? e.name : typeof e));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const sql = (deps.sql ?? (() => sqlFor(deps.env)))();
+    const timeout = new Promise<Refusal>((resolve) => {
+      timer = setTimeout(() => {
+        onError(new Error("search limit: no answer in time"));
+        resolve(UNAVAILABLE);
+      }, deps.timeoutMs ?? LIMIT_TIMEOUT_MS);
+    });
+    const result = await Promise.race([limitRequest({ sql, clock: { now: () => Date.now() }, env: deps.env, onError }, { action: "search", ip }), timeout]);
+    return result.ok ? null : result;
+  } catch (error) {
+    onError(error);
+    return UNAVAILABLE;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * The visitor's address as the platform saw it. On Vercel `x-real-ip` and the first entry of
+ * `x-forwarded-for` are set by the edge, not by the client. Missing or unreadable: null, which the
+ * limiter counts in one shared bucket (PR 8).
+ */
+export function clientIp(headers: { get(name: string): string | null }): string | null {
+  const real = headers.get("x-real-ip")?.trim();
+  if (real) return real;
+  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return forwarded || null;
+}

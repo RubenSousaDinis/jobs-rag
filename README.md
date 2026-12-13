@@ -57,7 +57,7 @@ it. None is written yet; links and tags appear as the PRs land.
 | 05 | [Keyword search and hybrid: RRF, and why Postgres needs help without IDF](docs/lessons/05-keyword-search-and-hybrid.md) | 5 | Yes | Draft · tag after real vectors |
 | 06 | [The unit of the answer is not the unit of retrieval: grouping by job](docs/lessons/06-grouping-by-job.md) | 5 | Yes | Draft · tag after real vectors |
 | 07 | Measuring retrieval: gold set, recall@k, MRR, a frozen corpus, pooling bias | 6 | Yes | Not written |
-| 08 | Looking at retrieval before an LLM hides it: the search page and its panel | 7 | Yes | Not written |
+| 08 | [Looking at retrieval before an LLM hides it: the search page and its panel](docs/lessons/08-search-ui.md) | 7 | Yes | Draft · untagged |
 | 09 | [A public LLM endpoint: rate limits, budgets, what to do when the money runs out](docs/lessons/09-limits-and-budget.md) | 8 | Yes | Draft · tag `lesson-09` |
 | 10 | Query understanding: plain words → filters with structured output | 9 | Replay | Not written |
 | 11 | Grounded answers: citations from `search_result` blocks, refusals, fallbacks | 10 | Replay | Not written |

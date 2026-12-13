@@ -27,6 +27,20 @@ const dynamicSdk = [
   },
 ];
 
+// PR 7: the search pages show employers' text and visitors' queries; React escapes it as long as
+// nothing bypasses it. No raw HTML under src/app or src/components (handoff section 1).
+// src/components/no-raw-html.test.ts proves the rule fires.
+const rawHtml = [
+  {
+    selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+    message: "No raw HTML on the pages: untrusted text renders as React text (handoff section 1).",
+  },
+  {
+    selector: "Property[key.name='dangerouslySetInnerHTML']",
+    message: "No raw HTML on the pages: untrusted text renders as React text (handoff section 1).",
+  },
+];
+
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -48,6 +62,12 @@ export default defineConfig([
     files: ["src/lib/llm/budget.ts"],
     rules: {
       "@typescript-eslint/no-restricted-imports": ["error", { paths: sdkPaths, patterns: sdkPatterns }],
+    },
+  },
+  {
+    files: ["src/app/**", "src/components/**"],
+    rules: {
+      "no-restricted-syntax": ["error", ...dynamicSdk, ...rawHtml],
     },
   },
   globalIgnores([".next/**", "out/**", "build/**", "coverage/**", "next-env.d.ts", "drizzle/meta/**"]),

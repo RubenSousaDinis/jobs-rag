@@ -1,0 +1,91 @@
+/* Design tokens: design/07-search/handoff.md, section 2, pasted as it is. PR 7.
+   Every size, gap and colour in globals.css is one of these. */
+:root {
+  /* colour, light */
+  --c-bg: #FFFFFF;          /* page */
+  --c-surface: #F5F6F8;     /* hover fill of chips and outline buttons; disabled button */
+  --c-tint: #EEF2FF;        /* the "How this search ran" panel, nothing else */
+  --c-ink: #111318;         /* text; solid button; selected switch; rules that mean "results start here" */
+  --c-ink-hover: #2B2F38;   /* solid button, hover */
+  --c-muted: #555B66;       /* secondary text */
+  --c-line: #E1E4E9;        /* hairlines between results and rows; pressed chip fill */
+  --c-control: #7B8491;     /* borders of controls: field, chips, checkbox, tags, outline buttons */
+  --c-machine: #1F45D8;     /* the machine's voice: mono notes, ranks, bars, marks under matched words */
+  --c-focus: #1F45D8;       /* focus ring */
+  --c-on-ink: #FFFFFF;      /* text on --c-ink */
+  --c-skeleton: #E7E9ED;    /* loading bars */
+
+  /* type */
+  --font-sans: var(--font-schibsted), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: var(--font-newsreader), Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --text-note: 12px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-input: 16px;       /* never below 16: iOS zooms the page on focus under that */
+  --text-quote: 17px;
+  --text-title: 20px;
+  --text-title-wide: 22px;
+  --text-h1: 28px;
+  --text-display-narrow: 30px;
+  --text-display: 44px;
+  --leading-tight: 1.15;
+  --leading: 1.5;
+  --leading-field: 1.4;
+  --track-tight: -0.02em;
+  --track-display: -0.03em;
+
+  /* space: the only gaps and paddings in use */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 72px;
+
+  /* shape */
+  --radius-sm: 4px;         /* chips, tags, checkbox, key caps, focus ring, notice */
+  --radius: 8px;            /* search box, buttons, filter editor, panel, home example card */
+  --rule: 1px;
+  --rule-strong: 3px;       /* left edge of a notice */
+
+  /* sizes */
+  --tap: 44px;              /* smallest target */
+  --chip-h: 32px;           /* a chip's visible face, inside its 44 px target */
+  --field-h: 48px;          /* the search box at one line, and the Search button */
+  --field-lines: 5;         /* the search box grows to this many lines, then scrolls inside */
+
+  /* layout */
+  --col-main: 640px;
+  --col-margin: 380px;
+  --col-pos: 40px;          /* the column the result number hangs in, from 1180 px */
+  --gutter: 40px;
+  --pad: 16px;
+
+  /* motion */
+  --dur-fast: 90ms;
+  --dur: 140ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+@media (min-width: 1180px) { :root { --pad: 56px; } }
+@media (min-width: 1280px) { :root { --pad: 72px; } }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --c-bg: #121317;
+    --c-surface: #1A1C22;
+    --c-tint: #181D30;
+    --c-ink: #ECEDF0;
+    --c-ink-hover: #FFFFFF;
+    --c-muted: #A3A9B5;
+    --c-line: #2A2D35;
+    --c-control: #767E8C;
+    --c-machine: #9DB4FF;
+    --c-focus: #9DB4FF;
+    --c-on-ink: #121317;
+    --c-skeleton: #22252C;
+  }
+}
+html { color-scheme: light dark; }

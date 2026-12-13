@@ -1,0 +1,91 @@
+// "How this search ran" (handoff 3.8; spec §20.5, without the model's part). PR 7.
+// Everything comes from the result the page already has: no extra request. The filters are printed
+// with JSON.stringify inside <pre>, as a text node, never as markup.
+
+import "server-only";
+import type { SearchResult } from "@/lib/rag/search-schema";
+import { fusionText, PANEL_WORDS, timingRows, wordTable } from "@/lib/ui/copy";
+import { count, ms, share } from "@/lib/ui/format";
+
+export function HoodPanel({ r }: { r: SearchResult }) {
+  const words = wordTable(r);
+  const rows = timingRows(r);
+  return (
+    <section className="hood" id="hood" aria-label="How this search ran">
+      <div>
+        <h3>{PANEL_WORDS.words}</h3>
+        {words.empty ? (
+          <p className="muted">{words.text}</p>
+        ) : (
+          <>
+            <table className="kw">
+              <thead>
+                <tr>
+                  <th scope="col">{words.heading}</th>
+                  {words.showPassages ? (
+                    <th scope="col" className="num">
+                      passages
+                    </th>
+                  ) : null}
+                  <th scope="col" className="num">
+                    share
+                  </th>
+                  <th scope="col">
+                    <span className="vh">kept or dropped</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {words.rows.map((w, i) => (
+                  <tr key={i} className={w.fate === "kept" ? undefined : "dropped"}>
+                    <td>{w.word}</td>
+                    {words.showPassages ? <td className="num">{w.passages === null ? "" : count(w.passages)}</td> : null}
+                    <td className="num">{share(w.share)}</td>
+                    <td>{w.fate}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="muted">{words.text}</p>
+          </>
+        )}
+      </div>
+      <div>
+        <h3>{PANEL_WORDS.filters}</h3>
+        <pre className="json">{JSON.stringify(r.filters, null, 2)}</pre>
+        <p className="muted">{PANEL_WORDS.filtersNote}</p>
+      </div>
+      <div>
+        <h3>{PANEL_WORDS.fusion}</h3>
+        <p>{fusionText(r)}</p>
+        <h3>{PANEL_WORDS.time}</h3>
+        <div className="times">
+          {rows.map((t) => (
+            <TimingRow key={t.stage} stage={t.stage} value={t.ms} width={t.width} note={t.note} />
+          ))}
+          {r.timings.total !== undefined ? (
+            <>
+              <span className="total">total</span>
+              <span className="total" />
+              <span className="total ms">{ms(r.timings.total)}</span>
+            </>
+          ) : null}
+        </div>
+        <p className="muted">{PANEL_WORDS.timeNote}</p>
+      </div>
+    </section>
+  );
+}
+
+function TimingRow({ stage, value, width, note }: { stage: string; value: number; width: number; note: string | null }) {
+  return (
+    <>
+      <span>{stage}</span>
+      <span>
+        <i className="bar" style={{ width: `${Math.max(1, width * 100).toFixed(1)}%` }} />
+      </span>
+      <span className="ms">{ms(value)}</span>
+      {note ? <span className="why">{note}</span> : null}
+    </>
+  );
+}

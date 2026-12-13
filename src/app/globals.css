@@ -1,0 +1,274 @@
+/* The search screens' styles. PR 7.
+   Ported from the mock's <style> block (design/07-search/final/index.html), which the handoff makes
+   the specification of every size where it is silent. The selectors are the mock's, so handoff.md's
+   references ("`.chips`", "`li.card`") point at this file too. Left out: the mock's own chrome
+   (.scope, .mockbar, .toast), the CV match screens (PR 10) and the sentence reading (PR 9).
+   Changed against the mock, each marked "handoff 0" or "PR 7" below: the frame is centred at every
+   width, and the home examples are links. */
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--c-bg); color: var(--c-ink); font: 400 var(--text-base)/var(--leading) var(--font-sans); }
+h1, h2, h3, h4, p, ul, ol, dl, dd, blockquote, pre, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+[hidden] { display: none !important; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: var(--pad); top: -100px; background: var(--c-ink); color: var(--c-on-ink); padding: var(--space-3) var(--space-4); border-radius: var(--radius); z-index: 10; min-height: var(--tap); display: inline-flex; align-items: center; }
+.skip:focus { top: var(--space-2); }
+.mono { font-family: var(--font-mono); }
+.machine { font-family: var(--font-mono); font-size: var(--text-note); line-height: 1.55; color: var(--c-machine); }
+.muted { color: var(--c-muted); }
+
+/* ---- page frame: everything hangs off one left edge ---- */
+.frame { padding: 0 var(--pad); max-width: calc(var(--pad) * 2 + var(--col-main) + var(--gutter) + var(--col-margin)); }
+.top { display: flex; align-items: center; justify-content: space-between; min-height: 52px; }
+.wordmark { font: 600 var(--text-input)/1 var(--font-mono); letter-spacing: -0.01em; text-decoration: none; min-height: var(--tap); display: inline-flex; align-items: center; }
+.wordmark i { font-style: normal; color: var(--c-machine); }
+
+.split { display: grid; grid-template-columns: minmax(0, 1fr); }
+.split > .side { min-width: 0; }
+
+/* ---- search ---- */
+/* The box is the label: a bordered row holding a textarea that grows with its text. One line is
+   48 px tall. */
+.search { display: flex; gap: var(--space-2); max-width: var(--col-main); }
+.search-field { --field-pad: calc((var(--field-h) - 2 * var(--rule) - var(--text-input) * var(--leading-field)) / 2); flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--field-pad) var(--space-3) var(--field-pad) var(--space-4); border: var(--rule) solid var(--c-control); border-radius: var(--radius); background: var(--c-bg); cursor: text; }
+.search-field:focus-within { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+/* An error thickens the border by 1 px; the padding gives that pixel back, so nothing moves. */
+.search-field[data-invalid] { border: 2px solid var(--c-ink); padding: calc(var(--field-pad) - 1px) calc(var(--space-3) - 1px) calc(var(--field-pad) - 1px) calc(var(--space-4) - 1px); }
+/* No padding on the textarea itself: its box is a whole number of lines, so a query past the limit is cut between lines, never through one. */
+.search textarea { flex: 1; min-width: 0; display: block; border: 0; outline: 0; background: none; resize: none; margin: 0; padding: 0; font-size: var(--text-input); line-height: var(--leading-field); min-height: calc(var(--text-input) * var(--leading-field)); max-height: calc(var(--text-input) * var(--leading-field) * var(--field-lines)); field-sizing: content; overflow-wrap: anywhere; }
+.search textarea::placeholder { color: var(--c-muted); opacity: 1; }
+.search .key { display: none; margin-top: 1px; }
+.key { font: 500 var(--text-note)/1 var(--font-mono); color: var(--c-muted); border: var(--rule) solid var(--c-control); border-radius: var(--radius-sm); padding: 3px 6px; }
+.search .btn-solid { align-self: stretch; height: auto; min-height: var(--field-h); width: var(--field-h); padding: 0; }
+.search .btn-solid span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.field-error { margin-top: var(--space-2); font-size: var(--text-sm); font-weight: 500; max-width: var(--col-main); display: flex; gap: var(--space-2); }
+.field-error::before { content: '!'; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--c-ink); color: var(--c-on-ink); font: 600 var(--text-note)/18px var(--font-mono); text-align: center; }
+.btn { min-height: var(--tap); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); padding: 0 var(--space-4); border-radius: var(--radius); font-weight: 600; font-size: var(--text-base); text-decoration: none; white-space: nowrap; transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.btn-solid { background: var(--c-ink); color: var(--c-on-ink); height: var(--field-h); }
+.btn-solid:hover { background: var(--c-ink-hover); }
+.btn:active { translate: 0 1px; }
+.btn-line { border: var(--rule) solid var(--c-control); }
+.btn-line:hover { background: var(--c-surface); }
+.link { min-height: var(--tap); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: var(--text-base); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.link:hover { text-decoration-thickness: 2px; }
+.arrow { flex: none; }
+.examples small .arrow { vertical-align: -1px; margin-left: 2px; }
+
+/* ---- chips: a 44 px target around a 32 px face; an off chip stays, struck through ---- */
+.chips { display: flex; flex-wrap: wrap; align-items: center; margin: var(--space-2) -3px 0 -3px; }
+.chip { min-height: var(--tap); display: inline-flex; align-items: center; padding: 0 3px; }
+.chip span { height: var(--chip-h); display: inline-flex; align-items: center; gap: 6px; padding: 0 var(--space-2); border: var(--rule) solid var(--c-control); border-radius: var(--radius-sm); font-weight: 500; font-size: var(--text-sm); background: var(--c-bg); white-space: nowrap; transition: background var(--dur-fast) var(--ease); }
+.chip span::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c-ink); }
+.chip:hover span { background: var(--c-surface); }
+.chip[aria-pressed="false"] span { border-style: dashed; color: var(--c-muted); text-decoration: line-through; }
+.chip[aria-pressed="false"] span::before { background: none; border: var(--rule) solid var(--c-control); }
+.chip:active span { background: var(--c-line); }
+.chip-add span { border-style: dashed; color: var(--c-ink); }
+.chip-add span::before { content: '+'; width: auto; height: auto; background: none; font-family: var(--font-mono); }
+.chip-add[aria-expanded="true"] span { border-style: solid; border-color: var(--c-ink); background: var(--c-surface); }
+.chip-add[aria-expanded="true"] span::before { content: '\2212'; }
+/* The filter editor: every filter the search accepts, as switches. Opens in place, under the chips. */
+.editor { margin-top: var(--space-2); padding: var(--space-2) var(--space-4) var(--space-4); border: var(--rule) solid var(--c-control); border-radius: var(--radius); max-width: var(--col-main); animation: rise var(--dur) var(--ease); }
+.editor fieldset { border: 0; margin: 0; padding: var(--space-2) 0; min-width: 0; border-bottom: var(--rule) solid var(--c-line); }
+.editor legend { padding: 0; font: 600 var(--text-sm)/1.3 var(--font-sans); float: left; width: 100%; margin-top: var(--space-2); }
+.editor .opts { clear: both; display: flex; flex-wrap: wrap; align-items: center; margin: 0 -3px; }
+.editor .opt span { min-width: calc(var(--tap) - 6px); justify-content: center; }
+.editor .opt span::before { display: none; }
+.editor .opt[aria-pressed="true"] span { background: var(--c-ink); border-color: var(--c-ink); color: var(--c-on-ink); }
+.editor .opt[aria-pressed="false"] span { border-style: solid; color: var(--c-ink); text-decoration: none; }
+.editor .check { clear: both; }
+.editor .row { clear: both; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: var(--tap); font-size: var(--text-sm); }
+.editor input[type="text"], .editor select { height: var(--tap); border: var(--rule) solid var(--c-control); border-radius: var(--radius-sm); background: var(--c-bg); padding: 0 var(--space-3); font-size: var(--text-input); }
+.editor input[type="text"] { width: 72px; font-family: var(--font-mono); }
+.editor select { max-width: 100%; min-width: 180px; }
+.editor .done { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding-top: var(--space-3); }
+.editor .done p { font-size: var(--text-sm); color: var(--c-muted); }
+.chips .link { font-size: var(--text-sm); font-weight: 500; padding: 0 var(--space-2); }
+
+.count { margin-top: var(--space-2); font-size: var(--text-base); }
+.count strong { font-weight: 600; }
+.count-tools { display: flex; flex-wrap: wrap; column-gap: var(--space-5); align-items: center; justify-content: space-between; }
+.count .wide, .hood-btn .wide { display: none; }
+.check { min-height: var(--tap); display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); font-weight: 500; }
+.check i { width: 18px; height: 18px; border: var(--rule) solid var(--c-control); border-radius: var(--radius-sm); display: inline-grid; place-items: center; font-style: normal; font-size: var(--text-note); line-height: 1; }
+.check[aria-pressed="true"] i { background: var(--c-ink); border-color: var(--c-ink); color: var(--c-on-ink); }
+.check[aria-pressed="true"] i::after { content: ''; width: 9px; height: 5px; border-left: 2px solid; border-bottom: 2px solid; rotate: -45deg; translate: 0 -1px; }
+.notice { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border: var(--rule) solid var(--c-control); border-left-width: var(--rule-strong); border-radius: var(--radius-sm); font-size: var(--text-sm); max-width: var(--col-main); }
+.notice strong { display: block; font-size: var(--text-base); font-weight: 700; }
+.notice .why { display: block; margin-top: var(--space-1); }
+.notice .link { font-size: var(--text-sm); }
+.down { padding: var(--space-6) 0; max-width: var(--col-main); }
+.down h2 { font: 600 var(--text-h1)/var(--leading-tight) var(--font-sans); letter-spacing: var(--track-tight); }
+.down p { margin-top: var(--space-2); }
+.down .btn { margin-top: var(--space-4); }
+/* The two marks, drawn, so they never depend on a fallback font: a dot is "by meaning", a diamond is "by words". */
+.mk { display: inline-block; width: 7px; height: 7px; background: currentColor; border-radius: 50%; vertical-align: 1px; margin-right: 5px; }
+.mk-dia { border-radius: 0; rotate: 45deg; }
+.mk-none { background: none; border: var(--rule) solid currentColor; }
+.teach { margin-top: var(--space-3); max-width: var(--col-main); }
+.teach + .teach { margin-top: var(--space-2); }
+
+/* the search's own margin note */
+.searchnote { display: none; }
+.hood-btn { min-height: var(--tap); display: inline-flex; align-items: center; gap: var(--space-2); font: 500 var(--text-note)/1.3 var(--font-mono); color: var(--c-machine); text-decoration: underline; text-underline-offset: 4px; }
+.chev { width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; rotate: 45deg; translate: 0 -2px; transition: rotate var(--dur) var(--ease); }
+[aria-expanded="true"] > .chev { rotate: 225deg; translate: 0 2px; }
+
+/* ---- the whole search, explained ---- */
+.hood { margin-top: var(--space-3); padding: var(--space-5) var(--space-4); background: var(--c-tint); border-radius: var(--radius); display: grid; gap: var(--space-6); grid-template-columns: minmax(0, 1fr); animation: rise var(--dur) var(--ease); }
+.hood h3 { font: 600 var(--text-sm)/1.3 var(--font-sans); margin-bottom: var(--space-2); }
+.hood h3:not(:first-child) { margin-top: var(--space-5); }
+.hood p { font-size: var(--text-sm); max-width: 60ch; }
+.hood p + p { margin-top: var(--space-2); }
+.json { font: 400 var(--text-note)/1.6 var(--font-mono); color: var(--c-ink); white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: var(--space-2); }
+.kw { width: 100%; border-collapse: collapse; font: 400 var(--text-note)/1.4 var(--font-mono); margin-bottom: var(--space-2); }
+.kw th { text-align: left; font-weight: 500; color: var(--c-muted); padding: 0 0 6px; }
+.kw td { padding: 6px 0; border-top: var(--rule) solid var(--c-line); overflow-wrap: anywhere; }
+.kw .num { text-align: right; padding-right: var(--space-4); }
+.kw .dropped td:first-child { text-decoration: line-through; }
+.kw .dropped td { color: var(--c-muted); }
+.times { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; gap: 6px var(--space-3); align-items: center; font: 400 var(--text-note)/1.4 var(--font-mono); margin-bottom: var(--space-2); }
+.times .bar { display: block; height: 6px; background: var(--c-machine); border-radius: 1px; min-width: 2px; }
+.times .why { grid-column: 2 / -1; color: var(--c-muted); font-family: var(--font-sans); margin-top: -4px; }
+.times .total { font-weight: 600; border-top: var(--rule) solid var(--c-control); padding-top: 6px; }
+.times .ms { text-align: right; }
+
+/* ---- results ---- */
+.results { margin-top: var(--space-4); border-top: var(--rule) solid var(--c-ink); }
+.card { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: var(--space-2); padding: var(--space-4) 0 var(--space-3); border-bottom: var(--rule) solid var(--c-line); position: relative; scroll-margin: 80px 0; }
+.card:focus-visible { outline-offset: 4px; }
+.pos { font: 600 var(--text-sm)/26px var(--font-mono); color: var(--c-machine); }
+.card[data-selected] .pos::after { content: ''; position: absolute; left: -8px; top: var(--space-4); width: 2px; height: 26px; background: var(--c-machine); }
+.body { min-width: 0; grid-column: 2; }
+.title { font: 600 var(--text-title)/1.3 var(--font-sans); letter-spacing: var(--track-tight); overflow-wrap: anywhere; }
+.facts { margin-top: 2px; color: var(--c-muted); font-size: var(--text-base); overflow-wrap: anywhere; }
+.facts b { color: var(--c-ink); font-weight: 600; }
+.facts .pay { color: var(--c-ink); font-weight: 500; }
+.tag { display: inline-block; font-size: var(--text-note); font-weight: 600; line-height: 1; padding: 3px 6px; border: var(--rule) solid var(--c-control); border-radius: var(--radius-sm); color: var(--c-ink); vertical-align: 1px; margin-left: 2px; white-space: nowrap; }
+.tag-none { border-style: dashed; color: var(--c-muted); font-weight: 500; }
+.sep::before { content: '·'; margin: 0 6px; color: var(--c-control); }
+/* the employer's words: serif */
+.quote { margin-top: var(--space-3); font: 400 var(--text-quote)/1.5 var(--font-serif); position: relative; padding-left: var(--space-4); border-left: var(--rule) solid var(--c-control); overflow-wrap: anywhere; }
+.quote cite { display: block; font: 400 var(--text-sm)/1.4 var(--font-sans); font-style: normal; color: var(--c-muted); margin-top: 2px; }
+mark { background: none; color: inherit; text-decoration: underline; text-decoration-color: var(--c-machine); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.copies { margin-top: var(--space-2); }
+.copies-list { border-top: var(--rule) solid var(--c-line); }
+.copies-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); border-bottom: var(--rule) solid var(--c-line); font-size: var(--text-base); }
+.copies-list .acts { margin-top: 0; }
+.copies-list .link { font-size: var(--text-sm); }
+.acts { display: flex; flex-wrap: wrap; column-gap: var(--space-5); margin-top: var(--space-1); }
+
+/* the machine's note on one result */
+.note { grid-column: 2; min-width: 0; }
+.note-sum { width: 100%; min-height: var(--tap); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.note-sum .wide { display: none; }
+.note-lines { display: none; }
+.card[data-open] .note-lines { display: grid; }
+.note-lines { grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--space-3); padding: var(--space-2) 0 var(--space-3); }
+.note-lines dt { white-space: nowrap; }
+.note-lines dd { color: var(--c-ink); min-width: 0; overflow-wrap: anywhere; }
+.note-lines .sum { grid-column: 1 / -1; padding: 6px 0; margin: 4px 0; border-top: var(--rule) solid var(--c-machine); border-bottom: var(--rule) solid var(--c-machine); color: var(--c-machine); }
+.lane { display: block; position: relative; height: 10px; margin: 4px 0 2px; }
+.lane::before { content: ''; position: absolute; left: 0; right: 0; top: 4.5px; height: 1px; background: var(--c-control); }
+.lane i { position: absolute; top: 1px; width: 8px; height: 8px; margin-left: -4px; background: var(--c-machine); border-radius: 50%; }
+.lane.words i { border-radius: 0; rotate: 45deg; }
+.note-more { padding-bottom: var(--space-3); animation: rise var(--dur) var(--ease); }
+.note-more h4 { margin: var(--space-3) 0 var(--space-1); font: 600 var(--text-note)/1.4 var(--font-mono); color: var(--c-machine); }
+.checks { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--space-3); }
+.checks dd { color: var(--c-ink); overflow-wrap: anywhere; }
+.passage { padding: var(--space-2) 0; border-top: var(--rule) solid var(--c-line); }
+.passage header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-3); }
+.passage p { font: 400 var(--text-base)/1.45 var(--font-serif); color: var(--c-ink); margin-top: 2px; white-space: pre-line; overflow-wrap: anywhere; }
+.passage .best { font-weight: 600; }
+/* The facts passage is this site's writing, not the ad's: the sans face, never the quote's serif. */
+.passage p.facts-text { font: 400 var(--text-sm)/1.5 var(--font-sans); }
+.facts-only { margin-top: var(--space-3); font: 400 var(--text-sm)/1.45 var(--font-sans); color: var(--c-muted); }
+@keyframes rise { from { opacity: 0; translate: 0 -4px; } }
+.note-more .rrf { margin-top: var(--space-2); }
+
+/* ---- empty, loading ---- */
+.empty { padding: var(--space-6) 0; max-width: var(--col-main); }
+.empty h2, .page-h { font: 600 var(--text-h1)/var(--leading-tight) var(--font-sans); letter-spacing: var(--track-tight); }
+.empty p { margin-top: var(--space-2); }
+.ways { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
+.ways .btn { white-space: normal; text-align: center; }
+.stages { margin-top: var(--space-4); display: flex; flex-wrap: wrap; gap: 2px var(--space-3); }
+.stages b { font-weight: 600; }
+.stages span { color: var(--c-muted); }
+.skel { display: grid; gap: var(--space-2); padding: var(--space-4) 0 var(--space-5); border-bottom: var(--rule) solid var(--c-line); max-width: var(--col-main); }
+.skel i { display: block; height: 14px; background: var(--c-skeleton); border-radius: var(--radius-sm); }
+.skel i:first-child { height: 22px; width: 62%; }
+.skel i:nth-child(2) { width: 48%; }
+.skel i:nth-child(3) { width: 96%; margin-top: var(--space-2); }
+.skel i:nth-child(4) { width: 80%; }
+
+/* ---- home ---- */
+.hero { padding-top: var(--space-6); }
+.hero h1 { font: 600 var(--text-display-narrow)/1.12 var(--font-sans); letter-spacing: var(--track-display); max-width: 17ch; }
+.hero h1 em { font-style: normal; color: var(--c-machine); }
+.hero .search { margin-top: var(--space-5); max-width: var(--col-main); }
+.examples { margin-top: var(--space-4); max-width: var(--col-main); }
+.examples h2 { font: 500 var(--text-sm)/1.4 var(--font-sans); color: var(--c-muted); }
+/* PR 7: the mock's buttons are links here, since each one navigates. */
+.examples a { width: 100%; min-height: var(--tap); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); border-bottom: var(--rule) solid var(--c-line); font-size: var(--text-base); padding: var(--space-2) 0; text-decoration: none; transition: padding var(--dur-fast) var(--ease); }
+.examples a:hover { padding-left: var(--space-2); }
+.examples small { font: 400 var(--text-note)/1.3 var(--font-mono); color: var(--c-machine); white-space: nowrap; }
+.corpus { margin-top: var(--space-4); font-size: var(--text-sm); color: var(--c-muted); }
+.specimen { margin-top: var(--space-6); padding: var(--space-4); border: var(--rule) solid var(--c-line); border-radius: var(--radius); }
+.specimen h2 { font: 500 var(--text-sm)/1.4 var(--font-sans); color: var(--c-muted); margin-bottom: var(--space-3); }
+.specimen .title { font-size: var(--text-quote); }
+.specimen .quote { font-size: var(--text-input); }
+.specimen .note-lines { display: grid; margin-top: var(--space-3); padding-bottom: 0; }
+
+/* ---- footer ---- */
+.foot { margin-top: var(--space-7); padding: var(--space-4) 0 var(--space-5); border-top: var(--rule) solid var(--c-line); font-size: var(--text-sm); color: var(--c-muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-5); }
+.keys { display: none; }
+
+/* ---- 600 px and up: the Search button gets its word back, and the single column is centred ---- */
+@media (min-width: 600px) {
+  .search .btn-solid { width: auto; padding: 0 var(--space-4); }
+  .search .btn-solid span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .frame { max-width: calc(var(--col-main) + 2 * var(--pad)); margin-inline: auto; }
+}
+/* ---- 1180 px and up: the margin appears, and the notes move into it ---- */
+@media (min-width: 1180px) {
+  /* handoff 0, item 1: centred at every width (the mock left-anchored it here). */
+  .frame { max-width: calc(var(--pad) * 2 + var(--col-main) + var(--gutter) + var(--col-margin)); margin-inline: auto; }
+  .search .key { display: block; }
+  .split { grid-template-columns: var(--col-main) var(--col-margin); column-gap: var(--gutter); padding-left: 0; }
+  .split > .side { padding-top: 2px; }
+  .searchnote { display: block; border-left: var(--rule) solid var(--c-machine); padding-left: var(--space-4); }
+  .count-tools .hood-btn { display: none; }
+  .count .wide, .hood-btn .wide { display: inline; }
+  .hood-btn .narrow { display: none; }
+  .hood { grid-template-columns: 1fr 1fr 1fr; padding: var(--space-5); }
+  .results { margin-left: calc(var(--col-pos) * -1); }
+  .results.empty, .results.down { margin-left: 0; }
+  .card { grid-template-columns: var(--col-pos) var(--col-main) var(--col-margin); column-gap: 0; padding: var(--space-5) 0; }
+  .pos { line-height: 28px; }
+  .card[data-selected] .pos::after { left: -12px; top: var(--space-5); height: 28px; }
+  .title { font-size: var(--text-title-wide); }
+  .body { grid-column: 2; }
+  .note { grid-column: 3; grid-row: 1; margin-left: var(--gutter); border-left: var(--rule) solid var(--c-machine); padding-left: var(--space-4); align-self: start; }
+  .note-lines { display: grid; padding-top: 2px; }
+  .note-sum { min-height: 28px; justify-content: flex-start; }
+  .note-sum .narrow { display: none; }
+  .note-sum .wide { display: inline; }
+  .hero { padding-top: var(--space-8); }
+  .hero h1 { font-size: var(--text-display); }
+  .specimen { margin-top: 0; }
+  .keys { display: flex; gap: var(--space-4); align-items: center; font-size: var(--text-sm); color: var(--c-muted); margin-top: var(--space-4); }
+}
+/* A wide touch screen (a tablet on its side) keeps the 44 px target the narrow layout has. */
+@media (min-width: 1180px) and (pointer: coarse) {
+  .note-sum { min-height: var(--tap); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+}

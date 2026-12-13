@@ -60,6 +60,23 @@ this section wins.** The rest is the designer's and is unchanged, apart from one
 6. **Fonts:** `next/font/google` first, as written. If the build cannot fetch them in CI, switch to
    `next/font/local` with the files and their licence texts committed; say which in the PR.
 7. **"View ad"** stays, in place of the spec's "View on Ashby".
+8. **The job's facts passage is never quoted as the ad** (added in PR 7's review, round 1). The
+   chunker writes one passage per job from its fields (`src/lib/rag/facts.ts`); the serif quote
+   promises the ad said it, and the ad did not.
+   - A passage is the job's facts when its `section` is `FACTS_SECTION` (imported from
+     `src/lib/rag/facts.ts`, not retyped) **and** its text opens with the sentence `factsText` writes
+     for this card (`{title} is a job at {company}.`). An ad with its own heading "Facts" is still the ad.
+   - The card's quote is never the facts passage. When the best passage is the facts, quote the first
+     passage of `matchedChunks` that is not the facts, signed with its own section. When there is none
+     (the facts are the only match, or an older service sends no `matchedChunks`), no blockquote; in its
+     place one line in the sans face, muted: `Matched on this job’s facts (title, company, location,
+     pay), not on a passage of the ad.`
+   - The note keeps the real ranks and the real sum. Its `best passage` line reads `job facts, written
+     by this site · {n} of {m} matched`. In "Every passage that matched" the facts passage's header is
+     `job facts, written by this site` and its text is set in the sans face, not the serif (underlines
+     stay).
+   - Measured on the pilot (50 bench queries, words only): 89 of 975 cards had the facts as their best
+     passage; 69 of those had another matched passage from the ad, 20 did not.
 
 Carried to PR 7 as unverified: Firefox and Safari, a screen reader, a larger default font size, and
 the excerpt rule on real ad text (item 3).

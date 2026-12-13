@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeRefusal } from "./messages";
+import { describeRefusal, searchEmbedRetryable } from "./messages";
 import type { Refusal } from "./refusal";
 
 const at = new Date("2027-01-01T00:00:00Z");
@@ -22,6 +22,24 @@ describe("describeRefusal (spec §11, past the limit)", () => {
 
   it.each(refusals)("a refused embedding falls back to text only: %o", (r) => {
     expect(describeRefusal("search_embed", r).fallback).toBe("text_only");
+  });
+
+  it("a refused embedding says why search by meaning is paused, in the design 07 words (PR 7)", () => {
+    const ip: Refusal = { ok: false, reason: "rate_limited", action: "search", scope: "ip", retryAt: new Date("2027-01-01T14:00:00Z") };
+    const global: Refusal = { ok: false, reason: "rate_limited", action: "search", scope: "global", retryAt: at };
+    expect(describeRefusal("search_embed", ip).message).toBe(
+      "This address has run more than 120 searches this hour. Search by meaning is back at 14:00 UTC.",
+    );
+    expect(describeRefusal("search_embed", global).message).toBe(
+      "The site has reached today’s limit of 20,000 searches by meaning. It is back at 00:00 UTC.",
+    );
+    for (const cause of ["database", "config"] as const) {
+      expect(describeRefusal("search_embed", { ok: false, reason: "unavailable", cause }).message).toBe(
+        "The counter behind the search limit could not be reached, so search by meaning is off for now.",
+      );
+    }
+    expect(searchEmbedRetryable(ip)).toBe(false);
+    expect(searchEmbedRetryable({ ok: false, reason: "unavailable", cause: "database" })).toBe(true);
   });
 
   it("a CV match past its limit says today's matches are used up", () => {

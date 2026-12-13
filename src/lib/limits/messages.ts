@@ -5,6 +5,7 @@
 // (manual chips) or the embedding (text only). A CV match has no such fallback, so it says why.
 
 import type { Refusal } from "./refusal";
+import { LIMITS } from "./rules";
 
 /** The feature the refused request was for. */
 export type Feature = "search_parse" | "search_embed" | "cv_match";
@@ -25,9 +26,37 @@ export function describeRefusal(feature: Feature, refusal: Refusal): RefusalNoti
     return { fallback: "manual_chips", message: searchParseMessage(refusal) };
   }
   if (feature === "search_embed") {
-    return { fallback: "text_only", message: "Showing keyword matches only right now." };
+    return { fallback: "text_only", message: searchEmbedMessage(refusal) };
   }
   return { fallback: "none", message: cvMatchMessage(refusal) };
+}
+
+function searchWindow(scope: "ip" | "global") {
+  const rule = LIMITS.search.find((r) => r.scope === scope);
+  if (!rule) throw new Error(`LIMITS.search has no ${scope} rule`);
+  return rule;
+}
+
+/**
+ * The reason line of the "Search by meaning is paused" notice (PR 7, design 07 handoff, state 8).
+ * The numbers come from LIMITS, so the words can't drift from the limits that run.
+ */
+function searchEmbedMessage(refusal: Refusal): string {
+  if (refusal.reason === "rate_limited") {
+    if (refusal.scope === "ip") {
+      const hhmm = refusal.retryAt.toISOString().slice(11, 16);
+      return `This address has run more than ${searchWindow("ip").max.toLocaleString("en")} searches this hour. Search by meaning is back at ${hhmm} UTC.`;
+    }
+    return `The site has reached today’s limit of ${searchWindow("global").max.toLocaleString("en")} searches by meaning. It is back at 00:00 UTC.`;
+  }
+  // The search action has no budget; a budget refusal here would be a caller's bug, and the honest
+  // thing to say is that the counter could not let the request through.
+  return "The counter behind the search limit could not be reached, so search by meaning is off for now.";
+}
+
+/** Whether the paused notice offers "Try again": only when waiting a moment can change the answer. */
+export function searchEmbedRetryable(refusal: Refusal): boolean {
+  return refusal.reason !== "rate_limited";
 }
 
 function searchParseMessage(refusal: Refusal): string {
