@@ -764,3 +764,56 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
   one request was attempted and stopped on the machine. The pilot is intact.
 - **Next:** PR 10d (the match page) is with the frontend engineer.
 
+## 2026-12-13: PR 10d, the match page, merged in round 2 (GitHub #45)
+
+- **Agent:** frontend-engineer. Round 0: ~73 min, 211 tool calls. Round 1: ~3 min, 23 tool calls,
+  then ~1 min, 10 tool calls for a lint warning. **Review rounds:** 2.
+- **What it is:** `/match`, parts A and C of Design 10's handoff on PR 10c's route. The form says
+  where the CV goes, what is removed first and what is stored (nothing of it) before the button.
+  The wait shows the three steps as their lines arrive. The result ties each reason to a passage
+  and marks a line with none as uncited. Every refusal and failure has the handoff's words, and
+  says whether the attempt counted. 82 files, +4,685 lines; 46 screenshots, 2.45 MB.
+- **Why it is a 🔴:** a CV is the most private thing this site touches, and the page's words are
+  promises about it.
+- **Review, round 0:** merged onto main locally; typecheck, lint, 2,323 tests and the build re-run.
+  - *Built server, three environments.* No flag and no client: no link to `/match` on any page,
+    the form shows "not set up", and a test state in the address of the POST is ignored. The flag
+    with `VERCEL_ENV=production`: the same. The flag on: the states stream. An oversized body is
+    still refused first.
+  - *Privacy, in a real browser,* with a marker string in the CV: it left the page in exactly one
+    request (the POST's body, not its address) and was in no address, storage, cookie, history
+    state, IndexedDB, cache, console line, server log or the result's markup. No request left the
+    host. The worst-case state rendered no script, image or `javascript:` link from model or ad
+    strings. A reload asks once and the box is empty after. Cancel keeps the CV.
+  - *31 mutations:* 27 caught, 1 control, 3 survived. Sent back for two of them:
+    - **The schema check on a streamed line was unpinned.** The `garbled` test state ends in the
+      same words whether its last line is refused or the stream just stops, so removing the check
+      changed no test.
+    - **The count after an attempt that counted without a limit object was unpinned:** the form
+      could keep saying "2 left today".
+    - The third is a line that cannot run until a model client exists (PR 10b's list).
+- **Round 1:** tests only, 71 lines. Both mutations are caught (4 tests and 1), re-run by the CTO.
+  2,331 tests.
+- **A warning reported as "exits 0".** Round 1 added one lint warning (an unused name in a test);
+  main had none, and the report said only that lint exits 0. Sent back; fixed in one commit
+  without a disable comment. The engineer now runs lint with its output shown.
+- **CTO's own slip:** one of the 26 first mutations removed an `if` and left its `else`, so the
+  file did not compile and the script counted that as caught. Seen because the line said "827
+  passed" where the others said 894. Re-run in a valid form: caught by 10 tests. The script now
+  marks a failed suite as invalid.
+- **Decisions the engineer made, agreed:** `words.ts` is the one source of the handoff's words for
+  the page and the server, which changes the refusal's public `message` field; cancel says "x of 3
+  used" only after a step line has arrived; state 30's longer sentence is cut because the page
+  does not ask for the count again; the filters live in the page, not in the address.
+- **Incidents, both reported by the engineer:** a first targeted test run used the default
+  database address, so the test helper used the pilot database as its admin connection to create
+  and drop test databases (the same thing `pnpm test` does on the CTO's machine); the pilot was
+  checked intact. A six-run loop of the test suite was refused by the shell; the engineer did not
+  route around it. Two form tests failed once each under load; their wait went from 1 s to 5 s.
+- **Not verified:** a real match (PR 10b), so the wait's real times and a real answer's shape on
+  the page; Firefox, Safari, a screen reader, iOS Safari's leave question (launch checklist).
+- **Spend:** $0. No model call, no embedding. The pilot is intact (0 vectors, 0 cache rows, 33,625
+  chunks, 4,191 jobs); the fixture eval prints the saved row.
+- **Next:** the designer is on Design 12 (the eval and about pages), the only work that waits on
+  nothing. Everything else waits on Rúben: the Voyage key (PR 4c), the Anthropic key (PRs 9b and
+  10b), the machine's capacity (PR 1b).

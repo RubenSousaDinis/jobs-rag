@@ -52,7 +52,8 @@ Updated 2026-12-13.
 | 10b CV match, the real calls | ai-engineer | **Blocked on an Anthropic key from Rúben.** Adds the SDK and the real client; five real runs on synthetic CVs with latency and cost; the replay recording; lesson 11's measurements. Its checklist is under "Carried from PR 10a" below. Needs the CTO's OK with a cost estimate first |
 | 10c The match route | backend-engineer | **Merged** 2026-12-13 (GitHub #41), two review rounds. `POST /api/match` answers with one line per step as it ends and one outcome line; the outcome carries `counted`, `limit` (matches used, and when they come back) and `timings`; the budget is read before the day's match is taken; one wire schema the page reads. No model client until 10b, so the built route answers "unavailable" today. No page |
 | 9c The search page with parsed filters (UI) | frontend-engineer | **Merged** 2026-12-13 (GitHub #43), two review rounds. An address without `f` is a sentence to read; the chips the model set carry a square; "Not filtered", the notices of every failure, the panel's reading section. The sentence reader got its own rate limit (30 an hour per address), asked after the cache and before the model. With no model client the page is exactly PR 7's, so nothing changes for a visitor until PR 9b. Parse outcomes come through the test-states flag, which is off on Vercel's production deployment |
-| 10d The match page (UI) | frontend-engineer | **In progress** (2026-12-13). Parts A and C of Design 10's handoff, on PR 10c's route. The links to `/match` show only when a match client is configured, so nothing changes for a visitor until PR 10b |
+| 10d The match page (UI) | frontend-engineer | **Merged** 2026-12-13 (GitHub #45), two review rounds. `/match`: the form with what happens to the CV said before sending, the wait with its three steps, the result with every reason tied to a passage, and each refusal and failure in the handoff's words, including whether the attempt counted. The CV lives in the page's memory only: one request carries it, nothing stores it **(M, in a browser)**. The links to `/match` show only when a match client is configured, so nothing changes for a visitor until PR 10b. Every ending comes through the test-states flag, which is off on Vercel's production deployment. Lesson 11 stays a draft |
+| Design 12: the eval and about pages (feeds PR 12) | designer | **In progress** (2026-12-13). One design in the Margin system for `/eval` and `/about`, with a handoff. Started now because it is the only work that waits on nothing from Rúben. `eval/results.json` holds no per-query ranks yet; the handoff names the fields the build PR adds |
 | 1b Hosting | CTO and backend-engineer, with Rúben for account steps and his machine | Next for the backend engineer, before M3. Blocked on Rúben: whether the machine can spare ~3–4 GB of memory and ~10 GB of disk. App on Vercel, corpus database self-hosted behind the search service, app database on Neon Free (spec §14) |
 
 Changes to the plan as first written, and why:
@@ -657,4 +658,20 @@ at the free tier's rate limit.
     brief said the sentence reader had its own rate limit; it had none.
   - *Rule for reviews:* when every test hands in its own fake for a dependency, mutate the line that
     supplies the real one. That line is the wiring, and nothing else covers it.
+- **Carried from PR 10d (2026-12-13):**
+  - *PR 10b's list, added:* `matchClientFromEnv` returns the real client (one place). The line in
+    `src/app/match/page.tsx` that asks `matchAvailability` with the visitor's address cannot run
+    until a client exists, so no test holds it: 10b adds one that runs the page's own wiring
+    against a real limiter, as PR 9c did for the sentence reader. The CV / Job pair and the marked
+    part of a passage also wait for 10b.
+  - *The public `message` field of a refusal changed* to the handoff's words (`words.ts` is now the
+    one source for the page and the server). No client reads it but this page.
+  - *Cancel's "x of 3 used"* is worked out in the page from the count it arrived with, once a step
+    line has been seen. The server does not confirm it. If the count ever disagrees with the next
+    visit's, this is where to look.
+  - *`/_not-found` is prerendered*, so its header link to `/match` follows the environment of the
+    build, not of the request. Check it on the first deployment with a client (PR 1b or 10b).
+  - *Rule for reviews:* a mutation that stops the file from compiling is not a kill. The CTO's
+    script now marks a failed suite as invalid. And a test state that ends in the same words with
+    or without the guarded line (here: a stream that simply stops) does not hold that line.
 
