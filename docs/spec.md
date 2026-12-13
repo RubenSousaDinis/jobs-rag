@@ -400,7 +400,8 @@ query ─┬─ Haiku: filters + keywords ──┐
 ## 8. LLM step 1: query → filters
 
 - **Model:** `claude-haiku-5-5`, `output_config.effort: "low"`, structured output
-  (`output_config.format` with a JSON schema, via `client.messages.parse()` + zod), `max_tokens` 1,024.
+  (`output_config.format` with a JSON schema on `messages.create`, the answer re-validated with
+  zod), `max_tokens` 1,024.
 - **Schema**
 
 ```ts
@@ -646,19 +647,22 @@ self-hosted (decision 6). The design that connects them is the CTO's:
 
 ```
 browser ─ Vercel: pages, rate limits, both LLM steps
-             ├─ app database (Neon Free): rate_limits, llm_usage
+             ├─ app database (Neon Free): rate_limits, llm_usage, query_cache (parses)
              └─ HTTPS + bearer secret ─ search service ─ corpus database (self-hosted Postgres)
                                         crawl and embedding, on a schedule ─┘
 ```
 
 - **On Vercel:** the pages, the limit checks and every Anthropic call (through `callClaude`). It
   holds the Anthropic key and the app database's URL. It never holds the corpus database's URL.
-- **App database (Neon Free):** only `rate_limits` and `llm_usage`, a few MB. They are not on the
+- **App database (Neon Free):** only `rate_limits`, `llm_usage` and the parse cache, a few MB. They are not on the
   self-hosted machine for two reasons: limits are checked before a request may travel there, so a
   flood is refused on managed infrastructure; and the budget keeps counting when that machine is
   down. Both databases get the same migrations (the tables one side doesn't use stay empty), so
   there is still one schema. `APP_DATABASE_URL` falls back to `DATABASE_URL`: locally, in CI and
   in a one-box deploy they are the same database.
+- **The filter-parse cache is in the app database too** (CTO, 2026-12-13): `query_cache.parsed`,
+  written and read on Vercel next to the parse call. The search service's query-embedding cache
+  stays in the corpus database; a parse row has its own key, so the two never share a row.
 - **Search service:** a small Node HTTP server from this repository, running next to the corpus
   database. It wraps `search()` (§7), so query embedding and the query cache happen there and it
   holds the Voyage key. Later PRs add what they need (a job's chunks for the CV match, corpus
