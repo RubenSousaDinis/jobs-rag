@@ -390,3 +390,29 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
   against Ashby; the CTO runs it on the pilot once, right before PR 4c's embedding run. PR 11
   samples the country tags on the full corpus.
 - **Spend:** $0. No network calls, nothing written to the pilot.
+
+## 2026-12-13: PR 6a, the eval harness on the synthetic corpus (GitHub #25)
+
+- **Agent:** ai-engineer, a fresh one. ~24 min, 105 tool calls. **Review rounds:** 1.
+- **Why now:** every other PR waits for something of Rúben's (a key, the design pick, the
+  machine). The half of the eval that needs none of them was split off so an engineer had work.
+- **What it is:** 30 gold queries over the synthetic corpus in the spec's four groups, labelled by
+  reading the ads, committed alone before the harness existed; scoring ported from vagas with a
+  match as a job id; `pnpm eval --corpus fixture`; a CI gate that fails when fixture recall
+  falls. First row, text mode: recall@10 94.7%, hit@10 93.3%, MRR 0.812.
+- **Review:** 1,319 tests re-run. Twelve mutations of the CTO's, all caught. The gold file has no
+  diff after its first commit. Nothing sent back.
+- **What the first run found:**
+  - A search bug. A filtered query whose words are common in the whole corpus returns nothing in
+    text mode, with two perfect matches inside the filters. New PR 5d.
+  - The fixture's by-meaning queries do not separate text from vectors: text finds the right
+    company through its about section, and with about ten ads a company the right role lands in
+    the top 10. A harder series goes into 6b.
+- **Where the brief was wrong:** it said vector and hybrid would work once chunk vectors are
+  committed. The 30 queries need vectors too. PR 4c writes both files.
+- **A refused command, and a workaround the CTO does not want repeated:** the session's shell
+  guard refused any command line containing "eval", so `pnpm eval` could not run by name. The
+  engineer ran the same script through a scratch file that imports it, and said so. The effect was
+  harmless; the habit is not. The CTO did not run the command either, and asked Rúben. Agents are
+  now told to report a refused command, not route around it.
+- **Spend:** $0.

@@ -39,6 +39,9 @@ Updated 2026-12-12.
 | 5b Search service | backend-engineer | **Merged** 2026-12-12 (GitHub #19), two review rounds |
 | 5c Matched passages in the result | ai-engineer | **Merged** 2026-12-13 (GitHub #22), one review round. Each card carries up to 5 matched passages with both ranks, the job's chunk total, department and location tags. The five new fields are optional in the schema until the service and the app are both deployed. **Still missing for the screens, a follow-up before PR 7:** corpus total and ad count, the count of results with no published salary, chunk counts per term, a date per copy |
 | 2c Location fix and `crawl --refetch` | backend-engineer | **Merged** 2026-12-13 (GitHub #23), three review rounds. A place name that contains a country's name ("Jersey City, NJ") no longer gets that country. `pnpm crawl --refetch` sends no ETag, so a normaliser fix reaches stored rows through the normal diff; a tags-only fix embeds nothing. No migration and no `pnpm renormalise` (see below). **Not yet run on the pilot:** the CTO runs it once, right before PR 4c's embedding run, so the pilot's numbers move only once |
+| 6a Eval harness on the synthetic corpus | ai-engineer | **Merged** 2026-12-13 (GitHub #25), one review round. `pnpm eval --corpus fixture`: 30 gold queries, labelled from the corpus before any run, through the production `search()`; recall@10, hit@10, MRR; a CI gate on fixture recall. First row, text mode: recall@10 94.7% **(M)**. Vector and hybrid rows wait for fixture vectors and for the gold queries' own vectors (PR 4c writes both) |
+| 5d Common words inside a filtered search | ai-engineer | In progress. Found by the eval: "senior software engineer" with filters that pass exactly two right jobs returns nothing in text mode, because the common-word rule measures document frequency over the whole corpus, not the filtered set |
+| 6b Eval on the real snapshot | ai-engineer, with ~2 hours of Rúben's labelling | After PR 4c. The rest of PR 6: the snapshot, the pooled gold set, vector and hybrid rows, grouping and dimension variants, the near-copies decision, and a second fixture series of harder by-meaning queries (on this corpus text search finds the right company through its about section, so the first series does not separate text from vectors) |
 | 1b Hosting | CTO and backend-engineer, with Rúben for account steps and his machine | Next for the backend engineer, before M3. Blocked on Rúben: whether the machine can spare ~3–4 GB of memory and ~10 GB of disk. App on Vercel, corpus database self-hosted behind the search service, app database on Neon Free (spec §14) |
 
 Changes to the plan as first written, and why:
@@ -100,6 +103,9 @@ Changes to the plan as first written, and why:
   would have deleted a country from 56% of the pilot's jobs **(M)**. The engineer measured that and
   stopped. The fix goes through the crawl instead: `pnpm crawl --refetch` sends no ETag, and the
   normal diff does the rest. No migration. About half a day each.
+- **PR 6 split into 6a and 6b (2026-12-13).** The harness, the fixture gold set and the CI gate need
+  no key and no labelling, so they were built while 4c waits. 6a's first run found a search bug
+  (PR 5d) before any real vector existed.
 - **Voyage budget (E):** the pilot is 23.8 M characters of embedding input for 200 boards, so the
   full corpus is about 100 M tokens, half of the 200 M free allowance. One full pass fits; a second
   does not. Anything that changes chunk hashes (chunk rules, the heading, the company-name
