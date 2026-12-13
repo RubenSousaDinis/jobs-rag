@@ -51,8 +51,8 @@ Updated 2026-12-13.
 | 10a CV match, without a key | ai-engineer | **Merged** 2026-12-13 (GitHub #38), two review rounds. `matchCv`: guard and redaction, the `cv_match` limit, a Haiku profile, three searches with the cache off, fusion to 8 jobs (at most 2 per company), an Opus answer request built from `search_result` blocks with citations and server-side fallbacks, and the answer's reader. Never throws; every ending is a typed value. Fake client only: nothing about the real models is proven. Lesson 11 is a draft |
 | 10b CV match, the real calls | ai-engineer | **Blocked on an Anthropic key from Rúben.** Adds the SDK and the real client; five real runs on synthetic CVs with latency and cost; the replay recording; lesson 11's measurements. Its checklist is under "Carried from PR 10a" below. Needs the CTO's OK with a cost estimate first |
 | 10c The match route | backend-engineer | **Merged** 2026-12-13 (GitHub #41), two review rounds. `POST /api/match` answers with one line per step as it ends and one outcome line; the outcome carries `counted`, `limit` (matches used, and when they come back) and `timings`; the budget is read before the day's match is taken; one wire schema the page reads. No model client until 10b, so the built route answers "unavailable" today. No page |
-| 9c The search page with parsed filters (UI) | frontend-engineer | **In progress** (2026-12-13). Part B of Design 10's handoff. Needs no key: the parse outcomes come through a test-states flag, as PR 7's degraded states did. With no model client configured the page behaves exactly as PR 7 does. The search still runs on the visitor's whole sentence; PR 9b decides whether it gets the model's `semanticQuery` |
-| 10d The match page (UI) | frontend-engineer | Next for the frontend engineer, after 9c. Part A and C of Design 10's handoff, on PR 10c's route. Its brief is under "Carried from Design 10 and PR 10c" below |
+| 9c The search page with parsed filters (UI) | frontend-engineer | **Merged** 2026-12-13 (GitHub #43), two review rounds. An address without `f` is a sentence to read; the chips the model set carry a square; "Not filtered", the notices of every failure, the panel's reading section. The sentence reader got its own rate limit (30 an hour per address), asked after the cache and before the model. With no model client the page is exactly PR 7's, so nothing changes for a visitor until PR 9b. Parse outcomes come through the test-states flag, which is off on Vercel's production deployment |
+| 10d The match page (UI) | frontend-engineer | **In progress** (2026-12-13). Parts A and C of Design 10's handoff, on PR 10c's route. The links to `/match` show only when a match client is configured, so nothing changes for a visitor until PR 10b |
 | 1b Hosting | CTO and backend-engineer, with Rúben for account steps and his machine | Next for the backend engineer, before M3. Blocked on Rúben: whether the machine can spare ~3–4 GB of memory and ~10 GB of disk. App on Vercel, corpus database self-hosted behind the search service, app database on Neon Free (spec §14) |
 
 Changes to the plan as first written, and why:
@@ -644,3 +644,17 @@ at the free tier's rate limit.
   - *Before launch (PR 13's checklist):* the match screens in Firefox and Safari, with a screen
     reader (is the marked part of a passage announced, how do the list rows read), at a larger
     default font size, and the leave-the-page question on iOS Safari.
+- **Carried from PR 9c (2026-12-13):**
+  - *PR 9b's list, added:* `parseClientFromEnv` returns the real client (one place); the home page's
+    loading words become "Reading your sentence" once sentences are read; `searchQueryFor` is the
+    one function to change if the search should run on the model's `semanticQuery`.
+  - *A test to watch:* `match.test.ts › room for the profile but not the answer's worst case` failed
+    once for the engineer during a full-suite run under load and passed 5 of 5 alone; the CTO did
+    not see it fail in three full runs. If it fails again, find out why before re-running.
+  - *The next UI PR that touches the parsed-search views* runs `design/10-match/built/screenshot.cjs`:
+    its clipping of the failure views was written in review and has not been run.
+  - *Rule for briefs:* a fact about the code in a brief is checked against the code first. This
+    brief said the sentence reader had its own rate limit; it had none.
+  - *Rule for reviews:* when every test hands in its own fake for a dependency, mutate the line that
+    supplies the real one. That line is the wiring, and nothing else covers it.
+

@@ -726,3 +726,41 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
   agent that chooses its own tools, or a run that waits for a person.
 - **Spend:** $0.
 
+## 2026-12-13: PR 9c, the search page with parsed filters, merged in round 2 (GitHub #43)
+
+- **Agent:** frontend-engineer. Round 0: ~29 min, 165 tool calls. Round 1: ~7 min, 53 tool calls.
+  **Review rounds:** 2.
+- **What it is:** the search page when a model has read the visitor's sentence into filters. An
+  address without `f` means "read the sentence"; `f=` (present, empty) means "set by hand, none
+  on", so switching off the last chip the model set does not read the sentence again and switch
+  it back on. Chips the model set carry a square; what it could not filter is said in a line; each
+  failure has its notice; the panel shows the reading and its cost. The reading runs on the server
+  before the search, so the first response has the filtered results without JavaScript.
+- **The CTO's brief was wrong, and the engineer said so.** It stated that the sentence reader had
+  its own rate limit. It had none: PR 9a went from the cache straight to the budget. The engineer
+  added the limit as a hook (cache, then limit, then budget, then the model), so a sentence
+  someone has searched before is never refused. Had the brief been followed as written, the
+  first real key would have opened an unlimited path to a paid model, bounded only by the
+  daily budget.
+- **Review, round 0:** merged onto main locally and all checks re-run (2,152 tests), the built
+  page probed without JavaScript in three configurations, 16 mutations (13 caught). Sent back with:
+  - **The new limit's wiring was unpinned.** Every test handed in its own fake limit, so the one
+    line that connects the page to the real one could ask the search's limit instead (120 an
+    hour, not 30), or pass no address (one bucket for everyone), and all tests passed.
+  - **7.9 MB of screenshots**, most of it four failure views of 8,000 px each showing the
+    unchanged result list under one notice.
+- **Round 1:** a test that runs the page's own wiring against a real limiter and asserts the
+  counter rows by key; 16 of 16 mutations caught. Screenshots cut to 1.9 MB.
+- **CTO's own slip:** the round-0 review comment said the search's limit is 60 an hour. It is 120
+  (`LIMITS.search`). Corrected on the PR; the number was written from memory, not from the code,
+  in the same review that caught a brief doing exactly that.
+- **With no model client the page is exactly PR 7's** (checked on the built server): "not
+  configured" is not something a visitor should read about on every search.
+- **Refused commands:** compound git commands, heredocs and a shell loop were refused by the
+  worktree check in both rounds; the engineer split them into plain commands and said so.
+- **Not verified:** a real model reading (PR 9b), real vectors (PR 4c), Firefox, Safari, a screen
+  reader. The screenshot script's new clipping code was not run (the crops were made by hand).
+- **Spend:** $0. The engineer's screenshot run used a dummy embedding key behind a fetch blocker;
+  one request was attempted and stopped on the machine. The pilot is intact.
+- **Next:** PR 10d (the match page) is with the frontend engineer.
+
