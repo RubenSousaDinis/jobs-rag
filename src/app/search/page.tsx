@@ -8,7 +8,8 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { SearchScreen } from "@/components/search-screen";
-import { parseAddress, searchHref } from "@/lib/ui/address";
+import { hasFilterParam, parseAddress, searchHref } from "@/lib/ui/address";
+import { readSentence, readsSentences, searchFiltersFor, searchQueryFor } from "@/lib/ui/server/read-sentence";
 import { runSearch } from "@/lib/ui/server/run-search";
 import { clientIp } from "@/lib/ui/server/search-limit";
 import { readTestState } from "@/lib/ui/server/test-states";
@@ -28,11 +29,17 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   const params = await searchParams;
   const address = parseAddress(params);
   const now = new Date();
-  const run = await runSearch(address, {
-    env: process.env,
-    ip: clientIp(await headers()),
-    now,
-    testState: readTestState(process.env, params.state),
-  });
-  return <SearchScreen address={address} run={run} href={searchHref(address.q, address.filters)} now={now} />;
+  const ip = clientIp(await headers());
+  const testState = readTestState(process.env, params.state);
+  const byHand = hasFilterParam(params);
+  // PR 9c: an address without `f` is a sentence to read, before the search and in the same render,
+  // so the first response holds the filtered results with or without JavaScript. With no model
+  // client (until PR 9b) nothing is read and the page is PR 7's.
+  const reading = await readSentence(address, byHand, { env: process.env, ip, now, testState });
+  const searchedAs = searchQueryFor(address.q, reading);
+  const run = await runSearch({ q: searchedAs, filters: searchFiltersFor(address, reading) }, { env: process.env, ip, now, testState });
+  const reads = readsSentences(process.env);
+  // "Try again" and the current address: `f=` stays when it was there (by hand); a reading has none.
+  const href = searchHref(address.q, address.filters, { byHand: byHand && reads });
+  return <SearchScreen address={address} run={run} href={href} now={now} reading={{ reads, run: reading, searchedAs }} />;
 }

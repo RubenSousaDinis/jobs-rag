@@ -25,7 +25,48 @@ import {
   salaryLabel,
   seniorityLabel,
 } from "@/lib/ui/labels";
+import { READING_WORDS } from "@/lib/ui/reading-words";
 import { useSearchState, type SearchState } from "./search-state";
+
+/**
+ * The lines under the chips that come from the reading (design 10 handoff 3.4, items 1 and 2): what
+ * the square means, and what the model saw that no filter covers. Kept after a change by hand.
+ */
+export function ReadingLines() {
+  const state = useSearchState();
+  if (!state || state.pendingReading) return null;
+  const row = chipRow(state.filters, state.offChips);
+  const byModel = row.filter((c) => state.modelChipIds.has(c.id)).length;
+  const byHand = row.length - byModel;
+  const unfiltered = state.reading?.unfiltered ?? null;
+  return (
+    <>
+      {byModel > 0 ? (
+        <p className="teach machine legend">
+          <i className="mk mk-sq" aria-hidden="true" />
+          {READING_WORDS.legendModel}
+          {byHand > 0 ? (
+            <>
+              {" · "}
+              <i className="mk" aria-hidden="true" />
+              {READING_WORDS.legendHand}
+            </>
+          ) : (
+            <span className="wide">{READING_WORDS.legendWide}</span>
+          )}
+        </p>
+      ) : null}
+      {unfiltered ? <p className="unfiltered">{unfiltered}</p> : null}
+    </>
+  );
+}
+
+/** Handoff 3.4, item 5: the parse dropped values. Kept after a change by hand. */
+export function DroppedLine() {
+  const state = useSearchState();
+  const line = state?.reading?.dropped ?? null;
+  return line ? <p className="teach machine">{line}</p> : null;
+}
 
 function chipFor(field: ChipField, value: string | number): Chip {
   // Only id, field and value matter to the state; the label is rebuilt by chipRow.
@@ -47,7 +88,8 @@ export function FilterChips() {
   const [open, setOpen] = useState(false);
   const addRef = useRef<HTMLButtonElement>(null);
   if (!state) return null;
-  const row = chipRow(state.filters, state.offChips);
+  // While a sentence is being read, the row shows only "+ Filter" (design 10 handoff 3.7).
+  const row = state.pendingReading ? [] : chipRow(state.filters, state.offChips);
   const anyOn = row.some((c) => c.on);
   const close = () => {
     setOpen(false);
@@ -56,11 +98,23 @@ export function FilterChips() {
   return (
     <>
       <div className="chips" role="group" aria-label="Filters. Switch one off to see what it removed.">
-        {row.map((c) => (
-          <button key={c.id} className="chip" type="button" aria-pressed={c.on} aria-label={c.ariaLabel} onClick={() => state.switchChip(c)}>
-            <span>{c.label}</span>
-          </button>
-        ))}
+        {row.map((c) => {
+          // A chip the model set carries a square, and its name says so (design 10 handoff 3.3).
+          const byModel = state.modelChipIds.has(c.id);
+          return (
+            <button
+              key={c.id}
+              className="chip"
+              type="button"
+              data-by={state.reads ? (byModel ? "model" : "hand") : undefined}
+              aria-pressed={c.on}
+              aria-label={byModel ? `${c.ariaLabel}${READING_WORDS.chipSuffix}` : c.ariaLabel}
+              onClick={() => state.switchChip(c)}
+            >
+              <span>{c.label}</span>
+            </button>
+          );
+        })}
         <button ref={addRef} className="chip chip-add" type="button" aria-expanded={open} aria-controls="editor" onClick={() => setOpen((o) => !o)}>
           <span>Filter</span>
         </button>

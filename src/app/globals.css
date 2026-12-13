@@ -230,6 +230,22 @@ mark { background: none; color: inherit; text-decoration: underline; text-decora
 .foot { margin-top: var(--space-7); padding: var(--space-4) 0 var(--space-5); border-top: var(--rule) solid var(--c-line); font-size: var(--text-sm); color: var(--c-muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-5); }
 .keys { display: none; }
 
+/* ---- search with parsed filters (PR 9c; design 10 mock, section 3, part B, unchanged) ---- */
+/* A chip the model set carries a square in the machine's colour where a hand-set chip has an ink dot.
+   Shape and colour both differ; the accessible name says it in words. */
+.chip[data-by="model"] span::before { border-radius: 0; background: var(--c-machine); }
+.chip[data-by="model"][aria-pressed="false"] span::before { background: none; border: var(--rule) solid var(--c-machine); }
+.mk-sq { border-radius: 0; }
+.legend { margin-top: var(--space-1); max-width: var(--col-main); }
+.legend .wide { display: none; }
+.unfiltered { margin-top: var(--space-2); font-size: var(--text-sm); color: var(--c-muted); max-width: var(--col-main); overflow-wrap: anywhere; }
+/* One notice, two parts: when two steps of a search did not run, they share a box. */
+.parts { margin-top: var(--space-2); display: grid; gap: var(--space-2); }
+.parts li { padding-top: var(--space-2); border-top: var(--rule) solid var(--c-line); }
+.parts b { font-weight: 600; }
+.hood .reading { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--space-3); margin: var(--space-2) 0; }
+.hood .reading dd { color: var(--c-ink); overflow-wrap: anywhere; }
+
 /* ---- 600 px and up: the Search button gets its word back, and the single column is centred ---- */
 @media (min-width: 600px) {
   .search .btn-solid { width: auto; padding: 0 var(--space-4); }
@@ -245,7 +261,7 @@ mark { background: none; color: inherit; text-decoration: underline; text-decora
   .split > .side { padding-top: 2px; }
   .searchnote { display: block; border-left: var(--rule) solid var(--c-machine); padding-left: var(--space-4); }
   .count-tools .hood-btn { display: none; }
-  .count .wide, .hood-btn .wide { display: inline; }
+  .count .wide, .hood-btn .wide, .legend .wide { display: inline; }
   .hood-btn .narrow { display: none; }
   .hood { grid-template-columns: 1fr 1fr 1fr; padding: var(--space-5); }
   .results { margin-left: calc(var(--col-pos) * -1); }

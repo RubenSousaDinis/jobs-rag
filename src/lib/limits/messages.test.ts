@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeRefusal, searchEmbedRetryable } from "./messages";
+import { describeRefusal, searchEmbedRetryable, searchParsePaused } from "./messages";
 import type { Refusal } from "./refusal";
 
 const at = new Date("2027-01-01T00:00:00Z");
@@ -15,9 +15,28 @@ const refusals: Refusal[] = [
 
 describe("describeRefusal (spec §11, past the limit)", () => {
   it.each(refusals)("a refused parse keeps the search, with manual chips: %o", (r) => {
-    const notice = describeRefusal("search_parse", r);
-    expect(notice.fallback).toBe("manual_chips");
-    expect(notice.message).toMatch(/^Search still runs\./);
+    expect(describeRefusal("search_parse", r).fallback).toBe("manual_chips");
+  });
+
+  it("a refused parse says why automatic filters are off, in the design 10 words (handoff 6.2, PR 9c)", () => {
+    const words = (r: Refusal) => describeRefusal("search_parse", r).message;
+    expect(words({ ok: false, reason: "rate_limited", action: "parse", scope: "ip", retryAt: new Date("2027-01-01T15:00:00Z") })).toBe(
+      "This address has had 30 sentences read this hour. Automatic filters are back at 15:00 UTC.",
+    );
+    expect(words({ ok: false, reason: "rate_limited", action: "parse", scope: "global", retryAt: at })).toBe(
+      "The site has read today’s 1,500 sentences. Automatic filters are back at 00:00 UTC.",
+    );
+    expect(words({ ok: false, reason: "budget_exhausted", period: "day", resetsAt: at })).toBe(
+      "Today’s budget for model calls ($2) is spent. Automatic filters are back at 00:00 UTC.",
+    );
+    expect(words({ ok: false, reason: "budget_exhausted", period: "month", resetsAt: at })).toBe(
+      "This month’s budget for model calls ($40) is spent. Automatic filters are back on 1 January.",
+    );
+    expect(words({ ok: false, reason: "budget_exhausted", period: "month", resetsAt: new Date("2027-03-01T00:00:00Z") })).toMatch(/back on 1 March\.$/);
+    for (const r of [refusals[4]!, refusals[5]!, refusals[6]!]) {
+      expect(words(r)).toBe("The counter behind the limits could not be reached, so no model was called.");
+    }
+    expect(refusals.map(searchParsePaused)).toEqual([true, true, true, true, false, false, false]);
   });
 
   it.each(refusals)("a refused embedding falls back to text only: %o", (r) => {
@@ -56,7 +75,10 @@ describe("describeRefusal (spec §11, past the limit)", () => {
     for (const r of refusals) {
       for (const feature of ["search_parse", "search_embed", "cv_match"] as const) {
         const { message } = describeRefusal(feature, r);
-        expect(message).not.toMatch(/\$|database|config|secret/i);
+        // The budget's caps are shown on the parse notice on purpose (design 10, decision 9); what a
+        // call cost, and why the counter failed, never are.
+        expect(message).not.toMatch(feature === "search_parse" && r.reason === "budget_exhausted" ? /database|config|secret/i : /\$|database|config|secret/i);
+        expect(message).not.toContain("3.000000");
       }
     }
   });

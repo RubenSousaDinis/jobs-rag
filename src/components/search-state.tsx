@@ -1,18 +1,28 @@
 "use client";
 
 // The results page's client state, shared by the search box, the chips, the toggles and the panel.
-// PR 7; handoff 3.2 and section 4.
+// PR 7; handoff 3.2 and section 4. PR 9c adds the reading of the sentence (design 10 handoff 3.3,
+// 3.7 and section 4).
 //
 // The address is the search's state: every change here becomes a new address (`searchHref`), and
 // the server runs the search for it. What is not in the address lives here: the off chips (until
 // the next query), whether the panel is open, and whether a search is on its way (the loading state
 // is a pending transition, not a Suspense fallback, so a page loaded without JavaScript still gets
 // its results in the first response).
+//
+// From PR 9c, when the server reads sentences (`reads`), two more things live here:
+//   - the last reading of this sentence: after a change by hand the address carries `f`, the server
+//     reads nothing, and the page still says which chips the model set and what it could not filter;
+//   - which chips the model set (the square, handoff 3.3). A reload of an `f` address forgets both:
+//     the address says what was searched, not who chose it.
+// When the server reads no sentence (no model client: today, until PR 9b) everything here behaves
+// exactly as PR 7 built it.
 
 import { useRouter } from "next/navigation";
 import { createContext, use, useOptimistic, useState, useTransition, type ReactNode } from "react";
-import { searchHref, type AddressFilters } from "@/lib/ui/address";
+import { EMPTY_FILTERS, readingHref, searchHref, type AddressFilters } from "@/lib/ui/address";
 import { hasChip, withChip, withoutAllChips, withoutChip, chipsOf, type Chip } from "@/lib/ui/chips";
+import type { ReadingView } from "@/lib/ui/reading";
 
 export interface SearchState {
   q: string;
@@ -20,6 +30,16 @@ export interface SearchState {
   filters: AddressFilters;
   offChips: readonly Chip[];
   pending: boolean;
+  /** A search is on its way and its sentence will be read first (handoff 3.7). */
+  pendingReading: boolean;
+  /** The server reads sentences: PR 9's address rule applies. */
+  reads: boolean;
+  /** This sentence's reading: this render's, or the one kept after a change by hand. */
+  reading: ReadingView | null;
+  /** The reading is kept from before a change by hand (this render read nothing). */
+  edited: boolean;
+  /** The chips the model set, by id: they carry the square while their value is the model's. */
+  modelChipIds: ReadonlySet<string>;
   hoodOpen: boolean;
   toggleHood(): void;
   /** A new query: pushes a history entry and forgets the off chips. */
@@ -37,20 +57,52 @@ export function useSearchState(): SearchState | null {
   return use(Context);
 }
 
-export function SearchStateProvider({ q, filters, children }: { q: string; filters: AddressFilters; children: ReactNode }) {
+const NO_IDS: ReadonlySet<string> = new Set();
+
+export function SearchStateProvider({
+  q,
+  filters,
+  reads = false,
+  reading = null,
+  children,
+}: {
+  q: string;
+  filters: AddressFilters;
+  reads?: boolean;
+  /** This render's reading, or null when the server read nothing. */
+  reading?: ReadingView | null;
+  children: ReactNode;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [shown, setShown] = useOptimistic(filters);
   const [offChips, setOffChips] = useState<readonly Chip[]>([]);
   const [hoodOpen, setHoodOpen] = useState(false);
+  const [readingNav, setReadingNav] = useState(false);
+  const [kept, setKept] = useState<ReadingView | null>(reading);
+  // A new reading arrives as a new prop; the key tells it from the same render seen again. A change
+  // by hand renders with no reading (null) in between, so reading the same sentence again after one
+  // still counts as new.
+  const readingKey = reading ? JSON.stringify(reading) : null;
+  const [seenKey, setSeenKey] = useState(readingKey);
   // A new query (submitted, or reached with Back) forgets the off chips (handoff 3.2).
   const [forQ, setForQ] = useState(q);
   if (forQ !== q) {
     setForQ(q);
     setOffChips([]);
+    if (!reading) setKept(null);
+  }
+  if (seenKey !== readingKey) {
+    setSeenKey(readingKey);
+    if (reading) {
+      // A sentence read afresh replaces every chip, hand-set ones included (design 10, decision 3).
+      setKept(reading);
+      setOffChips([]);
+    }
   }
 
   const navigate = (href: string, nextFilters: AddressFilters, replace: boolean) => {
+    setReadingNav(reads && !replace);
     startTransition(() => {
       setShown(nextFilters);
       if (replace) router.replace(href, { scroll: false });
@@ -65,19 +117,28 @@ export function SearchStateProvider({ q, filters, children }: { q: string; filte
       const added = (change.off ?? []).filter((c) => !kept.some((k) => k.id === c.id));
       return [...kept, ...added];
     });
-    navigate(searchHref(q, next), next, true);
+    // Once sentences are read, a change by hand always writes `f`, even empty (handoff section 4).
+    navigate(searchHref(q, next, { byHand: reads }), next, true);
   };
 
+  const reading_ = reading ?? kept;
   const state: SearchState = {
     q,
     filters: shown,
     offChips,
     pending,
+    pendingReading: pending && readingNav,
+    reads,
+    reading: reading_,
+    edited: reading === null && kept !== null,
+    modelChipIds: reading_?.ok ? new Set(reading_.chipIds) : NO_IDS,
     hoodOpen,
     toggleHood: () => setHoodOpen((open) => !open),
     submit: (nextQ) => {
       setOffChips([]);
-      navigate(searchHref(nextQ, shown), shown, false);
+      // A submitted sentence is read afresh: no `f` (handoff section 4). PR 7 kept the filters.
+      if (reads) navigate(readingHref(nextQ), EMPTY_FILTERS, false);
+      else navigate(searchHref(nextQ, shown), shown, false);
     },
     setFilters,
     switchChip: (chip) => {

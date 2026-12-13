@@ -1,7 +1,18 @@
 // The address is the search's only state, so it must read back exactly what it wrote. PR 7.
 
 import { describe, expect, it } from "vitest";
-import { ADDRESS_KEYS, EMPTY_FILTERS, formatFilters, parseAddress, parseFilters, requestFilters, searchHref, type AddressFilters } from "./address";
+import {
+  ADDRESS_KEYS,
+  EMPTY_FILTERS,
+  formatFilters,
+  hasFilterParam,
+  parseAddress,
+  parseFilters,
+  readingHref,
+  requestFilters,
+  searchHref,
+  type AddressFilters,
+} from "./address";
 import { chipRow, chipsOf, withChip, withoutAllChips, withoutChip } from "./chips";
 
 const filters = (over: Partial<AddressFilters>): AddressFilters => ({ ...EMPTY_FILTERS, ...over });
@@ -144,6 +155,27 @@ describe("chip → address → query (plan, PR 7 verify)", () => {
 
   it("Clear switches every chip off and keeps the include toggles", () => {
     expect(formatFilters(withoutAllChips(EVERY_FILTER))).toBe("wpu:1;payu:1");
+  });
+});
+
+describe("the address rule once sentences are read (design 10 handoff, section 4; PR 9c)", () => {
+  it("a change by hand keeps f, even empty: f= means by hand, no filter on", () => {
+    expect(searchHref("backend", EMPTY_FILTERS, { byHand: true })).toBe("/search?q=backend&f=");
+    expect(searchHref("backend", filters({ workplace: ["remote"] }), { byHand: true })).toBe("/search?q=backend&f=wp:remote");
+    // PR 7's rule where no sentence is read: no f when no filter is on.
+    expect(searchHref("backend", EMPTY_FILTERS)).toBe("/search?q=backend");
+  });
+
+  it("a sentence to read has q alone", () => {
+    expect(readingHref("  backend   engineer ")).toBe("/search?q=backend+engineer");
+  });
+
+  it("f present but empty is told apart from no f", () => {
+    const params = (href: string) => Object.fromEntries(new URL(href, "https://example.test").searchParams);
+    expect(hasFilterParam(params("/search?q=backend&f="))).toBe(true);
+    expect(hasFilterParam(params("/search?q=backend&f=wp:remote"))).toBe(true);
+    expect(hasFilterParam(params("/search?q=backend"))).toBe(false);
+    expect(readHref("/search?q=backend&f=").filters).toEqual(EMPTY_FILTERS);
   });
 });
 

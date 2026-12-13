@@ -20,8 +20,31 @@
 //   invalid            the search answered invalid_input (no search is sent)
 //   legacy             the result without the fields PR 5c to 5e added, as an older service sends it
 
+//
+// PR 9c adds the reading of a sentence (design 10 handoff 6.2), which needs a model client that does
+// not exist until PR 9b. Each name gives the page a ParseQueryResult without any client, database
+// or ledger, after the timing the page would have measured:
+//
+//   parse-model        filters read by the model (a fixed, synthetic reading: Remote, EU, €100k+,
+//                      Engineering; "visa sponsorship" not filtered), whatever the sentence says
+//   parse-cache        the same reading, from the cache
+//   parse-empty        read, and the sentence named no filter
+//   parse-stress       20 "not filtered" values of 200 characters, dropped values, and markup in
+//                      every string the model writes (design 10, section 1, untrusted text)
+//   parse-timeout, parse-refused, parse-invalid, parse-api_error
+//                      the model's four failures
+//   parse-paused-ip, parse-paused-global, parse-budget-day, parse-budget-month, parse-unavailable
+//                      the limit's, the budget's and the counter's refusals
+//   parse-unknown      a failure reason this page does not know
+//
+// The flag never works on Vercel's production deployment (VERCEL_ENV=production), whatever the
+// variable says: a stray variable there must not let an address put the live page in a fake state.
+
 import "server-only";
 import type { Refusal } from "../../limits/refusal";
+import { parseFallback, type ParseFailure, type ParseQueryResult } from "../../llm/parse/parse-query";
+import { PARSE_MODEL } from "../../llm/parse/request";
+import type { Filters } from "../../rag/filters";
 import { EMBED_FAILURES } from "../../rag/query-cache";
 import type { SearchResult } from "../../rag/search-schema";
 
@@ -30,23 +53,50 @@ export const TEST_STATES_ENV = "SEARCH_UI_TEST_STATES";
 const DETAILS = ["not_configured", ...EMBED_FAILURES] as const;
 type Detail = (typeof DETAILS)[number];
 
+export const PARSE_STATES = [
+  "model",
+  "cache",
+  "empty",
+  "stress",
+  "timeout",
+  "refused",
+  "invalid",
+  "api_error",
+  "paused-ip",
+  "paused-global",
+  "budget-day",
+  "budget-month",
+  "unavailable",
+  "unknown",
+] as const;
+export type ParseState = (typeof PARSE_STATES)[number];
+
 export interface TestState {
   degraded: Detail | null;
   paused: "ip" | "global" | "unavailable" | null;
   outcome: "unavailable" | "invalid" | null;
   legacy: boolean;
+  parse: ParseState | null;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
 
+/** True when this server lets an address choose a test state. */
+export function testStatesOn(env: Env): boolean {
+  return env[TEST_STATES_ENV]?.trim() === "1" && env.VERCEL_ENV !== "production";
+}
+
 /** The states the address asks for, or null: always null unless the server's variable is "1". */
 export function readTestState(env: Env, param: string | string[] | undefined): TestState | null {
-  if (env[TEST_STATES_ENV]?.trim() !== "1") return null;
+  if (!testStatesOn(env)) return null;
   const raw = Array.isArray(param) ? param[0] : param;
   if (!raw) return null;
-  const state: TestState = { degraded: null, paused: null, outcome: null, legacy: false };
+  const state: TestState = { degraded: null, paused: null, outcome: null, legacy: false, parse: null };
   for (const name of raw.split(",").map((s) => s.trim())) {
-    if (name.startsWith("meaning-")) {
+    if (name.startsWith("parse-")) {
+      const kind = name.slice("parse-".length);
+      if ((PARSE_STATES as readonly string[]).includes(kind)) state.parse = kind as ParseState;
+    } else if (name.startsWith("meaning-")) {
       const detail = name.slice("meaning-".length);
       if ((DETAILS as readonly string[]).includes(detail)) state.degraded = detail as Detail;
     } else if (name === "paused-ip" || name === "paused-global" || name === "paused-unavailable") {
@@ -92,4 +142,78 @@ export function asLegacy(result: SearchResult): SearchResult {
       return { ...base, copies: card.copies.map(({ jobId, location, jobUrl }) => ({ jobId, location, jobUrl })) };
     }),
   };
+}
+
+// Markup in every string the model writes: the page must show it as text (design 10, section 1).
+const HOSTILE = ["<script>alert(1)</script>", '<img src=x onerror="alert(2)">', "<b>bold</b>"];
+const LONG = "a manager who has shipped something and still remembers what it was like to be on the other side of a code review at five in the afternoon on a Friday, and who says so out loud when it matters to the team";
+
+/** `parse-stress`'s 20 "not filtered" values of 200 characters, three of them carrying markup. */
+export function stressNotFilterable(): string[] {
+  return Array.from({ length: 20 }, (_, i) => `${HOSTILE[i] ?? `wish ${i + 1}:`} ${LONG}`.slice(0, 200));
+}
+
+/** What `parse-<state>` makes the page see, and the time the page would have measured. */
+export function testParse(state: ParseState, query: string, now: Date): { result: ParseQueryResult; ms: number } {
+  const empty = parseFallback(query, { reason: "invalid_query" });
+  const filters: Filters = { ...empty.filters, workplace: ["remote"], regions: ["EU"], functions: ["engineering"], salaryMinEur: 100_000 };
+  const fields = {
+    query,
+    semanticQuery: "backend engineer Python",
+    keywords: ["Python"],
+    notFilterable: ["visa sponsorship"],
+    filters,
+    dropped: [] as string[],
+  };
+  const read = (over: Partial<typeof fields>, source: "model" | "cache" = "model"): ParseQueryResult => ({
+    ok: true,
+    source,
+    model: PARSE_MODEL,
+    call: source === "cache" ? null : { usageId: 0, costUsd: "0.000150" },
+    ...fields,
+    ...over,
+  });
+  const fail = (failure: ParseFailure, ms: number) => ({ result: parseFallback(query, failure), ms });
+  const hour = 3_600_000;
+  const t = now.getTime();
+  const dayEnd = new Date(Math.floor(t / (24 * hour)) * 24 * hour + 24 * hour);
+  const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+  switch (state) {
+    case "model":
+      return { result: read({}), ms: 412 };
+    case "cache":
+      return { result: read({}, "cache"), ms: 3.1 };
+    case "empty":
+      return { result: read({ semanticQuery: query, keywords: [], notFilterable: [], filters: empty.filters }), ms: 398 };
+    case "stress":
+      return {
+        result: read({
+          semanticQuery: `backend engineer ${HOSTILE.join(" ")}`,
+          keywords: ["Python", ...HOSTILE],
+          notFilterable: stressNotFilterable(),
+          dropped: ['salary_min: {"amount":100,"currency":"EUR"} (not a plausible yearly salary)', `function: ${JSON.stringify(`wizardry ${HOSTILE.join(" ")}`)}`],
+        }),
+        ms: 412,
+      };
+    case "timeout":
+      return fail({ reason: "timeout" }, 2_500);
+    case "refused":
+      return fail({ reason: "model_refused", category: null }, 380);
+    case "invalid":
+      return fail({ reason: "invalid_output", detail: "schema" }, 410);
+    case "api_error":
+      return fail({ reason: "api_error", status: 529 }, 95);
+    case "paused-ip":
+      return fail({ reason: "not_allowed", refusal: { ok: false, reason: "rate_limited", action: "parse", scope: "ip", retryAt: new Date(Math.floor(t / hour) * hour + hour) } }, 4.2);
+    case "paused-global":
+      return fail({ reason: "not_allowed", refusal: { ok: false, reason: "rate_limited", action: "parse", scope: "global", retryAt: dayEnd } }, 4.2);
+    case "budget-day":
+      return fail({ reason: "not_allowed", refusal: { ok: false, reason: "budget_exhausted", period: "day", resetsAt: dayEnd } }, 4.2);
+    case "budget-month":
+      return fail({ reason: "not_allowed", refusal: { ok: false, reason: "budget_exhausted", period: "month", resetsAt: monthEnd } }, 4.2);
+    case "unavailable":
+      return fail({ reason: "not_allowed", refusal: { ok: false, reason: "unavailable", cause: "database" } }, 4.2);
+    case "unknown":
+      return fail({ reason: "something_new" } as unknown as ParseFailure, 4.2);
+  }
 }

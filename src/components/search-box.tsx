@@ -99,7 +99,9 @@ export function SearchBox({ q = "", error = null }: { q?: string; error?: string
     }
   };
 
-  const f = state ? formatFilters(state.filters) : "";
+  // Once sentences are read, a submitted sentence is read afresh, so no `f` goes with it (design 10
+  // handoff, section 4); PR 7 carried the filters over.
+  const f = state && !state.reads ? formatFilters(state.filters) : "";
   return (
     <>
       <form className="search" role="search" action="/search" method="get" onSubmit={submit}>

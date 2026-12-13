@@ -82,6 +82,9 @@ PR 9a, 2026-12-13, local Docker Postgres, fake client. No API call.
   matches nothing. **[9b]**: how often that happens.
 - An aborted call is recorded at its worst case, because we can't know what it cost. That
   over-counts; the safe direction for a budget.
+- *(PR 9c, 2026-12-13)* The address must say who chose the filters. On the page, no `f` means
+  "read the sentence"; so switching off the last chip the model set writes `f=`, not a bare
+  address, which would read the sentence again and switch the chip back on.
 
 ## Try it
 

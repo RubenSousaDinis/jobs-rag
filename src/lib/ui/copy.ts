@@ -270,7 +270,18 @@ export interface TimingRow {
 
 const STAGE_ORDER = ["embed", "terms", "count", "candidates", "vector", "text", "fuse", "details"] as const;
 
-export function timingRows(r: SearchResult): TimingRow[] {
+/**
+ * The rows of "Where the time went". `parse` (PR 9c, design 10 handoff 3.6) is the reading of the
+ * sentence, timed by the page around parseQuery: it comes first, and counts in the bars' scale.
+ */
+export function timingRows(r: SearchResult, parse: { ms: number; note: string } | null = null): TimingRow[] {
+  const rows = searchTimingRows(r);
+  if (!parse) return rows;
+  const max = Math.max(parse.ms, ...rows.map((row) => row.ms), 0.0001);
+  return [{ stage: "parse", ms: parse.ms, note: parse.note, width: parse.ms / max }, ...rows.map((row) => ({ ...row, width: row.ms / max }))];
+}
+
+function searchTimingRows(r: SearchResult): TimingRow[] {
   const note = (stage: (typeof STAGE_ORDER)[number]): string | null => {
     switch (stage) {
       case "embed":

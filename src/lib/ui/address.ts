@@ -157,11 +157,28 @@ export function formatFilters(filters: AddressFilters): string {
   return pairs.join(";");
 }
 
-/** The address of a search. `q` is form-encoded (`+` for a space); `f` is written by hand. */
-export function searchHref(q: string, filters: AddressFilters = EMPTY_FILTERS): string {
+/**
+ * The address of a search. `q` is form-encoded (`+` for a space); `f` is written by hand.
+ *
+ * From PR 9 (design 10 handoff, section 4) an address without `f` means "read the sentence with the
+ * model". So a change made by hand, once sentences are read, keeps `f` even when no filter is on
+ * (`byHand`: `f=`): without it, switching the last chip off would read the sentence again and switch
+ * it back on. PR 7's rule (no `f` when no filter is on) holds where no sentence is read.
+ */
+export function searchHref(q: string, filters: AddressFilters = EMPTY_FILTERS, opts: { byHand?: boolean } = {}): string {
   const query = new URLSearchParams({ q: normaliseQueryText(q) }).toString();
   const f = formatFilters(filters);
-  return `/search?${query}${f ? `&f=${f}` : ""}`;
+  return `/search?${query}${f || opts.byHand ? `&f=${f}` : ""}`;
+}
+
+/** A sentence to read: the address with `q` alone (design 10 handoff, section 4). */
+export function readingHref(q: string): string {
+  return searchHref(q);
+}
+
+/** True when the address carries `f`, even empty: the filters were set by hand. */
+export function hasFilterParam(params: Readonly<Record<string, string | string[] | undefined>>): boolean {
+  return params.f !== undefined;
 }
 
 /**

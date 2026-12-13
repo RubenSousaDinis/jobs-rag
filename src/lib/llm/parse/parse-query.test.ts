@@ -6,7 +6,8 @@ import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../../db/test-support/db";
 import type { LlmClient, LlmRequestOptions } from "../budget";
-import { parseCacheKey, parseQuery, PARSE_TIMEOUT_MS, type ParseDeps } from "./parse-query";
+import type { Refusal } from "../../limits/refusal";
+import { parseCacheKey, parseFailureWords, parseQuery, PARSE_TIMEOUT_MS, type ParseDeps, type ParseLimit } from "./parse-query";
 import { PARSE_MODEL, type ParseRequest, type ParseResponse } from "./request";
 import type { ParseOutput } from "./schema";
 
@@ -294,7 +295,7 @@ describe("every failure falls back to an unfiltered search, and none is cached",
     const r = await parseQuery(deps(client), "remote rust");
     expectFallback(r, "remote rust");
     expect(r).toMatchObject({ failure: { reason: "not_allowed", refusal: { reason: "budget_exhausted", period: "day" } } });
-    if (!r.ok) expect(r.message).toContain("paused");
+    if (!r.ok) expect(r.message).toBe("Today’s budget for model calls ($2) is spent. Automatic filters are back at 00:00 UTC.");
     expect(calls).toHaveLength(0);
   });
 
@@ -328,5 +329,65 @@ describe("every failure falls back to an unfiltered search, and none is cached",
     expect(await parseQuery(deps(client), " \u0000\t ")).toMatchObject({ ok: false, failure: { reason: "invalid_query" } });
     expect(await parseQuery(deps(client), "x".repeat(2_001))).toMatchObject({ ok: false, failure: { reason: "invalid_query" } });
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("the parse's own rate limit (PR 9c: asked after the cache, before the model)", () => {
+  const counting = (answer: Awaited<ReturnType<ParseLimit>>) => {
+    const asked: number[] = [];
+    const limit: ParseLimit = async () => {
+      asked.push(1);
+      return answer;
+    };
+    return { limit, asked };
+  };
+  const refused: Refusal = { ok: false, reason: "rate_limited", action: "parse", scope: "ip", retryAt: new Date("2027-01-01T15:00:00Z") };
+
+  it("a sentence in the cache never asks the limit, so a visitor past it still gets filters", async () => {
+    const { client, calls } = fake();
+    await parseQuery(deps(client), "remote rust");
+    const { limit, asked } = counting(refused);
+    const r = await parseQuery(deps(client), "remote rust", { limit });
+    expect(r).toMatchObject({ ok: true, source: "cache" });
+    expect(asked).toHaveLength(0);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("a refusal: the typed fallback with the 6.2 words, no ledger row, no call", async () => {
+    const { client, calls } = fake();
+    const { limit, asked } = counting(refused);
+    const r = await parseQuery(deps(client), "remote rust", { limit });
+    expectFallback(r, "remote rust");
+    expect(r).toMatchObject({ failure: { reason: "not_allowed", refusal: { reason: "rate_limited", scope: "ip" } } });
+    if (!r.ok) expect(r.message).toBe("This address has had 30 sentences read this hour. Automatic filters are back at 15:00 UTC.");
+    expect(asked).toHaveLength(1);
+    expect(calls).toHaveLength(0);
+    expect(await usageRows()).toEqual([]);
+  });
+
+  it("a pass: the model is called once and the row carries the limiter's IP hash", async () => {
+    const { client, calls } = fake();
+    const { limit, asked } = counting({ ok: true, ipHash: "hash-from-limiter" });
+    const r = await parseQuery(deps(client), "remote rust", { limit, ipHash: "ignored" });
+    expect(r).toMatchObject({ ok: true, source: "model" });
+    expect(asked).toHaveLength(1);
+    expect(calls).toHaveLength(1);
+    expect(await tdb.sql<{ ip_hash: string | null }[]>`select ip_hash from llm_usage`).toEqual([{ ip_hash: "hash-from-limiter" }]);
+  });
+});
+
+describe("parseFailureWords: one source for the reason line (design 10 handoff 6.2)", () => {
+  it.each([
+    [{ reason: "timeout" }, false, "The model took longer than 2.5 seconds to read the sentence.", true],
+    [{ reason: "model_refused", category: "cyber" }, false, "The model declined to read this sentence.", false],
+    [{ reason: "invalid_output", detail: "not_json" }, false, "The model’s answer could not be used.", true],
+    [{ reason: "invalid_output", detail: "truncated" }, false, "The model’s answer could not be used.", true],
+    [{ reason: "api_error", status: 529 }, false, "The model’s API answered with an error.", true],
+    [{ reason: "api_error", status: null }, false, "The model’s API answered with an error.", true],
+    [{ reason: "not_allowed", refusal: { ok: false, reason: "budget_exhausted", period: "day", resetsAt: new Date() } }, true, "Today’s budget for model calls ($2) is spent. Automatic filters are back at 00:00 UTC.", false],
+    [{ reason: "not_allowed", refusal: { ok: false, reason: "unavailable", cause: "database" } }, false, "The counter behind the limits could not be reached, so no model was called.", true],
+    [{ reason: "something_new" }, false, "The sentence could not be read.", true],
+  ] as const)("%o", (failure, paused, why, retry) => {
+    expect(parseFailureWords(failure as Parameters<typeof parseFailureWords>[0])).toEqual({ paused, why, retry });
   });
 });

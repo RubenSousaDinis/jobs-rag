@@ -12,7 +12,7 @@
 
 import { createHash } from "node:crypto";
 import type { Refusal } from "../../limits/refusal";
-import { describeRefusal } from "../../limits/messages";
+import { describeRefusal, searchParsePaused } from "../../limits/messages";
 import { MAX_QUERY_CHARS, type Filters } from "../../rag/filters";
 import { normaliseQuery, queryHash } from "../../rag/query-cache";
 import { callClaude, type BudgetDeps } from "../budget";
@@ -74,9 +74,51 @@ export type ParseQueryResult =
     })
   | (ParseFields & { ok: false; failure: ParseFailure; message: string });
 
+/** What the page says about a failure (design 10 handoff 6.2): the reason line, and its kind. */
+export interface ParseFailureWords {
+  /** A limit or a budget: comes back at a known time. Anything else is "unavailable". */
+  paused: boolean;
+  /** The notice's reason line. Also the result's `message`, so each string has one source. */
+  why: string;
+  /** Whether reading the sentence again can change the answer. */
+  retry: boolean;
+}
+
+/** The words for a failure. A reason this code does not know (a newer module) is "unavailable". */
+export function parseFailureWords(failure: ParseFailure | { reason: string }): ParseFailureWords {
+  const f = failure as ParseFailure;
+  switch (f.reason) {
+    case "timeout":
+      return { paused: false, why: `The model took longer than ${PARSE_TIMEOUT_MS / 1000} seconds to read the sentence.`, retry: true };
+    case "model_refused":
+      return { paused: false, why: "The model declined to read this sentence.", retry: false };
+    case "invalid_output":
+      return { paused: false, why: "The model’s answer could not be used.", retry: true };
+    case "api_error":
+      return { paused: false, why: "The model’s API answered with an error.", retry: true };
+    case "not_allowed": {
+      const paused = searchParsePaused(f.refusal);
+      return { paused, why: describeRefusal("search_parse", f.refusal).message, retry: !paused };
+    }
+    default:
+      return { paused: false, why: "The sentence could not be read.", retry: true };
+  }
+}
+
+/**
+ * Asked after a cache miss and before the model is called: the parse's own rate limit (spec §11,
+ * 30 an hour per address, 1,500 a day in all). A sentence in the cache never reaches it, so a
+ * visitor past the limit still gets filters for a sentence someone has searched before. Returns the
+ * visitor's IP hash for the llm_usage row, or the refusal. Must not throw (the page's limiter turns
+ * every error into `unavailable`).
+ */
+export type ParseLimit = () => Promise<{ ok: true; ipHash: string | null } | Refusal>;
+
 export interface ParseQueryOptions {
-  /** The visitor's daily-rotating IP hash, stored on the llm_usage row. */
+  /** The visitor's daily-rotating IP hash, stored on the llm_usage row. `limit`'s hash wins. */
   ipHash?: string | null;
+  /** The parse's rate limit. Without it no limit is asked (9a's tests and any script). */
+  limit?: ParseLimit;
   /** Read nothing from the cache and write nothing to it (spec §11: CV-derived queries). */
   noCache?: boolean;
   /** Tests only. */
@@ -99,13 +141,12 @@ const EMPTY_FILTERS: Filters = {
   postedWithinDays: null,
 };
 
-const MODEL_FAILURE_MESSAGE = "Search ran without automatic filters this time. Set them with the chips.";
-
-function fallback(query: string, failure: ParseFailure): ParseQueryResult {
+/** The typed fallback every failure returns. Exported for the page's test states (PR 9c). */
+export function parseFallback(query: string, failure: ParseFailure): ParseQueryResult {
   return {
     ok: false,
     failure,
-    message: failure.reason === "not_allowed" ? describeRefusal("search_parse", failure.refusal).message : MODEL_FAILURE_MESSAGE,
+    message: parseFailureWords(failure).why,
     query,
     semanticQuery: query,
     keywords: [],
@@ -164,7 +205,7 @@ function statusOf(error: unknown): number | null {
 /** Turns a free-text job query into search filters. Never throws for a runtime failure. */
 export async function parseQuery(deps: ParseDeps, rawQuery: string, opts: ParseQueryOptions = {}): Promise<ParseQueryResult> {
   const query = normaliseQuery(rawQuery.replace(CONTROL_CHARS, " "));
-  if (!query || query.length > MAX_QUERY_CHARS) return fallback(query, { reason: "invalid_query" });
+  if (!query || query.length > MAX_QUERY_CHARS) return parseFallback(query, { reason: "invalid_query" });
   const report = deps.onError ?? ((e: unknown) => console.error("query parse:", e));
   const key = parseCacheKey(query);
 
@@ -178,6 +219,15 @@ export async function parseQuery(deps: ParseDeps, rawQuery: string, opts: ParseQ
     }
   }
 
+  let ipHash = opts.ipHash ?? null;
+  if (opts.limit) {
+    // Before the timer: the limiter has its own time limit (LIMIT_TIMEOUT_MS on the page), and a
+    // slow counter must not eat the model's 2.5 seconds.
+    const slot = await opts.limit();
+    if (!slot.ok) return parseFallback(query, { reason: "not_allowed", refusal: slot });
+    ipHash = slot.ipHash ?? ipHash;
+  }
+
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -187,18 +237,18 @@ export async function parseQuery(deps: ParseDeps, rawQuery: string, opts: ParseQ
 
   let result: Awaited<ReturnType<typeof callClaude<ParseRequest, ParseResponse>>>;
   try {
-    result = await callClaude(deps, { kind: "query_parse", params: buildParseRequest(query), ipHash: opts.ipHash ?? null, signal: controller.signal });
+    result = await callClaude(deps, { kind: "query_parse", params: buildParseRequest(query), ipHash, signal: controller.signal });
   } catch (error) {
     // callClaude has already settled the ledger row (budget.ts) before rethrowing.
-    return fallback(query, timedOut ? { reason: "timeout" } : { reason: "api_error", status: statusOf(error) });
+    return parseFallback(query, timedOut ? { reason: "timeout" } : { reason: "api_error", status: statusOf(error) });
   } finally {
     clearTimeout(timer);
   }
-  if (!result.ok) return fallback(query, { reason: "not_allowed", refusal: result });
+  if (!result.ok) return parseFallback(query, { reason: "not_allowed", refusal: result });
 
   const read = readParseResponse(result.value);
   if (!read.ok) {
-    return fallback(query, read.reason === "model_refused" ? { reason: "model_refused", category: read.category } : { reason: "invalid_output", detail: read.detail });
+    return parseFallback(query, read.reason === "model_refused" ? { reason: "model_refused", category: read.category } : { reason: "invalid_output", detail: read.detail });
   }
 
   let fields: ParseFields;
@@ -206,7 +256,7 @@ export async function parseQuery(deps: ParseDeps, rawQuery: string, opts: ParseQ
     fields = success(query, read.output, read.dropped);
   } catch (error) {
     report(error);
-    return fallback(query, { reason: "invalid_output", detail: "filters" });
+    return parseFallback(query, { reason: "invalid_output", detail: "filters" });
   }
 
   // Only a valid parse is cached: every failure above returned before this line.

@@ -101,8 +101,8 @@ describe("the test-states flag", () => {
   });
 
   it("reads the states when the variable is 1", () => {
-    expect(readTestState({ [TEST_STATES_ENV]: "1" }, "meaning-timeout,legacy")).toEqual({ degraded: "timeout", paused: null, outcome: null, legacy: true });
-    expect(readTestState({ [TEST_STATES_ENV]: "1" }, "meaning-bogus")).toEqual({ degraded: null, paused: null, outcome: null, legacy: false });
+    expect(readTestState({ [TEST_STATES_ENV]: "1" }, "meaning-timeout,legacy")).toEqual({ degraded: "timeout", paused: null, outcome: null, legacy: true, parse: null });
+    expect(readTestState({ [TEST_STATES_ENV]: "1" }, "meaning-bogus")).toEqual({ degraded: null, paused: null, outcome: null, legacy: false, parse: null });
     expect(readTestState({ [TEST_STATES_ENV]: "1" }, undefined)).toBeNull();
   });
 

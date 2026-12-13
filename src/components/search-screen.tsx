@@ -1,4 +1,7 @@
-// The results page, from one SearchRun: every state of handoff section 6. PR 7.
+// The results page, from one SearchRun: every state of handoff section 6. PR 7. PR 9c adds the
+// reading of the sentence (design 10 handoff 3.3 to 3.7 and 6.2): the chips' square, the lines under
+// the chips, the reading's notice (alone or in one box with search by meaning's), the panel's model
+// part and the loading words.
 //
 // A synchronous server component, so the whole page comes in the first response, and so tests can
 // render it from a hand-built outcome. Client components hold only what the address does not.
@@ -9,23 +12,18 @@ import type { SearchResult } from "@/lib/rag/search-schema";
 import type { Address } from "@/lib/ui/address";
 import { countLine, emptyState, INVALID_WORDS, machineLines, noSalaryToggleLabel, notice, searchNoteLines, UNAVAILABLE_WORDS } from "@/lib/ui/copy";
 import { underlineStems } from "@/lib/ui/excerpt";
+import { ms } from "@/lib/ui/format";
+import { pageNotice, parseTiming, readingView, type ReadingView } from "@/lib/ui/reading";
+import type { ReadRun } from "@/lib/ui/server/read-sentence";
 import type { SearchRun } from "@/lib/ui/server/run-search";
-import { FilterChips } from "./filter-chips";
-import { HoodPanel } from "./hood-panel";
+import { DroppedLine, FilterChips, ReadingLines } from "./filter-chips";
+import { HoodPanel, type ParseTimingProp } from "./hood-panel";
 import { PendingMain } from "./pending-main";
+import { HowLine, Stages } from "./reading-parts";
 import { ResultCard } from "./result-card";
 import { CountToggles, HoodButton, HoodRegion, ResultList, WayButton } from "./results-client";
 import { SearchBox } from "./search-box";
 import { SearchStateProvider, WhenIdle } from "./search-state";
-
-function Stages() {
-  return (
-    <p className="stages" role="status">
-      <b>Searching the jobs</b>
-      <span>then ranking them</span>
-    </p>
-  );
-}
 
 function Skeleton() {
   return (
@@ -51,9 +49,9 @@ function TryAgain({ href, className }: { href: string; className: string }) {
   );
 }
 
-function HeaderBlock({ r, refusal, href }: { r: SearchResult; refusal: Refusal | null; href: string }) {
+function HeaderBlock({ r, refusal, reading, href }: { r: SearchResult; refusal: Refusal | null; reading: ReadRun | null; href: string }) {
   const line = countLine(r);
-  const n = notice(r, refusal);
+  const n = pageNotice(reading, notice(r, refusal), refusal !== null);
   return (
     <>
       <p className="count" aria-live="polite">
@@ -69,10 +67,21 @@ function HeaderBlock({ r, refusal, href }: { r: SearchResult; refusal: Refusal |
         <div className="notice" role="status">
           <strong>{n.heading}</strong>
           {n.sentence}
-          <span className="why machine">{n.why}</span>
+          {n.why !== null ? <span className="why machine">{n.why}</span> : null}
+          {n.parts.length > 0 ? (
+            <ul className="parts">
+              {n.parts.map((p) => (
+                <li key={p.label}>
+                  <b>{p.label}</b>
+                  <span className="why machine">{p.why}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {n.retry ? <TryAgain href={href} className="link" /> : null}
         </div>
       ) : null}
+      <DroppedLine />
       {machineLines(r).map((text, i) => (
         <p className="teach machine" key={i}>
           {text}
@@ -82,10 +91,13 @@ function HeaderBlock({ r, refusal, href }: { r: SearchResult; refusal: Refusal |
   );
 }
 
-function SearchNote({ r, paused }: { r: SearchResult; paused: boolean }) {
+function SearchNote({ r, paused, readingLine }: { r: SearchResult; paused: boolean; readingLine: string | null }) {
+  const [first, , ...rest] = searchNoteLines(r, paused);
   return (
     <aside className="searchnote machine" aria-label="How this search ran, in short">
-      {searchNoteLines(r, paused).map((line, i) => (
+      <p>{first}</p>
+      <HowLine prefix={r.timings.total !== undefined ? ms(r.timings.total) : null} fresh={readingLine} />
+      {rest.map((line, i) => (
         <p key={i}>{line}</p>
       ))}
       <HoodButton place="margin" />
@@ -134,24 +146,47 @@ function Body({ r, now }: { r: SearchResult; now: Date }) {
   );
 }
 
-export function SearchScreen({ address, run, href, now }: { address: Address; run: SearchRun; href: string; now: Date }) {
+export interface ScreenReading {
+  /** The server reads sentences (a model client, or the test-states flag): PR 9's address rule. */
+  reads: boolean;
+  /** This render's reading, or null when no sentence was read. */
+  run: ReadRun | null;
+  /** The string the search ran on (searchQueryFor). */
+  searchedAs: string;
+}
+
+const NO_READING: ScreenReading = { reads: false, run: null, searchedAs: "" };
+
+export function SearchScreen({ address, run, href, now, reading = NO_READING }: { address: Address; run: SearchRun; href: string; now: Date; reading?: ScreenReading }) {
   const result = run.kind === "result" ? run.result : null;
   const error = run.kind === "invalid" ? INVALID_WORDS[run.reason] : null;
+  // A reading is shown only with results: an invalid or unavailable search has nothing to filter.
+  const read = result ? reading.run : null;
+  const view: ReadingView | null = read ? readingView(read, reading.searchedAs) : null;
+  const timing = read ? parseTiming(read) : null;
+  const parse: ParseTimingProp | null = timing ? { ...timing, read: read!.result.ok } : null;
   return (
-    <SearchStateProvider q={address.q} filters={result ? result.filters : address.filters}>
+    <SearchStateProvider q={address.q} filters={result ? result.filters : address.filters} reads={reading.reads} reading={view}>
       <PendingMain>
         <h1 className="vh">{address.q ? `Search results for ${address.q}` : "Search"}</h1>
         <div className="split">
           <div>
             <SearchBox q={address.q} error={error} />
-            {run.kind === "unavailable" ? null : <FilterChips />}
-            <WhenIdle fallback={<Stages />}>{result && run.kind === "result" ? <HeaderBlock r={result} refusal={run.refusal} href={href} /> : null}</WhenIdle>
+            {run.kind === "unavailable" ? null : (
+              <>
+                <FilterChips />
+                <ReadingLines />
+              </>
+            )}
+            <WhenIdle fallback={<Stages />}>{result && run.kind === "result" ? <HeaderBlock r={result} refusal={run.refusal} reading={read} href={href} /> : null}</WhenIdle>
           </div>
-          <div className="side">{result && run.kind === "result" ? <WhenIdle>{<SearchNote r={result} paused={run.refusal !== null} />}</WhenIdle> : null}</div>
+          <div className="side">
+            {result && run.kind === "result" ? <WhenIdle>{<SearchNote r={result} paused={run.refusal !== null} readingLine={view?.noteLine ?? null} />}</WhenIdle> : null}
+          </div>
         </div>
         {result ? (
           <HoodRegion>
-            <HoodPanel r={result} />
+            <HoodPanel r={result} parse={parse} />
           </HoodRegion>
         ) : null}
         <WhenIdle fallback={<Skeleton />}>

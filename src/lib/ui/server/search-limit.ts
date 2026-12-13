@@ -18,8 +18,9 @@
 import "server-only";
 import { connect, type DbHandle } from "../../db/client";
 import { resolveDatabaseUrl } from "../../db/config";
-import { limitRequest } from "../../limits/rate-limit";
+import { limitRequest, type RateLimitResult } from "../../limits/rate-limit";
 import type { Refusal } from "../../limits/refusal";
+import type { Action } from "../../limits/rules";
 
 export const LIMIT_TIMEOUT_MS = 1_500;
 
@@ -50,24 +51,38 @@ export interface LimitDeps {
 
 /** Null when the search may embed its query; the refusal otherwise. Never throws. */
 export async function checkSearchLimit(deps: LimitDeps, ip: string | null): Promise<Refusal | null> {
-  const onError = deps.onError ?? ((e: unknown) => console.error("search limit:", e instanceof Error ? e.name : typeof e));
+  const result = await checkLimit(deps, "search", ip);
+  return result.ok ? null : result;
+}
+
+/**
+ * One slot of `action` for this address, with the same fail-closed rules and time limit as the
+ * search's. PR 9c uses it for the parse ("parse": 30 an hour per address), asked by parseQuery after
+ * a cache miss. The IP hash comes back for the llm_usage row. Never throws.
+ */
+export async function checkLimit(deps: LimitDeps, action: Action, ip: string | null): Promise<RateLimitResult> {
+  const onError = deps.onError ?? ((e: unknown) => console.error(`${action} limit:`, e instanceof Error ? e.name : typeof e));
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const sql = (deps.sql ?? (() => sqlFor(deps.env)))();
     const timeout = new Promise<Refusal>((resolve) => {
       timer = setTimeout(() => {
-        onError(new Error("search limit: no answer in time"));
+        onError(new Error(`${action} limit: no answer in time`));
         resolve(UNAVAILABLE);
       }, deps.timeoutMs ?? LIMIT_TIMEOUT_MS);
     });
-    const result = await Promise.race([limitRequest({ sql, clock: { now: () => Date.now() }, env: deps.env, onError }, { action: "search", ip }), timeout]);
-    return result.ok ? null : result;
+    return await Promise.race([limitRequest({ sql, clock: { now: () => Date.now() }, env: deps.env, onError }, { action, ip }), timeout]);
   } catch (error) {
     onError(error);
     return UNAVAILABLE;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** The app database pool this file keeps, for the parse's cache and ledger (PR 9c): one pool. */
+export function appSql(env: Env) {
+  return sqlFor(env);
 }
 
 /**
