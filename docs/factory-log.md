@@ -638,3 +638,91 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
 - **Next:** PR 10c (the route, the steps as they happen, matches left) with the backend engineer;
   Design 10 back with the designer for one round; then the two UI PRs. The usage limit of the
   CTO's own session cut the designer off once mid-round; it was resumed from its saved state.
+
+## 2026-12-13: Design 10, the CV match screens, merged in round 2 (GitHub #39)
+
+- **Agent:** designer. Round 0: ~49 min, 178 tool calls. Round 1: ~41 min (the harness reports 194
+  tool calls, which may be the total). **Review rounds:** 2.
+- **What it is:** one design in the Margin system for `/match` (form, wait, result, every refusal
+  and failure) and for the search page when a model has read the filters. 46 views in one HTML
+  file, a handoff of about 1,090 lines with every state's exact words, a slot table (what each
+  slot shows when its field is missing or odd), a worst-case view, and a list of what to cut
+  first. The rule that carries it: the model's words in sans, the employer's in serif, the
+  machine's in blue mono.
+- **Review, round 0:** read against the match code that merged while the designer worked (PR 10a).
+  Sent back, because the real result type had endings the screens did not: the CV could not be
+  read (four reasons), a fault of ours, the budget running out between the two model calls, an
+  unusable answer, an answer cut off at its output limit, a section that did not parse, what the
+  guard removed (and its zero case), and the dropped counts. Three sentences were untrue against
+  the code (times not from the constants, a fallback model that does not exist, two states that
+  said an attempt did not count when it did). The data section was written against a type the
+  designer had imagined, before the real one merged. Also asked for: a list of the jobs at the
+  top of the result, measured at 360 px.
+- **Round 1:** all done. Ten new views; section 5.1 rewritten field by field against the real
+  type (the CTO checked every name against the source); the list is 377 px for 8 rows at 360 px
+  **(M)**. The designer withdrew their own proposal to check "no job passes" before the limit,
+  after the review explained why nothing runs ahead of a limiter. Seven new open questions, each
+  with a recommendation; the CTO took all seven recommendations.
+- **Not asked for, and kept:** the result shows what the match cost. Showing how it works is the
+  point of the site; it is second in the cut list.
+- **What the designer could not know:** the route PR merged the same hour and already sends most
+  of what the handoff lists as missing. That goes into the match page's brief instead of a third
+  design round.
+- **Refused commands:** one compound command (a script chained with `git status` and `ls`)
+  refused by the worktree check; run as three plain commands, and reported.
+- **Not verified:** Firefox, Safari, any screen reader, a larger default font size, and any real
+  model output (every outcome in the mock is hand-built from the type).
+- **Spend:** $0. The usage limit of the CTO's session cut the designer off once before round 1
+  started; nothing was lost.
+
+## 2026-12-13: PR 10c, the match route, merged in round 2 (GitHub #41)
+
+- **Agent:** backend-engineer. Round 0: ~24 min, 147 tool calls. Round 1: ~6 min, 35 tool calls.
+  **Review rounds:** 2.
+- **What it is:** `POST /api/match`. The response is a stream of JSON lines: one per step as it
+  ends, then one outcome line. Before the match: 415 for anything but JSON, 413 over 64 KiB, 400
+  for a wrong shape (nothing of the input echoed), 405 for other methods. The outcome carries
+  whether the attempt counted, the address's matches used and when they return, and the time of
+  each step. The budget is now read before the day's match is taken, so a spent budget costs the
+  visitor nothing. A visitor who leaves does not stop the match: a stopped model call would be
+  settled at its worst case and drain the budget. One zod schema is the contract with the page,
+  and the serialiser copies field by field so nothing derived from the CV leaks by default.
+- **Review, round 0:** all checks re-run (2,039 tests), every source file read line by line, the
+  built server probed with hostile requests, 22 mutations (20 caught). Sent back with:
+  - **A socket leak the tests could not see.** Each oversized post sent without a length left one
+    TCP socket open on the server, for good: 15 posts, 16 descriptors, still there seven minutes
+    later, and the server no longer stopped on SIGTERM **(M)**. The route answered 413 and stopped
+    reading, and nothing closed the connection. No limit stood in front of it. Found only because
+    the review probed the built server and then could not shut it down.
+  - **Two tests that did not hold what they named.** With the visitor's address replaced by
+    `null`, every test passed: all visitors would have shared one bucket of three matches a day.
+    And a site-wide refusal could carry an address window ("3 of 3 used") for a visitor who had
+    used none.
+  - The passage count per job was missing from the wire type.
+- **Round 1:** a `connection: close` header on the 413, and the count is back at its baseline
+  after 30 oversized posts, measured by the engineer and again by the CTO **(M)**; SIGTERM stops
+  the server in 3 s. Address tests through each header and for the unknown bucket; the exact line
+  for the site at 30. 2,042 tests. 25 mutations, 25 caught, the two survivors included.
+- **CTO's own slip:** a clean-up command left in the background dropped a throwaway database
+  while a second probe server was still using it. Harmless (without a model client the route
+  never reaches the database), and a reminder to stop the server before dropping what it uses.
+- **Not verified:** the header's effect behind Vercel's proxy, the 85 s function limit, and a
+  match outliving its visitor on the real platform. All three are on PR 1b's list.
+- **Spend:** $0. The pilot is intact (0 vectors, 0 cache rows, 33,625 chunks, 4,191 jobs).
+- **Next:** PR 9c (the search page with parsed filters) is with the frontend engineer; PR 10d
+  (the match page) follows it.
+
+## 2026-12-13: a question from the CEO, "what do LangChain and LangGraph do?"
+
+- Rúben saw other builders using them and asked. The CTO answered with a one-page explainer made
+  with an open-source page tool he pointed to (checked first: no dependencies to install, no
+  network calls in the code it runs, its update check switched off), from the official docs read
+  that day by a fetch agent. Kept outside the repository.
+- **The answer, for the write-up:** LangChain is a ready-made agent loop, and LangGraph is the
+  engine under it for work that must pause, resume or run for hours. This app needs neither: the
+  CV match is a fixed pipeline in plain code (guard, limit, one call, three searches, one call,
+  a parser), the model never picks the next step, and nothing has to be saved between steps. The
+  app has eight runtime dependencies and none is an LLM framework. That would change with an
+  agent that chooses its own tools, or a run that waits for a person.
+- **Spend:** $0.
+

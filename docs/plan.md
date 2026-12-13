@@ -21,7 +21,7 @@ contextual retrieval (§2).
 
 ## Status (kept by the CTO)
 
-Updated 2026-12-12.
+Updated 2026-12-13.
 
 | PR | Owner | State |
 |---|---|---|
@@ -47,12 +47,12 @@ Updated 2026-12-12.
 | 6b Eval on the real snapshot | ai-engineer, with ~2 hours of Rúben's labelling | After PR 4c. The rest of PR 6: the snapshot, the pooled gold set, vector and hybrid rows, grouping and dimension variants, the near-copies decision, and a second fixture series of harder by-meaning queries (on this corpus text search finds the right company through its about section, so the first series does not separate text from vectors). **Must also settle the common-word rule for job titles, before PR 11** (see below) |
 | 9a Query → filters, without a key | ai-engineer | **Merged** 2026-12-13 (GitHub #29), two review rounds. `parseQuery`: the request for `claude-haiku-5-5`, the prompt, validation against the closed lists, mapping to the search's filters, the cache (`query_cache.parsed` in the app database, spec §14), a typed fallback for every failure, all through `callClaude` with a fake client. Nothing about the real model is proven |
 | 9b Query → filters, the real calls | ai-engineer | **Blocked on an Anthropic key from Rúben.** Adds the SDK and the real client; checks assumption A5 (Haiku 5.5 accepts the structured-output request); ten real queries with latency and cost; the filter eval on a new gold series with natural-language phrasings; prompt tuning; the replay recordings; lesson 10. Needs the CTO's OK with a cost estimate first |
-| Design 10: CV match screens, and the search page with parsed filters | designer | **In review** (GitHub #39), sent back once on 2026-12-13. One design in the Margin system: 36 views, a handoff with a slot table (what each slot shows for every kind of value) and a worst-case view. Sent back for the endings the real match type has and the screens lacked (the CV could not be read, a fault of ours, the answer cut off, the budget running out between the two calls, what was removed), three sentences untrue against the code, and a list of the jobs at the top of the result |
+| Design 10: CV match screens, and the search page with parsed filters | designer | **Merged** 2026-12-13 (GitHub #39), two review rounds. One design in the Margin system: 46 views, `design/10-match/handoff.md` with every state's exact words, a slot table and a worst-case view. Round 1 added the endings the real match type has (the CV could not be read, a fault of ours, the answer cut off, the budget running out between the two calls, what was removed) and a list of the jobs at the top of the result. Section 9 holds the CTO's decisions |
 | 10a CV match, without a key | ai-engineer | **Merged** 2026-12-13 (GitHub #38), two review rounds. `matchCv`: guard and redaction, the `cv_match` limit, a Haiku profile, three searches with the cache off, fusion to 8 jobs (at most 2 per company), an Opus answer request built from `search_result` blocks with citations and server-side fallbacks, and the answer's reader. Never throws; every ending is a typed value. Fake client only: nothing about the real models is proven. Lesson 11 is a draft |
 | 10b CV match, the real calls | ai-engineer | **Blocked on an Anthropic key from Rúben.** Adds the SDK and the real client; five real runs on synthetic CVs with latency and cost; the replay recording; lesson 11's measurements. Its checklist is under "Carried from PR 10a" below. Needs the CTO's OK with a cost estimate first |
-| 10c The match route | backend-engineer | **In progress** (2026-12-13). `POST /api/match` with the steps streamed as they happen, the matches an address has left, the budget read before the day's slot is taken, and one wire type the page can read. No page, no key |
-| 9c The search page with parsed filters (UI) | frontend-engineer | After Design 10 merges. Needs no key: the parse outcomes come through a test-states flag, as PR 7's degraded states did |
-| 10d The match page (UI) | frontend-engineer | After Design 10 and 10c |
+| 10c The match route | backend-engineer | **Merged** 2026-12-13 (GitHub #41), two review rounds. `POST /api/match` answers with one line per step as it ends and one outcome line; the outcome carries `counted`, `limit` (matches used, and when they come back) and `timings`; the budget is read before the day's match is taken; one wire schema the page reads. No model client until 10b, so the built route answers "unavailable" today. No page |
+| 9c The search page with parsed filters (UI) | frontend-engineer | **In progress** (2026-12-13). Part B of Design 10's handoff. Needs no key: the parse outcomes come through a test-states flag, as PR 7's degraded states did. With no model client configured the page behaves exactly as PR 7 does. The search still runs on the visitor's whole sentence; PR 9b decides whether it gets the model's `semanticQuery` |
+| 10d The match page (UI) | frontend-engineer | Next for the frontend engineer, after 9c. Part A and C of Design 10's handoff, on PR 10c's route. Its brief is under "Carried from Design 10 and PR 10c" below |
 | 1b Hosting | CTO and backend-engineer, with Rúben for account steps and his machine | Next for the backend engineer, before M3. Blocked on Rúben: whether the machine can spare ~3–4 GB of memory and ~10 GB of disk. App on Vercel, corpus database self-hosted behind the search service, app database on Neon Free (spec §14) |
 
 Changes to the plan as first written, and why:
@@ -626,3 +626,21 @@ at the free tier's rate limit.
 - Ashby's view of the product, until they answer.
 - Whether a stranger can follow the lessons: nobody outside has tried them at launch.
 - The snapshot eval numbers can't be reproduced by a reader; only the fixture series can.
+- **Carried from Design 10 and PR 10c (2026-12-13):**
+  - *PR 10d's brief.* The route already sends what the handoff lists as missing: `counted`, `limit`
+    and `timings` are on every outcome line, and the steps are streamed. So "n left today", the
+    answer's time, the step states of the wait, whether a fault of ours counted, and "this did not
+    use one of your matches" on a budget refusal are all in the first build. Only the CV / Job pair
+    and the marked part of a passage wait for PR 10b. The handoff's section 6.1 words replace
+    `MESSAGES` and `cvMatchMessage`, so each string has one source. `call_exceeds_budget` is worded
+    as a fault of this site, with no advice to shorten the CV. The spend line is shown.
+  - *PR 10b's list, added:* if a `search_result` block becomes one sentence, a cited block carries
+    its start and end inside its passage; whether a `no_fit` section's one line lands in `notes`;
+    how often the model writes a sentence before "Reasons:".
+  - *PR 1b:* a 413 closes its connection with a `connection: close` header, measured against
+    `next start` **(M)**. Behind Vercel the platform owns the socket: check there that an oversized
+    post without a length leaves nothing open. Also from 10c: the 85 s function limit, and that a
+    match runs to its end (and settles its budget reservation) after the visitor leaves.
+  - *Before launch (PR 13's checklist):* the match screens in Firefox and Safari, with a screen
+    reader (is the marked part of a passage announced, how do the list rows read), at a larger
+    default font size, and the leave-the-page question on iOS Safari.
