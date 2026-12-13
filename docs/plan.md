@@ -41,7 +41,8 @@ Updated 2026-12-12.
 | 5c Matched passages in the result | ai-engineer | **Merged** 2026-12-13 (GitHub #22), one review round. Each card carries up to 5 matched passages with both ranks, the job's chunk total, department and location tags. The five new fields are optional in the schema until the service and the app are both deployed. What the screens still lacked is PR 5e |
 | 2c Location fix and `crawl --refetch` | backend-engineer | **Merged** 2026-12-13 (GitHub #23), three review rounds. A place name that contains a country's name ("Jersey City, NJ") no longer gets that country. `pnpm crawl --refetch` sends no ETag, so a normaliser fix reaches stored rows through the normal diff; a tags-only fix embeds nothing. No migration and no `pnpm renormalise` (see below). **Not yet run on the pilot:** the CTO runs it once, right before PR 4c's embedding run, so the pilot's numbers move only once |
 | 6a Eval harness on the synthetic corpus | ai-engineer | **Merged** 2026-12-13 (GitHub #25), one review round. `pnpm eval --corpus fixture`: 30 gold queries, labelled from the corpus before any run, through the production `search()`; recall@10, hit@10, MRR; a CI gate on fixture recall. First row, text mode: recall@10 94.7% **(M)**. Vector and hybrid rows wait for fixture vectors and for the gold queries' own vectors (PR 4c writes both) |
-| 5e The fields the search screens show | ai-engineer | **In progress** (started 2026-12-13). From the handoff's data contract: corpus totals, chunk counts and the typed words per term, the no-salary count, a date and an apply link per copy, and `GET /v1/corpus` for the home page. All optional in the app's schema. PR 7 starts when it merges |
+| 5e The fields the search screens show | ai-engineer | **Merged** 2026-12-13 (GitHub #34), one review round. Corpus totals, chunk counts and the typed words per term, the no-salary count, a date and an apply link per copy, and `GET /v1/corpus` for the home page. All optional in the app's schema. Ranking unchanged: 53 of 53 pilot queries identical to main, the fixture eval prints the saved row **(M)**. The median search is 0.4 ms slower on the pilot **(M)** |
+| 7 Search UI, no LLM | frontend-engineer | **In progress** (started 2026-12-13), from `design/07-search/handoff.md` |
 | 5d Common words inside a filtered search | ai-engineer | **Merged** 2026-12-13 (GitHub #27), one review round. In text mode, when the filters pass at most 50 jobs and the kept words found fewer of them, the dropped words get a second pass ranked after the first. Fixture recall@10 94.7% → 98.2% **(M)**, row saved 2026-12-13 by `pnpm eval --corpus fixture --save`, run by name |
 | 6b Eval on the real snapshot | ai-engineer, with ~2 hours of Rúben's labelling | After PR 4c. The rest of PR 6: the snapshot, the pooled gold set, vector and hybrid rows, grouping and dimension variants, the near-copies decision, and a second fixture series of harder by-meaning queries (on this corpus text search finds the right company through its about section, so the first series does not separate text from vectors). **Must also settle the common-word rule for job titles, before PR 11** (see below) |
 | 9a Query → filters, without a key | ai-engineer | **Merged** 2026-12-13 (GitHub #29), two review rounds. `parseQuery`: the request for `claude-haiku-5-5`, the prompt, validation against the closed lists, mapping to the search's filters, the cache (`query_cache.parsed` in the app database, spec §14), a typed fallback for every failure, all through `callClaude` with a fake client. Nothing about the real model is proven |
@@ -122,6 +123,19 @@ Changes to the plan as first written, and why:
   real gold set yet to say whether it got better. PR 6b measures the candidates (frequency counted
   per job instead of per chunk; all words required first, any word as the fallback) on the real
   gold set, in text and hybrid. PR 11 does not start before that.
+- **Found while reviewing PR 5e (2026-12-13), for PR 6b's list:** Postgres' text parser reads
+  "UX/UI" and "ML/AI" as one file-path token, in ads and in queries alike, so "UX/UI designer"
+  does not match an ad that says "UX designer" by words. And `typed` ("in the order typed") has no
+  test for a word typed twice around another form of its stem.
+- **Read-only access to the pilot (corrected 2026-12-13).** `PGOPTIONS` does nothing for scripts
+  that use postgres.js; only psql honours it. A script that must not write to the pilot appends
+  `?default_transaction_read_only=on` to the database URL and prints
+  `show default_transaction_read_only` before it does anything else.
+- **`pnpm eval` in agent worktrees.** The command runs in the CTO's session and is refused for an
+  agent working in its own worktree (any command line containing "eval", a `grep` under `eval/`
+  included). Until that is solved, the CTO runs the eval on each PR branch at review. PR 6b lives in
+  that directory, so it needs an answer first: a permission rule if one lifts the guard, else a
+  rename of the directory and the script.
 - **PR 9 split into 9a and 9b (2026-12-13)**, as PR 4 was: 9a is the code with a fake client, 9b the
   real calls once the Anthropic key exists.
 - **Voyage budget (E):** the pilot is 23.8 M characters of embedding input for 200 boards, so the
@@ -467,6 +481,9 @@ at the free tier's rate limit.
 
 - **Before it starts:** PR 1b done; chunk rules frozen by PR 6; `--max-tokens` for the run approved
   by the CTO with the estimate (~100 M of the 200 M free tokens).
+- **To measure at full size (from PR 5e):** the count stage is one scan of `jobs` per search
+  (1.0 ms on the pilot's 4,191 jobs **(M)**); a company filter no longer counts through its index.
+  If it shows at ~70× the rows, cache the corpus total in the service or count through an index.
 - **Acceptance**
   - First full crawl, then `pnpm embed` to the end. The run survives a restart of the machine: it
     resumes from the stored vectors, and the tokens of every part are in `crawl_runs`.

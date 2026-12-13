@@ -511,3 +511,36 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
 - **Not verified by anyone yet:** Firefox, Safari, a screen reader, and the excerpt rule on real ad
   text. Carried to PR 7.
 - **Spend:** $0.
+
+## 2026-12-13: PR 5e, the fields the search screens show (GitHub #34)
+
+- **Agent:** ai-engineer, a fresh one. ~25 min, 127 tool calls. **Review rounds:** 1.
+- **What it is:** the handoff's missing fields, under names the CTO fixed in the handoff before the
+  engineer started: corpus totals, how many passages hold each word and the words as typed behind
+  each stem, the count of jobs a salary floor hides for publishing no salary, a date and an apply
+  link per copy, and a small cached read for the home page. No migration. Ranking untouched.
+- **Review:** line by line (the result's shape and a new route). 1,458 tests re-run; the eval
+  printed the saved row. 28 mutations: 24 caught, one skipped, three survived, none of which
+  changes what a visitor sees (listed in the PR). A probe of 30 hand-written queries, old code
+  beside new, on the pilot: stems identical in all 30. Nothing sent back.
+- **The engineer's own catch:** the first version of the typed-words rule made the terms stage take
+  163 ms. The planner prices any set-returning function at 1,000 rows, the estimate crossed the
+  threshold that switches on JIT compilation, and the query spent 277 ms compiling for a 0.2 ms
+  run. A window function fixed it. It is in lesson 05.
+- **Where the CTO was wrong, twice:**
+  - Every brief since PR 5 told agents to set `PGOPTIONS` so their scripts could only read the
+    pilot. postgres.js ignores that variable. The setting never protected anything; the scripts
+    only read because they were written to. The engineer found it by checking instead of
+    trusting, and used a URL parameter that works. The pilot is intact, by the scripts' care.
+  - This morning's entry says the eval command "ran, no setting was changed, the cause is not
+    known". It runs in the CTO's session. In the engineer's worktree it was refused again, and so
+    was a `grep` under `eval/`. The guard is real, it applies to agents in their own worktrees, and
+    Rúben's instruction to change the setting is not done: the CTO found no setting to change.
+    For now the CTO runs the eval at review; PR 6b needs a real answer (plan).
+- **What the engineer did about the refused command:** did not route around it. Used the CI gate
+  inside the test suite (fixture recall not below the saved row) and compared main's search with
+  the branch's on 53 pilot queries: 2,343 cards identical.
+- **Found on the way:** the text parser reads "UX/UI" and "ML/AI" as one file-path token. Old
+  behaviour, the same in ads and queries. On PR 6b's list.
+- **Spend:** $0.
+- **Next:** PR 7, the search UI, started with the frontend engineer from the merged handoff.
