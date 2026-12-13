@@ -24,7 +24,8 @@
 //
 // Added in PR 5c, optional here until the service that sends them is deployed (the rule above):
 // `matchedChunks`, `chunksTotal`, `department`, `countries`, `regions`. The service always sends
-// them; a follow-up makes them required once the app that reads them is out.
+// them; a follow-up makes them required once the app that reads them is out. Added in PR 5d, on the
+// same terms: `terms.retried`.
 
 import { z } from "zod";
 import { EMPLOYMENT_TYPES, FUNCTIONS, REGIONS, SENIORITIES, WORKPLACES } from "../normalise/enums";
@@ -115,6 +116,21 @@ export const searchResultSchema = z.object({
     dropped: z.array(termSchema),
     /** Every term was over MAX_DF, so all were kept rather than none. */
     allCommon: z.boolean(),
+    /**
+     * Not null when the `dropped` words were searched too, in a second text pass ranked after the
+     * first (search.ts, RETRY_MAX_FILTERED_JOBS): the filters passed few jobs and the kept words
+     * found fewer of them. The counts are the first pass's, for a line like "'senior' and 'engineer'
+     * are common overall (dropped), but your filters leave 2 jobs and the other words found 0 of
+     * them, so they were searched too". Optional until the service sending it is deployed (PR 5d).
+     */
+    retried: z
+      .object({
+        firstPassHits: z.number().int().min(0),
+        firstPassJobs: z.number().int().min(0),
+        jobsPassingFilters: z.number().int().min(0),
+      })
+      .nullable()
+      .optional(),
   }),
   embedding: z.object({ source: z.enum(["cache", "embedder", "none"]), tokens: z.number().int().min(0) }),
   vector: z.object({

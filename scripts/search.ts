@@ -81,6 +81,12 @@ function print(r: SearchResult, passages: Passages): void {
   const fmt = (ts: { word: string; df: number | null }[]) => ts.map((t) => `${t.word}${t.df === null ? "" : ` ${(t.df * 100).toFixed(1)}%`}`).join(", ");
   console.log(`terms kept: ${fmt(r.terms.kept) || "none"}${r.terms.allCommon ? " (all over MAX_DF, kept anyway)" : ""}`);
   if (r.terms.dropped.length) console.log(`terms dropped (> MAX_DF): ${fmt(r.terms.dropped)}`);
+  const rt = r.terms.retried;
+  if (rt) {
+    console.log(
+      `  ...searched anyway, ranked after: the filters pass ${rt.jobsPassingFilters} jobs and the kept terms found ${rt.firstPassJobs} (${rt.firstPassHits} chunks)`,
+    );
+  }
   console.log(
     `${r.counts.jobsPassingFilters} jobs pass the filters · vector ${r.vector.hits} chunks` +
       `${r.vector.path ? ` (${r.vector.path}${r.vector.candidates !== null ? `, ${r.vector.candidates} candidates counted` : ""})` : ""}` +

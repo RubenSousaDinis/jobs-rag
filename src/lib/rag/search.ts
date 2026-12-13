@@ -36,8 +36,27 @@ export const SEARCH_DEPTH = 200;
  * A query term found in more than this share of chunks is dropped from the text query. Postgres
  * full text has no IDF: "experience" would rank like "kubernetes". vagas measured text recall@5
  * 62% → 73% and hybrid 81% → 92% with this rule (lesson 05). Not re-tuned here.
+ *
+ * The share is measured over the whole corpus, and a filtered search runs inside a smaller set: a
+ * word common in the corpus can be the only one the filtered jobs share with the query (PR 5d; see
+ * RETRY_MAX_FILTERED_JOBS).
  */
 export const MAX_DF = 0.1;
+
+/**
+ * Text mode with filters: when the filters pass at most this many jobs and the kept words found
+ * fewer of them, the dropped words are searched too, and what they add ranks after every chunk the
+ * kept words found (PR 5d). Gold query F01 is the case: "senior software engineer" under filters
+ * passing two jobs, both right; "senior" and "engineer" were dropped as common in the whole corpus,
+ * "software" is in neither ad, and the search returned nothing.
+ *
+ * Why 50: the most cards a request can ask for (filters.ts). Inside a filter that small the common
+ * words can only bring in jobs the visitor's own filters chose, at most one page of them, so they
+ * can't flood the list the way MAX_DF prevents; and the retry ranks at most ~50 jobs' chunks. A
+ * broad filter (hundreds of jobs) keeps today's behaviour exactly. Not tuned: no gold query sits
+ * between 3 and a few hundred filtered jobs.
+ */
+export const RETRY_MAX_FILTERED_JOBS = 50;
 
 /**
  * Below this many candidate chunks the vector side scans them exactly instead of walking the HNSW
@@ -118,6 +137,42 @@ export async function textSide(sql: Sql, words: readonly string[], filters: Filt
   return rows.map(toHit);
 }
 
+export interface RetryInput {
+  /** The mode the search runs in, after any degradation. */
+  used: ModeUsed;
+  filtered: boolean;
+  droppedWords: number;
+  /** Jobs passing the filters, counted over every job (not only those with a vector). */
+  jobsPassingFilters: number;
+  /** The kept words' text side: chunks returned, and the distinct jobs among them. */
+  firstPassHits: number;
+  firstPassJobs: number;
+}
+
+/**
+ * Whether the dropped words get a second text pass (RETRY_MAX_FILTERED_JOBS). Pure, so each
+ * condition has its own test. Never without filters: unfiltered searches stay as they were.
+ * Text mode only: in hybrid, a filter this small sends the vector side to an exact scan of the
+ * filtered chunks, which already finds the jobs; what the retry would do to RRF there is unmeasured
+ * until real vectors exist (PR 6b).
+ */
+export function shouldRetryDropped(x: RetryInput): boolean {
+  return (
+    x.used === "text" &&
+    x.filtered &&
+    x.droppedWords > 0 &&
+    x.jobsPassingFilters <= RETRY_MAX_FILTERED_JOBS &&
+    x.firstPassJobs < x.jobsPassingFilters &&
+    x.firstPassHits < SEARCH_DEPTH
+  );
+}
+
+/** `first`, then the chunks of `second` not already in it, cut at SEARCH_DEPTH. */
+export function appendNew(first: readonly ChunkHit[], second: readonly ChunkHit[]): ChunkHit[] {
+  const seen = new Set(first.map((h) => h.id));
+  return [...first, ...second.filter((h) => !seen.has(h.id))].slice(0, SEARCH_DEPTH);
+}
+
 function textQuery(sql: Sql, words: readonly string[], filters: Filters, now: Date) {
   // OR, not AND: websearch_to_tsquery would need every word in one chunk and match almost nothing.
   // The words are already stemmed lexemes, so 'simple' only lowercases; quote_literal escapes each
@@ -190,10 +245,14 @@ export async function explainVectorSide(
   }) as Promise<string[]>;
 }
 
-/** `EXPLAIN (ANALYZE, BUFFERS)` of the text side's query for `query`'s kept terms. */
-export async function explainTextSide(sql: Sql, query: string, filters: Filters, now: Date): Promise<string[]> {
+/**
+ * `EXPLAIN (ANALYZE, BUFFERS)` of the text side's query for `query`'s kept terms, or with `"all"`
+ * its every term: the query the retry runs (shouldRetryDropped).
+ */
+export async function explainTextSide(sql: Sql, query: string, filters: Filters, now: Date, words: "kept" | "all" = "kept"): Promise<string[]> {
   const terms = await queryTerms(sql, query);
-  const rows = await sql<{ "QUERY PLAN": string }[]>`explain (analyze, buffers) ${textQuery(sql, terms.kept.map((t) => t.word), filters, now)}`;
+  const chosen = words === "all" ? [...terms.kept, ...terms.dropped] : terms.kept;
+  const rows = await sql<{ "QUERY PLAN": string }[]>`explain (analyze, buffers) ${textQuery(sql, chosen.map((t) => t.word), filters, now)}`;
   return rows.map((r) => r["QUERY PLAN"]);
 }
 
@@ -326,8 +385,28 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
         return timed("vector", () => vectorSide(sql, embedded.embedding, f, now, path!));
       })()
     : Promise.resolve([] as ChunkHit[]);
+  let retried: SearchResult["terms"]["retried"] = null;
   const textPromise =
-    used === "vector" ? Promise.resolve([] as ChunkHit[]) : timed("text", () => textSide(sql, terms.kept.map((t) => t.word), f, now));
+    used === "vector"
+      ? Promise.resolve([] as ChunkHit[])
+      : timed("text", async () => {
+          const first = await textSide(sql, terms.kept.map((t) => t.word), f, now);
+          // The job count is only awaited when a retry is possible, so other searches wait for
+          // nothing new (it runs alongside the terms anyway).
+          if (used !== "text" || !hasFilters(f) || terms.dropped.length === 0) return first;
+          const x: RetryInput = {
+            used,
+            filtered: true,
+            droppedWords: terms.dropped.length,
+            jobsPassingFilters: await countPromise,
+            firstPassHits: first.length,
+            firstPassJobs: new Set(first.map((h) => h.jobId)).size,
+          };
+          if (!shouldRetryDropped(x)) return first;
+          const all = await textSide(sql, [...terms.kept, ...terms.dropped].map((t) => t.word), f, now);
+          retried = { firstPassHits: x.firstPassHits, firstPassJobs: x.firstPassJobs, jobsPassingFilters: x.jobsPassingFilters };
+          return appendNew(first, all);
+        });
 
   const [byVector, byText, jobsPassingFilters] = await Promise.all([vectorPromise, textPromise, countPromise]);
   deps.signal?.throwIfAborted();
@@ -426,7 +505,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
     mode: { requested: request.mode, used, degraded },
     filters: f,
     filtersDropped: dropped,
-    terms,
+    terms: { ...terms, retried },
     embedding: embedded ? { source: embedded.source, tokens: embedded.tokens } : { source: "none", tokens: 0 },
     vector: { path, candidates, hits: byVector.length },
     text: { hits: byText.length },

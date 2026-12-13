@@ -14,7 +14,21 @@ import { queryHash, type QueryEmbedder } from "./query-cache";
 import { VoyageError } from "./voyage";
 import { rrf } from "./fuse";
 import { sectionOf } from "./group";
-import { countCandidates, explainVectorSide, MATCHED_CHUNKS_MAX, queryTerms, search, textSide, vectorSide, type SearchResult } from "./search";
+import type { ChunkHit } from "./group";
+import {
+  appendNew,
+  countCandidates,
+  explainVectorSide,
+  MATCHED_CHUNKS_MAX,
+  queryTerms,
+  RETRY_MAX_FILTERED_JOBS,
+  search,
+  shouldRetryDropped,
+  textSide,
+  vectorSide,
+  type RetryInput,
+  type SearchResult,
+} from "./search";
 import { searchRequestSchema, searchResultSchema } from "./search-schema";
 import { chunkVector, fillStandInVectors, loadFixtureCorpus, near } from "./test-support/corpus";
 
@@ -249,6 +263,99 @@ describe("grouping and copies", () => {
     const r = await run({ query: "experience", mode: "text" });
     expect(r.terms.allCommon).toBe(true);
     expect(r.jobs.length).toBeGreaterThan(0);
+  });
+});
+
+describe("common words inside a small filtered set (PR 5d)", () => {
+  // Gold query F01, word for word: the filters pass exactly the F1 needle's two jobs, both right.
+  const F01 = { query: "senior software engineer", mode: "text" as const, filters: FILTER_REQUESTS.F1! };
+  const F1 = NEEDLES.find((n) => n.id === "F1")!;
+
+  it("F01: text mode returns both right jobs, though 'senior' and 'engineer' are common in the corpus", async () => {
+    const r = await run(F01);
+    expect(r.counts.jobsPassingFilters).toBe(2);
+    expect(r.terms.kept.map((t) => t.word)).toEqual(["softwar"]);
+    expect(r.terms.dropped.map((t) => t.word).sort()).toEqual(["engin", "senior"]);
+    expect(ranksOf(r, F1.answers)).toEqual([1, 2]);
+    // What the panel shows: the dropped words were searched in a second pass, and why.
+    expect(r.terms.retried).toEqual({ firstPassHits: 0, firstPassJobs: 0, jobsPassingFilters: 2 });
+  });
+
+  it("what the second pass adds ranks after everything the kept words found", async () => {
+    // Pebblestack: under RETRY_MAX_FILTERED_JOBS jobs; "kotlin" is in some of them, "engineer" is
+    // over MAX_DF. Asserted, so a corpus change can't make this vacuous.
+    const input = { query: "kotlin engineer", mode: "text" as const, filters: { companies: ["pebblestack"] } };
+    const r = await run(input);
+    expect(r.terms.dropped.map((t) => t.word)).toEqual(["engin"]);
+    expect(r.terms.retried!.firstPassJobs).toBeGreaterThan(0);
+    expect(r.terms.retried!.firstPassJobs).toBeLessThan(r.counts.jobsPassingFilters);
+    const { request } = parseSearchRequest(input);
+    const first = await textSide(db.sql, ["kotlin"], request.filters, now());
+    const firstJobs = [...new Set(first.map((h) => h.jobId))];
+    expect(r.jobs.length).toBeGreaterThan(firstJobs.length);
+    expect(new Set(r.jobs.slice(0, firstJobs.length).map((j) => j.jobId))).toEqual(new Set(firstJobs));
+    expect(r.text.hits).toBeGreaterThan(first.length);
+    // Every first-pass chunk keeps its first-pass rank (re-ranking all words would move them), and
+    // every added chunk ranks below them all.
+    const firstRank = new Map(first.map((h, i) => [h.id, i + 1]));
+    const shown = r.jobs.flatMap((j) => j.matchedChunks!);
+    expect(shown.some((c) => !firstRank.has(c.id))).toBe(true);
+    for (const c of shown) {
+      if (firstRank.has(c.id)) expect(c.textRank, `chunk ${c.id}`).toBe(firstRank.get(c.id));
+      else expect(c.textRank!).toBeGreaterThan(first.length);
+    }
+  });
+
+  it("without filters nothing changes: a kept word matching nothing still returns nothing", async () => {
+    const r = await run({ query: "senior zzqxv engineer", mode: "text" });
+    expect(r.terms.dropped.length).toBeGreaterThan(0);
+    expect(r.terms.retried).toBeNull();
+    expect(r.jobs).toHaveLength(0);
+  });
+
+  it("a broad filter (over RETRY_MAX_FILTERED_JOBS jobs) keeps today's behaviour", async () => {
+    const r = await run({ query: "senior zzqxv engineer", mode: "text", filters: { workplace: ["remote"] } });
+    expect(r.counts.jobsPassingFilters).toBeGreaterThan(RETRY_MAX_FILTERED_JOBS);
+    expect(r.terms.retried).toBeNull();
+    expect(r.jobs).toHaveLength(0);
+  });
+
+  it("no second pass when the kept words already found every filtered job (F02)", async () => {
+    const r = await run({ query: "data scientist", mode: "text", filters: FILTER_REQUESTS.F2! });
+    expect(r.terms.dropped.map((t) => t.word)).toEqual(["data"]);
+    expect(r.counts.jobsPassingFilters).toBe(2);
+    expect(r.terms.retried).toBeNull();
+  });
+});
+
+describe("shouldRetryDropped", () => {
+  const base: RetryInput = { used: "text", filtered: true, droppedWords: 2, jobsPassingFilters: 2, firstPassHits: 0, firstPassJobs: 0 };
+
+  it("retries F01's case", () => {
+    expect(shouldRetryDropped(base)).toBe(true);
+  });
+
+  it.each([
+    ["hybrid", { used: "hybrid" }],
+    ["vector", { used: "vector" }],
+    ["no filters", { filtered: false }],
+    ["nothing dropped", { droppedWords: 0 }],
+    ["a filter over the cap", { jobsPassingFilters: RETRY_MAX_FILTERED_JOBS + 1 }],
+    ["every filtered job already found", { jobsPassingFilters: 3, firstPassJobs: 3, firstPassHits: 9 }],
+    ["the first pass filled the depth", { jobsPassingFilters: 40, firstPassJobs: 20, firstPassHits: 200 }],
+  ] satisfies [string, Partial<RetryInput>][])("not with %s", (_label, change) => {
+    expect(shouldRetryDropped({ ...base, ...change })).toBe(false);
+  });
+
+  it("at the cap exactly, it still retries", () => {
+    expect(shouldRetryDropped({ ...base, jobsPassingFilters: RETRY_MAX_FILTERED_JOBS, firstPassJobs: RETRY_MAX_FILTERED_JOBS - 1, firstPassHits: 5 })).toBe(true);
+  });
+
+  it("appendNew keeps the first list's order, skips repeats, and stops at the depth", () => {
+    const hit = (id: number): ChunkHit => ({ id, jobId: `j${id}`, heading: "", text: "" });
+    expect(appendNew([hit(3), hit(1)], [hit(1), hit(2), hit(3), hit(4)]).map((h) => h.id)).toEqual([3, 1, 2, 4]);
+    const many = Array.from({ length: 250 }, (_, i) => hit(i + 1));
+    expect(appendNew([hit(1000)], many)).toHaveLength(200);
   });
 });
 
@@ -510,6 +617,16 @@ describe("vector side, on stand-in vectors", () => {
     expect(r.jobs.map((j) => j.jobId)).toEqual(expected);
   });
 
+  it("hybrid never runs the PR 5d second pass: the vector side's exact scan covers a small filter", async () => {
+    const r = await run({ query: "senior software engineer", noCache: true, filters: FILTER_REQUESTS.F1 }, pointing(near(target.vector, 7)));
+    expect(r.mode.used).toBe("hybrid");
+    expect(r.terms.dropped.length).toBeGreaterThan(0);
+    expect(r.terms.retried).toBeNull();
+    expect(r.text.hits).toBe(0);
+    expect(r.vector.path).toBe("exact");
+    expect(r.jobs.length).toBe(2);
+  });
+
   it("auto picks the exact scan below the candidate threshold and HNSW without filters", async () => {
     const filtered = await run({ query: "x", mode: "vector", noCache: true, filters: FILTER_REQUESTS.F5 }, pointing(target.vector));
     expect(filtered.vector.path).toBe("exact");
@@ -589,6 +706,15 @@ describe("the result contract across separate deploys (PR 5b)", () => {
     const parsed = searchResultSchema.parse(wire);
     expect(parsed.jobs[0]!.matchedChunks).toBeUndefined();
     expect(parsed.jobs[0]!.bestChunk).toEqual(r.jobs[0]!.bestChunk);
+  });
+
+  it("a result from a service older than PR 5d (no terms.retried) still parses, and the new one round-trips", async () => {
+    const r = await run({ query: "senior software engineer", mode: "text", filters: FILTER_REQUESTS.F1 });
+    expect(r.terms.retried).not.toBeNull();
+    const wire = JSON.parse(JSON.stringify(r)) as { terms: Record<string, unknown> };
+    expect(searchResultSchema.parse(wire)).toEqual(r);
+    delete wire.terms.retried;
+    expect(searchResultSchema.parse(wire).terms.retried).toBeUndefined();
   });
 });
 

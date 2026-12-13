@@ -64,7 +64,10 @@ Two queries failed outright, and both are lessons:
   right ad says "software". With the rule at 5% instead, "software" is dropped too, the search keeps
   all three words, and both jobs come back at ranks 1 and 2 (overall recall 98.2%, measured with
   the rule edited by hand, not committed). One query is not a reason to retune: the 10% came from
-  vagas' measurement and must be re-measured on real ads (PR 6b).
+  vagas' measurement and must be re-measured on real ads (PR 6b). PR 5d fixed it without retuning:
+  inside a filter that passes few jobs, the dropped words get a second pass (lesson 05). Fixture
+  text recall@10 went from 94.7% to 98.2%, with F01's two jobs at ranks 1 and 2 and no other query
+  moving.
 
 ## What these numbers don't say
 

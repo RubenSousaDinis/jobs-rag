@@ -89,6 +89,18 @@ salary index.
   with none left matched nothing. In a job corpus "engineer" is in 37–40% of chunks, so a search for
   "engineer" would find no job. Here, when every word is over the limit, all are kept and the result
   says so (`terms.allCommon`).
+- **A number measured over the wrong population** (PR 5d). Document frequency is counted over the
+  whole corpus; a filtered search runs inside a much smaller set. The fixture eval's F01, "senior
+  software engineer" with filters that pass exactly two jobs, both right, returned **nothing**:
+  "senior" (13.6% of all chunks) and "engineer" (36.7%) were dropped, and "software" (9.99%), the only
+  word kept, is in neither ad. Within those two jobs the common words were the ones that mattered.
+  The fix keeps the rule and adds a second pass: in text mode, when the filters pass at most 50 jobs
+  and the kept words found fewer of them, the dropped words are searched too, ranked after everything
+  the first pass found, and the result says so (`terms.retried`). Fifty is one page at most, so the
+  common words can only add jobs the visitor's own filters chose. Keeping every word whenever a
+  filter leaves under 5,000 chunks was measured too: on the pilot it changed 15 of the 31 filtered
+  benchmark queries (filters of 400–500 jobs included) and raised text-mode p95 from ~28 to ~42 ms;
+  the second pass changes 1 of the 31 and leaves p95 where it was.
 - **Stemming happens twice, once.** The query's words go through the same `english` stemmer as the
   chunks ("experience" → `experi`), then into `to_tsquery('simple', …)`, which only lowercases. Stemming
   a stem again would miss.

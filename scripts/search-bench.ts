@@ -44,12 +44,12 @@ async function textBench(sql: Sql): Promise<void> {
   console.log(`## text mode on ${db?.name}: ${db?.jobs} jobs, ${db?.chunks} chunks`);
   // A warm-up pass first: the first query of a fresh connection pays for catalog lookups and a
   // cold buffer cache, which a long-running server pays once.
-  for (const b of BENCH_QUERIES) await search({ sql, embedder: null }, { ...b, mode: "text" });
+  for (const b of BENCH_QUERIES) await search({ sql, embedder: null }, { ...b, mode: "text", noCache: true });
   const total: number[] = [];
   const text: number[] = [];
   let empty = 0;
   for (const b of BENCH_QUERIES) {
-    const r = await search({ sql, embedder: null }, { ...b, mode: "text" });
+    const r = await search({ sql, embedder: null }, { ...b, mode: "text", noCache: true });
     total.push(r.timings.total ?? NaN);
     text.push(r.timings.text ?? 0);
     if (r.jobs.length === 0) empty++;
