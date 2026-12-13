@@ -20,7 +20,7 @@
 
 import type { Sql } from "postgres";
 import { andFilters, hasFilters, parseSearchRequest, type Filters } from "./filters";
-import { collapseCopies, fuseChunks, groupByJob, sectionOf, type ChunkHit } from "./group";
+import { collapseCopies, fuseChunks, groupByJob, sectionOf, topChunks, type ChunkHit } from "./group";
 import { embedFailureKind, embedQuery, vectorLiteral, type QueryEmbedder } from "./query-cache";
 import type { JobCard, SearchResult } from "./search-schema";
 
@@ -47,6 +47,15 @@ export const MAX_DF = 0.1;
  * as fast as HNSW at 8,866 candidates, so real vectors may justify a higher threshold.
  */
 export const EXACT_SCAN_MAX_CANDIDATES = 5_000;
+
+/**
+ * Matched passages a card carries (PR 5c), best first. On the pilot (4,191 jobs, text mode, 971
+ * cards over the 50 bench queries) a card's job had 3 chunks matched at the median, 6 at p75, 9 at
+ * p90 and 19 at most: 5 shows every match for 72% of cards and the rest past the 5th rank below the
+ * job's score, which comes from its best chunk alone. Cost: at most 20 × 5 chunks (~1.5 kB at p95
+ * length) on a response the client caps at 2 MB (src/lib/search/client.ts).
+ */
+export const MATCHED_CHUNKS_MAX = 5;
 
 export interface SearchDeps {
   sql: Sql;
@@ -103,7 +112,7 @@ export async function queryTerms(sql: Sql, query: string): Promise<SearchResult[
 }
 
 /** Text side: an OR of the kept terms over `tsv`, ranked by ts_rank_cd, top SEARCH_DEPTH. */
-async function textSide(sql: Sql, words: readonly string[], filters: Filters, now: Date): Promise<ChunkHit[]> {
+export async function textSide(sql: Sql, words: readonly string[], filters: Filters, now: Date): Promise<ChunkHit[]> {
   if (words.length === 0) return [];
   const rows = await sql<ChunkRow[]>`${textQuery(sql, words, filters, now)}`;
   return rows.map(toHit);
@@ -244,7 +253,10 @@ interface JobRow {
   dedupe_key: string;
   employment_type: string | null;
   function: string;
+  department: string | null;
   seniority: string | null;
+  countries: string[];
+  regions: string[];
 }
 
 const iso = (d: Date | string | null) => (d === null ? null : new Date(d).toISOString());
@@ -329,7 +341,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
     const rows = await sql<JobRow[]>`
       select j.id, j.title, j.company_slug, co.name as company_name, j.location, j.workplace, j.comp_summary,
              j.salary_min_eur, j.salary_max_eur, j.published_at, j.job_url, j.apply_url, j.dedupe_key,
-             j.employment_type, j.function, j.seniority
+             j.employment_type, j.function, j.department, j.seniority, j.countries, j.regions
       from jobs j join companies co on co.slug = j.company_slug
       where j.id = any(${hits.map((h) => h.jobId)}::uuid[])`;
     const byId = new Map(rows.map((r) => [r.id, r]));
@@ -339,12 +351,23 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
     // Copies that weren't retrieved still belong on the card (a copy's chunks rank identically, but
     // the depth can cut a group of 30 short); copies failing the filters (another country) don't.
     const keys = [...new Set(top.map((c) => byId.get(c.hit.jobId)?.dedupe_key).filter((k): k is string => !!k))];
-    const copyRows = keys.length
-      ? await sql<{ id: string; location: string; job_url: string; dedupe_key: string }[]>`
-          select j.id, j.location, j.job_url, j.dedupe_key from jobs j
-          where j.dedupe_key = any(${keys}::text[]) ${andFilters(sql, f, "j", "jobs", now)}
-          order by j.location, j.id`
-      : [];
+    // In parallel with the copies: every chunk of each card's job, filters or not, since "4 of 9
+    // matched" counts the whole ad. One grouped query for the cards returned (PR 5c).
+    const [copyRows, totalRows] = await Promise.all([
+      keys.length
+        ? sql<{ id: string; location: string; job_url: string; dedupe_key: string }[]>`
+            select j.id, j.location, j.job_url, j.dedupe_key from jobs j
+            where j.dedupe_key = any(${keys}::text[]) ${andFilters(sql, f, "j", "jobs", now)}
+            order by j.location, j.id`
+        : [],
+      top.length
+        ? sql<{ job_id: string; n: number }[]>`
+            select c.job_id, count(*)::int as n from chunks c
+            where c.job_id = any(${top.map((c) => c.hit.jobId)}::uuid[])
+            group by c.job_id`
+        : [],
+    ]);
+    const chunksTotal = new Map(totalRows.map((t) => [t.job_id, t.n]));
 
     const out: JobCard[] = [];
     for (const { hit } of top) {
@@ -364,7 +387,10 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
         applyUrl: r.apply_url,
         employmentType: r.employment_type,
         function: r.function,
+        department: r.department,
         seniority: r.seniority,
+        countries: r.countries,
+        regions: r.regions,
         bestChunk: {
           id: hit.best.id,
           section: sectionOf(hit.best.heading),
@@ -373,10 +399,22 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
           vectorRank: hit.best.vectorRank,
           textRank: hit.best.textRank,
         },
+        matchedChunks: topChunks(hit, MATCHED_CHUNKS_MAX).map((c) => ({
+          id: c.id,
+          section: sectionOf(c.heading),
+          heading: c.heading,
+          text: c.text,
+          vectorRank: c.vectorRank,
+          textRank: c.textRank,
+          score: c.score,
+        })),
         vectorRank: hit.vectorRank,
         textRank: hit.textRank,
         score: hit.score,
         chunksMatched: hit.chunksMatched,
+        // A job's chunks are deleted with it, so a job retrieved a moment ago has at least the ones
+        // that matched; the fallback covers a crawl deleting it between the two queries.
+        chunksTotal: chunksTotal.get(r.id) ?? hit.chunksMatched,
       });
     }
     return { cards: cards.length, jobs: out };

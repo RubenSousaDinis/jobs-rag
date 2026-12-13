@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collapseCopies, fuseChunks, groupByJob, sectionOf, type ChunkHit } from "./group";
+import { collapseCopies, fuseChunks, groupByJob, sectionOf, topChunks, type ChunkHit } from "./group";
 
 const chunk = (id: number, jobId: string): ChunkHit => ({ id, jobId, heading: `Acme — Role › S${id}`, text: `t${id}` });
 
@@ -26,12 +26,39 @@ describe("groupByJob", () => {
     expect(b.best.textRank).toBe(2);
   });
 
+  it("keeps every matched chunk of a job, best first, with each chunk's own ranks", () => {
+    // Job A: chunk 3 is 1st by text and 3rd by vector, so it beats chunk 1 (1st by vector alone).
+    const byVector = [chunk(1, "A"), chunk(2, "B"), chunk(3, "A"), chunk(4, "A")];
+    const byText = [chunk(3, "A"), chunk(5, "A")];
+    const a = groupByJob(fuseChunks(byVector, byText)).find((j) => j.jobId === "A")!;
+    expect(a.chunks.map((c) => c.id)).toEqual([3, 1, 5, 4]);
+    expect(a.chunks[0]).toBe(a.best);
+    expect(a.chunks.map((c) => [c.vectorRank, c.textRank])).toEqual([
+      [3, 1],
+      [1, null],
+      [null, 2],
+      [4, null],
+    ]);
+    expect(a.chunksMatched).toBe(a.chunks.length);
+    const scores = a.chunks.map((c) => c.score);
+    expect(scores).toEqual([...scores].sort((x, y) => y - x));
+  });
+
   it("works with one side empty (text-only)", () => {
     const jobs = groupByJob(fuseChunks([], [chunk(1, "A"), chunk(2, "B")]));
     expect(jobs.map((j) => [j.jobId, j.vectorRank, j.textRank])).toEqual([
       ["A", null, 1],
       ["B", null, 2],
     ]);
+  });
+});
+
+describe("topChunks", () => {
+  it("cuts the list at max, keeping the best-first order", () => {
+    const hit = groupByJob(fuseChunks([1, 2, 3, 4, 5, 6, 7].map((id) => chunk(id, "A")), []))[0]!;
+    expect(topChunks(hit, 5).map((c) => c.id)).toEqual([1, 2, 3, 4, 5]);
+    expect(topChunks(hit, 10)).toHaveLength(7);
+    expect(hit.chunksMatched).toBe(7);
   });
 });
 

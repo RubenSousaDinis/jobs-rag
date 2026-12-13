@@ -34,8 +34,11 @@ The fix has three steps, in this order:
   200 chunks.
 - [`src/lib/rag/search-schema.ts`](../../../../blob/lesson-06/src/lib/rag/search-schema.ts): what a
   card carries. Per job: its best chunk and that chunk's section, its best rank in the vector list and
-  in the text list, the fused score, how many of its chunks matched, and its copies.
-- PR: #17
+  in the text list, the fused score, how many of its chunks matched, and its copies. Since PR 5c it
+  also carries the matched chunks themselves, best first, at most 5, each with its own two ranks and
+  fused score, and how many chunks the job has in all, so the page can say "4 of 9 matched" without
+  a second request. `pnpm search "<query>" --passages 1` prints them under card 1.
+- PRs: #17, and PR 5c for the matched chunks
 
 ## What was measured
 
@@ -93,6 +96,7 @@ docker compose up -d db
 pnpm dev:setup            # into a fresh, empty database
 pnpm search "hub shift lead" --mode text
 pnpm search "hub shift lead" --mode text --json | less   # look at jobs[0].copies
+pnpm search "senior backend python" --mode text --passages 2   # card 2's matched chunks
 ```
 
 Then, in `src/lib/rag/search.ts`, replace the call

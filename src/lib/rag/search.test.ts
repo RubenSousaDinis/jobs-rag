@@ -12,7 +12,9 @@ import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
 import { andFilters, parseSearchRequest, type SearchRequestInput } from "./filters";
 import { queryHash, type QueryEmbedder } from "./query-cache";
 import { VoyageError } from "./voyage";
-import { countCandidates, explainVectorSide, search, vectorSide, type SearchResult } from "./search";
+import { rrf } from "./fuse";
+import { sectionOf } from "./group";
+import { countCandidates, explainVectorSide, MATCHED_CHUNKS_MAX, queryTerms, search, textSide, vectorSide, type SearchResult } from "./search";
 import { searchRequestSchema, searchResultSchema } from "./search-schema";
 import { chunkVector, fillStandInVectors, loadFixtureCorpus, near } from "./test-support/corpus";
 
@@ -250,6 +252,83 @@ describe("grouping and copies", () => {
   });
 });
 
+describe("matched passages on the card (PR 5c)", () => {
+  // "senior backend python" in text mode: on the fixtures its top jobs match 7–11 chunks each, past
+  // the cap, and others match 1 (asserted below, so a corpus change can't make this vacuous).
+  const QUERY = { query: "senior backend python", mode: "text" as const };
+
+  it("lists up to MATCHED_CHUNKS_MAX chunks, while chunksMatched stays the true count", async () => {
+    const r = await run(QUERY);
+    expect(r.jobs.some((j) => j.chunksMatched > MATCHED_CHUNKS_MAX)).toBe(true);
+    expect(r.jobs.some((j) => j.chunksMatched < MATCHED_CHUNKS_MAX)).toBe(true);
+    for (const j of r.jobs) expect(j.matchedChunks).toHaveLength(Math.min(j.chunksMatched, MATCHED_CHUNKS_MAX));
+  });
+
+  it("puts them best first: the best chunk leads, scores fall, text ranks rise", async () => {
+    const r = await run(QUERY);
+    for (const j of r.jobs) {
+      const m = j.matchedChunks!;
+      const { score, ...first } = m[0]!;
+      expect(first).toEqual(j.bestChunk);
+      expect(score).toBe(j.score);
+      // Text mode: a chunk's score is 1/(60 + its text rank), so scores are distinct and strictly fall.
+      for (let i = 1; i < m.length; i++) {
+        expect(m[i]!.score).toBeLessThan(m[i - 1]!.score);
+        expect(m[i]!.textRank!).toBeGreaterThan(m[i - 1]!.textRank!);
+      }
+    }
+  });
+
+  it("each chunk carries its own ranks and score, from the card's own job", async () => {
+    const r = await run(QUERY);
+    const ids = r.jobs.flatMap((j) => j.matchedChunks!.map((c) => c.id));
+    const rows = await db.sql<{ id: string; job_id: string; heading: string; text: string }[]>`
+      select id, job_id, heading, text from chunks where id = any(${ids}::bigint[])`;
+    const byId = new Map(rows.map((c) => [Number(c.id), c]));
+    for (const j of r.jobs) {
+      for (const c of j.matchedChunks!) {
+        expect(byId.get(c.id)).toMatchObject({ job_id: j.jobId, heading: c.heading, text: c.text });
+        expect(c.section).toBe(sectionOf(c.heading));
+        // Text mode: no vector rank anywhere, a text rank everywhere, and the RRF score of that rank.
+        expect(c.vectorRank).toBeNull();
+        expect(c.textRank).not.toBeNull();
+        expect(c.score).toBeCloseTo(1 / (60 + c.textRank!), 12);
+      }
+    }
+  });
+
+  it("chunksTotal is the job's chunk count in the corpus, not the matched ones", async () => {
+    const r = await run(QUERY);
+    const rows = await db.sql<{ job_id: string; n: number }[]>`
+      select job_id, count(*)::int as n from chunks where job_id = any(${r.jobs.map((j) => j.jobId)}::uuid[]) group by job_id`;
+    const total = new Map(rows.map((t) => [t.job_id, t.n]));
+    for (const j of r.jobs) {
+      expect(j.chunksTotal).toBe(total.get(j.jobId));
+      expect(j.chunksTotal!).toBeGreaterThanOrEqual(j.chunksMatched);
+    }
+    expect(r.jobs.some((j) => j.chunksTotal! > j.chunksMatched)).toBe(true);
+  });
+
+  it("the card carries the job's department and location tags, for the filter lines", async () => {
+    const r = await run({ query: "Kotlin backend", mode: "text", filters: { regions: ["EU"] } });
+    for (const j of r.jobs) {
+      const row = corpus.find((c) => c.normalised.row.id === j.jobId)!.normalised.row;
+      expect(j).toMatchObject({ department: row.department, countries: row.countries, regions: row.regions });
+    }
+    const pebble = r.jobs.find((j) => refOf.get(j.jobId) === "pebblestack/senior-backend-kotlin")!;
+    expect(pebble.countries).toContain("ES"); // why it passed EU: a member country, no EU tag
+    expect(pebble.regions).not.toContain("EU");
+  });
+
+  it("20 cards stay far below the client's 2 MB response cap", async () => {
+    for (const query of ["senior backend python", "engineer", "customer support"]) {
+      const r = await run({ query, mode: "text", limit: 20 });
+      expect(r.jobs).toHaveLength(20);
+      expect(Buffer.byteLength(JSON.stringify(r))).toBeLessThan(200_000);
+    }
+  });
+});
+
 describe("degraded modes", () => {
   it("text mode works with no embedder and says nothing is degraded", async () => {
     const r = await run({ query: "NEBOSH", mode: "text" }, null);
@@ -331,6 +410,27 @@ describe("vector side, on stand-in vectors", () => {
     expect(r.jobs[0]!.jobId).toBe(target.jobId);
   });
 
+  it("hybrid: each matched chunk's ranks are its positions in the two raw lists, not swapped", async () => {
+    const embedding = near(target.vector, 6);
+    const input = { query: "OCaml compiler", vectorPath: "exact", noCache: true } as const;
+    const r = await run(input, pointing(embedding));
+    const { request } = parseSearchRequest(input);
+    const terms = await queryTerms(db.sql, request.query);
+    const byText = (await textSide(db.sql, terms.kept.map((t) => t.word), request.filters, now())).map((c) => c.id);
+    const byVector = (await vectorSide(db.sql, embedding, request.filters, now(), "exact")).map((c) => c.id);
+    const rankIn = (list: number[], id: number) => (list.indexOf(id) < 0 ? null : list.indexOf(id) + 1);
+    let both = 0;
+    for (const j of r.jobs) {
+      for (const c of j.matchedChunks!) {
+        expect([c.vectorRank, c.textRank]).toEqual([rankIn(byVector, c.id), rankIn(byText, c.id)]);
+        if (c.vectorRank !== null && c.textRank !== null) both++;
+      }
+    }
+    expect(both).toBeGreaterThan(0); // some chunk is in both lists, so a swap would show
+    const card = r.jobs.find((j) => j.jobId === target.jobId)!;
+    expect(card.matchedChunks![0]).toMatchObject({ id: target.id, vectorRank: 1 });
+  });
+
   it("with HNSW forced and a filter matching < 1% of chunks, returns every matching row, as the exact scan does", async () => {
     const { request } = parseSearchRequest({ query: "x", filters: RARE });
     const [total] = await db.sql<{ n: number }[]>`select count(*)::int as n from chunks where embedding is not null`;
@@ -377,8 +477,37 @@ describe("vector side, on stand-in vectors", () => {
       const r = await run(input, pointing(near(target.vector, 4)));
       const wire = JSON.parse(JSON.stringify(r)) as unknown;
       expect(wire).toEqual(r);
+      for (const j of r.jobs) expect(j.matchedChunks!.length * j.chunksTotal!).toBeGreaterThan(0);
       expect(searchResultSchema.parse(wire)).toEqual(r);
     }
+  });
+
+  // Pins the ranking against the definition (spec §7), recomputed here from the two raw chunk lists
+  // with nothing from group.ts: RRF over chunks, a job at its first (best) chunk, one card per
+  // dedupe_key at its best job. Whatever the card carries (PR 5c added the matched passages), the
+  // same query must return the same jobs in the same order. Passed on main before PR 5c too.
+  it.each([
+    ["text", { query: "senior backend python", mode: "text" }],
+    ["text", { query: "customer support", mode: "text" }],
+    ["text", { query: "delivery driver cargo bike van", mode: "text" }],
+    ["text", { query: "engineer", mode: "text", filters: { workplace: ["remote"] } }],
+    ["hybrid", { query: "senior backend python", vectorPath: "exact" }],
+    ["hybrid", { query: "hub shift lead", vectorPath: "exact" }],
+    ["hybrid", { query: "data analyst sql", vectorPath: "exact", filters: { regions: ["EU"] } }],
+  ] satisfies [string, SearchRequestInput][])("ranking is RRF → best chunk → collapse copies (%s: %j)", async (_mode, input) => {
+    const embedding = near(target.vector, 5);
+    const r = await run({ ...input, noCache: true, limit: 20 }, pointing(embedding));
+    const { request } = parseSearchRequest(input);
+    const terms = await queryTerms(db.sql, request.query);
+    const byText = await textSide(db.sql, terms.kept.map((t) => t.word), request.filters, now());
+    const byVector = request.mode === "text" ? [] : await vectorSide(db.sql, embedding, request.filters, now(), "exact");
+    const jobsInOrder = [...new Set(rrf([byVector, byText]).map((f) => f.item.jobId))];
+    const keys = await db.sql<{ id: string; dedupe_key: string }[]>`select id, dedupe_key from jobs where id = any(${jobsInOrder}::uuid[])`;
+    const keyOf = new Map(keys.map((k) => [k.id, k.dedupe_key]));
+    const seen = new Set<string>();
+    const expected = jobsInOrder.filter((id) => !seen.has(keyOf.get(id)!) && !!seen.add(keyOf.get(id)!)).slice(0, 20);
+    expect(expected.length).toBeGreaterThan(3);
+    expect(r.jobs.map((j) => j.jobId)).toEqual(expected);
   });
 
   it("auto picks the exact scan below the candidate threshold and HNSW without filters", async () => {
@@ -451,6 +580,15 @@ describe("the result contract across separate deploys (PR 5b)", () => {
     expect("newNested" in parsed.jobs[0]!).toBe(false);
     expect("deeper" in parsed.jobs[0]!.bestChunk).toBe(false);
     expect("rerank" in parsed.timings).toBe(false);
+  });
+
+  it("a result from a service older than PR 5c (no passages, totals, department or tags) still parses", async () => {
+    const r = await run({ query: "OCaml", mode: "text" });
+    const wire = JSON.parse(JSON.stringify(r)) as { jobs: Record<string, unknown>[] };
+    for (const j of wire.jobs) for (const k of ["matchedChunks", "chunksTotal", "department", "countries", "regions"]) delete j[k];
+    const parsed = searchResultSchema.parse(wire);
+    expect(parsed.jobs[0]!.matchedChunks).toBeUndefined();
+    expect(parsed.jobs[0]!.bestChunk).toEqual(r.jobs[0]!.bestChunk);
   });
 });
 

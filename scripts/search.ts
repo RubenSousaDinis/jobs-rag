@@ -3,11 +3,14 @@
 //   pnpm search "staff backend engineer payments" --remote --region EU --salary 120000
 //   pnpm search "OCaml" --mode text
 //   pnpm search "nurse" --country PT --country ES --days 30 --json
+//   pnpm search "hub shift lead" --mode text --passages 1     # card 1's matched passages
 //
 // Flags: --remote --hybrid --onsite (workplace, repeatable), --unknown-workplace, --region R,
 // --country CC, --function F, --seniority S, --employment-type T, --company slug (all repeatable),
 // --salary N (EUR a year), --include-no-salary, --days N, --mode vector|text|hybrid,
-// --vector-path auto|hnsw|exact, --limit N, --no-cache, --json (the whole result).
+// --vector-path auto|hnsw|exact, --limit N, --no-cache, --json (the whole result),
+// --passages [N] (the passages that matched, best first with their ranks: under every card, or
+// only under card N).
 //
 // With VOYAGE_API_KEY set the query is embedded (one ~30-token Voyage call, then cached); without
 // it, hybrid and vector fall back to text and the output says so. The key is read from the
@@ -18,10 +21,14 @@ import { resolveDatabaseUrl } from "../src/lib/db/config";
 import type { SearchRequestInput } from "../src/lib/rag/filters";
 import { voyageQueryEmbedder } from "../src/lib/rag/query-cache";
 import { search, type SearchResult } from "../src/lib/rag/search";
+import { formatPassages, rank } from "./search-format";
 
-const USAGE = 'usage: pnpm search "<query>" [--remote] [--region EU] [--country PT] [--function engineering] [--seniority senior] [--salary 120000] [--days 30] [--mode vector|text|hybrid] [--json]';
+const USAGE = 'usage: pnpm search "<query>" [--remote] [--region EU] [--country PT] [--function engineering] [--seniority senior] [--salary 120000] [--days 30] [--mode vector|text|hybrid] [--passages [N]] [--json]';
 
-function parseArgs(argv: readonly string[]): { input: SearchRequestInput; json: boolean } {
+/** Which cards print their matched passages: none, every one, or card N (1-based). */
+type Passages = "none" | "all" | number;
+
+function parseArgs(argv: readonly string[]): { input: SearchRequestInput; json: boolean; passages: Passages } {
   const filters: NonNullable<SearchRequestInput["filters"]> = {};
   const push = (key: "workplace" | "regions" | "countries" | "functions" | "seniority" | "employmentTypes" | "companies", v: string | undefined) => {
     if (!v) throw new Error(`--${key} needs a value\n${USAGE}`);
@@ -34,6 +41,7 @@ function parseArgs(argv: readonly string[]): { input: SearchRequestInput; json: 
   };
   const input: SearchRequestInput = { query: "", filters };
   let json = false;
+  let passages: Passages = "none";
   const words: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
@@ -54,18 +62,19 @@ function parseArgs(argv: readonly string[]): { input: SearchRequestInput; json: 
     else if (a === "--limit") input.limit = int(a, next());
     else if (a === "--no-cache") input.noCache = true;
     else if (a === "--json") json = true;
+    // The card number is optional: a bare number right after the flag is a card, not a query word.
+    else if (a === "--passages") passages = /^\d+$/.test(argv[i + 1] ?? "") ? Math.max(1, int(a, next())) : "all";
     else if (a.startsWith("--")) throw new Error(`unknown flag ${a}\n${USAGE}`);
     else words.push(a);
   }
   input.query = words.join(" ");
   if (!input.query.trim()) throw new Error(USAGE);
-  return { input, json };
+  return { input, json, passages };
 }
 
-const rank = (r: number | null) => (r === null ? "  -" : String(r).padStart(3));
 const eur = (n: number | null) => (n === null ? "" : `€${Math.round(n / 1000)}k`);
 
-function print(r: SearchResult): void {
+function print(r: SearchResult, passages: Passages): void {
   const deg = r.mode.degraded ? `  (fell back to text: ${r.mode.degraded.reason}: ${r.mode.degraded.detail})` : "";
   console.log(`"${r.query}"  mode ${r.mode.used}${deg}`);
   if (r.filtersDropped.length) console.log(`dropped filter values: ${r.filtersDropped.join("; ")}`);
@@ -85,19 +94,20 @@ function print(r: SearchResult): void {
       `${String(i + 1).padStart(3)} ${rank(j.vectorRank)} ${rank(j.textRank)}  ${j.score.toFixed(4)}  ` +
         `${j.company.name} — ${j.title} · ${j.location}${copies} · ${j.workplace ?? "?"}${salary} · [${j.bestChunk.section || "(no section)"}]`,
     );
+    if (passages === "all" || passages === i + 1) for (const line of formatPassages(j)) console.log(line);
   });
   console.log(`timings ms: ${Object.entries(r.timings).map(([k, v]) => `${k} ${v}`).join(", ")}`);
 }
 
 async function main(): Promise<void> {
-  const { input, json } = parseArgs(process.argv.slice(2));
+  const { input, json, passages } = parseArgs(process.argv.slice(2));
   const key = process.env.VOYAGE_API_KEY?.trim();
   const embedder = key ? voyageQueryEmbedder({ apiKey: key, fetch }) : null;
   const handle = connect(resolveDatabaseUrl(process.env), { max: 4 });
   try {
     const result = await search({ sql: handle.sql, embedder }, input);
     if (json) console.log(JSON.stringify(result, null, 2));
-    else print(result);
+    else print(result, passages);
   } finally {
     await handle.close();
   }

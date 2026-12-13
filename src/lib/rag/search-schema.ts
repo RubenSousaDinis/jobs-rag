@@ -21,6 +21,10 @@
 //   - ranks: 1-based integers, null when the item is not in that list;
 //   - score: the RRF score, a float; df: a share of chunks, 0–1, null when the word is in none;
 //   - timings: milliseconds, floats rounded to 0.1.
+//
+// Added in PR 5c, optional here until the service that sends them is deployed (the rule above):
+// `matchedChunks`, `chunksTotal`, `department`, `countries`, `regions`. The service always sends
+// them; a follow-up makes them required once the app that reads them is out.
 
 import { z } from "zod";
 import { EMPLOYMENT_TYPES, FUNCTIONS, REGIONS, SENIORITIES, WORKPLACES } from "../normalise/enums";
@@ -44,6 +48,15 @@ export const filtersSchema = z.object({
 });
 
 const rank = z.number().int().positive().nullable();
+const chunkFields = {
+  id: z.number().int().positive(),
+  /** The heading after the company and title: `Benefits › Remote`; "" for the top of the ad. */
+  section: z.string(),
+  heading: z.string(),
+  text: z.string(),
+  vectorRank: rank,
+  textRank: rank,
+};
 const termSchema = z.object({ word: z.string(), df: z.number().min(0).max(1).nullable() });
 
 export const jobCardSchema = z.object({
@@ -60,18 +73,26 @@ export const jobCardSchema = z.object({
   employmentType: z.string().nullable(),
   function: z.string(),
   seniority: z.string().nullable(),
-  bestChunk: z.object({
-    id: z.number().int().positive(),
-    section: z.string(),
-    heading: z.string(),
-    text: z.string(),
-    vectorRank: rank,
-    textRank: rank,
-  }),
+  /** The raw department as the ad gave it; `function` is derived from it and the title. */
+  department: z.string().nullable().optional(),
+  // Plain strings, not the closed lists: a tag the app doesn't know yet must not fail every search.
+  /** ISO 3166 alpha-2 codes read from the location; with `regions`, what a location filter matched. */
+  countries: z.array(z.string()).optional(),
+  regions: z.array(z.string()).optional(),
+  /** The chunk that gave the job its score; the same as `matchedChunks[0]`, without the score. */
+  bestChunk: z.object(chunkFields),
+  /**
+   * The job's chunks found by either search, best first by fused score, at most MATCHED_CHUNKS_MAX
+   * (search.ts). The list comes from the card's own job, not its copies (copies share their text).
+   */
+  matchedChunks: z.array(z.object({ ...chunkFields, score: z.number().positive() })).optional(),
   vectorRank: rank,
   textRank: rank,
   score: z.number().positive(),
+  /** How many of the job's chunks either search found: the true count, even when `matchedChunks` is cut. */
   chunksMatched: z.number().int().positive(),
+  /** How many chunks the job has in the corpus: the 9 of "4 of 9 matched". */
+  chunksTotal: z.number().int().positive().optional(),
 });
 
 const ms = z.number().min(0).optional();

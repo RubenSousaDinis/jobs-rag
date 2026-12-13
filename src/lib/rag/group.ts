@@ -38,6 +38,8 @@ export interface JobHit {
   textRank: number | null;
   /** How many of the job's chunks are in either list. */
   chunksMatched: number;
+  /** Every one of the job's chunks in either list, in fused order: `chunks[0]` is `best` (PR 5c). */
+  chunks: FusedChunk[];
 }
 
 const minRank = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.min(a, b));
@@ -66,14 +68,24 @@ export function groupByJob(fused: readonly FusedChunk[]): JobHit[] {
         vectorRank: chunk.vectorRank,
         textRank: chunk.textRank,
         chunksMatched: 1,
+        chunks: [chunk],
       });
     } else {
       hit.vectorRank = minRank(hit.vectorRank, chunk.vectorRank);
       hit.textRank = minRank(hit.textRank, chunk.textRank);
       hit.chunksMatched++;
+      hit.chunks.push(chunk);
     }
   }
   return [...byJob.values()];
+}
+
+/**
+ * A job's matched passages for the card: the first `max` of its chunks in fused order, best first.
+ * The job's `chunksMatched` stays the true count, so the page can say "5 shown of 9 matched".
+ */
+export function topChunks(hit: Pick<JobHit, "chunks">, max: number): FusedChunk[] {
+  return hit.chunks.slice(0, max);
 }
 
 export interface Card<T> {
