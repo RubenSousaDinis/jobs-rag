@@ -8,15 +8,21 @@
 // A real run needs VOYAGE_API_KEY and --max-tokens: there is no default budget, so no run spends
 // the free allowance without someone having chosen the number. Exit codes: 0 done, 1 failed,
 // 2 stopped by the budget with work left. Tokens used are printed and stored in a crawl_runs row.
+// PR 11a: a real run also needs VOYAGE_TOKEN_CEILING (token-ceiling.ts); --max-tokens is lowered to
+// what is left under it, and with nothing left the run refuses (exit 1). Both settings are checked
+// before the database is opened (embed-preflight.ts).
 
 import path from "node:path";
 import { fixtureSlugs } from "../src/lib/crawl/file-fetch";
 import { connect } from "../src/lib/db/client";
 import { resolveDatabaseUrl } from "../src/lib/db/config";
+import { sumRunTokens } from "../src/lib/crawl/store";
 import { EMBEDDING_MODEL_LABEL } from "../src/lib/embedding-config";
 import { estimateBackfill, runBackfill } from "../src/lib/rag/backfill";
 import { maxRequestTokens, NO_CARD_LIMITS, voyageEmbedder, type RateLimits } from "../src/lib/rag/embedder";
 import { exportFixtureVectors } from "../src/lib/rag/fixture-vectors";
+import { backfillPlan } from "../src/lib/rag/embed-preflight";
+import { CEILING_ENV } from "../src/lib/rag/token-ceiling";
 import { BATCH_SIZE } from "../src/lib/rag/voyage";
 
 const USAGE =
@@ -59,6 +65,8 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
+  // Before anything connects: a real run never starts without a key and a ceiling.
+  const plan = args.maxTokens !== null ? backfillPlan(process.env) : null;
   const handle = connect(resolveDatabaseUrl(process.env), { max: 2 });
   const started = Date.now();
   try {
@@ -87,22 +95,22 @@ async function main(): Promise<void> {
       `requests and time at ${fmt(args.limits.rpm)} RPM / ${fmt(args.limits.tpm)} TPM: ~${fmt(requests)} requests, ` +
         `~${minutes < 120 ? `${Math.ceil(minutes)} min` : `${(minutes / 60).toFixed(1)} h`} (at 4 chars/token)`,
     );
+    console.log(`tokens recorded by all runs:  ${fmt(await sumRunTokens(handle.sql))} (crawl_runs; a lower bound of the account's use)`);
     if (est.chunksOtherModel > 0) console.log(`ignored: ${fmt(est.chunksOtherModel)} null chunks of another model label`);
     if (args.dryRun) {
       console.log("dry run: nothing sent, nothing written");
       return;
     }
 
-    const apiKey = process.env.VOYAGE_API_KEY?.trim();
-    if (!apiKey) throw new Error("VOYAGE_API_KEY is not set: a real run needs it (try --dry-run)");
-    console.log(`budget: --max-tokens ${fmt(args.maxTokens!)}`);
+    const { apiKey, tokenCeiling } = plan!;
+    console.log(`budget: --max-tokens ${fmt(args.maxTokens!)}, ${CEILING_ENV} ${fmt(tokenCeiling)}`);
     const result = await runBackfill(
       {
         sql: handle.sql,
         embed: voyageEmbedder({ apiKey, fetch, limits: args.limits, batchSize: args.batchSize }),
         log: (line) => console.log(line),
       },
-      { maxTokens: args.maxTokens!, batchSize: args.batchSize, maxRequestTokens: perRequest },
+      { maxTokens: args.maxTokens!, batchSize: args.batchSize, maxRequestTokens: perRequest, tokenCeiling },
     );
     console.log("---");
     console.log(`run ${result.runId ?? "-"}: ${result.status}${result.error ? ` (${result.error})` : ""}`);

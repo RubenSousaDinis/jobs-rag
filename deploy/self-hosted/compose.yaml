@@ -81,6 +81,9 @@ services:
       SEARCH_SERVICE_SECRET: ${SEARCH_SERVICE_SECRET:?set SEARCH_SERVICE_SECRET in .env}
       # Optional: without it every search is text-only and says so.
       VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
+      # Read only by the batch commands that embed (`docker compose run --rm service pnpm embed`);
+      # they refuse to embed without it (PR 11a). The service itself ignores it.
+      VOYAGE_TOKEN_CEILING: ${VOYAGE_TOKEN_CEILING:-}
     ports:
       - "127.0.0.1:${SEARCH_SERVICE_PUBLISH_PORT:?set SEARCH_SERVICE_PUBLISH_PORT in .env}:8080"
     read_only: true

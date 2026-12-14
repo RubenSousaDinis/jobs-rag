@@ -238,7 +238,7 @@ The full description is **not** stored on `jobs`; its text lives once, in `chunk
 - `query_cache(hash PK, model, text, embedding halfvec(512), parsed jsonb, created_at)`.
 - `llm_usage(id, at, kind, model, input_tokens, output_tokens, cache_read, cache_write, cost_usd, ms, outcome, ip_hash)`.
 - `rate_limits(key, window_start, count)`, PK `(key, window_start)`.
-- `crawl_runs(id, started_at, finished_at, status, tenants, ok, not_modified, failed, jobs_added, jobs_updated, jobs_deleted, chunks_embedded, embed_tokens, error)`.
+- `crawl_runs(id, started_at, finished_at, status, tenants, ok, not_modified, failed, jobs_added, jobs_updated, jobs_deleted, chunks_embedded, embed_tokens, error, kind, ceiling_reached)`. `kind` is `crawl` or `embed` (null on rows from before PR 11a: `tenants = 0` reads as `embed`); `embed_tokens` is written as each Voyage call returns, and its sum is what `VOYAGE_TOKEN_CEILING` caps (PR 11a).
 - Schema `eval`: frozen copies `eval.jobs`, `eval.chunks` (§10).
 
 **Indexes**

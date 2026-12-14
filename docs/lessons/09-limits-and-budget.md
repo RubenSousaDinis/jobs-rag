@@ -110,6 +110,36 @@ The page doesn't use a boolean someone has to remember to flip. It reads the cra
 constant: `CRAWLER_NAMES_ABOUT = USER_AGENT.includes("/about")` (`src/lib/ui/site-facts.ts`).
 When PR 13 adds the address to the User-Agent, the page changes without anyone editing it.
 
+## A budget the runs share: the Voyage ceiling (PR 11a, 2026-12-14)
+
+The embedding tokens are a budget too, with no money behind it: 200 M free tokens, once, and the
+team stops at 150 M. Every run that can call Voyage already had its own cap (`--max-tokens`). That
+caps one run. A daily crawl with a small cap still spends the whole allowance if it runs on enough
+days. So a run that would embed now reads `sum(crawl_runs.embed_tokens)` and lowers its own cap to
+what is left under `VOYAGE_TOKEN_CEILING` ([`token-ceiling.ts`](../../../../blob/main/src/lib/rag/token-ceiling.ts)).
+It reads the sum while it holds the crawl lock, so no other run can spend between the read and the
+spending. That is the same reason the LLM budget reserves before it calls.
+
+A ceiling is only as good as the sum under it, and checking the sum turned up a bug. `pnpm embed`
+wrote its tokens in the same transaction as each batch of vectors, so a killed run kept them. The
+crawl only kept its tokens in memory and wrote them once, at the end. A crawl killed half-way (out
+of memory, a reboot) was later marked `failed` with `embed_tokens = 0`. The tokens were spent but
+never recorded, and the ceiling would have trusted that zero. Now each board's tokens are written
+the moment Voyage has charged them. The test runs a real crawl in a child process, waits until
+it has paid for one board, and kills it with `SIGKILL`. If you remove the one line that records
+the tokens, the test fails.
+
+Even fixed, the sum is a **lower bound** of what the account spent. Query embeddings are not in it,
+and neither are runs on another database. At the search limit (20,000 a day), queries could use
+about 0.6 M tokens a day if each is about 30 tokens and none hits the cache. At the longest query
+the API accepts (2,000 characters, so 500–670 tokens) they could use 10–13 M a day, and the free
+tier's 10,000 tokens a minute caps one key at 14.4 M a day. So the ceiling is set below the stop
+line, from the team's running total, and it leaves room for queries.
+
+When the ceiling is reached, the crawl doesn't stop. Closed jobs still have to leave the index. So
+the crawl runs without embedding, writes new chunks without a vector, and sets
+`crawl_runs.ceiling_reached`. `pnpm embed`, which only embeds, refuses to start.
+
 ## Try it
 
 Make two calls race for the last dollar and watch the reservation decide. No key needed.

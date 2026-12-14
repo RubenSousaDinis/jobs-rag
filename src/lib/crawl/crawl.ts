@@ -22,6 +22,9 @@
 // embedded, and so is every board after it: the run never passes the cap by more than one
 // estimate's error. At the end of every run that wrote, term_stats is rebuilt (spec §7).
 //
+// PR 11a: tokens go into the run's `crawl_runs` row as each embed call returns, not only at the
+// end, and `tokenCeiling` lowers the cap to what is left under the sum of every run (token-ceiling.ts).
+//
 // PR 2c: `refetch` is how a normaliser fix reaches stored rows (spec §5.3). It only stops sending
 // the stored ETag, so every board answers 200 and every job goes through today's normalisers.
 // `content_hash` covers every derived column (normalise/job.ts), so a job whose tags change is a
@@ -37,6 +40,7 @@ import { normaliseJob } from "../normalise/job";
 import { checkVectors } from "../rag/backfill";
 import { charsOf, TokenBudget, TokenEstimator } from "../rag/embed-budget";
 import { EmbedError } from "../rag/embedder";
+import { capUnderCeiling, describeCeiling, LOWER_BOUND_NOTE } from "../rag/token-ceiling";
 import { rebuildTermStats, type TermStatsResult } from "../rag/term-stats";
 import {
   decideOutcome,
@@ -52,6 +56,7 @@ import {
 import { createPacer, MAX_IN_FLIGHT, MIN_GAP_MS, pacedFetch } from "./pacer";
 import {
   applyDeletions,
+  addRunTokens,
   applyTakedowns,
   countJobs,
   finishRun,
@@ -64,6 +69,7 @@ import {
   loadStoredJobs,
   markInterruptedRuns,
   startRun,
+  sumRunTokens,
   tryLock,
   writeBoard,
   writeCompanyOnly,
@@ -100,6 +106,13 @@ export interface CrawlOptions {
    * pending. Null means no cap (tests); scripts/crawl.ts always passes one.
    */
   maxEmbedTokens?: number | null;
+  /**
+   * With an embedder: VOYAGE_TOKEN_CEILING (PR 11a). The run's cap is lowered to what is left
+   * under it after every run recorded in `crawl_runs`; at zero the run still crawls, writes new
+   * chunks pending and is flagged `ceiling_reached`. Null means none (tests); scripts/crawl.ts
+   * requires one whenever it would embed.
+   */
+  tokenCeiling?: number | null;
   /** Rebuild term_stats after a run that wrote (default true). */
   termStats?: boolean;
   /**
@@ -137,6 +150,8 @@ export interface CrawlSummary {
   chunksPending: number;
   /** True when the embed budget stopped embedding partway through the run. */
   embedBudgetReached: boolean;
+  /** True when the token ceiling, not the run's own cap, stopped embedding (or allowed none). */
+  ceilingReached: boolean;
   termStats: TermStatsResult | null;
   /** HTTP requests made, retries included. */
   requests: number;
@@ -207,6 +222,7 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
     counters,
     chunksPending: 0,
     embedBudgetReached: false,
+    ceilingReached: false,
     termStats: null,
     requests: 0,
     totalJobsAtStart: 0,
@@ -226,7 +242,7 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
       // Holding the lock, so any row still `running` belongs to a run that was killed.
       const interrupted = await markInterruptedRuns(sql);
       if (interrupted > 0) log(`marked ${interrupted} interrupted run(s) as failed`);
-      summary.runId = await startRun(sql);
+      summary.runId = await startRun(sql, "crawl");
     }
     await crawlBody();
     if (summary.runId !== null && options.termStats !== false) {
@@ -239,7 +255,7 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
   } finally {
     try {
       if (summary.runId !== null) {
-        await finishRun(sql, summary.runId, summary.status, counters, summary.error);
+        await finishRun(sql, summary.runId, summary.status, counters, summary.error, summary.ceilingReached);
       }
     } finally {
       await unlock?.();
@@ -309,7 +325,24 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
       if (ids.length > 0) affectedSlugs.add(slug);
     };
 
-    const budget = deps.embed && options.maxEmbedTokens != null ? new TokenBudget(options.maxEmbedTokens) : null;
+    let budget = deps.embed && options.maxEmbedTokens != null ? new TokenBudget(options.maxEmbedTokens) : null;
+    // Read under the lock, so no other run spends between this sum and this run's spending.
+    let limitedByCeiling = false;
+    if (deps.embed && !dryRun && options.tokenCeiling != null) {
+      const recorded = await sumRunTokens(sql);
+      const ceiling = capUnderCeiling(options.maxEmbedTokens ?? Number.MAX_SAFE_INTEGER, recorded, options.tokenCeiling);
+      log(describeCeiling(recorded, options.tokenCeiling));
+      limitedByCeiling = ceiling.limitedByCeiling;
+      if (limitedByCeiling) {
+        budget = new TokenBudget(ceiling.cap);
+        log(`token ceiling: this run may embed ${ceiling.cap} tokens, not its cap of ${options.maxEmbedTokens ?? "(none)"}`);
+      }
+      if (ceiling.cap === 0) {
+        summary.embedBudgetReached = true;
+        summary.ceilingReached = true;
+        log(`token ceiling reached: this run embeds nothing and writes new chunks pending. ${LOWER_BOUND_NOTE}`);
+      }
+    }
     const estimator = new TokenEstimator();
 
     const pacer = createPacer(clock, options.minGapMs ?? MIN_GAP_MS);
@@ -401,7 +434,6 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
         // Vectors before the transaction: if the embedder fails, the board is left exactly as it
         // was (ETag included) and the next run tries again (spec §5.3, §5.5).
         const vectors = new Map<string, number[]>();
-        let tokens = 0;
         const inputs = chunkPlan.toEmbed.map((c) => c.input);
         const estimate = estimator.estimate(charsOf(inputs));
         if (budget && inputs.length > 0 && !summary.embedBudgetReached && !budget.fits(estimate)) {
@@ -409,12 +441,14 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
           // still fit, but a run that stops spending at one clear point is easier to reason
           // about). The budgeted backfill, `pnpm embed`, picks up the rest.
           summary.embedBudgetReached = true;
+          if (limitedByCeiling) summary.ceilingReached = true;
           log(`embed budget reached (${budget.spent} of ${budget.max} tokens): this and later boards are written pending`);
         }
         if (deps.embed && inputs.length > 0 && !summary.embedBudgetReached) {
           // Two boards embed at once (two workers): reserve the estimate before awaiting, so both
           // can't pass the check on the same remaining budget. Settled to the real count after.
           let charged = 0;
+          let embedError: string | null = null;
           if (budget) budget.spent += estimate;
           try {
             const out = await deps.embed(inputs);
@@ -422,21 +456,26 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
             const invalid = checkVectors(out.embeddings, inputs.length, EMBEDDING_DIMENSIONS);
             if (invalid) throw new Error(`${invalid}; board not written`);
             chunkPlan.toEmbed.forEach((c, i) => vectors.set(c.hash, out.embeddings[i] as number[]));
-            tokens = out.tokens;
             estimator.observe(charsOf(inputs), out.tokens);
           } catch (err) {
             // Tokens already charged (earlier batches of a failed call, or a call whose vectors
             // were rejected) are spent all the same.
             if (err instanceof EmbedError) charged = err.tokens;
-            counters.embedTokens += charged;
+            embedError = message(err);
+          } finally {
+            if (budget) budget.spent += charged - estimate;
+          }
+          // Counted and recorded the moment Voyage has charged them, whatever happens to the board
+          // next: a run killed before finishRun still leaves its tokens in crawl_runs (PR 11a).
+          counters.embedTokens += charged;
+          await addRunTokens(sql, summary.runId, 0, charged);
+          if (embedError !== null) {
             // Not a skip for the 10-in-a-row limit: with Voyage down, 304 boards and deletions
             // must still go through (spec §5.5).
             counters.failed++;
             report.action = "embed_failed";
-            report.error = message(err);
+            report.error = embedError;
             return;
-          } finally {
-            if (budget) budget.spent += charged - estimate;
           }
         }
 
@@ -459,7 +498,6 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
         counters.jobsAdded += jobs.inserts.length;
         counters.jobsUpdated += jobs.changed.length;
         counters.chunksEmbedded += vectors.size;
-        counters.embedTokens += tokens;
         summary.chunksPending += write.chunksPending;
         collect(company.slug, jobs.deletes);
         if (hasDeletes) deferredEtags.push({ slug: company.slug, etag: outcome.etag });

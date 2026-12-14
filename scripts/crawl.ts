@@ -12,6 +12,10 @@
 // through Voyage, and needs a budget: `--max-tokens N` caps what the run may spend (boards past it
 // are written pending), or `--no-embed` skips embedding. A key alone is refused, so a run never
 // spends tokens nobody chose to spend. term_stats is rebuilt at the end of every run that wrote.
+//
+// PR 11a: a run that would embed also needs VOYAGE_TOKEN_CEILING, the most tokens all runs
+// recorded in this database may total. The run's cap is lowered to what is left under it; with
+// nothing left it still crawls, writes new chunks pending and flags the run (token-ceiling.ts).
 // Exits non-zero when the run is `aborted` or `failed`.
 
 import path from "node:path";
@@ -20,6 +24,8 @@ import { runCrawl } from "../src/lib/crawl/crawl";
 import { createFileFetch, fixtureSlugs } from "../src/lib/crawl/file-fetch";
 import { voyageEmbedder } from "../src/lib/rag/embedder";
 import { EMBEDDING_MODEL_LABEL } from "../src/lib/embedding-config";
+import { crawlEmbedPlan, isConfigError } from "../src/lib/rag/embed-preflight";
+import { LOWER_BOUND_NOTE } from "../src/lib/rag/token-ceiling";
 import { connect } from "../src/lib/db/client";
 import { resolveDatabaseUrl } from "../src/lib/db/config";
 
@@ -60,19 +66,13 @@ function parseArgs(argv: readonly string[]): Args {
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
-  if (args.noEmbed && args.maxTokens !== null) throw new Error(`--max-tokens and --no-embed contradict each other\n${USAGE}`);
-  const apiKey = process.env.VOYAGE_API_KEY?.trim() || null;
-  if (apiKey && !args.noEmbed && args.maxTokens === null && !args.dryRun) {
-    throw new Error(
-      "VOYAGE_API_KEY is set, so this crawl would embed: give it a budget with --max-tokens N " +
-        "(see `pnpm embed --dry-run` for an estimate), or pass --no-embed.",
-    );
-  }
-  const embed = apiKey && !args.noEmbed ? voyageEmbedder({ apiKey, fetch }) : undefined;
+  // Before anything connects: a run that would embed never starts without a budget and a ceiling.
+  const { apiKey, tokenCeiling } = crawlEmbedPlan(process.env, args);
+  const embed = apiKey ? voyageEmbedder({ apiKey, fetch }) : undefined;
   console.log(
     embed
       ? `embedder: Voyage ${EMBEDDING_MODEL_LABEL}, budget ${args.maxTokens?.toLocaleString("en-US") ?? "(dry run)"} tokens`
-      : `embedder: none (${apiKey ? "--no-embed" : "no VOYAGE_API_KEY"}); new chunks are written without a vector, for \`pnpm embed\``,
+      : `embedder: none (${args.noEmbed ? "--no-embed" : "no VOYAGE_API_KEY"}); new chunks are written without a vector, for \`pnpm embed\``,
   );
   const handle = connect(resolveDatabaseUrl(process.env), { max: 4 });
   const started = Date.now();
@@ -91,6 +91,7 @@ async function main(): Promise<void> {
         slugs: args.fixtures ? await fixtureSlugs(args.fixtures) : null,
         minGapMs: args.fixtures ? 0 : undefined,
         maxEmbedTokens: args.maxTokens,
+        tokenCeiling,
         refetch: args.refetch,
       },
     );
@@ -105,7 +106,8 @@ async function main(): Promise<void> {
              (select count(*)::int from chunks where embedding is null) as pending`;
     const c = summary.counters;
     console.log("---");
-    console.log(`run ${summary.runId ?? "(dry run, no row)"}: ${summary.status}${summary.error ? ` (${summary.error})` : ""}`);
+    // No row: a dry run writes none, and neither does a run refused by the lock.
+    console.log(`run ${summary.runId ?? (args.dryRun ? "(dry run, no row)" : "(no row)")}: ${summary.status}${summary.error ? ` (${summary.error})` : ""}`);
     console.log(
       `boards ${c.tenants}: ok ${c.ok}, not_modified ${c.notModified}, failed ${c.failed}; ` +
         `HTTP statuses: ${[...statuses.entries()].map(([k, v]) => `${k}×${v}`).join(", ") || "-"}`,
@@ -115,6 +117,7 @@ async function main(): Promise<void> {
         `${(summary.deleteShare * 100).toFixed(1)}% of ${summary.totalJobsAtStart}); ` +
         `chunks embedded ${c.chunksEmbedded} (${c.embedTokens} tokens), written pending ${summary.chunksPending}`,
     );
+    if (summary.ceilingReached) console.log(`token ceiling reached: run flagged ceiling_reached. ${LOWER_BOUND_NOTE}`);
     if (summary.embedBudgetReached) console.log("embed budget reached: later boards were written pending; run `pnpm embed` to finish");
     console.log(`requests ${summary.requests}; wall clock ${((Date.now() - started) / 1000).toFixed(1)} s`);
     console.log(`database now: jobs ${counts?.jobs}, chunks ${counts?.chunks} (${counts?.pending} without a vector)`);
@@ -125,6 +128,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((err: unknown) => {
-  console.error(err);
+  // A missing or wrong setting is one readable line; anything else keeps its stack.
+  console.error(isConfigError(err) ? err.message : err);
   process.exit(1);
 });

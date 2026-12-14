@@ -35,6 +35,7 @@ Not on Vercel: `DATABASE_URL`, `VOYAGE_API_KEY`, `SEARCH_UI_TEST_STATES`.
 | `SEARCH_SERVICE_SECRET` | 32+ characters; the service refuses to start without it |
 | `SEARCH_SERVICE_PUBLISH_PORT` | the local port the tunnel points at, on 127.0.0.1 only |
 | `VOYAGE_API_KEY` | optional; without it every search is text-only and says so |
+| `VOYAGE_TOKEN_CEILING` | required by any batch command that embeds; the most tokens all runs recorded in this database may total, a lower bound of the account's use (`self-hosted/README.md`, "The token ceiling") |
 | `DB_MEMORY_LIMIT`, `DB_SHARED_BUFFERS`, `DB_EFFECTIVE_CACHE_SIZE`, `DB_MAINTENANCE_WORK_MEM`, `DB_MAX_PARALLEL_MAINTENANCE_WORKERS`, `DB_WORK_MEM`, `DB_SHM_SIZE`, `SERVICE_MEMORY_LIMIT` | optional; the defaults in `compose.yaml` fit a machine that gives the database about 2.5 GB |
 
 ## 2. The order

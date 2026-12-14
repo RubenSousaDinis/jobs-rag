@@ -375,10 +375,39 @@ export async function markInterruptedRuns(sql: Sql): Promise<number> {
   return rows.length;
 }
 
-export async function startRun(sql: Sql): Promise<number> {
-  const [row] = await sql<{ id: number }[]>`insert into crawl_runs default values returning id::int as id`;
+export type RunKind = "crawl" | "embed";
+
+/**
+ * A row's kind, in SQL. Rows written before PR 11a have `kind` null; on those an embed run is the
+ * one that fetched no boards (`tenants = 0`), the convention backfill.ts kept until then.
+ */
+export const RUN_KIND_SQL = `coalesce(kind, case when tenants = 0 then 'embed' else 'crawl' end)`;
+
+export async function startRun(sql: Sql, kind: RunKind): Promise<number> {
+  const [row] = await sql<{ id: number }[]>`insert into crawl_runs (kind) values (${kind}) returning id::int as id`;
   if (!row) throw new Error("crawl_runs insert returned no row");
   return row.id;
+}
+
+/**
+ * Tokens Voyage charged, added to the run's row as soon as the call returns (or fails), so a run
+ * killed before its `finally` still leaves what it spent in `crawl_runs`. That sum is what the
+ * token ceiling reads (PR 11a).
+ */
+export async function addRunTokens(sql: Sql, runId: number | null, chunks: number, tokens: number): Promise<void> {
+  if (runId === null || (tokens === 0 && chunks === 0)) return;
+  await sql`update crawl_runs set chunks_embedded = chunks_embedded + ${chunks}, embed_tokens = embed_tokens + ${tokens}
+            where id = ${runId}`;
+}
+
+/**
+ * Every Voyage token any run recorded in this database. A lower bound of what the account spent:
+ * query embeddings (the search service, `pnpm search`, `pnpm eval`) and runs on other databases
+ * are not in it.
+ */
+export async function sumRunTokens(sql: Sql): Promise<number> {
+  const [row] = await sql<{ total: string }[]>`select coalesce(sum(embed_tokens), 0)::bigint::text as total from crawl_runs`;
+  return Number(row?.total ?? 0);
 }
 
 export async function finishRun(
@@ -387,13 +416,18 @@ export async function finishRun(
   status: "ok" | "failed" | "aborted",
   c: RunCounters,
   error: string | null,
+  ceilingReached = false,
 ): Promise<void> {
+  // greatest(): the row already holds the tokens recorded call by call (addRunTokens); the final
+  // counters must never lower it.
   await sql`
     update crawl_runs set
       finished_at = now(), status = ${status}, tenants = ${c.tenants}, ok = ${c.ok},
       not_modified = ${c.notModified}, failed = ${c.failed}, jobs_added = ${c.jobsAdded},
       jobs_updated = ${c.jobsUpdated}, jobs_deleted = ${c.jobsDeleted},
-      chunks_embedded = ${c.chunksEmbedded}, embed_tokens = ${c.embedTokens}, error = ${error}
+      chunks_embedded = greatest(chunks_embedded, ${c.chunksEmbedded}),
+      embed_tokens = greatest(embed_tokens, ${c.embedTokens}),
+      error = ${error}, ceiling_reached = ${ceilingReached}
     where id = ${id}`;
 }
 

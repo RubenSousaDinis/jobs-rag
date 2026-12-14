@@ -56,6 +56,23 @@ docker compose run --rm service pnpm embed --dry-run
 A real `pnpm embed` spends free Voyage tokens and needs `--max-tokens N`; see the project's
 CLAUDE.md (Money) before running one.
 
+**The token ceiling (PR 11a).** Any run that would embed (`pnpm embed --max-tokens N`, or
+`pnpm crawl --max-tokens N` with `VOYAGE_API_KEY` set) also needs `VOYAGE_TOKEN_CEILING` in `.env`.
+It is the most Voyage tokens all runs recorded in this database may total. The run reads
+`sum(crawl_runs.embed_tokens)` and lowers its cap to what is left. When nothing is left, `pnpm embed`
+refuses, and the crawl still runs (jobs, updates, deletions), writes new chunks without a vector,
+and marks its row `ceiling_reached`.
+
+**That sum is a lower bound of what the Voyage account spent.** Query embeddings (the search
+service, `pnpm search`, `pnpm eval`) and runs on other databases are not in it. So set the ceiling
+from the team's running total in `docs/factory-log.md`: 150 M, minus what was spent outside this
+database, minus room for query embeddings (up to ~0.6 M tokens a day at the search limit with short
+queries, more with long ones; lesson 09). To see what this database has recorded:
+
+```sh
+docker compose run --rm service pnpm embed --dry-run    # prints "tokens recorded by all runs"
+```
+
 ## What it is not
 
 - Not the tunnel: that is set up on the host, outside this repository.

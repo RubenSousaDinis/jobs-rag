@@ -15,16 +15,16 @@
 //
 // Tokens are stored in a `crawl_runs` row (`embed_tokens`, `chunks_embedded`), updated in each
 // batch's transaction, so the database total is right even after a kill. A backfill row is one
-// with `tenants = 0`: it fetched no boards (a `kind` column would say it better; that needs a
-// migration, so it waits for one that has another reason to exist).
+// with `kind = 'embed'` (PR 11a; before it, `tenants = 0`: store.ts RUN_KIND_SQL).
 
 import type { Sql } from "postgres";
 import type { Embedder } from "../crawl/crawl";
-import { finishRun, markInterruptedRuns, startRun, tryLock, type RunCounters } from "../crawl/store";
+import { addRunTokens, finishRun, markInterruptedRuns, startRun, sumRunTokens, tryLock, type RunCounters } from "../crawl/store";
 import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL_LABEL } from "../embedding-config";
 import { charsOf, PRIOR_CHARS_PER_TOKEN, TokenBudget, TokenEstimator } from "./embed-budget";
 import { EmbedError } from "./embedder";
 import { rebuildTermStats, type TermStatsResult } from "./term-stats";
+import { capUnderCeiling, describeCeiling, LOWER_BOUND_NOTE } from "./token-ceiling";
 import { BATCH_SIZE } from "./voyage";
 
 // The embedded input, in SQL, exactly as plan.ts `embeddingInput` builds it: heading and text
@@ -99,6 +99,12 @@ export interface BackfillOptions {
   dimensions?: number;
   /** Rebuild term_stats at the end (default true). */
   termStats?: boolean;
+  /**
+   * VOYAGE_TOKEN_CEILING (PR 11a): `maxTokens` is lowered to what is left under it after every
+   * run recorded in `crawl_runs`; with nothing left the run refuses before writing a row. Null
+   * means none (tests); scripts/embed.ts requires one for a real run.
+   */
+  tokenCeiling?: number | null;
 }
 
 export type BackfillStatus = "ok" | "budget" | "failed";
@@ -121,6 +127,8 @@ export interface BackfillResult {
   hashesLeft: number;
   chunksLeft: number;
   termStats: TermStatsResult | null;
+  /** The token ceiling, not `maxTokens`, stopped the run (or refused it). */
+  ceilingReached: boolean;
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -132,7 +140,7 @@ export async function runBackfill(deps: BackfillDeps, options: BackfillOptions):
   const dimensions = options.dimensions ?? EMBEDDING_DIMENSIONS;
   const batchSize = options.batchSize ?? BATCH_SIZE;
   const maxRequestTokens = options.maxRequestTokens ?? Number.POSITIVE_INFINITY;
-  const budget = new TokenBudget(options.maxTokens);
+  let budget = new TokenBudget(options.maxTokens);
   const estimator = new TokenEstimator();
 
   const result: BackfillResult = {
@@ -147,16 +155,45 @@ export async function runBackfill(deps: BackfillDeps, options: BackfillOptions):
     hashesLeft: 0,
     chunksLeft: 0,
     termStats: null,
+    ceilingReached: false,
   };
 
   // The crawl's lock: a crawl inserting chunks while this fills them could race on the same hash.
   const unlock = await tryLock(sql);
   if (!unlock) return { ...result, status: "failed", error: "a crawl or another backfill holds the lock" };
 
+  // Read under the lock, so no other run spends between this sum and this run's spending.
+  let limitedByCeiling = false;
+  if (options.tokenCeiling != null) {
+    let recorded: number;
+    try {
+      recorded = await sumRunTokens(sql);
+    } catch (err) {
+      await unlock();
+      throw err;
+    }
+    const ceiling = capUnderCeiling(options.maxTokens, recorded, options.tokenCeiling);
+    log(describeCeiling(recorded, options.tokenCeiling));
+    if (ceiling.cap === 0) {
+      await unlock();
+      return {
+        ...result,
+        status: "failed",
+        ceilingReached: true,
+        error: `token ceiling reached (${describeCeiling(recorded, options.tokenCeiling)}): nothing sent. ${LOWER_BOUND_NOTE}`,
+      };
+    }
+    if (ceiling.limitedByCeiling) {
+      limitedByCeiling = true;
+      budget = new TokenBudget(ceiling.cap);
+      log(`token ceiling: this run may embed ${ceiling.cap} tokens, not --max-tokens ${options.maxTokens}`);
+    }
+  }
+
   try {
     const interrupted = await markInterruptedRuns(sql);
     if (interrupted > 0) log(`marked ${interrupted} interrupted run(s) as failed`);
-    result.runId = await startRun(sql);
+    result.runId = await startRun(sql, "embed");
 
     result.copied = await copyStoredVectors(sql, model);
     if (result.copied > 0) log(`copied a stored vector into ${result.copied} chunks (no call)`);
@@ -179,6 +216,7 @@ export async function runBackfill(deps: BackfillDeps, options: BackfillOptions):
       const estimate = estimator.estimate(chars);
       if (!budget.fits(estimate)) {
         result.status = "budget";
+        if (limitedByCeiling) result.ceilingReached = true;
         result.error =
           `stopped before the next batch: ~${estimate} tokens estimated, ${budget.left} left of --max-tokens ${budget.max}`;
         log(result.error);
@@ -237,7 +275,7 @@ export async function runBackfill(deps: BackfillDeps, options: BackfillOptions):
           chunksEmbedded: result.hashesEmbedded,
           embedTokens: result.tokens,
         };
-        await finishRun(sql, result.runId, status, counters, result.error);
+        await finishRun(sql, result.runId, status, counters, result.error, result.ceilingReached);
       }
     } finally {
       await unlock();
@@ -308,12 +346,6 @@ async function writeBatch(
   }) as Promise<number>;
 }
 
-/** Tokens charged for a call whose vectors were not stored (a failure): recorded anyway. */
-async function addRunTokens(sql: Sql, runId: number | null, hashes: number, tokens: number): Promise<void> {
-  if (runId === null || tokens === 0) return;
-  await sql`update crawl_runs set chunks_embedded = chunks_embedded + ${hashes}, embed_tokens = embed_tokens + ${tokens}
-            where id = ${runId}`;
-}
 
 async function countLeft(sql: Sql, model: string): Promise<{ hashes: number; chunks: number }> {
   const [row] = await sql<{ hashes: number; chunks: number }[]>`
