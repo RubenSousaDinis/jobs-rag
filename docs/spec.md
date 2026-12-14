@@ -758,6 +758,10 @@ None checked for trademarks or domain availability.
 - **A4.** Filtered hybrid search answers in < 300 ms p95, measured at the search service on the
   self-hosted database; the hop from Vercel adds < 150 ms.
 - **A5.** `claude-haiku-5-5` supports structured outputs and answers the filter step in < 1.5 s p95 at low effort.
+  **Measured in PR 9b (2026-12-13):** structured output is accepted. The latency target is **not
+  met**: p50 1.33 s, p95 1.85 s over ten calls (the maximum of ten, not a stable percentile), and
+  2 timeouts at 2.5 s in 198 calls. Accepted as built: a repeat sentence is served from the cache,
+  and past 2.5 s the search runs unfiltered. PR 13 decides whether word results show first.
 - **A6.** An Opus 5.5 CV match costs ≤ $0.12 and takes ≤ 20 s for 8 jobs.
 - **A7.** About 1% of jobs change per day; a daily crawl embeds < 1.5 M tokens (~2.5 hours at the
   free tier's rate limit).

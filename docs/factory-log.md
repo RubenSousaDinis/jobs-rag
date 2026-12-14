@@ -985,3 +985,97 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
 - **Next:** PR 12c (the `/eval` page) with the same engineer. PR 9b, the first real model calls,
   with the AI engineer: approved for up to 300 calls and $1.50. The embedding run is at about a
   tenth of the pilot, with no error.
+
+## 2026-12-14: Docker stopped at midnight, and the embedding run with it
+
+- **What happened:** at 00:00:33 UTC the pilot's Postgres logged "received fast shutdown request"
+  and stopped cleanly; Docker Desktop itself was down. It was back at 00:01:58, restarted by the
+  CTO (`open -a Docker`, then `docker start`). The pilot was intact: 4,190 jobs, 33,604 chunks,
+  6,425 with a vector, the query cache empty.
+- **The cause is not known.** At that moment the machine (16 GB, 7.65 GB for Docker) was running
+  the embedding run, the CTO's full suite on PR 9b and the frontend engineer's full suite on PR
+  12c, with a load average above 20 (the engineer saw 24 to 44). The CTO's run had 9 suites with
+  "Hook timed out in 10000ms" just before. Nothing in the log says who asked for the shutdown.
+- **Run 5 died there:** `write CONNECTION_CLOSED` after batch 111, at **888,751 tokens** and 6,045
+  chunks. It had committed every batch. **Run 6** started at 00:02 with an 8 M cap, marked run 5
+  as failed and resumed: 27,179 chunks left, 25,924 distinct inputs, 19.2 M characters, about 535
+  requests and 8 hours **(E)**. Its real total goes here when it ends.
+- **What it cost:** about two minutes of the run, one lost full-suite result for each of two
+  reviews, and four of the frontend engineer's mutation runs that skipped 493 database tests
+  (the tests each mutation aimed at still failed, so the result stands).
+- **Rule:** one full suite at a time across the team while an embedding run is going.
+- **Voyage tokens so far:** 13,126 (run 4) + 888,751 (run 5) + run 6. Allowance 200 M; the stop
+  line is 150 M.
+
+## 2026-12-14: PR 12c, the /eval page, merged in round 2 (GitHub #54)
+
+- **Agent:** frontend-engineer. Round 0: ~29 min, 107 tool calls. Round 1: ~12 min, 35 tool calls.
+  **Review rounds:** 2. 27 files, +2,599 −102.
+- **What it is:** `/eval`, static, built from the saved rows: recall@10, hit@10 and MRR with the
+  count behind each ("56 of the 57"), every question's right answers on a strip of the 20 ranks,
+  what moved since the run before, one worked example, and what was tried and dropped. Linked
+  from the header, the footer and `/about`.
+- **Review, round 0:** typecheck, lint and 2,517 tests clean; the built page showed the real
+  numbers. Two findings. **25 mutations, 9 survived**, all on boundaries: rank exactly 10, the
+  last returned cell, a run compared with the run before it in another mode, a question joined
+  to a gold file that had since changed, the count of answers missing. And **a build warning**:
+  the page read its rows with `fs` through a path the bundler could not follow, so Next traced
+  the whole project into the route (840 files, 732 outside `node_modules`; `/about` has 25).
+- **Round 1:** the rows are a static import checked by `parseResultRows` (broken JSON fails the
+  bundle, a malformed row fails the prerender); the two remaining reads say why they are left
+  untraced. 0 warnings, 28 files outside `node_modules`. Nine tests, one per surviving line.
+  25 of 25 caught. 2,526 tests.
+- **The CTO's errors:** the brief listed the real ranks copied from an engineer's report and
+  missed one (C02 is `[1, 9]`), against its own rule from two PRs earlier. And it said "do not
+  edit `eval/`", which blocked the right fix for the warning until review lifted it.
+- **The engineer did well:** the shell refused a test run by a shortened path and a `curl` of
+  the page's address (the word `eval` followed by a space trips a guard). Both times they stopped
+  and reported it; the headers were read with a small Node script instead.
+- **Not verified:** Firefox, Safari, a screen reader; how the page reads with vector and hybrid
+  rows, which don't exist until PR 4c's follow-up.
+- **Spend:** $0.
+
+## 2026-12-14: PR 9b, the first real model calls, sent back in round 1 (GitHub #55)
+
+- **Agent:** ai-engineer. Round 0: ~38 min, 199 tool calls. 31 files, +3,786 −75.
+- **What it is:** the Anthropic SDK (1.20.0, pinned) behind one file, the only one allowed to
+  import it; `parseClientFromEnv` returns the real client with a key, a replay reader with
+  `LLM_MODE=replay`, nothing otherwise; 64 recorded real answers so CI and a fresh clone need no
+  key; a script for the measurements, fenced to one host and without the Voyage key.
+- **Measured (the engineer's 198 ledger rows, 197 with the real key):** Haiku 5.5 accepts the
+  structured-output request (**A5 holds**). About 3,620 tokens in and 104 to 132 out, **$0.0004
+  a parse**. Latency p50 1,332 ms, p95 1,845 ms over ten calls: **A5's target of 1.5 s is not
+  met.** Filter eval on 30 new sentences: 269 of 270 fields, then 270 of 270 on the same prompt
+  run again, so one field of noise. One prompt rule adopted ("entry-level" is junior). Prompt
+  caching tried and dropped: no change in p50. The search string stays the whole sentence: the
+  model's shorter query moved one answer from rank 11 to 10 on the fixture, which settles nothing.
+- **What the real SDK taught, none of it in the brief:** it sends the key as a bearer token; its
+  client-wide timeout fires whatever the caller's abort signal says; it retries twice unless
+  told not to, and a retried timeout can be billed twice under one reservation; at
+  `ANTHROPIC_LOG=debug` it prints request bodies, which would put a visitor's sentence in a log.
+  All four are set or tested in the client file.
+- **Review:** typecheck, lint, build clean; 2,517 tests in live mode and again in replay. The
+  built app in replay mode: a recorded sentence gives its chips and one ledger row, a repeat
+  gives none, an unrecorded one falls back and logs only a hash prefix. **One live call by the
+  CTO:** 1,925 ms, ledger $0.000430, equal to the cost recomputed from the usage.
+  17 mutations and 3 pairs: the key's host, the blank key, replay mode, what a recording keeps
+  and what a miss logs are all held. **Three are not:** the page's own client line (every test
+  passes a fake fetch, which takes another branch, so a one-minute timeout there passes), the
+  caller's abort signal (the client's own timeout hides its absence), and the telemetry switch.
+  Sent back for those and two stale comments.
+- **CI is red, on a test this branch does not touch:** `match.test.ts`, the test already on the
+  watch list, this time with a real assertion failure after 33 ms: a returned job had no
+  excerpts. Not re-run. The CTO's reading, unproven: a job whose only matched chunk is the facts
+  passage legitimately has none, and which chunks match varies between two builds of the test
+  database (stand-in vectors, an approximate index). 11 of 11 passes locally. It goes to the AI
+  engineer as its own PR.
+- **Decisions:** A5's latency accepted as built, the number written into the spec, the question
+  of showing word results first given to PR 13. The engineer's reading of the first-call rule
+  accepted: a timed-out call is recorded at its ceiling, and the first answered call ($0.000428,
+  1.07× the estimate) is the price.
+- **The CTO's slips:** the first rehearsal used a counter secret shorter than 32 characters and
+  no client address, so the limiter refused and the page said its counter could not be reached;
+  ten minutes went on that before reading `rules.ts`. Two full-suite results were lost to the
+  Docker stop above.
+- **Spend:** **$0.0764** by the engineer (approved: 300 calls, $1.50) + **$0.0004** by the CTO.
+  First dollars of the project: $0.0768 in total.

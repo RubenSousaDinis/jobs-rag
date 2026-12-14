@@ -46,7 +46,7 @@ Updated 2026-12-13.
 | 5d Common words inside a filtered search | ai-engineer | **Merged** 2026-12-13 (GitHub #27), one review round. In text mode, when the filters pass at most 50 jobs and the kept words found fewer of them, the dropped words get a second pass ranked after the first. Fixture recall@10 94.7% → 98.2% **(M)**, row saved 2026-12-13 by `pnpm eval --corpus fixture --save`, run by name |
 | 6b Eval on the real snapshot | ai-engineer, with ~2 hours of Rúben's labelling | After PR 4c. The rest of PR 6: the snapshot, the pooled gold set, vector and hybrid rows, grouping and dimension variants, the near-copies decision, and a second fixture series of harder by-meaning queries (on this corpus text search finds the right company through its about section, so the first series does not separate text from vectors). **Must also settle the common-word rule for job titles, before PR 11** (see below) |
 | 9a Query → filters, without a key | ai-engineer | **Merged** 2026-12-13 (GitHub #29), two review rounds. `parseQuery`: the request for `claude-haiku-5-5`, the prompt, validation against the closed lists, mapping to the search's filters, the cache (`query_cache.parsed` in the app database, spec §14), a typed fallback for every failure, all through `callClaude` with a fake client. Nothing about the real model is proven |
-| 9b Query → filters, the real calls | ai-engineer | **In progress** (2026-12-13), ahead of 4c's follow-up because it needs no embedding. The CTO's OK: up to 300 calls and $1.50, all Haiku 5.5, every call through the budget wrapper against a throwaway database. Adds the SDK and the real client; checks assumption A5; ten real queries with latency and cost; the filter eval on a new gold series of natural-language phrasings; prompt tuning; the replay recordings; lesson 10 |
+| 9b Query → filters, the real calls | ai-engineer | **In review, round 1 sent back** (2026-12-14, GitHub #55). The real client, the replay reader with 64 recorded answers and the measurements hold: structured output accepted (A5), filter eval 269 of 270 fields, about $0.0004 a parse, p50 1.33 s and p95 1.85 s (A5's latency target of 1.5 s is not met; accepted, see spec §18). Open: three test gaps on the client's wiring, two stale comments, and a red CI from a CV-match test this branch does not touch. Spent: $0.0764 of the $1.50 approved, plus the CTO's one call ($0.0004) |
 | Design 10: CV match screens, and the search page with parsed filters | designer | **Merged** 2026-12-13 (GitHub #39), two review rounds. One design in the Margin system: 46 views, `design/10-match/handoff.md` with every state's exact words, a slot table and a worst-case view. Round 1 added the endings the real match type has (the CV could not be read, a fault of ours, the answer cut off, the budget running out between the two calls, what was removed) and a list of the jobs at the top of the result. Section 9 holds the CTO's decisions |
 | 10a CV match, without a key | ai-engineer | **Merged** 2026-12-13 (GitHub #38), two review rounds. `matchCv`: guard and redaction, the `cv_match` limit, a Haiku profile, three searches with the cache off, fusion to 8 jobs (at most 2 per company), an Opus answer request built from `search_result` blocks with citations and server-side fallbacks, and the answer's reader. Never throws; every ending is a typed value. Fake client only: nothing about the real models is proven. Lesson 11 is a draft |
 | 10b CV match, the real calls | ai-engineer | After 9b (the key exists since 2026-12-13). Adds the SDK and the real client; five real runs on synthetic CVs with latency and cost; the replay recording; lesson 11's measurements. Its checklist is under "Carried from PR 10a" and "Carried from PR 10d" below. Needs the CTO's OK with a cost estimate first |
@@ -58,7 +58,7 @@ Updated 2026-12-13.
 | 10e The match page's focus test | frontend-engineer | **Merged** 2026-12-13 (GitHub #49), one review round. The focus move ran after paint, so a test could read the focused element too early: it failed CI on main and on two unrelated PRs. Now a layout effect, and the seven tests wait for the focus |
 | 12a The saved eval row carries what `/eval` shows | ai-engineer | **Merged** 2026-12-13 (GitHub #51), two review rounds. Per-query ranks, the worked example (fixture rows only, refused on any other corpus by the save and by the reader) and corpus counts on the saved row; `eval/results.ts`, the one reader the page imports; `eval/tried.ts`. One new run saved: the same three numbers as before, to the last digit |
 | 12b The `/about` page | frontend-engineer | **Merged** 2026-12-13 (GitHub #52), two review rounds. Static, with the footer link on every page. Every site fact is unset, so it ships its fallback words. Three of the handoff's sentences corrected against the code |
-| 12c The `/eval` page | frontend-engineer | **In progress** (2026-12-13). From the handoff and 12a's reader; adds the header's "Eval" link, the footer's second link and the link in `/about` |
+| 12c The `/eval` page | frontend-engineer | **Merged** 2026-12-14 (GitHub #54), two review rounds. `/eval`, static, from `eval/results.json` (imported, checked by 12a's `parseResultRows`), the gold file and `eval/tried.ts`: the headline numbers with the count behind each, every question's ranks on a strip, what moved since the run before, the worked example, what was tried. Header, footer and `/about` link to it |
 
 Changes to the plan as first written, and why:
 
@@ -731,12 +731,32 @@ at the free tier's rate limit.
   - *A test to watch:* `match.test.ts › room for the profile but not the answer's worst case` failed
     once for the engineer during a full-suite run under load and passed 5 of 5 alone; the CTO did
     not see it fail in three full runs. If it fails again, find out why before re-running.
+    **It failed again (2026-12-14), in CI on PR 9b's branch**, which changes nothing it runs: line
+    418, a returned job with no excerpts, after 33 ms, so neither load nor time. Not re-run. It is
+    its own PR (`10f`, AI engineer): show the cause, then fix the test or the code.
   - *The next UI PR that touches the parsed-search views* runs `design/10-match/built/screenshot.cjs`:
     its clipping of the failure views was written in review and has not been run.
   - *Rule for briefs:* a fact about the code in a brief is checked against the code first. This
     brief said the sentence reader had its own rate limit; it had none.
   - *Rule for reviews:* when every test hands in its own fake for a dependency, mutate the line that
     supplies the real one. That line is the wiring, and nothing else covers it.
+- **Carried from PRs 12c and 9b (2026-12-14):**
+  - *PR 13's list, added:* the sentence step adds about 1.3 to 1.9 s to a first-time search (A5's
+    latency target is not met). Decide there whether the page shows the word results while the
+    sentence is read. Also: `/eval` shows one saved run per series today; look at it again once
+    PR 4c adds the vector and hybrid rows.
+  - *PR 10b's list, added:* the SDK's client-wide `timeout` fires regardless of the caller's abort
+    signal, the SDK retries twice unless told not to, and `ANTHROPIC_LOG=debug` prints request
+    bodies: the match client must set all three as `src/lib/llm/anthropic.ts` does (it goes through
+    the same file). A timed-out call is recorded at its reservation, which is a ceiling.
+  - *Tests to watch:* two failures in `rate-limit.test.ts` and a 503 in `server.test.ts` in a
+    full run that crossed midnight UTC with the database going down under it. Probably the
+    database; if either fails again with the database up, look at the day boundary first.
+  - *Rule for the machine:* one full suite at a time across the whole team while an embedding run
+    is going. Two suites, a build and the run together took the load average past 40, and Docker
+    stopped.
+  - *Rule for briefs:* a brief does not forbid a directory; it says what must not change in it.
+    PR 12c's brief said "do not edit `eval/`", and the right fix for a build warning was there.
 - **Carried from PR 10d (2026-12-13):**
   - *PR 10b's list, added:* `matchClientFromEnv` returns the real client (one place). The line in
     `src/app/match/page.tsx` that asks `matchAvailability` with the visitor's address cannot run
