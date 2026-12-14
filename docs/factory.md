@@ -2,7 +2,13 @@
 
 This repo is built by a small team of AI agents, with one human deciding what gets built. This page
 explains how it's set up, so you can copy it or argue with it. What actually happened (rejections,
-escalations, cost) is in [factory-log.md](factory-log.md).
+escalations, cost) is in [factory-log.md](company/factory-log.md).
+
+**Since 2026-12-14 the team comes from the `software-factory` plugin (v0.3.0)**, not from files in
+this repo. Three leaders (CPO, CTO, CMO) run as main sessions on Opus and lead a designer and three
+engineers. The rules are in [`CLAUDE.md`](../CLAUDE.md). The rest of this page describes the setup
+from 2026-12-12 to 2026-12-14, and the log entry of 2026-12-14 explains why it changed: Fable reached
+its weekly cap in two days.
 
 ## The team
 
@@ -18,7 +24,7 @@ escalations, cost) is in [factory-log.md](factory-log.md).
   mocks         UI             crawler, API    retrieval, eval, LLM
 ```
 
-Each role is a file in [`.claude/agents/`](../.claude/agents/), and the rules everyone follows are in
+Each role was a file in `.claude/agents/` (deleted on 2026-12-14), and the rules everyone follows are in
 [`CLAUDE.md`](../CLAUDE.md).
 
 ## How a task flows
@@ -50,7 +56,7 @@ Each role is a file in [`.claude/agents/`](../.claude/agents/), and the rules ev
 
 ```bash
 cd jobs-rag
-claude --agent cto
+claude --agent software-factory:cto   # or cpo, cmo
 ```
 
 Then talk to the CTO: "what's next?", "start PR 3", "why was PR 5 rejected?".

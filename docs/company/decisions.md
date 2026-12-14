@@ -1,0 +1,100 @@
+# Decisions
+
+Newest first. One entry per decision that someone could later disagree with.
+
+When a leader disagreed and the CEO decided otherwise, the Dissent column names who, what they
+proposed and the evidence. Reopen a decision only with new evidence.
+
+| Date | Decision | Who | Why | Rejected alternative | Dissent |
+|---|---|---|---|---|---|
+| 2026-12-14 | `max_tokens` for the CV answer stays at 8,000 | CTO | 12 real answers (largest 2,356 out) are too few to cut at 1.7× the largest; 4,000 gains about 4 matches a day under the $2 day | 4,000 now (PR 10b's recommendation); a token-count call before reserving | — |
+| 2026-12-14 | The factory runs on the `software-factory` plugin (v0.3.0); CPO and CMO join; the repo's own agents are deleted | Rúben | Fable reached its weekly cap in 2 days; one leader session used 218M context tokens | Keep `.claude/agents/` on Fable | — |
+
+## Before the plugin: Rúben's decisions of 2026-12-12 and the CTO's that followed
+
+Moved here from `docs/spec.md` §0 on 2026-12-14, unchanged; its history before that date is in
+`git log -p docs/spec.md`. "§N" below means a section of `docs/spec.md`.
+
+
+1. **Ashby:** tell, don't ask. Build privately, and about a week before launch Rúben sends Ashby a short
+   note himself. Launch unless they object. Name and code stay ATS-neutral.
+2. **Corpus:** index every listed job, with a derived `function` filter.
+3. **Hosting and spend:** everything must be **free**: Vercel Hobby, Neon Free, Voyage's free tokens,
+   and Claude only from Rúben's included API credits. No paid plans, nothing that needs a card upgrade.
+   LLM cap: $40/month for the live app.
+4. **Lessons:** launch with lessons 01–07 final and 08–12 as drafts, edited in the 01-16 → 01-25 buffer.
+5. **The team:** a software factory of agents ships this (`docs/factory.md`). The CTO merges every PR,
+   🔴 included, when the evidence holds, and rejects any PR that doesn't prove it works.
+6. **Database fallback:** if the measured corpus can't fit Neon Free's 1 GB, the production database
+   may run as a self-hosted Postgres on hardware Rúben owns, instead of a paid plan. Where it runs and
+   how to reach it never enters this repository: connection details live only in environment variables
+   and CI secrets.
+7. **Voyage stays on the free tier, with no payment method on the account (2026-12-12).** That
+   tier's rate limit sets the pace of every embedding run: about 3 requests and 10,000 tokens a
+   minute (vagas' measurement; Voyage's page gives no figure for this tier, so PR 4c measures it
+   first). At that pace the pilot takes ~10 hours and the full corpus ~7 days of continuous
+   running **(E)**.
+8. **The app runs on Vercel (2026-12-12).** With decision 6 the app and the corpus database are in
+   different places. §14 has the design that connects them; that design is the CTO's.
+
+### Open conflict, for the CTO to resolve at the PR 4 review: storage vs "free" + "every job"
+
+Neon Free is **1 GB per project (D, neon.com/pricing, 2026-12-08)**, and going over blocks writes.
+§14 estimates the full corpus at **~1.6–2 GB (E)**. Options to measure on the pilot, cheapest first:
+- 256-dim `halfvec` (voyage-4 supports smaller output dimensions); check recall on the eval;
+- full chunking only for the functions that matter (engineering, product, data, design); one vector per
+  job (title + summary) for the rest. Every job is still searchable;
+- store descriptions once (no duplicated text in chunks), with chunks as offsets.
+Pick by measured recall and size, and record the decision in this section.
+
+**Decided (CTO, 2026-12-12): the full corpus goes to the self-hosted fallback of decision 6.
+The app stays on Vercel (decision 8) and reaches that database through a search service (§14).**
+
+- **Measured on the pilot (M)**, 200 boards, after PR 3: 4,191 jobs at 179 boards, 33,625 chunks.
+  Chunks per job: mean 8.0, median 8, p90 11, max 22 (the first sizing below assumed about 4.3).
+  Chunk text: median 627 characters, 12.9% under 200. `chunks` is 89 MB in total (heap 44 MB, the
+  `tsv` GIN index 12 MB, the two b-tree indexes 9 MB); `jobs` is 3.7 MB. About 22 MB per 1,000 jobs.
+- **Vectors, measured with stand-ins (M):** 33,625 random `halfvec` rows in a scratch database,
+  because there is no Voyage key yet. An HNSW index's size follows the row count, the dimension and
+  `m`, not the values, so this is close; PR 4c confirms it with real vectors.
+
+  | Dimensions | Vector heap | HNSW index | Per 1,000 jobs |
+  |---|---|---|---|
+  | 512 | 38.0 MB | 43.8 MB | 19.5 MB |
+  | 256 | 19.0 MB | 26.7 MB | 10.9 MB |
+
+- **Extrapolated (E)** to every board (about 3,560, ~75,000 jobs, ~600,000 chunks):
+
+  | Layout | Text side | Vectors + HNSW | Total | Jobs that fit in 1 GB |
+  |---|---|---|---|---|
+  | 512-dim `halfvec` (§4 as built) | ~1.65 GB | ~1.45 GB | **~3.1 GB** | ~24,000 (a third) |
+  | 256-dim `halfvec` | ~1.65 GB | ~0.8 GB | ~2.5 GB | ~30,000 |
+
+- **Why the fallback:** the text side alone is over 1 GB, so no vector layout brings "every job"
+  (decision 2) under Neon Free. Decision 3 rules out a paid plan; decision 6 allows the fallback.
+- **Dimensions stay at 512.** Halving them saves 0.65 GB of 3.1 GB and no longer decides where the
+  data lives. The eval (PR 6) may still compare 256 against 512 for recall.
+- **What the fallback needs (E):** about 3–4 GB of memory for Postgres (the HNSW index, ~1.3 GB,
+  should stay cached) and ~10 GB of disk. Parallel index builds in Docker need a larger `shm_size`
+  than the default 64 MB (M: the build failed until workers were set to 0).
+- **If the fallback can't be used:** Neon Free with about a third of the boards, chosen by a fixed
+  rule (for example the first by `md5(slug)`), and the site says so.
+- Chunks per job are double the first estimate because a chunk never crosses a heading. Merging
+  small sibling sections is measured in PR 4b and decided before the first real embedding run,
+  because it changes every chunk hash.
+
+The first sizing, kept for the record:
+
+- First sizing, by arithmetic **(E)**: at the upper estimate of 285k chunks, going from 512 to 256
+  dimensions only takes vectors + HNSW from ~0.7 GB to ~0.35 GB. The text side (~0.9 GB: chunk text,
+  the stored `tsvector`, its GIN index) is the larger half, so the dimension alone can't reach 1 GB.
+  Fitting Neon Free needs a text-side squeeze too, or fewer fully chunked jobs.
+- Decision 6 adds a fourth option: keep the §4 layout and move the full corpus to the self-hosted
+  fallback. It has its own costs to weigh (how the hosted app reaches the database, uptime, memory),
+  so it is not the default.
+- What decides it: PRs 3 and 4 report `pg_total_relation_size` per table and index, per 1,000 jobs,
+  on the pilot. The eval of PR 6 gives recall for 256 vs 512 dimensions. The CTO picks at the PR 4
+  review and confirms after the first eval rows.
+- Until then every environment is the local Docker Postgres. The code stays plain Postgres, so the
+  production target is one `DATABASE_URL`. No Neon project is created before the decision.
+

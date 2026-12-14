@@ -65,7 +65,7 @@ and marks its row `ceiling_reached`.
 
 **That sum is a lower bound of what the Voyage account spent.** Query embeddings (the search
 service, `pnpm search`, `pnpm eval`) and runs on other databases are not in it. So set the ceiling
-from the team's running total in `docs/factory-log.md`: 150 M, minus what was spent outside this
+from the team's running total in `docs/company/factory-log.md`: 150 M, minus what was spent outside this
 database, minus room for query embeddings (up to ~0.6 M tokens a day at the search limit with short
 queries, more with long ones; lesson 09). To see what this database has recorded:
 

@@ -1209,3 +1209,58 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
   decides with 10b's measured numbers (a lower `max_tokens`, a token count before reserving, or
   leave it).
 
+
+## 2026-12-14: PR 11b merged, PR 10b sent back, and the switch to the software-factory plugin
+
+**Why the switch (measured, from Rúben's usage page and the session):** in two days, Fable reached
+100% of its weekly cap. The old CTO session, a single Fable main session at high effort, used
+**218M context tokens**. Each of its turns re-read the whole conversation, and that conversation held
+diffs, logs and test output. The engineers ran on Opus and were not the cost.
+
+**What changed in the rules:**
+- The team comes from the plugin (v0.3.0), not `.claude/agents/`, which is deleted. Three leaders run
+  as main sessions on Opus: the CPO (new: users, PRDs, product acceptance, leads the designer), the
+  CTO, and the CMO (new: users, positioning, launch, drafts, never publishes). Design work moves from
+  the CTO to the CPO.
+- Work moves by GitHub labels (`feature` → `ready-for-build` → `in-progress` → `needs-acceptance` →
+  `shipped`). Product acceptance is the CPO's, in a browser. The CTO no longer opens one.
+- The CTO keeps its context small: subagents do the reading, reads are narrow, state goes in
+  `docs/company/state/cto.md`, and the session restarts after two merged PRs. Messages to Rúben follow a fixed
+  phone-sized format.
+- Leaders push back with evidence marked measured / observed / judgment. Dissent is recorded in
+  `docs/company/decisions.md`.
+- Unchanged: the standing authority (the CTO merges 🔴 on evidence), the money rules, the hard rules,
+  the PR format and the lesson per PR. `CLAUDE.md` now holds each rule once.
+- Moved: this log (from `docs/factory-log.md`) and spec §0's decisions to `docs/company/`. The log
+  kept its history through `git mv`. §0 left a pointer in the spec.
+
+**Finished under the new rules, before the switch:**
+- **Design 12:** already merged as #48 on 2026-12-13, with the same head commit as the unpushed
+  worktree branch. Nothing to push. The brief for this session was stale.
+- **PR 11b (GitHub #63, backend-engineer): merged after one CTO review round, no rejection.** Re-run
+  by the CTO:
+  - 2,704 tests, typecheck, and lint with no warnings.
+  - 10 mutations of the 🔴 guards, 10 caught.
+  - The daily crawl `--once` on fixtures, twice, in a throwaway database: +7 jobs, then 304×3.
+  - The alarm against a live local service: public `{"database":"ok"}`, the search secret → 401,
+    the alarm exits 0.
+  - **Found by the real run, carried to 11c:** `MAX_AGE_HOURS=0` does not force a failure in the
+    first ~3 minutes after a crawl. `ageHours` rounds to 0.0 and the test is `>`. The tests and the
+    engineer's evidence missed it, because no test ran the forced check against a fresh crawl.
+- **PR 10b (GitHub #64, ai-engineer): sent back in round 1.**
+  - CI was red: 6 of 2,688 tests failed.
+  - CI sets `LLM_MODE=replay`, and six tests read the ambient env. They passed on the engineer's
+    machine only because the variable was unset there. The engineer's evidence said "2,688 passed"
+    and didn't mention CI.
+  - The fix went to a fresh plugin ai-engineer, because the original agent belonged to the old
+    session.
+  - **CTO decisions:** pricing agreed; `max_tokens` stays at 8,000; no token-count call;
+    experiments A and B go to the CPO.
+  - **Spend in 10b's measurement run: $0.8736 real** (12 matches; the throwaway ledger said $1.38
+    before the pricing fix).
+- **Worktrees:** 28 removed (all merged, all clean, every head inside its merged PR's head).
+  - **Kept:** PR 10b's two worktrees (one per round).
+  - **Also kept:** two locked by a still-running Fable session (`02b-fixture-corpus`, merged; and a
+    detached checkout at 11b's head). Neither holds unpushed commits.
+- **Brief lesson:** "tests pass" now means "tests pass with CI's environment". The 10b round 1
+  brief asks for both runs.

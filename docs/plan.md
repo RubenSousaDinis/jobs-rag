@@ -11,7 +11,7 @@ order. Acceptance: public URL live by **2027-01-15**; daily crawl green for 3 da
 row for the shipped configuration on `/eval`; LLM spend capped at $40/month; no CV text stored
 anywhere; a fresh clone runs lessons 01–07 with no keys; no real ad text anywhere in git history.
 
-**Blocking questions.** Four, at the top of spec.md §0 (Ashby posture, corpus scope, hosting and
+**Blocking questions.** Four, at the top of `docs/company/decisions.md` (Ashby posture, corpus scope, hosting and
 spend, lessons vs the dates). PRs 1–2 don't depend on the answers; PR 3 onward assumes the defaults.
 
 **Assumptions.** A1–A8 in spec.md §18. The plan checks each one at a named PR (column "Proves").
@@ -50,11 +50,11 @@ Updated 2026-12-13.
 | 9b Query → filters, the real calls | ai-engineer | **Merged** 2026-12-14 (GitHub #55), two review rounds. `@anthropic-ai/sdk` behind one file; `parseClientFromEnv` gives the real client with a key, the replay reader with `LLM_MODE=replay` (64 recorded answers, CI runs on them), nothing otherwise. Measured: structured output accepted (A5), about $0.0004 a parse, p50 1.33 s, p95 1.85 s (A5's 1.5 s not met, accepted), filter eval 269 of 270 fields. Spent $0.0768 |
 | Design 10: CV match screens, and the search page with parsed filters | designer | **Merged** 2026-12-13 (GitHub #39), two review rounds. One design in the Margin system: 46 views, `design/10-match/handoff.md` with every state's exact words, a slot table and a worst-case view. Round 1 added the endings the real match type has (the CV could not be read, a fault of ours, the answer cut off, the budget running out between the two calls, what was removed) and a list of the jobs at the top of the result. Section 9 holds the CTO's decisions |
 | 10a CV match, without a key | ai-engineer | **Merged** 2026-12-13 (GitHub #38), two review rounds. `matchCv`: guard and redaction, the `cv_match` limit, a Haiku profile, three searches with the cache off, fusion to 8 jobs (at most 2 per company), an Opus answer request built from `search_result` blocks with citations and server-side fallbacks, and the answer's reader. Never throws; every ending is a typed value. Fake client only: nothing about the real models is proven. Lesson 11 is a draft |
-| 10b CV match, the real calls | ai-engineer | **In progress** (2026-12-14), brief approved. The CTO's OK: up to 20 matches and $4.00, stop after the first answered match if it costs more than $0.18 or takes more than 40 s; no Voyage call (the fixture corpus in a throwaway database). The real client behind `matchClientFromEnv`, the checklist carried from 10a confirmed by real calls, five matches measured against A6, the two experiments Design 10 asked for, one recorded match for replay, lesson 11's numbers |
+| 10b CV match, the real calls | ai-engineer | **Round 2** (2026-12-14): sent back in round 1 because CI was red (6 tests read the ambient `LLM_MODE`). Pricing agreed, `max_tokens` stays at 8,000, experiments A and B go to the CPO. Brief: The CTO's OK: up to 20 matches and $4.00, stop after the first answered match if it costs more than $0.18 or takes more than 40 s; no Voyage call (the fixture corpus in a throwaway database). The real client behind `matchClientFromEnv`, the checklist carried from 10a confirmed by real calls, five matches measured against A6, the two experiments Design 10 asked for, one recorded match for replay, lesson 11's numbers |
 | 10f The match test that demanded an excerpt per job | ai-engineer | **Merged** 2026-12-14 (GitHub #57), one review round. Tests and one lesson paragraph. A job found by its facts sentence alone has no excerpts, legitimately; which chunks match differs per build of the test database (two crawl workers hand out chunk ids in a different order, and the stand-in vectors are seeded by id), so the old test failed in about 1 build in 18 |
 | 10g The facts-only test on every build | ai-engineer | **Merged** 2026-12-14 (GitHub #61), one review round. PR 10f's new test took its target from whichever search answered first, and the fused result dropped that job in 3 of 10 builds. The target now comes from a plain match's result. 20 of 20 fresh builds pass |
 | 11a What a run spends | backend-engineer | **Merged** 2026-12-14 (GitHub #59), two review rounds. A crawl records its tokens as each board is charged (a killed crawl keeps them), `VOYAGE_TOKEN_CEILING` is required by every crawl or `pnpm embed` that would embed and is compared with the sum in `crawl_runs`, the run row carries `kind` and `ceiling_reached` (migration 0001, additive). The ceiling is a lower bound: query embeddings are recorded nowhere |
-| 11b The daily crawl and its alarm | backend-engineer | **In progress** (2026-12-14), brief approved with 11a's. A crawler service in the compose file, off by default, with a required daily token cap; health details behind their own secret and counting crawl rows only; a GitHub Actions alarm twice a day that downloads no code and prints neither URL nor secret; the written steps |
+| 11b The daily crawl and its alarm | backend-engineer | **Merged** 2026-12-14 (GitHub #63), one review round. Carried to 11c: `MAX_AGE_HOURS=0` must always fail. Brief: A crawler service in the compose file, off by default, with a required daily token cap; health details behind their own secret and counting crawl rows only; a GitHub Actions alarm twice a day that downloads no code and prints neither URL nor secret; the written steps |
 | 11c The full crawl on the machine | CTO with Rúben | After the deployment and 11b: the first full crawl, the ~7-day embedding run, the measurements at full size (the rest of PR 11 as first planned). Starts by 2027-01-04 |
 | 10c The match route | backend-engineer | **Merged** 2026-12-13 (GitHub #41), two review rounds. `POST /api/match` answers with one line per step as it ends and one outcome line; the outcome carries `counted`, `limit` (matches used, and when they come back) and `timings`; the budget is read before the day's match is taken; one wire schema the page reads. No model client until 10b, so the built route answers "unavailable" today. No page |
 | 9c The search page with parsed filters (UI) | frontend-engineer | **Merged** 2026-12-13 (GitHub #43), two review rounds. An address without `f` is a sentence to read; the chips the model set carry a square; "Not filtered", the notices of every failure, the panel's reading section. The sentence reader got its own rate limit (30 an hour per address), asked after the cache and before the model. With no model client the page is exactly PR 7's, so nothing changes for a visitor until PR 9b. Parse outcomes come through the test-states flag, which is off on Vercel's production deployment |
@@ -69,7 +69,7 @@ Updated 2026-12-13.
 Changes to the plan as first written, and why:
 
 - **PR 1 lost its hosting items** (protected Vercel deploy, Neon branches). They are now **PR 1b**.
-  Rúben allowed a self-hosted database as a fallback (spec §0, decision 6), so no Neon project is
+  Rúben allowed a self-hosted database as a fallback (`docs/company/decisions.md`, decision 6), so no Neon project is
   created until the pilot's sizes are measured. PRs 1–6 run on the local Docker Postgres.
 - **PR 4 is split in two** so the AI engineer can start while the backend engineer builds PRs 2–3.
   4a is pure code (no database rows, no spend); 4b needs the pilot data and the fixture corpus.
@@ -97,7 +97,7 @@ Changes to the plan as first written, and why:
   page says 2,000 requests and 8M tokens a minute, and that the free tokens still apply. Adding a
   card is Rúben's call. PR 11's daily crawl also spends from the one-time allowance and needs a
   measured daily cap.
-- **Rúben's decisions of 2026-12-12 (spec §0, decisions 7 and 8):** Voyage stays on the free tier
+- **Rúben's decisions of 2026-12-12 (`docs/company/decisions.md`, decisions 7 and 8):** Voyage stays on the free tier
   with no card, and the app runs on Vercel. With the corpus database self-hosted, that adds a
   piece nobody planned: a search service next to the database (new **PR 5b**), a second, tiny
   database for limits and usage that Vercel can reach, and a crawl that no longer runs on GitHub
@@ -434,7 +434,7 @@ decides which header the rate limits trust. Design: spec §14.
   machine, starting the compose file, adding the tunnel route and setting the secrets. Agents have
   no access to that machine: every step there is a command he runs, written out for him. Its
   capacity was read on 2026-12-13 (see "Carried from PR 1b" above): disk is ample, memory is tight.
-- **Stop and say so if:** the machine can't spare that (fallback: a third of the boards, spec §0);
+- **Stop and say so if:** the machine can't spare that (fallback: a third of the boards, `docs/company/decisions.md`);
   Hobby can't protect the URL; the hop adds more than 300 ms.
 
 ### PR 2 — Ashby client and normalisation 🟡
@@ -475,7 +475,7 @@ decides which header the rate limits trust. Design: spec §14.
   `output_dimension` tested against a fake, the facts chunk and the heading prefix. Lesson 02.
 - **4b (after PR 3 and the fixture corpus of PR 2):** everything below that writes rows or calls
   Voyage, plus `pg_total_relation_size` per table and index, per 1,000 jobs, for the storage
-  decision of spec §0. Lesson 03.
+  decision of `docs/company/decisions.md`. Lesson 03.
 
 - **Ported from vagas:** `chunk.ts` and its tests (unchanged); `plan.ts` (the hash and diff logic,
   with `Source` becoming a job); `voyage.ts` (plus `output_dimension`). **Not ported:** `context.ts`
