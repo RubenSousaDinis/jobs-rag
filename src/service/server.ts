@@ -2,7 +2,8 @@
 //
 //   POST /v1/search   bearer secret → JSON search request → SearchResult JSON
 //   GET  /v1/corpus   bearer secret → { jobs, companies, chunks, lastCrawlAt } (PR 5e, for the home page)
-//   GET  /v1/health   no secret → { database, lastCrawl } and nothing else
+//   GET  /v1/health   no secret → { database } and nothing else; with the health secret (its own,
+//                     never the search secret; PR 11b) → { database, lastCrawl } for the alarm
 //
 // It faces the public internet (through a tunnel) in front of a machine at home, so every request is
 // bounded before it costs anything, in this order:
@@ -12,6 +13,10 @@
 // Health needs no secret, so it must cost nothing per request (PR 5b review): it answers from a
 // value refreshed at most every `healthRefreshMs`, one refresh at a time, each with its own short
 // time limit, and never takes a search slot. A flood of health requests makes one query per interval.
+// PR 11b: both of health's answers (public and detailed) come from that one cached value, so a
+// flood with a secret, without one, or mixed still makes one query per interval. Details need the
+// health secret (`healthSecret`); unset, they are never served, and any Authorization header gets
+// 401, so an alarm sending a stale secret fails loudly instead of reading the public answer.
 // Corpus answers the same way, from a value refreshed at most every `corpusRefreshMs`: its counts
 // read the whole `jobs` table, and the home page calls it on every visit. Its order of checks is
 // route (404) → method (405) → bearer secret (401), and it never takes a search slot either.
@@ -28,6 +33,7 @@
 
 import http from "node:http";
 import type { Sql } from "postgres";
+import { RUN_KIND_SQL } from "../lib/crawl/store";
 import { readCorpus } from "../lib/rag/corpus";
 import { SearchInputError } from "../lib/rag/filters";
 import type { QueryEmbedder } from "../lib/rag/query-cache";
@@ -90,22 +96,34 @@ export const DEFAULT_LIMITS: ServiceLimits = {
 export interface LastCrawl {
   status: string;
   ageHours: number;
+  /** The token ceiling stopped (or prevented) this crawl's embedding (PR 11a). */
+  ceilingReached: boolean;
 }
 
-/** The last crawl run's status and age, or null when there is none: health's one query. */
+/**
+ * The last crawl's status, age and ceiling flag, or null when none has run: health's one query.
+ * Crawl rows only (PR 11b): a `pnpm embed` run is not a crawl, and its `aborted` (stopped by its
+ * budget) or a week-long `running` would otherwise read as the crawl's. Old rows through RUN_KIND_SQL.
+ */
 export async function readLastCrawl(sql: Sql): Promise<LastCrawl | null> {
-  const rows = await sql<{ status: string; age_hours: number }[]>`
+  const rows = await sql<{ status: string; age_hours: number; ceiling_reached: boolean }[]>`
     select status,
-           round((extract(epoch from now() - coalesce(finished_at, started_at)) / 3600)::numeric, 1)::float8 as age_hours
-    from crawl_runs order by id desc limit 1`;
+           round((extract(epoch from now() - coalesce(finished_at, started_at)) / 3600)::numeric, 1)::float8 as age_hours,
+           ceiling_reached
+    from crawl_runs where ${sql.unsafe(RUN_KIND_SQL)} = 'crawl' order by id desc limit 1`;
   const last = rows[0];
-  return last ? { status: last.status, ageHours: last.age_hours } : null;
+  return last ? { status: last.status, ageHours: last.age_hours, ceilingReached: last.ceiling_reached } : null;
 }
 
 export interface ServiceDeps {
   sql: Sql;
   embedder: QueryEmbedder | null;
   secret: string;
+  /**
+   * The health secret (PR 11b): `Authorization: Bearer <it>` on `/v1/health` adds `lastCrawl`.
+   * Null or absent: details are never served. Must differ from `secret` (main.ts checks).
+   */
+  healthSecret?: string | null;
   /** One line per request: method, route, status, milliseconds. */
   log: (line: string) => void;
   limits?: Partial<ServiceLimits>;
@@ -179,6 +197,7 @@ function readBody(req: http.IncomingMessage, max: number, signal: AbortSignal): 
 export function createSearchService(deps: ServiceDeps): SearchService {
   const limits: ServiceLimits = { ...DEFAULT_LIMITS, ...deps.limits };
   const isAuthorised = bearerChecker(deps.secret);
+  const isHealthAuthorised = deps.healthSecret ? bearerChecker(deps.healthSecret) : null;
   let inFlight = 0;
   let closing = false;
   let onIdle: (() => void) | null = null;
@@ -314,6 +333,11 @@ export function createSearchService(deps: ServiceDeps): SearchService {
     limits.healthRefreshMs,
     limits.healthTimeoutMs,
   );
+  /** The answer without a secret: whether the database answered, nothing about the corpus. */
+  const publicHealth = (r: Reply): Reply => {
+    const body = r.body as { database?: unknown };
+    return { ...r, body: { database: body.database } };
+  };
   const corpusRoute = cachedReply(deps.corpus ?? (() => readCorpus(deps.sql)), (corpus) => corpus, limits.corpusRefreshMs, limits.corpusTimeoutMs);
 
   async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -336,6 +360,11 @@ export function createSearchService(deps: ServiceDeps): SearchService {
 
     if (path === "/v1/health") {
       if (req.method !== "GET") return reply({ status: 405, body: { error: "method_not_allowed" }, headers: { allow: "GET" }, close: true });
+      const authorization = req.headers.authorization;
+      if (authorization === undefined) return reply(publicHealth(await healthRoute()));
+      if (!isHealthAuthorised?.(authorization)) {
+        return reply({ status: 401, body: { error: "unauthorized" }, headers: { "www-authenticate": "Bearer" }, close: true });
+      }
       return reply(await healthRoute());
     }
     if (path === "/v1/corpus") {

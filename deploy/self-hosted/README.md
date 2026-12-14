@@ -18,7 +18,7 @@ docker compose up -d service
 Check it from the host:
 
 ```sh
-curl -s http://127.0.0.1:$SEARCH_SERVICE_PUBLISH_PORT/v1/health    # no secret needed
+curl -s http://127.0.0.1:$SEARCH_SERVICE_PUBLISH_PORT/v1/health    # no secret needed: {"database":"ok"}
 ```
 
 The whole deployment, both sides, in order (variables, restoring a dump, migrations, the checks
@@ -73,8 +73,62 @@ queries, more with long ones; lesson 09). To see what this database has recorded
 docker compose run --rm service pnpm embed --dry-run    # prints "tokens recorded by all runs"
 ```
 
+## The daily crawl and its alarm (PR 11b)
+
+The `crawler` service runs `pnpm crawl` every day at 03:17 UTC, next to the database
+(`scripts/crawl-daily.ts`). If the last crawl started more than 24 h ago when it starts, it crawls at
+once. If another crawl or a `pnpm embed` holds the lock, it tries again every 15 minutes for up to
+6 hours, then skips the day and says so in one log line. It is off until you turn it on.
+
+**Before turning it on**, in `.env`:
+
+- `CRAWL_DAILY_MAX_TOKENS`: the most tokens one daily crawl may spend. Required.
+- `VOYAGE_TOKEN_CEILING`: required when `VOYAGE_API_KEY` is set ("The token ceiling" above).
+- `SERVICE_HEALTH_SECRET`: `openssl rand -hex 32`, a different value from `SEARCH_SERVICE_SECRET`.
+  Then restart the service so it reads it: `docker compose up -d service`.
+
+The crawler container gets only `DATABASE_URL`, `VOYAGE_API_KEY`, `VOYAGE_TOKEN_CEILING` and
+`CRAWL_DAILY_MAX_TOKENS`, nothing else from `.env`.
+
+**Turn it on, check it, turn it off** (from this folder):
+
+```sh
+docker compose --profile schedule up -d crawler     # builds if needed; restarts with Docker from now on
+docker compose logs --tail 20 crawler               # "next crawl at ..." or a catch-up crawl starting
+docker compose stop crawler                         # before a long `pnpm embed`; `start crawler` after
+```
+
+A missing setting shows as one line in the logs and the container restarting; fix `.env`, then
+`docker compose --profile schedule up -d crawler` again.
+
+**See the last runs:**
+
+```sh
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "
+  select id, coalesce(kind, case when tenants = 0 then '"'"'embed'"'"' else '"'"'crawl'"'"' end) as kind, status,
+         started_at, finished_at, tenants, jobs_added, jobs_updated, jobs_deleted, embed_tokens, ceiling_reached
+  from crawl_runs order by id desc limit 10"'
+```
+
+**The alarm** is `.github/workflows/crawl-alarm.yml`. It runs at 07:41 and 19:41 UTC and fails, so
+GitHub e-mails you, when the last crawl is more than 36 h old, ended `failed` or `aborted`, reached
+the token ceiling, or the service doesn't answer. It needs two repository secrets (GitHub → the
+repository → Settings → Secrets and variables → Actions):
+
+- `CRAWL_ALARM_URL`: `https://<service-hostname>`, the same base as the app's `SEARCH_SERVICE_URL`.
+- `CRAWL_ALARM_SECRET`: the value of `SERVICE_HEALTH_SECRET`.
+
+Prove once that it fires and that the e-mail arrives. The workflow must be on the default branch:
+
+```sh
+gh workflow run crawl-alarm.yml -f max_age_hours=0   # 0 hours: any crawl is too old, so it fails
+gh run list --workflow crawl-alarm.yml --limit 1     # a failed run, and an e-mail about it
+gh workflow run crawl-alarm.yml                      # the normal check: passes after a good crawl
+```
+
+Each run is billed as 1 minute. Twice a day comes to about 60 of the 2,000 free minutes a month.
+
 ## What it is not
 
 - Not the tunnel: that is set up on the host, outside this repository.
-- Not the daily schedule (PR 11).
 - Nothing in this folder may name or locate the machine; values live in the untracked `.env` only.

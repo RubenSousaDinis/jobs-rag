@@ -34,6 +34,25 @@ export function requireSearchServiceSecret(env: Env): string {
   return value;
 }
 
+export const SERVICE_HEALTH_SECRET_ENV = "SERVICE_HEALTH_SECRET";
+
+/**
+ * The health secret (PR 11b), or null when unset: then health never serves its details. It opens
+ * only the crawl's status on `/v1/health`, for the alarm in CI, so it must not be the search
+ * secret: CI never holds the secret that opens search. Same length rule as the others.
+ */
+export function optionalHealthSecret(env: Env, searchSecret: string): string | null {
+  const value = env[SERVICE_HEALTH_SECRET_ENV]?.trim();
+  if (!value) return null;
+  if (value.length < MIN_SECRET_LENGTH) {
+    throw new SearchConfigError(`${SERVICE_HEALTH_SECRET_ENV} is shorter than ${MIN_SECRET_LENGTH} characters`);
+  }
+  if (value === searchSecret) {
+    throw new SearchConfigError(`${SERVICE_HEALTH_SECRET_ENV} must differ from ${SEARCH_SERVICE_SECRET_ENV}`);
+  }
+  return value;
+}
+
 // Plain http only to this machine itself: tests, and a service run next to a local app.
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 

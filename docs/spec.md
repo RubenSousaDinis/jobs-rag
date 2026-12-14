@@ -281,7 +281,10 @@ with an empty body; gzip cuts the `ashby` board from 2.88 MB to 0.83 MB; unknown
 ### 5.3 Schedule, diffing, deletions
 
 - **Daily**, 03:17 UTC, from a scheduled job that runs `pnpm crawl` next to the corpus database
-  (§14). Not GitHub Actions: its runners can't reach a database with no public port, and a
+  (§14): the `crawler` service in the self-hosted compose file, off until its profile is turned on
+  (PR 11b). If the last crawl started more than 24 h ago when it starts, it crawls at once; if the
+  crawl lock is held, it retries every 15 min for up to 6 h, then skips the day with one log line.
+  Each day's crawl is capped by `CRAWL_DAILY_MAX_TOKENS`. Not GitHub Actions: its runners can't reach a database with no public port, and a
   self-hosted runner on a repository about to go public would let a pull request run code on that
   machine. Not a Vercel cron: the crawl takes ~30 min **(E)** and Vercel functions stop at 300 s
   **(D)**.
@@ -330,7 +333,7 @@ response per board instead of a `304`, about 3,600 requests at the daily crawl's
 |---|---|
 | `404` on a known board | `consecutive_failures += 1`. After 3 daily runs → `dead`, jobs deleted. Never on the first 404. |
 | `429` / `5xx` | Honour `Retry-After`, else back off 2 s → 8 s → 30 s, then skip the board. 10 skips in a row abort the run. |
-| A run would delete > 20% of all jobs | Abort before deleting, mark the run `aborted`, exit non-zero. The alarm is a GitHub Actions check of the search service's health endpoint (PR 11), so GitHub still e-mails the owner. |
+| A run would delete > 20% of all jobs | Abort before deleting, mark the run `aborted`, exit non-zero. The alarm is a GitHub Actions check of the search service's health endpoint, twice a day (PR 11b): it fails, so GitHub e-mails the owner, when the last crawl is more than 36 h old, ended `failed` or `aborted`, reached the token ceiling, or nothing answers. |
 | `200` with zero jobs | Legitimate (6 of 50 boards **(M)**). Deletes that board's jobs, inside the 20% guard. |
 | Voyage down | Boards with new text are skipped; `304` boards and deletions still proceed. |
 | Crashed run | The next run is a full, idempotent pass. No resume state. |
@@ -668,8 +671,11 @@ browser ─ Vercel: pages, rate limits, both LLM steps
   database. It wraps `search()` (§7), so query embedding and the query cache happen there and it
   holds the Voyage key. Routes: `POST /v1/search` (bearer secret), `GET /v1/corpus` (bearer
   secret; `{ jobs, companies, chunks, lastCrawlAt }` for the home page, cached in the service and
-  refreshed at most once a minute, PR 5e) and `GET /v1/health` (no secret; cached, refreshed at most
-  every 5 s). Later PRs add what they need (a job's chunks for the CV match). It is reached over
+  refreshed at most once a minute, PR 5e) and `GET /v1/health` (cached, refreshed at most every 5 s;
+  one query per interval whoever asks). With no secret it answers `{ database }` only. With
+  `SERVICE_HEALTH_SECRET` (32+ characters, never the search secret, compared in constant time) it
+  adds `lastCrawl` (status, age, `ceilingReached`, crawl rows only) for the alarm; unset, the details
+  are never served, and a wrong secret gets 401 (PR 11b). Later PRs add what they need (a job's chunks for the CV match). It is reached over
   HTTPS through a tunnel, so the machine opens no inbound port. Every request carries a bearer secret of at least 32 characters, compared in constant
   time; with no secret configured the service refuses to start. Bodies and run time are capped.
 - **One code path:** with `SEARCH_SERVICE_URL` unset the app calls `search()` in-process. That is

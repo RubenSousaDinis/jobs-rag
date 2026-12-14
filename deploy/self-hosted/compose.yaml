@@ -6,6 +6,11 @@
 #            reaches it, over the compose network.
 #   service  the search service, published on 127.0.0.1 only. A tunnel on the host connects to it;
 #            nothing else on the network can.
+#   crawler  the daily crawl (PR 11b), off until turned on: `docker compose --profile schedule up -d
+#            crawler`. No port. README.md, "The daily crawl and its alarm".
+#
+# .env next to this file is read for the ${...} values below and nothing else: there is no
+# env_file, so a container gets exactly the variables its `environment:` lists.
 
 name: jobs-rag-self-hosted
 
@@ -84,6 +89,8 @@ services:
       # Read only by the batch commands that embed (`docker compose run --rm service pnpm embed`);
       # they refuse to embed without it (PR 11a). The service itself ignores it.
       VOYAGE_TOKEN_CEILING: ${VOYAGE_TOKEN_CEILING:-}
+      # Optional (PR 11b): opens health's crawl details for the alarm. Not the search secret.
+      SERVICE_HEALTH_SECRET: ${SERVICE_HEALTH_SECRET:-}
     ports:
       - "127.0.0.1:${SEARCH_SERVICE_PUBLISH_PORT:?set SEARCH_SERVICE_PUBLISH_PORT in .env}:8080"
     read_only: true
@@ -98,6 +105,43 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+
+  crawler:
+    # The daily crawl: scripts/crawl-daily.ts, 03:17 UTC, from the service's image. Off by default
+    # (profile), so `docker compose up -d` doesn't start it during a long `pnpm embed`; once created
+    # it restarts with Docker, like the others.
+    profiles: ["schedule"]
+    build:
+      context: ../..
+      dockerfile: deploy/self-hosted/Dockerfile
+    image: jobs-rag-search:local
+    restart: unless-stopped
+    # tini first: it passes `docker compose stop`'s SIGTERM to tsx, which passes it to the crawl
+    # holding the lock (src/lib/schedule/crawl-daily.test.ts).
+    init: true
+    command: ["tsx", "scripts/crawl-daily.ts"]
+    # Same room as a crawl run by hand under the service's cap; PR 11c measures the real peak.
+    mem_limit: ${CRAWLER_MEMORY_LIMIT:-768m}
+    memswap_limit: ${CRAWLER_MEMORY_LIMIT:-768m}
+    depends_on:
+      db:
+        condition: service_healthy
+    # What a crawl needs and nothing else: no search secret, no health secret, no model key. The
+    # crawler itself refuses to start without CRAWL_DAILY_MAX_TOKENS, and without
+    # VOYAGE_TOKEN_CEILING when VOYAGE_API_KEY is set (checked in the script, not here, so a missing
+    # value can't stop `docker compose up` for the other services).
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
+      VOYAGE_TOKEN_CEILING: ${VOYAGE_TOKEN_CEILING:-}
+      CRAWL_DAILY_MAX_TOKENS: ${CRAWL_DAILY_MAX_TOKENS:-}
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
 
 volumes:
   db-data:

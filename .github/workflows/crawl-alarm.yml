@@ -1,0 +1,51 @@
+# The crawl alarm (PR 11b; spec §5.5): twice a day, after the 03:17 UTC crawl, ask the search
+# service's health endpoint about the last crawl. The job fails, and GitHub e-mails the owner, when
+# the last crawl is older than 36 h, ended `failed` or `aborted`, reached VOYAGE_TOKEN_CEILING, or
+# nothing answers. What it checks: scripts/alarm/judge.mjs.
+#
+# Rules this file keeps:
+#   - No code is downloaded at run time: the runner's own Node runs scripts/alarm/*.mjs, which import
+#     only each other and node: built-ins (scripts/alarm/alarm.test.ts checks). No setup-node, no
+#     install. The one action, checkout, is pinned by commit.
+#   - The URL and the secret are repository secrets, passed by env to one step, and never printed:
+#     the script prints reasons only (never an error's message, which names the host). GitHub
+#     masks secrets in logs too, but that masks the whole value only, not a host name inside it.
+#   - Cost: two scheduled runs a day, each well under a minute, billed as 1 minute each: about 60
+#     minutes a month of the 2,000 free. A forced run adds 1 minute.
+name: crawl-alarm
+
+on:
+  schedule:
+    # 07:41 and 19:41 UTC: a failed 03:17 crawl is seen the same morning.
+    - cron: "41 7,19 * * *"
+  workflow_dispatch:
+    inputs:
+      max_age_hours:
+        description: "Fail when the last crawl is older than this many hours (0 forces a failure, to prove the e-mail arrives)"
+        required: false
+        default: "36"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crawl-alarm
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/alarm
+
+      - name: Ask the search service about the last crawl
+        env:
+          CRAWL_ALARM_URL: ${{ secrets.CRAWL_ALARM_URL }}
+          CRAWL_ALARM_SECRET: ${{ secrets.CRAWL_ALARM_SECRET }}
+          # Through env, never inline in the script: an input is text, not code.
+          MAX_AGE_HOURS: ${{ inputs.max_age_hours }}
+        run: node scripts/alarm/crawl-alarm.mjs

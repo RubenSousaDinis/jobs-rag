@@ -410,6 +410,14 @@ export async function sumRunTokens(sql: Sql): Promise<number> {
   return Number(row?.total ?? 0);
 }
 
+/** When the last crawl (not `pnpm embed`) started, or null if none ever did. The daily crawl's catch-up reads it. */
+export async function lastCrawlStartedAt(sql: Sql): Promise<Date | null> {
+  // Epoch milliseconds, not a timestamp: no parsing of Postgres' text format, whatever the client's serialisers.
+  const [row] = await sql<{ ms: number | null }[]>`
+    select (extract(epoch from max(started_at)) * 1000)::float8 as ms from crawl_runs where ${sql.unsafe(RUN_KIND_SQL)} = 'crawl'`;
+  return row?.ms == null ? null : new Date(row.ms);
+}
+
 export async function finishRun(
   sql: Sql,
   id: number,

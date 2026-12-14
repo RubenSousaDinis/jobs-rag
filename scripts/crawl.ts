@@ -21,11 +21,11 @@
 import path from "node:path";
 import { systemClock } from "../src/lib/ashby/client";
 import { runCrawl } from "../src/lib/crawl/crawl";
+import { crawlReportLines, readDatabaseCounts } from "../src/lib/crawl/report";
 import { createFileFetch, fixtureSlugs } from "../src/lib/crawl/file-fetch";
 import { voyageEmbedder } from "../src/lib/rag/embedder";
 import { EMBEDDING_MODEL_LABEL } from "../src/lib/embedding-config";
 import { crawlEmbedPlan, isConfigError } from "../src/lib/rag/embed-preflight";
-import { LOWER_BOUND_NOTE } from "../src/lib/rag/token-ceiling";
 import { connect } from "../src/lib/db/client";
 import { resolveDatabaseUrl } from "../src/lib/db/config";
 
@@ -96,31 +96,9 @@ async function main(): Promise<void> {
       },
     );
 
-    const statuses = new Map<string, number>();
-    for (const b of summary.boards) {
-      const key = b.httpStatus === null ? b.action : String(b.httpStatus);
-      statuses.set(key, (statuses.get(key) ?? 0) + 1);
+    for (const line of crawlReportLines(summary, await readDatabaseCounts(handle.sql), Date.now() - started, args.dryRun)) {
+      console.log(line);
     }
-    const [counts] = await handle.sql<{ jobs: number; chunks: number; pending: number }[]>`
-      select (select count(*)::int from jobs) as jobs, (select count(*)::int from chunks) as chunks,
-             (select count(*)::int from chunks where embedding is null) as pending`;
-    const c = summary.counters;
-    console.log("---");
-    // No row: a dry run writes none, and neither does a run refused by the lock.
-    console.log(`run ${summary.runId ?? (args.dryRun ? "(dry run, no row)" : "(no row)")}: ${summary.status}${summary.error ? ` (${summary.error})` : ""}`);
-    console.log(
-      `boards ${c.tenants}: ok ${c.ok}, not_modified ${c.notModified}, failed ${c.failed}; ` +
-        `HTTP statuses: ${[...statuses.entries()].map(([k, v]) => `${k}×${v}`).join(", ") || "-"}`,
-    );
-    console.log(
-      `jobs +${c.jobsAdded} ~${c.jobsUpdated} -${c.jobsDeleted} (planned deletions ${summary.deletionsPlanned}, ` +
-        `${(summary.deleteShare * 100).toFixed(1)}% of ${summary.totalJobsAtStart}); ` +
-        `chunks embedded ${c.chunksEmbedded} (${c.embedTokens} tokens), written pending ${summary.chunksPending}`,
-    );
-    if (summary.ceilingReached) console.log(`token ceiling reached: run flagged ceiling_reached. ${LOWER_BOUND_NOTE}`);
-    if (summary.embedBudgetReached) console.log("embed budget reached: later boards were written pending; run `pnpm embed` to finish");
-    console.log(`requests ${summary.requests}; wall clock ${((Date.now() - started) / 1000).toFixed(1)} s`);
-    console.log(`database now: jobs ${counts?.jobs}, chunks ${counts?.chunks} (${counts?.pending} without a vector)`);
     if (summary.status !== "ok") process.exitCode = 1;
   } finally {
     await handle.close();

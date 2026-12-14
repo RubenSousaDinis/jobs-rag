@@ -152,6 +152,8 @@ export interface CrawlSummary {
   embedBudgetReached: boolean;
   /** True when the token ceiling, not the run's own cap, stopped embedding (or allowed none). */
   ceilingReached: boolean;
+  /** True when the run didn't start because another crawl or `pnpm embed` holds the lock (PR 11b). */
+  lockHeld?: boolean;
   termStats: TermStatsResult | null;
   /** HTTP requests made, retries included. */
   requests: number;
@@ -234,7 +236,7 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
   // A dry run writes nothing, so it can't collide with a real run and takes no lock.
   const unlock = dryRun ? null : await tryLock(sql);
   if (!dryRun && !unlock) {
-    return { ...summary, status: "failed", error: "another crawl holds the lock" };
+    return { ...summary, status: "failed", error: "another crawl holds the lock", lockHeld: true };
   }
 
   try {

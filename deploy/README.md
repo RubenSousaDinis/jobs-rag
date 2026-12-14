@@ -36,7 +36,17 @@ Not on Vercel: `DATABASE_URL`, `VOYAGE_API_KEY`, `SEARCH_UI_TEST_STATES`.
 | `SEARCH_SERVICE_PUBLISH_PORT` | the local port the tunnel points at, on 127.0.0.1 only |
 | `VOYAGE_API_KEY` | optional; without it every search is text-only and says so |
 | `VOYAGE_TOKEN_CEILING` | required by any batch command that embeds; the most tokens all runs recorded in this database may total, a lower bound of the account's use (`self-hosted/README.md`, "The token ceiling") |
+| `SERVICE_HEALTH_SECRET` | optional; 32+ characters, not `SEARCH_SERVICE_SECRET`; opens health's crawl details for the alarm (PR 11b) |
+| `CRAWL_DAILY_MAX_TOKENS` | required by the daily crawl (`crawler` service); each day's `--max-tokens` |
+| `CRAWLER_MEMORY_LIMIT` | optional; the crawler's memory cap, 768m by default |
 | `DB_MEMORY_LIMIT`, `DB_SHARED_BUFFERS`, `DB_EFFECTIVE_CACHE_SIZE`, `DB_MAINTENANCE_WORK_MEM`, `DB_MAX_PARALLEL_MAINTENANCE_WORKERS`, `DB_WORK_MEM`, `DB_SHM_SIZE`, `SERVICE_MEMORY_LIMIT` | optional; the defaults in `compose.yaml` fit a machine that gives the database about 2.5 GB |
+
+**GitHub** (repository → Settings → Secrets and variables → Actions), for the crawl alarm (PR 11b):
+
+| Name | What |
+|---|---|
+| `CRAWL_ALARM_URL` | `https://<service-hostname>`, the same base as `SEARCH_SERVICE_URL` |
+| `CRAWL_ALARM_SECRET` | the machine's `SERVICE_HEALTH_SECRET`. Never `SEARCH_SERVICE_SECRET`: CI must not hold the secret that opens search |
 
 ## 2. The order
 
@@ -102,7 +112,7 @@ no-op.
 ## 5. The checks after
 
 ```sh
-# On the machine, from the host: health needs no secret.
+# On the machine, from the host: health needs no secret and answers {"database":"ok"}.
 curl -s http://127.0.0.1:<SEARCH_SERVICE_PUBLISH_PORT>/v1/health
 
 # The database publishes nothing: this prints nothing.

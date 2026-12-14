@@ -3,6 +3,8 @@
 //
 // Environment:
 //   SEARCH_SERVICE_SECRET  required, 32+ characters, or the process refuses to start
+//   SERVICE_HEALTH_SECRET  optional, 32+ characters, not the search secret: opens health's details
+//                          (the last crawl) for the alarm (PR 11b). Unset: they are never served
 //   DATABASE_URL           the corpus database (config.ts falls back to the local Docker one)
 //   VOYAGE_API_KEY         optional: without it every search is text-only, and says so
 //   SEARCH_SERVICE_HOST    address to bind; default 127.0.0.1 (the container sets 0.0.0.0)
@@ -11,7 +13,7 @@
 import type { AddressInfo } from "node:net";
 import { connect } from "../lib/db/client";
 import { resolveDatabaseUrl } from "../lib/db/config";
-import { requireSearchServiceSecret, SearchConfigError } from "../lib/search/config";
+import { optionalHealthSecret, requireSearchServiceSecret, SearchConfigError } from "../lib/search/config";
 import { queryEmbedderFromEnv } from "../lib/search/embedder";
 import { createSearchService, DEFAULT_LIMITS, errorKind, type ServiceLimits } from "./server";
 
@@ -39,6 +41,7 @@ export async function startService(
 ): Promise<RunningService> {
   // Every setting is checked before anything connects or listens.
   const secret = requireSearchServiceSecret(env);
+  const healthSecret = optionalHealthSecret(env, secret);
   const port = parsePort(env.SEARCH_SERVICE_PORT);
   const host = env.SEARCH_SERVICE_HOST?.trim() || "127.0.0.1";
   const databaseUrl = resolveDatabaseUrl(env);
@@ -55,7 +58,7 @@ export async function startService(
     applicationName: options.applicationName ?? APPLICATION_NAME,
   });
   const embedder = queryEmbedderFromEnv(env);
-  const service = createSearchService({ sql: handle.sql, embedder, secret, log, limits });
+  const service = createSearchService({ sql: handle.sql, embedder, secret, healthSecret, log, limits });
 
   try {
     await new Promise<void>((resolve, reject) => {

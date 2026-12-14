@@ -77,16 +77,10 @@ describe("routes", () => {
   let port: number;
   beforeAll(async () => ({ port } = await start()));
 
-  it("GET /v1/health needs no secret and says only: database reachable, last crawl's status and age", async () => {
+  it("GET /v1/health needs no secret and says only that the database answered (PR 11b: no crawl details)", async () => {
     const res = await request(port, { path: "/v1/health" });
     expect(res.status).toBe(200);
-    const body = JSON.parse(res.body) as { database: string; lastCrawl: { status: string; ageHours: number } };
-    expect(Object.keys(body).sort()).toEqual(["database", "lastCrawl"]);
-    expect(body.database).toBe("ok");
-    expect(Object.keys(body.lastCrawl).sort()).toEqual(["ageHours", "status"]);
-    expect(body.lastCrawl.status).toBe("ok");
-    expect(body.lastCrawl.ageHours).toBeGreaterThanOrEqual(0);
-    expect(body.lastCrawl.ageHours).toBeLessThan(1);
+    expect(res.body).toBe('{"database":"ok"}');
     // No version or host detail in the headers either.
     expect(res.headers["server"]).toBeUndefined();
     expect(res.headers["x-powered-by"]).toBeUndefined();
@@ -378,13 +372,15 @@ describe("the time limit, for work that isn't SQL", () => {
 });
 
 describe("health costs nothing per request (review round 1)", () => {
-  type Probe = () => Promise<{ status: string; ageHours: number } | null>;
+  type Probe = () => Promise<{ status: string; ageHours: number; ceilingReached: boolean } | null>;
+  const healthSecret = testSecret();
   async function serve(lastCrawl: Probe, limits: Partial<ServiceLimits> = {}) {
-    const service = createSearchService({ sql: db.sql, embedder: null, secret, log: () => {}, lastCrawl, limits });
+    const service = createSearchService({ sql: db.sql, embedder: null, secret, healthSecret, log: () => {}, lastCrawl, limits });
     await new Promise<void>((r) => service.server.listen(0, "127.0.0.1", r));
     return { service, port: (service.server.address() as { port: number }).port };
   }
-  const health = (port: number) => request(port, { path: "/v1/health" });
+  // With the health secret, so the details (which the probe feeds) are in the answer.
+  const health = (port: number) => request(port, { path: "/v1/health", headers: { authorization: `Bearer ${healthSecret}` } });
 
   it("a burst of 50 health requests makes one database query", async () => {
     let calls = 0;
@@ -467,7 +463,7 @@ describe("health costs nothing per request (review round 1)", () => {
     const { service, port } = await serve(
       async () => {
         calls++;
-        return { status: "ok", ageHours: calls };
+        return { status: "ok", ageHours: calls, ceilingReached: false };
       },
       { healthRefreshMs: 150 },
     );
@@ -574,7 +570,8 @@ describe("GET /v1/corpus (PR 5e)", () => {
             (now() + interval '3 hours', now() + interval '4 hours', 'aborted'),
             (now() + interval '5 hours', null, 'running')`;
         expect((await readCorpus(tx)).lastCrawlAt).toBe(before);
-        await tx`insert into crawl_runs (started_at, finished_at, status) values (now(), '2030-01-02T03:04:05Z', 'ok')`;
+        // A crawl's row (PR 11b: lastCrawlAt counts crawl rows only; a kind-less row with tenants 0 is an embed run).
+        await tx`insert into crawl_runs (kind, started_at, finished_at, status) values ('crawl', now(), '2030-01-02T03:04:05Z', 'ok')`;
         expect((await readCorpus(tx)).lastCrawlAt).toBe("2030-01-02T03:04:05.000Z");
       });
     });
