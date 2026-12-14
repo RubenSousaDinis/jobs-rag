@@ -4,7 +4,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ExampleLink, HomeMain, HomeStatus } from "./home-nav";
+import { ExampleLink, HomeMain, HomeStatus, readsHref } from "./home-nav";
 import { SearchBox } from "./search-box";
 
 // A navigation that has not landed: router.push returns a promise that never settles, which keeps
@@ -69,5 +69,40 @@ describe("the home page while a search is on its way", () => {
     });
     expect(router.push).not.toHaveBeenCalled();
     expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
+// PR 9b: once the server reads sentences, the line names the step the visitor is waiting on.
+describe("the home page's words once sentences are read", () => {
+  function reading() {
+    return render(
+      <HomeMain reads>
+        <SearchBox />
+        <HomeStatus />
+        <ExampleLink href="/search?q=backend+engineer%2C+Python&f=wp:remote">with filters</ExampleLink>
+      </HomeMain>,
+    );
+  }
+
+  it("a sentence from the box: Reading your sentence, then searching the jobs", async () => {
+    const user = userEvent.setup();
+    reading();
+    await user.type(screen.getByRole("textbox"), "remote nurse in Ireland{Enter}");
+    const status = screen.getByRole("status");
+    expect(status.querySelector("b")!.textContent).toBe("Reading your sentence");
+    expect(status.textContent).toBe("Reading your sentencethen searching the jobs");
+  });
+
+  it("an example with filters set by hand carries f, is read by nobody, and keeps PR 7's words", async () => {
+    const user = userEvent.setup();
+    reading();
+    await user.click(screen.getByRole("link", { name: "with filters" }));
+    expect(screen.getByRole("status").textContent).toBe("Searching the jobsthen ranking them");
+  });
+
+  it("readsHref: only an address without f is read", () => {
+    expect(readsHref("/search?q=OCaml")).toBe(true);
+    expect(readsHref("/search?q=OCaml&f=")).toBe(false);
+    expect(readsHref("/search?q=OCaml&f=wp:remote")).toBe(false);
   });
 });

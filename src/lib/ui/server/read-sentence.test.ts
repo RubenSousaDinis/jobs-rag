@@ -25,11 +25,12 @@ function deps(over: Partial<ReadDeps> = {}): ReadDeps {
   return { env: {}, ip: "203.0.113.9", now: NOW, testState: null, ...over };
 }
 
-describe("no model client (today, until PR 9b): the page is PR 7's", () => {
-  it("parseClientFromEnv gives no client, whatever the environment holds", () => {
-    for (const env of [{}, { ANTHROPIC_API_KEY: "sk-test-not-a-key" }, { NODE_ENV: "production" }, { [TEST_STATES_ENV]: "1" }]) {
+describe("no model client (no key, not replay): the page is PR 7's", () => {
+  it("parseClientFromEnv gives no client without a key or replay (PR 9b: a key gives the real one)", () => {
+    for (const env of [{}, { ANTHROPIC_API_KEY: "" }, { NODE_ENV: "production" }, { [TEST_STATES_ENV]: "1" }]) {
       expect(parseClientFromEnv(env)).toBeNull();
     }
+    expect(parseClientFromEnv({ ANTHROPIC_API_KEY: "sk-test-not-a-key" })).not.toBeNull();
   });
 
   it("reads nothing: no cache read, no limit, no ledger, no notice", async () => {
@@ -40,9 +41,10 @@ describe("no model client (today, until PR 9b): the page is PR 7's", () => {
     expect(parseDeps).not.toHaveBeenCalled();
   });
 
-  it("does not switch PR 9's address rule on", () => {
+  it("does not switch PR 9's address rule on; a key or replay does (PR 9b)", () => {
     expect(readsSentences({})).toBe(false);
-    expect(readsSentences({ ANTHROPIC_API_KEY: "sk-test-not-a-key" })).toBe(false);
+    expect(readsSentences({ ANTHROPIC_API_KEY: "sk-test-not-a-key" })).toBe(true);
+    expect(readsSentences({ LLM_MODE: "replay" })).toBe(true);
   });
 });
 

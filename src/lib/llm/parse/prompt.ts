@@ -1,5 +1,6 @@
 // The system prompt for query → filters (spec §8), and how the visitor's query is put into the
-// user turn. PR 9a, lesson 10. Not tuned against the real model yet: that is PR 9b.
+// user turn. PR 9a, lesson 10. Tuned against the real model in PR 9b: one change, "entry-level" or
+// "graduate" is junior (rule 1), the only miss of the first filter eval (docs/eval-results.md).
 //
 // Everything that is a list somewhere else in the repo is generated from that list: the enum
 // values (normalise/enums.ts), the pay periods (normalise/salary.ts). The worked examples are
@@ -140,7 +141,7 @@ ${enumLine("function")}
 ${enumLine("employment_type")}
 
 Rules:
-1. Set a filter only when the user said it. Never guess seniority or salary. A seniority word must be in the query ("senior", "junior", "lead", "staff", "intern", "head of"); a job title alone sets none.
+1. Set a filter only when the user said it. Never guess seniority or salary. A seniority word must be in the query ("senior", "junior", "lead", "staff", "intern", "head of"; "entry-level" or "graduate" is junior); a job title alone sets none.
 2. function: set it when the words name the kind of role ("backend engineer" is engineering, "account executive" is sales). Leave it empty when the query describes a mission or a domain rather than a role.
 3. Location: a named country goes in countries as its ISO 3166-1 alpha-2 code (United Kingdom, UK or Britain is GB; United States or USA is US). An area of several countries goes in regions ("Europe" is Europe, "the EU" is EU). "Anywhere", "worldwide" or "from any country" is the region Worldwide. A city has no filter: put its country in countries and the city in not_filterable.
 4. workplace: "remote" or "work from home" is remote; "hybrid" is hybrid; "in the office" or "on-site" is onsite.

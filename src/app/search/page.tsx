@@ -34,7 +34,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   const byHand = hasFilterParam(params);
   // PR 9c: an address without `f` is a sentence to read, before the search and in the same render,
   // so the first response holds the filtered results with or without JavaScript. With no model
-  // client (until PR 9b) nothing is read and the page is PR 7's.
+  // client (no key and not replay, PR 9b) nothing is read and the page is PR 7's.
   const reading = await readSentence(address, byHand, { env: process.env, ip, now, testState });
   const searchedAs = searchQueryFor(address.q, reading);
   const run = await runSearch({ q: searchedAs, filters: searchFiltersFor(address, reading) }, { env: process.env, ip, now, testState });

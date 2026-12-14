@@ -14,6 +14,29 @@ precision, are in `eval/results.json`. Rows are never edited. A changed gold set
 - **Commit** is the short sha the run was made at, `+dirty` if tracked files had changes.
   **Vectors** is `none` for text mode, else the model and the sha256 of the vector files used.
 
+## Filter eval: query → filters (PR 9b)
+
+A separate series, written by hand (`--save` does not write it): the reading of a sentence into
+filters, scored on `eval/gold-filters.ts` (30 invented sentences; F01–F20 may guide a prompt change,
+F21–F30 are held out). Exact match per field, every field on every sentence (a filter nobody asked
+for is a miss), 9 fields × 30 = 270. Model `claude-haiku-5-5`, effort low, structured output.
+Command: `pnpm exec tsx scripts/parse-measure.ts filters` (live with a key; `LLM_MODE=replay`
+replays the recorded run with no key).
+
+| Date | Commit | Gold | Prompt | All fields | Tune (F01–F20) | Held out (F21–F30) | Sentences all right | Timeouts | Note |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-13 | 5f37035+dirty | gold-filters 30 | PR 9a | 269 / 270 (99.6%) | 179 / 180 | 90 / 90 | 29 / 30 | 0 | Miss: F17 "entry-level" → no seniority |
+| 2026-12-13 | 5f37035+dirty | gold-filters 30 | 9a + "entry-level is junior" (variant) | 268 / 270 (99.3%) | 178 / 180 | 90 / 90 | 29 / 30 | 1 | F17 fixed; F16 timed out at 2.5 s (2 fields lost to the fallback) |
+| 2026-12-13 | 5f37035+dirty | gold-filters 30 | 9a, system prompt cached (variant) | 269 / 270 (99.6%) | 179 / 180 | 90 / 90 | 29 / 30 | 0 | Latency and cost only: no change in p50; not adopted |
+| 2026-12-13 | 5f37035+dirty | gold-filters 30 | PR 9b (adopted) | 269 / 270 (99.6%) | 179 / 180 | 90 / 90 | 29 / 30 | 0 | Miss: F06 "last 3 days" → no window. **Recorded** in `fixtures/llm/` |
+| 2026-12-13 | 5f37035+dirty | gold-filters 30 | PR 9b (adopted) | 270 / 270 (100%) | 180 / 180 | 90 / 90 | 30 / 30 | 0 | Same prompt, run again: F06 right this time |
+
+Read with care: the labels follow the prompt's own written rules where a sentence could be read two
+ways, so this set measures whether the model follows those rules, not whether the rules are right.
+Run to run, the same prompt moved by one field (F06), as much as the one change that was adopted.
+
+## Retrieval (`--save`)
+
 | Date | Commit | Corpus | Mode | Gold | Queries | recall@10 | hit@10 | MRR | meaning | exact-term | filter | cv | Vectors |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 2026-12-13 | db524d0 | fixture | text | 8c6b97bdc810 | 30 | 94.7% | 93.3% | 0.812 | 92.9% | 100.0% | 84.6% | 100.0% | none |

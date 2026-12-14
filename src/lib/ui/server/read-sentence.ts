@@ -79,9 +79,14 @@ export async function readSentence(address: Address, filtersByHand: boolean, dep
 }
 
 /**
- * The words the search runs on after a reading. Today the visitor's whole sentence, as in PR 7
- * (design 10 handoff 5.2, P5: the search request has no field for `semanticQuery` or `keywords`).
- * PR 9b measures the alternatives on the filter eval and changes this one function if one wins.
+ * The words the search runs on after a reading: the visitor's whole sentence, as in PR 7 (design 10
+ * handoff 5.2, P5: the search request has no field for `semanticQuery` or `keywords`).
+ *
+ * Measured in PR 9b (scripts/parse-measure.ts search-string; fixture gold set, text mode, real
+ * readings): sentence 96.5% recall@10, MRR 0.763; semantic_query 98.2%, MRR 0.763; semantic_query +
+ * keywords the same as semantic_query. The whole difference is one right answer moving from rank 11
+ * to rank 10, and the fixture's queries hold almost no filter words to remove, so this does not
+ * settle it, and the sentence stays. Measure again with vectors (PR 4c) and real queries (PR 6b).
  */
 export function searchQueryFor(sentence: string, reading: ReadRun | null): string {
   void reading;

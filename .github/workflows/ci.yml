@@ -38,6 +38,9 @@ jobs:
       # Local-only credentials of the throwaway service container, not a secret.
       DATABASE_URL: postgres://jobsrag:jobsrag@localhost:5432/jobsrag
       NEXT_TELEMETRY_DISABLED: "1"
+      # PR 9b: no Anthropic key in CI, ever. Anything that asks for a model client gets the replay
+      # reader over fixtures/llm/ (spec §20.3), which never reaches the network.
+      LLM_MODE: replay
     steps:
       - uses: actions/checkout@v7
 

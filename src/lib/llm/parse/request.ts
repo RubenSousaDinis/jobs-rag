@@ -37,9 +37,9 @@ export interface ParseRequest extends LlmParams {
 }
 
 /**
- * The response, as far as this step reads it. Written by hand because the SDK is not a dependency
- * yet (PR 9b adds it with src/lib/llm/anthropic.ts); the SDK's `Message` type is meant to satisfy
- * this shape structurally. Content blocks are read by `type`: a Haiku 5.5 answer can start with a
+ * The response, as far as this step reads it. Written by hand in PR 9a, before the SDK was a
+ * dependency; since PR 9b the compiler checks that the SDK's `Message` satisfies it (anthropic.test.ts).
+ * Content blocks are read by `type`: a Haiku 5.5 answer can start with a
  * `thinking` block.
  */
 export interface ParseResponse extends LlmResponse {

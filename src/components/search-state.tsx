@@ -15,7 +15,7 @@
 //     reads nothing, and the page still says which chips the model set and what it could not filter;
 //   - which chips the model set (the square, handoff 3.3). A reload of an `f` address forgets both:
 //     the address says what was searched, not who chose it.
-// When the server reads no sentence (no model client: today, until PR 9b) everything here behaves
+// When the server reads no sentence (no model client: no key and not replay, PR 9b) everything here behaves
 // exactly as PR 7 built it.
 
 import { useRouter } from "next/navigation";

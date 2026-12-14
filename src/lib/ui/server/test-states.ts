@@ -21,8 +21,8 @@
 //   legacy             the result without the fields PR 5c to 5e added, as an older service sends it
 
 //
-// PR 9c adds the reading of a sentence (design 10 handoff 6.2), which needs a model client that does
-// not exist until PR 9b. Each name gives the page a ParseQueryResult without any client, database
+// PR 9c adds the reading of a sentence (design 10 handoff 6.2), built before the model client
+// existed (PR 9b added it). These states still need no client and no key. Each name gives the page a ParseQueryResult without any client, database
 // or ledger, after the timing the page would have measured:
 //
 //   parse-model        filters read by the model (a fixed, synthetic reading: Remote, EU, €100k+,

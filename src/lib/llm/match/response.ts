@@ -1,8 +1,8 @@
 // The Messages API response, as far as the CV match reads it. PR 10a.
 //
-// Written by hand because the SDK is not a dependency yet (PR 9b adds it with
+// Written by hand, from before the SDK was a dependency (PR 9b added it, in
 // src/lib/llm/anthropic.ts); the SDK's `BetaMessage` is meant to satisfy this shape structurally,
-// which PR 10b checks with the compiler. Every field the code reads is optional or nullable where
+// which PR 10b checks with the compiler, as src/lib/llm/anthropic.test.ts does for the parse. Every field the code reads is optional or nullable where
 // the API may leave it out, and the readers check types at run time: an answer can come from a
 // replay recording or a fake, and nothing here may throw on an odd one.
 //

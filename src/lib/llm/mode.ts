@@ -1,5 +1,5 @@
 // The seam for replay (spec §20.3: `LLM_MODE=replay` serves recorded responses through the same code
-// path the live client uses). PR 9a builds only the seam; PR 9b builds the reader and records.
+// path the live client uses). PR 9a built the seam; PR 9b the reader (replay.ts) and the recordings.
 //
 // The contract a replay reader implements is the one the live client already has: `LlmClient` in
 // budget.ts, `messages.create(params, options)`. So a replay call still goes through `callClaude`
@@ -39,5 +39,5 @@ export function recordingKey(params: LlmParams): string {
   return createHash("sha256").update(canonicalJson(params)).digest("hex");
 }
 
-/** What PR 9b's replay reader is: a client, keyed by `recordingKey`, with no network. */
+/** What the replay reader (replay.ts) is: a client, keyed by `recordingKey`, with no network. */
 export type ReplayClient<P extends LlmParams, R extends LlmResponse> = LlmClient<P, R>;

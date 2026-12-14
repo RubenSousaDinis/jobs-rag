@@ -9,6 +9,7 @@ and never enter git.
 | `synthetic/` | A few small boards that the unit tests and `pnpm crawl --fixtures fixtures/synthetic` read (PR 2a, PR 3) | Yes | Hand-written |
 | `corpus/` | The 200-ad synthetic corpus for the no-keys path and the fixture eval (PR 2b) | Yes | Written for this repo; generated from `scripts/corpus/` |
 | `real/` | Real responses fetched while developing, to check the shape and the rule coverage | **No** (git-ignored, CI fails if tracked) | `scripts/fetch-real-sample.ts`, `scripts/live-check.ts` |
+| `llm/` | Recorded Claude responses for `LLM_MODE=replay` (spec §20.3): `query-parse.json` holds the query → filters answers for the home page's examples, the filter gold set and the fixture gold set, all synthetic sentences (PR 9b) | Yes | `scripts/parse-measure.ts … --record`, from real calls; each holds the response body minus its message id and thinking signatures (`src/lib/llm/replay.ts`) |
 
 ## `corpus/` (PR 2b)
 

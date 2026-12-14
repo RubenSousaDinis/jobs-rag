@@ -9,28 +9,19 @@ import { NoteLines } from "@/components/result-card";
 import { ExampleLink, HomeMain, HomeStatus } from "@/components/home-nav";
 import { ArrowOn } from "@/components/icons";
 import { SearchBox } from "@/components/search-box";
-import { EMPTY_FILTERS, searchHref, type AddressFilters } from "@/lib/ui/address";
+import { searchHref } from "@/lib/ui/address";
 import { count, utcDateTime } from "@/lib/ui/format";
+import { HOME_EXAMPLES as EXAMPLES } from "@/lib/ui/home-examples";
 import { homeCorpus } from "@/lib/ui/server/corpus";
 import { matchLinksShown } from "@/lib/ui/server/match-page";
-
-const EXAMPLES: { q: string; hint: string; filters: AddressFilters }[] = [
-  {
-    q: "backend engineer, Python",
-    hint: "with 4 filters",
-    filters: { ...EMPTY_FILTERS, workplace: ["remote"], regions: ["EU"], salaryMinEur: 100_000, functions: ["engineering"] },
-  },
-  { q: "making video games accessible to blind players", hint: "by meaning", filters: EMPTY_FILTERS },
-  { q: "OCaml", hint: "exact word", filters: EMPTY_FILTERS },
-  { q: "delivery driver, cargo bike", hint: "copies collapse", filters: EMPTY_FILTERS },
-];
+import { readsSentences } from "@/lib/ui/server/read-sentence";
 
 export default async function Home() {
   // The corpus numbers are read at request time (and cached in memory), never baked in at build.
   await connection();
   const corpus = await homeCorpus(process.env);
   return (
-    <HomeMain>
+    <HomeMain reads={readsSentences(process.env)}>
       <div className="split">
         <div>
           <h1>

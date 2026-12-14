@@ -20,9 +20,10 @@
 // under-counted, and it only weighs on the day it was made.
 //
 // The eslint config forbids importing the Anthropic SDK (except as types) anywhere but
-// src/lib/llm/anthropic.ts, and that file anywhere but here. PR 9 creates anthropic.ts with the
-// real client; until then no code can reach Anthropic at all. Either way, every call in the app
-// goes through `callClaude`.
+// src/lib/llm/anthropic.ts, and that file anywhere but here. PR 9b created anthropic.ts; this file
+// re-exports its factory as `liveLlmClient`, which returns only the narrow `LlmClient` interface.
+// The one place that builds it for the app is parse/client-from-env.ts, which hands it to
+// `parseQuery`, which sends through `callClaude`. Every call in the app goes through `callClaude`.
 
 import type { Sql, TransactionSql } from "postgres";
 import type { Refusal } from "../limits/refusal";
@@ -37,6 +38,8 @@ import {
   worstCaseMicros,
   type LlmUsage,
 } from "./prices";
+
+export { createAnthropicClient as liveLlmClient, type AnthropicClientOptions } from "./anthropic";
 
 /** What the app calls Claude for. Stored in `llm_usage.kind`. */
 export type LlmKind = "query_parse" | "cv_profile" | "cv_answer";
