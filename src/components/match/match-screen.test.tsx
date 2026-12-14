@@ -543,6 +543,23 @@ describe("the jobs without reasons (3.15)", () => {
     expect(screen.queryByRole("button", { name: "Match again" })).toBeNull();
   });
 
+  it("a job with no excerpts (its only matched passage was the facts sentence): the facts line, not an empty quote", async () => {
+    // Zero excerpts is a real result (retrieve.ts adPassages: 0 to PASSAGES_PER_JOB). PR 10f.
+    const lines = linesOf("failed-timeout") as { type: string; outcome?: { jobs?: { excerpts: unknown[] }[] } }[];
+    const jobs = lines.find((l) => l.type === "outcome")!.outcome!.jobs!;
+    expect(jobs[1]!.excerpts.length).toBeGreaterThan(0);
+    jobs[1]!.excerpts = [];
+    answerSteps(lines);
+    show();
+    paste();
+    submit();
+    await waitFor(() => expect(h1().textContent).toBe("8 jobs close to your CV, without reasons"), { timeout: 5_000 });
+    const cards = screen.getAllByRole("listitem").filter((li) => li.hasAttribute("data-result"));
+    expect(cards[1]!.querySelector("blockquote")).toBeNull();
+    expect(cards[1]!.textContent).toContain("Matched on this job’s facts (title, company, location, pay), not on a passage of the ad.");
+    expect(cards[0]!.querySelector("blockquote")).not.toBeNull();
+  });
+
   it("Match again runs a new match with the same CV", async () => {
     await run("failed-timeout");
     answerWith("result");

@@ -7,7 +7,10 @@
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../../db/test-support/db";
+import { isFactsPassage } from "../../rag/facts";
 import type { SearchRequestInput } from "../../rag/filters";
+import { sectionOf } from "../../rag/group";
+import type { JobCard } from "../../rag/search";
 import { queryHash, type QueryEmbedder } from "../../rag/query-cache";
 import { fillStandInVectors, loadFixtureCorpus, standInVector } from "../../rag/test-support/corpus";
 import type { SearchClient, SearchOutcome } from "../../search/client";
@@ -15,6 +18,7 @@ import type { AnswerRequest } from "./answer-request";
 import { ANSWER_TIMEOUT_MS, MATCH_WORST_CASE_MS, matchCv, MATCHES_PER_DAY, MESSAGES, PROFILE_TIMEOUT_MS, type MatchClient, type MatchDeps, type MatchErrorEvent, type MatchOutcome, type MatchStepEvent } from "./match";
 import type { ProfileRequest } from "./profile";
 import { PLACEHOLDERS } from "./redact";
+import { factsOf, PASSAGES_PER_JOB } from "./retrieve";
 import {
   answerFor,
   answerResponse,
@@ -415,9 +419,69 @@ describe("the budget: checked before each call, through callClaude", () => {
     expect(o.answer).toMatchObject({ ok: false, failure: { reason: "not_allowed", refusal: { reason: "budget_exhausted" } }, message: MESSAGES.answerFailed });
     expect(answerCalls()).toHaveLength(0);
     expect(o.jobs.length).toBeGreaterThan(0);
-    expect(o.jobs.every((j) => j.assessment === null && j.excerpts.length > 0)).toBe(true);
+    expect(o.jobs.every((j) => j.assessment === null)).toBe(true);
+    await expectExcerptsPromise(o);
+  });
+
+  it("a job whose only matched passage is its facts sentence: listed, with its facts and no excerpts", async () => {
+    // Built on purpose: which chunks a stand-in search matches changes with every build of the test
+    // database (the crawl's two workers hand out chunk ids in a different order, and the stand-in
+    // vectors are seeded by id), so CI once met this case by chance (PR 10f).
+    await spentToday("1.700000");
+    const base = inProcessSearch();
+    let target: string | null = null;
+    const factsOnly: SearchClient = {
+      ...base,
+      async search(input) {
+        const r = await base.search(input);
+        if (!r.ok) return r;
+        const card = target ? r.result.jobs.find((j) => j.jobId === target) : r.result.jobs[0];
+        if (!card) return r;
+        target = card.jobId;
+        const facts = await factsChunk(card);
+        const chunk = { ...facts, vectorRank: card.bestChunk.vectorRank, textRank: card.bestChunk.textRank };
+        card.bestChunk = chunk;
+        card.matchedChunks = [{ ...chunk, score: card.score }];
+        return r;
+      },
+    };
+    const { client } = fake();
+    const o = matched(await matchCv(deps(client, { search: factsOnly }), { cv: CV, ip: IP }));
+    const job = o.jobs.find((j) => j.job.jobId === target);
+    expect(job).toBeDefined();
+    expect(job!.excerpts).toEqual([]);
+    expect(job!.facts).toBe(factsOf(job!.job));
+    await expectExcerptsPromise(o);
   });
 });
+
+/** The job's facts chunk as the corpus stores it (chunker.ts writes it for every job). */
+async function factsChunk(card: JobCard) {
+  const rows = await tdb.sql<{ id: string; heading: string; text: string }[]>`select id, heading, text from chunks where job_id = ${card.jobId} order by id`;
+  const row = rows.find((c) => isFactsPassage(card, { section: sectionOf(c.heading), text: c.text }));
+  if (!row) throw new Error(`no facts chunk for ${card.jobId}`);
+  return { id: Number(row.id), heading: row.heading, section: sectionOf(row.heading), text: row.text };
+}
+
+/**
+ * What a matched job's excerpts promise, whatever chunks the search matched: 0 to PASSAGES_PER_JOB
+ * of the job's own chunks, never the facts sentence (that goes in `facts`), no repeats. Zero is a
+ * real result: a job can be found by its facts alone, and the page says so (match-result.tsx).
+ */
+async function expectExcerptsPromise(o: Extract<MatchOutcome, { status: "matched" }>) {
+  const ids = o.jobs.flatMap((j) => j.excerpts.map((e) => e.chunkId));
+  const rows = await tdb.sql<{ id: string; job_id: string; text: string }[]>`select id, job_id, text from chunks where id = any(${ids}::bigint[])`;
+  const byId = new Map(rows.map((r) => [Number(r.id), r]));
+  for (const j of o.jobs) {
+    expect(j.excerpts.length).toBeLessThanOrEqual(PASSAGES_PER_JOB);
+    expect(new Set(j.excerpts.map((e) => e.chunkId)).size).toBe(j.excerpts.length);
+    expect(j.facts).toBe(factsOf(j.job));
+    for (const e of j.excerpts) {
+      expect(byId.get(e.chunkId)).toMatchObject({ job_id: j.job.jobId, text: e.text });
+      expect(isFactsPassage(j.job, e)).toBe(false);
+    }
+  }
+}
 
 describe("every failure is a typed outcome, and nothing is retried", () => {
   const httpError = (status: number, params: unknown) => Object.assign(new Error(`${status} error for request ${JSON.stringify(params)}`), { status, name: "APIError" });
@@ -515,7 +579,11 @@ describe("every failure is a typed outcome, and nothing is retried", () => {
     expect(o.answer).toEqual({ ok: false, failure, message: MESSAGES.answerFailed });
     expect(o.jobs.length).toBeGreaterThan(0);
     expect(o.jobs.every((j) => j.assessment === null)).toBe(true);
-    expect(o.jobs.some((j) => j.excerpts.length > 0)).toBe(true);
+    // The excerpts are exactly the ad passages the answer was sent, job by job (none for a job found
+    // by its facts alone), not "at least one somewhere": which chunks match varies by build (PR 10f).
+    const sent = (answerCalls()[0]!.params as AnswerRequest).messages[0].content.filter((b) => b.type === "search_result");
+    expect(o.jobs.map((j) => j.excerpts.map((e) => e.text))).toEqual(sent.map((r) => (r.type === "search_result" ? r.content.slice(1).map((c) => c.text) : [])));
+    await expectExcerptsPromise(o);
     expect(answerCalls()).toHaveLength(1);
     expect(events).toEqual([{ step: "answer", kind }]);
   });

@@ -153,6 +153,14 @@ would. **[10b]**: the five real runs give the real cost and latency, and so the 
   0.35 to 0.58 s on 15,000 characters of their own alphabet (`aaaa…`, `a.a.a.…`), because they
   retried from every position in a long run. A lookbehind that lets a match start only where a run
   starts fixed it (now under 5 ms). A test times the guard on such inputs.
+- **A job can be found by its facts alone** *(PR 10f)*. When the only passage that matched is the
+  facts sentence, the job goes to the model with its facts and no ad passages, and the page says
+  "Matched on this job's facts". A test that demanded at least one passage per job passed locally and
+  failed in CI, in 1 of 18 fresh test databases: the crawl's two workers hand out chunk ids in a
+  different order each time, and the stand-in vectors are seeded by id, so each build matches
+  different chunks. The approximate index wasn't the cause; an exact scan gave the same top 8. Pin
+  the promise ("0 to 3 of the job's own passages, never the facts"), and build the edge case on
+  purpose instead of waiting for chance.
 - **[10b]** What a real answer does with the format: how often a section fails to parse, how many
   claims are uncited.
 
