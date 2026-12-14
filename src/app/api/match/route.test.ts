@@ -3,11 +3,17 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { matchClientFromEnv } from "@/lib/llm/match/client-from-env";
 import { MATCH_WORST_CASE_MS } from "@/lib/llm/match/match";
 import { DELETE, GET, maxDuration, PATCH, POST, PUT, runtime } from "./route";
 
+// The default wiring reads process.env, and CI sets LLM_MODE=replay (a client with no key). Every
+// test here starts from live mode with no key, and a test that needs another sets it itself.
+beforeEach(() => {
+  vi.stubEnv("LLM_MODE", "");
+  vi.stubEnv("ANTHROPIC_API_KEY", "");
+});
 afterEach(() => {
   vi.unstubAllEnvs();
 });
@@ -28,7 +34,7 @@ describe("segment config", () => {
   });
 });
 
-describe("what production answers today, with no model client (until PR 10b)", () => {
+describe("what production answers with no key: no model client", () => {
   const body = JSON.stringify({ cv: "Synthetic CV: ten years of Go." });
   const expected = [
     { type: "outcome", counted: false, outcome: { status: "refused", refusal: { reason: "unavailable", cause: "config" }, message: "Matching is unavailable right now. This deployment is not set up to run matches, so none can start. Nothing was sent anywhere, and this did not use one of your matches. Search still works." } },
@@ -55,10 +61,12 @@ describe("what production answers today, with no model client (until PR 10b)", (
     expect(res.status).toBe(400);
   });
 
-  it("matchClientFromEnv gives no client, whatever the environment holds", () => {
-    for (const env of [{}, { ANTHROPIC_API_KEY: "sk-test" }, { MATCH_TEST_CLIENT: "fake", SEARCH_UI_TEST_STATES: "1", NODE_ENV: "test" }]) {
+  it("matchClientFromEnv gives no client without a key, whatever else the environment holds", () => {
+    for (const env of [{}, { ANTHROPIC_API_KEY: " " }, { MATCH_TEST_CLIENT: "fake", SEARCH_UI_TEST_STATES: "1", NODE_ENV: "test" }]) {
       expect(matchClientFromEnv(env)).toBeNull();
     }
+    // With one it gives the real client (PR 10b): route-client.test.ts runs the route with it.
+    expect(matchClientFromEnv({ ANTHROPIC_API_KEY: "sk-ant-test-0000" })).not.toBeNull();
   });
 });
 

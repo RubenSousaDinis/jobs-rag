@@ -39,7 +39,8 @@ import {
   type LlmUsage,
 } from "./prices";
 
-export { createAnthropicClient as liveLlmClient, type AnthropicClientOptions } from "./anthropic";
+// retrieveModelInfo: scripts only, a lint rule refuses it under src/ (PR 10b).
+export { createAnthropicClient as liveLlmClient, retrieveModelInfo, type AnthropicClientOptions, type ModelFacts } from "./anthropic";
 
 /** What the app calls Claude for. Stored in `llm_usage.kind`. */
 export type LlmKind = "query_parse" | "cv_profile" | "cv_answer";
@@ -196,14 +197,27 @@ export function fallbackReserveMicros(mode: "default" | "list", targetWorstMicro
  * still reports its tokens in `iterations` ("its tokens are reported on its usage.iterations entry
  * either way"), and is summed here. The response doesn't say which categories were billed in a
  * form this code can trust to stay fixed, and over-counting is the safe direction.
+ *
+ * An iteration may name no model (PR 10b, measured): every real Opus 5.5 answer with the fallback
+ * beta carried `iterations: [{ type: "message", model: null, ... }]`, with no fallback run. A
+ * "message" iteration is the requested model's own attempt (fallback attempts are
+ * "fallback_message"), so it is priced at `requestedModel`. Any other iteration with no model
+ * can't be placed, and keeps the worst case. So does that one when the response's own model is a
+ * different priced model (a rule learned from one response, so it is checked against the one fact
+ * the response does name: CTO review, PR 10b).
  */
-export function responseCostMicros(response: LlmResponse): { micros: number } | { unpriced: string } {
+export function responseCostMicros(response: LlmResponse, requestedModel: string): { micros: number } | { unpriced: string } {
   const iterations = response.usage.iterations;
   if (Array.isArray(iterations) && iterations.length > 0) {
+    // By price entry, not by string: a dated snapshot of the requested model is the same model.
+    const served = answerPriceOf(response.model);
+    const answeredByAnother = served !== undefined && served !== answerPriceOf(requestedModel);
     let micros = 0;
     for (const it of iterations) {
-      const p = answerPriceOf(it.model);
-      if (!p) return { unpriced: it.model };
+      const model = typeof it.model === "string" ? it.model : it.type === "message" && !answeredByAnother ? requestedModel : null;
+      if (model === null) return { unpriced: `a ${it.type} iteration with no model` };
+      const p = answerPriceOf(model);
+      if (!p) return { unpriced: model };
       micros += costMicros(p, it);
     }
     return { micros };
@@ -340,7 +354,7 @@ export async function callClaude<P extends LlmParams, R extends LlmResponse>(
 
   // Price by the model(s) that ran. If one isn't known, keep the worst case rather than guess, and
   // say so: every call settled at its worst case spends the day's budget several times too fast.
-  const cost = responseCostMicros(response);
+  const cost = responseCostMicros(response, call.params.model);
   const answeredPrice = "micros" in cost;
   const micros = "micros" in cost ? cost.micros : plan.worstCaseMicros;
   if ("unpriced" in cost) {

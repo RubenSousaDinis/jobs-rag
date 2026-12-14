@@ -70,3 +70,23 @@ describe("src/lib/llm, rag and search never import from src/lib/ui", { timeout: 
     expect(await ruleIds("src/lib/rag/x.ts", `import { client } from "../llm/anthropic";\nexport const c = client;\n`)).toContain(IMPORT_RULE);
   });
 });
+
+// PR 10b: the model-entry helper goes around the budget, so only scripts may call it.
+describe("retrieveModelInfo is for scripts only", { timeout: 60_000 }, () => {
+  it.each([
+    ["the match route", "src/app/api/match/route.ts", `import { retrieveModelInfo } from "@/lib/llm/budget";\nexport const r = retrieveModelInfo;\n`],
+    ["the match page", "src/app/match/page.tsx", `import { retrieveModelInfo as r } from "@/lib/llm/budget";\nexport const x = r;\n`],
+    ["a server module, relative", "src/lib/ui/server/x.ts", `import { retrieveModelInfo } from "../../llm/budget";\nexport const r = retrieveModelInfo;\n`],
+    ["a library, through a namespace", "src/lib/llm/match/x.ts", `import * as budget from "../budget";\nexport const r = budget.retrieveModelInfo;\n`],
+    ["a component", "src/components/x.tsx", `import { retrieveModelInfo } from "@/lib/llm/budget";\nexport const r = retrieveModelInfo;\n`],
+  ])("refuses %s", async (_name, file, code) => {
+    expect(await ruleIds(file, code)).toContain(SYNTAX_RULE);
+  });
+
+  it.each([
+    ["the measurement script", "scripts/match-measure.ts", `import { retrieveModelInfo } from "../src/lib/llm/budget";\nexport const r = retrieveModelInfo;\n`],
+    ["the budget re-exporting it", "src/lib/llm/budget.ts", `export { retrieveModelInfo } from "./anthropic";\n`],
+  ])("allows %s", async (_name, file, code) => {
+    expect(await ruleIds(file, code)).not.toContain(SYNTAX_RULE);
+  });
+});

@@ -1,0 +1,30 @@
+Gameplay programmer, 5 years in games. Montréal; French and English.
+
+Profile
+I write gameplay and UI code for small teams, mostly in C++ and C#. I like the systems a player
+touches every minute: input, camera, menus, saving. Two of the games I worked on shipped on
+console, and I led the accessibility pass on the second.
+
+Work
+Gameplay programmer, an independent studio of 25 people (2023 to now)
+- Built the input remapping system and the subtitle options for a narrative adventure on PC and
+  two consoles: full remapping, hold-to-toggle for every hold action, subtitle size and background.
+- Wrote the screen-reader support for the menus with a partner who is blind; we tested every
+  build with her for six months.
+- Profiling and memory work before certification; fixed the crashes that blocked submission.
+
+Junior programmer, a mobile games company (2021 to 2023)
+- Unity and C# for two free-to-play puzzle games; level tools for the design team.
+- Analytics events and the A/B test hooks for the shop screens.
+
+Intern, a university research lab on haptics (2020)
+
+Skills
+C++, C#, Unity, Unreal Engine (Blueprints and C++), Lua, Perforce, Git, console certification.
+Accessibility: input remapping, subtitles, screen readers, colour-blind modes, difficulty options.
+
+Education
+BEng Software Engineering, 2021.
+
+Languages
+French (native), English (fluent).

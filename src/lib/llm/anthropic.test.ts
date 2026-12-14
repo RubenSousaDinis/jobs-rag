@@ -12,6 +12,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it } from "vitest";
 import { liveLlmClient } from "./budget";
+import { buildAnswerRequest } from "./match/answer-request";
+import { buildProfileRequest } from "./match/profile";
+import type { MatchResponse } from "./match/response";
+import { matchJob } from "./match/test-support";
 import { buildParseRequest, type ParseRequest, type ParseResponse } from "./parse/request";
 
 describe("the parse's types and the SDK's", () => {
@@ -21,6 +25,21 @@ describe("the parse's types and the SDK's", () => {
 
   it("the SDK's Message is a ParseResponse, usage.iterations included", () => {
     expectTypeOf<Anthropic.Message>().toExtend<ParseResponse>();
+  });
+});
+
+// The match's two calls (PR 10b): the profile goes through messages.create, the answer through
+// beta.messages.create (anthropic.ts), so each request and response is checked against its own.
+describe("the match's types and the SDK's", () => {
+  const job = matchJob(1);
+  it("the profile request is a valid Messages request, and the SDK's Message is a MatchResponse", () => {
+    expectTypeOf(buildProfileRequest("cv")).toExtend<Anthropic.MessageCreateParamsNonStreaming>();
+    expectTypeOf<Anthropic.Message>().toExtend<MatchResponse>();
+  });
+
+  it("the answer request is a valid beta Messages request, and the SDK's BetaMessage is a MatchResponse", () => {
+    expectTypeOf(buildAnswerRequest([job], "cv", "claude-opus-5-5")).toExtend<Anthropic.Beta.MessageCreateParamsNonStreaming>();
+    expectTypeOf<Anthropic.Beta.BetaMessage>().toExtend<MatchResponse>();
   });
 });
 

@@ -18,12 +18,16 @@
 //     medium, so it is set). No `thinking`: Opus 5.5 rejects `disabled` and runs adaptive anyway.
 //   - fallbacks: "default" with the beta server-side-fallback-2026-07-01: build-with-claude/
 //     refusals-and-fallback, "Making the request". `betas` is the SDK's parameter for the
-//     anthropic-beta header on `client.beta.messages.create` (claude-api reference); PR 10b's
-//     client must send it through the beta namespace. NOT VERIFIED with a real call.
+//     anthropic-beta header on `client.beta.messages.create` (claude-api reference). Verified in
+//     PR 10b: anthropic.ts sends it through the beta namespace (as the header, to /v1/messages),
+//     and 12 real answers came back; /v1/models with this beta lists claude-opus-5-5's allowed
+//     fallbacks as claude-opus-4-8 and claude-opus-5, FALLBACK_TARGETS' set.
 //   - No output_config.format: citations and structured outputs can't be combined (a 400; citations
 //     docs, "Feature compatibility"), so the structure is the `### job:<id>` marker (spec §9.4).
-//   - max_tokens 8,000, non-streaming: spec §9.4. NOT VERIFIED: the SDK's non-streaming timeout
-//     rule for this max_tokens (PR 10b).
+//   - max_tokens 8,000, non-streaming: spec §9.4. The SDK's long-request check runs only when no
+//     timeout is set, and the match client always sets one (PR 10b, client-from-env.test.ts). The
+//     12 real answers used 935 to 2,356 output tokens; whether to lower it is the CTO's decision
+//     (PR 10b's description).
 
 import type { LlmParams } from "../budget";
 import { FALLBACK_TARGETS } from "../budget";

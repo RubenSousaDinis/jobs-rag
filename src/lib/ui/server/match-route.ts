@@ -53,7 +53,7 @@ export interface MatchRouteDeps {
   /** The app database (limits, ledger). Called once per match; may throw on a bad configuration. */
   sql: () => Sql;
   search: () => Pick<SearchClient, "search">;
-  /** The model client, or null when the server has none (today, until PR 10b). */
+  /** The model client, or null when the server has none (no ANTHROPIC_API_KEY). */
   client: () => MatchClient | null;
   /** Keeps the match running after the response is sent or the visitor has left (Next's `after`). */
   waitUntil?: (work: Promise<unknown>) => void;

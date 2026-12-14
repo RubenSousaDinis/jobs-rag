@@ -1,8 +1,7 @@
 > **Draft.** Not yet edited by Rúben. Remove this line when the edit pass is done.
 
-> **Incomplete (PR 10a). Measurements in 10b.** Built and tested with a fake client; no real call
-> has been made yet. Every place marked **[10b]** waits for PR 10b, which runs the real model five
-> times on synthetic CVs. Untagged until then.
+> Measured against the real models in PR 10b (2026-12-14): 12 matches on five synthetic CVs, on the
+> fixture corpus, words-only search.
 
 # 11. Grounded answers: citations from `search_result` blocks, refusals, fallbacks
 
@@ -125,7 +124,52 @@ result without asking.
 
 ## What was measured
 
-Nothing real yet. What the tests measure (`pnpm exec vitest run src/lib/llm/match`, **measured**):
+**Real calls (PR 10b, measured).** Five matches, one per synthetic CV in
+[`fixtures/cv/`](../../fixtures/cv/), through `scripts/match-measure.ts`: the page's own client, the
+ledger, the fixture corpus, search by words only. Cost is the list price of each call's `usage`,
+which the ledger matched to the cent once the bug below was fixed.
+
+| CV | Answer tokens in / out | Cost | Profile | Answer | Total |
+|---|---|---|---|---|---|
+| Backend engineer, payments | 9,727 / 2,356 | $0.086 | 2.9 s | 18.4 s | 21.4 s |
+| Gameplay programmer | 9,168 / 1,410 | $0.065 | 4.3 s | 11.1 s | 15.4 s |
+| Physical therapist | 9,123 / 1,492 | $0.067 | 2.1 s | 11.5 s | 13.6 s |
+| Product designer, in Portuguese | 8,610 / 1,585 | $0.066 | 2.1 s | 12.5 s | 14.7 s |
+| Cellist (fits nothing in the corpus) | 6,885 / 935 | $0.047 | 1.8 s | 8.9 s | 10.8 s |
+
+- Spec A6 asks for at most $0.12 and 20 s for eight jobs. All five cost less than $0.12. One of the
+  five took longer than 20 s. The answer is most of the wait, and it grows with the output.
+- Thinking was rare at effort `low`:
+  - 2 of the 12 answers thought, for 34 and 299 tokens;
+  - 2 of the 12 profiles thought, for 590 and 727 tokens, and those were the two slow ones (4.3 s and
+    5.5 s, against about 2 s).
+- No call was refused, and no fallback ran.
+- **The format held.** The 12 matches had 96 sections, and every one parsed:
+  - verdicts: 61 "no fit", 13 stretch, 12 possible, 10 strong;
+  - no section had text before "Reasons:", and each "no fit" was one line in `notes`;
+  - no citation was dropped, and in the five plain runs every reason line was cited.
+  - Some "no fit" lines were uncited. The format asks for no citation there.
+- The Portuguese CV got its answer in Portuguese. The cited words stayed in the ad's language.
+- The CV that fits nothing got eight "no fit" sections, each saying why. None was a stretch dressed
+  as a fit.
+- **Citations are long.** The median cited text was 673 to 927 characters: a whole passage, because
+  a passage is one block. With each sentence as its own block (experiment A, three runs), the median
+  was 112 to 131 characters. Every section still parsed. The input grew by about 1,300 to 2,400
+  tokens, and the cost by $0.01.
+- **Labelled reasons.** Experiment B wrote reasons as "CV: … Job: …" (three runs). All 30 reason
+  lines came back labelled, in order, and every section parsed.
+
+**The ledger priced every real answer at its worst case.** With the fallback beta on, the API
+reports `usage.iterations` even when no fallback ran. That was one entry, `{ type: "message",
+model: null, … }`. The budget priced iterations by their model, found no price for `null`, and kept
+the reservation: $0.596 for an answer that cost $0.086. At that rate the $2 day closes after three
+matches. No fake had a null model, because the fakes were written from the docs. The compiler found
+the type a few minutes before the real call showed it: the SDK's `BetaMessage` did not fit the
+hand-written response type. Now a "message" iteration with no model is priced at the request's model,
+unless the response names a different priced model. Anything else with no model keeps the worst
+case.
+
+What the tests measure (`pnpm exec vitest run src/lib/llm/match`, **measured**):
 
 | Request | Worst case reserved |
 |---|---|
@@ -134,10 +178,14 @@ Nothing real yet. What the tests measure (`pnpm exec vitest run src/lib/llm/matc
 | Answer, 8 jobs × 3 passages of 1,500 characters, a 15,000-character CV | $0.88 |
 | The same, with a CV of 15,000 `<` characters (each escaped to `&lt;`) | $1.28 |
 
-The expected cost of an answer is about $0.10 (spec §9, **estimated**). The reservation is 6 to 13
-times that, because it counts every byte as a token, every output token up to `max_tokens`, and a
-fallback on top. On a busy day the $2 daily cap stops matches sooner than the money spent alone
-would. **[10b]**: the five real runs give the real cost and latency, and so the real ratio.
+A real answer cost $0.047 to $0.087 (**measured**, above). The recorded request reserved $0.605,
+seven to thirteen times that, for three reasons:
+- the bound counts every byte of the request as a token: 27,239 against the 9,994 really sent;
+- it counts every output token up to `max_tokens`: 8,000 against at most 2,356 used;
+- it adds a fallback attempt on top.
+
+So the $2 day allows about 20 matches with reasons at the measured cost (about $0.07 each), or about 11 with
+15,000-character CVs. Only three answers can be in flight at once.
 
 ## Pitfalls
 
@@ -166,8 +214,14 @@ would. **[10b]**: the five real runs give the real cost and latency, and so the 
   databases: first in one list scores less in RRF than lower places in two lists. The target now
   comes from a plain match on the same database, so it is in the result by construction (20 of 20
   builds).
-- **[10b]** What a real answer does with the format: how often a section fails to parse, how many
-  claims are uncited.
+- **A fake written from the docs agrees with the docs, not with the API** *(PR 10b)*. Every fake
+  response named its model in `usage.iterations`. The real API sends `model: null` on the only
+  attempt, and the budget charged seven times the price. Check the SDK's own response type against
+  yours with the compiler. Then compare the ledger with the list price of the first real call before
+  making a second one.
+- **The beta namespace has no URL of its own** *(PR 10b)*. SDK 1.20 posts `beta.messages.create` to
+  `/v1/messages`, the same path as the plain call. Only the `anthropic-beta` header and the body tell
+  the two apart, so a test of "it went through the beta namespace" checks the header.
 
 ## Try it
 
@@ -176,5 +230,15 @@ pnpm exec vitest run src/lib/llm/match
 pnpm exec vitest run src/lib/ui/server/match-route.test.ts   # the route, the stream, a visitor who leaves
 ```
 
-No keys needed: every test runs on a fake client and the synthetic fixture corpus. **[10b]** adds a
-replay recording, so the full match runs without a key.
+No keys needed: every test runs on a fake client and the synthetic fixture corpus. One real match is
+recorded in `fixtures/llm/cv-match.json`: the CV `fixtures/cv/backend-payments.txt`, on the fixture
+corpus, with words-only search. `LLM_MODE=replay` replays it with no key, and a test runs it on a
+fresh build of the database. A request that differs by one byte misses, which is why the text search
+breaks ties by the chunk's place in its ad and not by chunk id (PR 5f).
+
+With a key, the measurement (it spends money; see the script's header):
+
+```sh
+DATABASE_URL=postgres://…/postgres pnpm exec tsx scripts/match-measure.ts setup
+DATABASE_URL=postgres://…/<the name it prints> pnpm exec tsx --env-file=.env scripts/match-measure.ts run backend-payments
+```

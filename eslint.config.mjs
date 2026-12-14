@@ -27,6 +27,17 @@ const dynamicSdk = [
   },
 ];
 
+// PR 10b: `retrieveModelInfo` (anthropic.ts, re-exported by budget.ts) reads a model's entry with
+// the key and goes around the budget, since it sends no message. Only scripts may call it: under
+// src/, outside tests, any import or property of that name is refused, whatever path it came by.
+// src/lib/llm/eslint.test.ts proves the rule fires.
+const MODEL_INFO_MESSAGE = "retrieveModelInfo is for scripts only (scripts/match-measure.ts): no page or route may read model entries.";
+const modelInfo = [
+  { selector: "ImportSpecifier[imported.name='retrieveModelInfo']", message: MODEL_INFO_MESSAGE },
+  { selector: "MemberExpression[property.name='retrieveModelInfo']", message: MODEL_INFO_MESSAGE },
+];
+const SRC_NOT_TESTS = { files: ["src/**"], ignores: ["src/**/*.test.ts", "src/**/*.test.tsx", "src/lib/llm/anthropic.ts"] };
+
 // PR 10a, review round 1: the libraries under src/lib/llm, src/lib/rag and src/lib/search run in
 // scripts (the eval, 10b's real runs and replay) as well as in Next, and src/lib/ui is server-only
 // page code. So they never import from it, not even types: the dependency points the other way.
@@ -82,7 +93,20 @@ export default defineConfig([
     },
   },
   {
+    ...SRC_NOT_TESTS,
+    rules: {
+      "no-restricted-syntax": ["error", ...dynamicSdk, ...modelInfo],
+    },
+  },
+  {
     files: ["src/app/**", "src/components/**"],
+    ignores: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    rules: {
+      "no-restricted-syntax": ["error", ...dynamicSdk, ...rawHtml, ...modelInfo],
+    },
+  },
+  {
+    files: ["src/app/**/*.test.ts", "src/app/**/*.test.tsx", "src/components/**/*.test.ts", "src/components/**/*.test.tsx"],
     rules: {
       "no-restricted-syntax": ["error", ...dynamicSdk, ...rawHtml],
     },

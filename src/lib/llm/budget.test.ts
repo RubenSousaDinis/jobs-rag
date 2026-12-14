@@ -183,6 +183,83 @@ describe("server-side fallbacks (PR 10a)", () => {
     expect(r).toMatchObject({ ok: true, costUsd: microsToUsd(planCall(params).worstCaseMicros), costIsWorstCase: true });
     expect(String(errors[0])).toContain("claude-mystery");
   });
+
+  it("prices a \"message\" iteration with a null model at the requested model: the shape of every real answer (PR 10b)", async () => {
+    // The top-level model and the usage object exactly as the first real Opus 5.5 answer returned
+    // them (scripts/match-measure.ts, 2026-12-14; the content, the CV's answer, left out): one
+    // attempt, no fallback, model null. $4/M in, $20/M out: 0.038908 + 0.04712. Through callClaude,
+    // so the request's model reaches the pricing by the real wiring.
+    const { client } = fakeClient(() => ({
+      model: "claude-opus-5-5",
+      stop_reason: "end_turn",
+      usage: {
+        input_tokens: 9727,
+        cache_creation_input_tokens: 0,
+        cache_read_input_tokens: 0,
+        cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 },
+        iterations: [
+          {
+            input_tokens: 9727,
+            output_tokens: 2356,
+            cache_read_input_tokens: 0,
+            cache_creation_input_tokens: 0,
+            cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 },
+            type: "message",
+            model: null,
+          },
+        ],
+        output_tokens: 2356,
+        output_tokens_details: { thinking_tokens: 0 },
+        service_tier: "standard",
+        inference_geo: "global",
+        speed: "standard",
+      },
+    }));
+    const r = await callClaude(deps(client), { kind: "cv_answer", params: withFallbacks("default") });
+    expect(r).toMatchObject({ ok: true, costUsd: "0.086028", costIsWorstCase: false });
+    expect(errors).toEqual([]);
+  });
+
+  it.each([
+    ["a dated snapshot of the requested model", "claude-opus-5-5-20261201"],
+    ["a model this code has no price for", "claude-opus-5-5-preview"],
+  ])("the null-model attempt is still the request's when the top-level model is %s", async (_name, model) => {
+    const { client } = fakeClient(() => ({
+      model,
+      usage: { input_tokens: 9727, output_tokens: 2356, iterations: [{ type: "message", model: null, input_tokens: 9727, output_tokens: 2356 }] },
+    }));
+    expect(await callClaude(deps(client), { kind: "cv_answer", params: withFallbacks("default") })).toMatchObject({ ok: true, costUsd: "0.086028", costIsWorstCase: false });
+  });
+
+  it("a null-model \"message\" iteration keeps the worst case when another priced model answered (the guard)", async () => {
+    const params = withFallbacks("default");
+    const { client } = fakeClient(() => ({
+      model: "claude-opus-4-8",
+      usage: {
+        input_tokens: 10_000,
+        output_tokens: 1_000,
+        iterations: [
+          { type: "message", model: null, input_tokens: 10_000, output_tokens: 200 },
+          { type: "fallback_message", model: "claude-opus-4-8", input_tokens: 10_000, output_tokens: 1_000 },
+        ],
+      },
+    }));
+    // The served model is Opus 4.8, so the null one can't be assumed to be the request's.
+    const r = await callClaude(deps(client), { kind: "cv_answer", params });
+    expect(r).toMatchObject({ ok: true, costUsd: microsToUsd(planCall(params).worstCaseMicros), costIsWorstCase: true });
+    expect(String(errors[0])).toContain("a message iteration with no model");
+  });
+
+  it.each([
+    ["a fallback_message with a null model", { type: "fallback_message", model: null, input_tokens: 1, output_tokens: 1 }],
+    ["an iteration with no model field", { type: "compaction", input_tokens: 1, output_tokens: 1 }],
+  ])("keeps the worst case for %s: it can't be placed (PR 10b)", async (_name, iteration) => {
+    const params = withFallbacks("default");
+    const { client } = fakeClient(() => ({ model: "claude-opus-5-5", usage: { input_tokens: 1, output_tokens: 1, iterations: [iteration] } }));
+    const r = await callClaude(deps(client), { kind: "cv_answer", params });
+    expect(r).toMatchObject({ ok: true, costUsd: microsToUsd(planCall(params).worstCaseMicros), costIsWorstCase: true });
+    expect(String(errors[0])).toContain(`a ${iteration.type} iteration with no model`);
+  });
 });
 
 describe("the $2/day stop", () => {

@@ -1,0 +1,28 @@
+Designer de produto, 6 anos de experiência. Lisboa, disponível para trabalho híbrido.
+
+Perfil
+Desenho produtos digitais de ponta a ponta: pesquisa com utilizadores, fluxos, protótipos e o
+design final no Figma. Trabalho bem com equipas pequenas e gosto de escrever o código da interface
+quando ajuda a testar uma ideia (React, HTML e CSS).
+
+Experiência
+Designer de produto sénior, uma empresa de software para clínicas veterinárias (2022 até hoje)
+- Redesenhei o fluxo de marcação de consultas: menos passos e menos chamadas para a receção.
+- Criei e mantenho o sistema de design da empresa, com componentes em Figma e em React.
+- Entrevistas semanais com clientes; os resultados vão para o roadmap do trimestre.
+
+Designer de produto, uma agência digital no Porto (2019 até 2022)
+- Sites e aplicações para hotéis, escolas de línguas e uma rede de ginásios.
+- Reservas online e pagamentos para pequenos negócios de turismo.
+
+Designer gráfico, freelancer (2018 até 2019)
+
+Competências
+Figma, pesquisa com utilizadores, testes de usabilidade, prototipagem, sistemas de design,
+acessibilidade (WCAG), React, HTML, CSS, um pouco de TypeScript.
+
+Formação
+Licenciatura em Design de Comunicação, 2018.
+
+Línguas
+Português (nativo), inglês (fluente), espanhol (intermédio).

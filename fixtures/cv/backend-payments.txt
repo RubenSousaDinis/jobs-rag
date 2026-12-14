@@ -1,0 +1,34 @@
+Backend engineer, 7 years. Based in London, open to hybrid.
+
+Summary
+I build the services behind invoicing and payments for small businesses. Most of my work is in
+Python (Django, FastAPI) and Go, on PostgreSQL, with queues for anything that talks to a bank.
+I care about money being right to the penny, and about the support team being able to see why.
+
+Experience
+Senior backend engineer, an accounting-software company for sole traders (2022 to now)
+- Rebuilt invoice reminders as an event-driven service in Go: overdue invoices are chased on a
+  schedule each customer sets, and a reply from the payer pauses the chase.
+- Moved bank feed imports from nightly batches to webhooks; reconciliation errors went down by
+  about two thirds.
+- Owned the ledger's PostgreSQL schema: double-entry tables, idempotent writes, a migration that
+  split one 400 GB table without downtime.
+- On call one week in six; wrote most of the runbooks the team uses.
+
+Backend engineer, a lending start-up for small shops (2019 to 2022)
+- Django services for loan applications and repayments; the underwriting team's internal tools.
+- Integrated two open-banking providers behind one interface, with retries and a dead-letter queue.
+- Introduced contract tests between the web app and the API.
+
+Junior developer, a digital agency (2018 to 2019)
+- PHP and Python sites for local councils and charities.
+
+Skills
+Python, Go, PostgreSQL, Redis, Kafka, Docker, Kubernetes, Terraform, AWS. Some TypeScript.
+Payments: card refunds and chargebacks, Direct Debit, open banking, invoice finance.
+
+Education
+BSc Computer Science, 2018.
+
+Languages
+English (native), Spanish (conversational).

@@ -372,6 +372,20 @@ describe("the budget: checked before each call, through callClaude", () => {
     expect(await usageRows()).toEqual(ledgerBefore);
   });
 
+  it("a script's own caps (deps.caps, PR 10b) apply at the read and at both reservations", async () => {
+    await spentToday("1.999000");
+    // Over the app's $2, under a measurement's $4: the match runs and both calls are made.
+    const { client, calls } = fake();
+    const o = matched(await matchCv(deps(client, { caps: { dayMicros: 4_000_000, monthMicros: 40_000_000 } }), { cv: CV, ip: IP }));
+    expect(o.answer.ok).toBe(true);
+    expect(calls).toHaveLength(2);
+    // And lower caps refuse before the slot, as the app's would.
+    await tdb.sql`truncate rate_limits`;
+    const low = fake();
+    expect(await matchCv(deps(low.client, { caps: { dayMicros: 1_000_000, monthMicros: 40_000_000 } }), { cv: CV, ip: IP })).toMatchObject({ status: "refused", refusal: { reason: "budget_exhausted", period: "day" }, counted: false });
+    expect(low.calls).toHaveLength(0);
+  });
+
   it("a spent month: the same, with the month", async () => {
     await tdb.sql`insert into llm_usage (at, kind, model, cost_usd, outcome) values ('2026-12-01T00:00:00Z', 'cv_answer', 'claude-opus-5-5', 40, 'ok')`;
     const { client } = fake();

@@ -74,7 +74,9 @@ export const FALLBACK_ONLY_PRICES: Readonly<Record<string, ModelPrice>> = {
 export interface LlmIteration extends LlmUsageTokens {
   /** "message" for an attempt that declined, "fallback_message" for the one that served the turn. */
   type: string;
-  model: string;
+  /** The SDK's beta types allow null (BetaMessageIterationUsage) and no field at all
+   *  (BetaCompactionIterationUsage). PR 10b, found by anthropic.test.ts. */
+  model?: string | null;
 }
 
 interface LlmUsageTokens {

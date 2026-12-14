@@ -39,6 +39,7 @@ import { ANSWER_TIMEOUT_MS, PROFILE_TIMEOUT_MS } from "./constants";
 import { CV_EMPTY, cvTooLong, HEADINGS } from "./words";
 import { errorKind } from "../../search/error-kind";
 import { budgetAllows, callClaude, planCall, type BudgetDeps, type LlmClient, type LlmKind } from "../budget";
+import type { BudgetCaps } from "../budget-rules";
 import { microsToUsd, usdToMicros } from "../prices";
 import { answerModelFrom, buildAnswerRequest, type AnswerRequest } from "./answer-request";
 import { parseAnswer, type JobAssessment, type ParsedAnswer } from "./parse-answer";
@@ -103,6 +104,11 @@ export interface MatchDeps {
   onStep?: (event: MatchStepEvent) => void;
   /** Tests only. */
   timeouts?: { profileMs?: number; answerMs?: number };
+  /**
+   * Scripts only (scripts/match-measure.ts, PR 10b): the caps of a measurement's own ledger. The
+   * route can't set it (MatchRouteDeps has no such field), so the app always runs on BUDGET_CAPS.
+   */
+  caps?: BudgetCaps;
 }
 
 export interface MatchInput {
@@ -386,7 +392,7 @@ async function run(
   const profileRequest = buildProfileRequest(cv);
   let budgetRead: Awaited<ReturnType<typeof budgetAllows>>;
   try {
-    budgetRead = await budgetAllows(deps.sql, { nowMs: deps.clock.now(), micros: planCall(profileRequest).worstCaseMicros });
+    budgetRead = await budgetAllows(deps.sql, { nowMs: deps.clock.now(), micros: planCall(profileRequest).worstCaseMicros, ...(deps.caps ? { caps: deps.caps } : {}) });
   } catch (error) {
     // Fail closed, as the ledger does: no ledger, no slot and no call.
     log({ step: "ledger", kind: errorKind(error) });
@@ -414,6 +420,7 @@ async function run(
     client: deps.client,
     clock: deps.clock,
     onError: (e) => log({ step: "ledger", kind: errorKind(e) }),
+    ...(deps.caps ? { caps: deps.caps } : {}),
   };
   let spend: MatchSpend = { calls: [], totalUsd: "0.000000" };
 
