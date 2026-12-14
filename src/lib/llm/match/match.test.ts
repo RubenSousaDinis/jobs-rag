@@ -428,16 +428,22 @@ describe("the budget: checked before each call, through callClaude", () => {
     // database (the crawl's two workers hand out chunk ids in a different order, and the stand-in
     // vectors are seeded by id), so CI once met this case by chance (PR 10f).
     await spentToday("1.700000");
+    // The target must be reachable on purpose (PR 10g). The first version took the top card of
+    // whichever search answered first, and missed in 3 of 10 fresh builds: a job first in one list
+    // and absent from the other two scores 1/61 in RRF, below jobs that two lists found lower down
+    // (1/63 + 1/71), so it fell out of the eight. So the target comes from a plain match on this same
+    // database, then the same match runs with only that job's passages swapped: fusion reads each
+    // card's place in each list and its company, never its passages, so the job keeps its place.
+    const plain = matched(await matchCv(deps(fake().client), { cv: CV, ip: IP }));
+    const target = plain.jobs[0]!.job.jobId;
     const base = inProcessSearch();
-    let target: string | null = null;
     const factsOnly: SearchClient = {
       ...base,
       async search(input) {
         const r = await base.search(input);
         if (!r.ok) return r;
-        const card = target ? r.result.jobs.find((j) => j.jobId === target) : r.result.jobs[0];
+        const card = r.result.jobs.find((j) => j.jobId === target);
         if (!card) return r;
-        target = card.jobId;
         const facts = await factsChunk(card);
         const chunk = { ...facts, vectorRank: card.bestChunk.vectorRank, textRank: card.bestChunk.textRank };
         card.bestChunk = chunk;

@@ -161,6 +161,11 @@ would. **[10b]**: the five real runs give the real cost and latency, and so the 
   different chunks. The approximate index wasn't the cause; an exact scan gave the same top 8. Pin
   the promise ("0 to 3 of the job's own passages, never the facts"), and build the edge case on
   purpose instead of waiting for chance.
+  *(PR 10g)* The case built on purpose must also be reachable on purpose. The first version took the
+  top job of whichever search answered first, and that job missed the fused eight in 3 of 10 fresh
+  databases: first in one list scores less in RRF than lower places in two lists. The target now
+  comes from a plain match on the same database, so it is in the result by construction (20 of 20
+  builds).
 - **[10b]** What a real answer does with the format: how often a section fails to parse, how many
   claims are uncited.
 
