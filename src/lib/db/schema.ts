@@ -8,6 +8,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigserial,
+  boolean,
   check,
   customType,
   date,
@@ -226,8 +227,12 @@ export const rateLimits = pgTable(
 );
 
 // ---------------------------------------------------------------------------------------------
-// crawl_runs: one row per crawl (spec §5.3, §5.5)
+// crawl_runs: one row per crawl (spec §5.3, §5.5), and one per `pnpm embed` run
 // ---------------------------------------------------------------------------------------------
+//
+// PR 11a added `kind` and `ceiling_reached`, both additive. `kind` is null on rows written before
+// it existed: readers take `tenants = 0` as an embed row there (the convention backfill.ts kept
+// until then), through RUN_KIND_SQL in src/lib/crawl/store.ts. No old row is rewritten.
 
 export const crawlRuns = pgTable(
   "crawl_runs",
@@ -246,8 +251,15 @@ export const crawlRuns = pgTable(
     chunksEmbedded: integer("chunks_embedded").notNull().default(0),
     embedTokens: integer("embed_tokens").notNull().default(0),
     error: text("error"),
+    /** 'crawl' or 'embed'; null on rows from before PR 11a. */
+    kind: text("kind"),
+    /** The run embedded less than its cap (or nothing) because VOYAGE_TOKEN_CEILING was reached. */
+    ceilingReached: boolean("ceiling_reached").notNull().default(false),
   },
-  (t) => [check("crawl_runs_status_check", sql`${t.status} in ('running', 'ok', 'failed', 'aborted')`)],
+  (t) => [
+    check("crawl_runs_status_check", sql`${t.status} in ('running', 'ok', 'failed', 'aborted')`),
+    check("crawl_runs_kind_check", sql`${t.kind} in ('crawl', 'embed')`),
+  ],
 );
 
 // ---------------------------------------------------------------------------------------------

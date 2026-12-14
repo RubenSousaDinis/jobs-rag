@@ -1079,3 +1079,58 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
   Docker stop above.
 - **Spend:** **$0.0764** by the engineer (approved: 300 calls, $1.50) + **$0.0004** by the CTO.
   First dollars of the project: $0.0768 in total.
+
+## 2026-12-14: PR 10f, the failing match test explained (GitHub #57), and PR 9b merged in round 2 (GitHub #55)
+
+- **Agent:** ai-engineer, one sitting for both: ~18 min, 90 tool calls. #57: 3 files, +95 −2.
+  #55 in the end: 33 files, +3,917 −79, two review rounds.
+- **The CTO's hypothesis was half wrong, and the engineer showed it.** Right: a job whose only
+  matched chunk is its facts sentence has no excerpts, and the test demanded one per job. Wrong:
+  the approximate index. An exact scan gave the same top 8. The variation comes from the fixture
+  crawl's two workers, which hand out chunk ids in a different order on each build, with stand-in
+  vectors seeded by chunk id. The old test file failed in 1 of 18 fresh builds with CI's message.
+  The CTO's 11 passes out of 11 had proved nothing: at that rate eleven clean runs are likely.
+- **The fix is in the tests:** the promise pinned against the database (0 to 3 of the job's own
+  passages, never the facts sentence, no repeats), the facts-only job built on purpose, and the
+  page's sentence for it ("Matched on this job's facts…") held by a test for the first time.
+  The CTO's three mutations of the passage selection: all caught.
+- **Decided:** the fixture crawl keeps two workers. A repeatable build would have hidden the case.
+- **PR 9b, round 1:** the page's own client line, the caller's deadline and the telemetry switch
+  each got a test, the last with a positive control (a plain SDK client starts a span, ours
+  none). The CTO's four open mutations: caught. 2,606 tests in replay mode. Merged after the
+  branch took `main` and CI went green.
+- **Spend:** $0 in this sitting. PR 9b in total: $0.0768.
+
+## 2026-12-14: what the providers keep, read from their own pages
+
+- **Why:** `/about` has two empty slots for "what Anthropic keeps" and "what Voyage keeps" (spec
+  Q4), and the CTO had promised to draft them from the published terms.
+- **Anthropic (API):** inputs and outputs deleted within 30 days, with listed exceptions (policy
+  enforcement, the law, flagged content for up to 2 years); not used for training by default;
+  zero retention only by separate agreement.
+- **Voyage:** unless an account opts out, its terms grant a licence to use what is sent to train
+  the service. Opting out needs a payment method on file, and the terms add that free tokens may
+  then be void. No page read states how long inputs are kept without the opt-out.
+- **What it means here:** the team's "free tier, no card" decision of 2026-12-12 carries a
+  privacy cost nobody had read: visitors' search sentences and CV-derived search phrases may
+  train Voyage's models. Escalated to Rúben with a recommendation (say it plainly on `/about`
+  and on the match form). The slots stay empty until he answers.
+- **Not verified:** Voyage's data processing addendum and its list of sub-processors were not
+  read; one section of Anthropic's retention page was cut off in the fetch.
+
+## 2026-12-14: PR 11 split; the brief for its code side found three things
+
+- **Agent:** backend-engineer, the brief only: ~7 min, 39 tool calls, one probe on a throwaway
+  database.
+- **Found by reading and one probe, before any code:** a crawl keeps its token count in memory
+  and writes it when it ends, so a killed crawl records zero and the sum in `crawl_runs` loses
+  everything it spent; `pnpm embed` writes its rows to the same table, so "the last crawl" on
+  the health endpoint and on the home page can be an embedding run, and one stopped by its own
+  budget would read as a failed crawl; one lock already keeps a crawl and an embed apart, and a
+  killed holder frees it.
+- **CTO's changes to the brief:** two PRs instead of one (the accounting and ceiling; the
+  schedule and alarm); the alarm's details behind a secret of their own, so CI never holds the
+  one that opens search; no code downloaded in the job that holds the secrets; twice a day
+  instead of four times.
+- **Also from the brief:** CI has used about 408 minutes in a day and a half. Checked by the CTO
+  from the run list; no change yet (see the plan's carried list).
