@@ -1134,3 +1134,78 @@ API spend (Claude $, Voyage tokens) · wall-clock time · notes.
   instead of four times.
 - **Also from the brief:** CI has used about 408 minutes in a day and a half. Checked by the CTO
   from the run list; no change yet (see the plan's carried list).
+
+## 2026-12-14: two CTO errors in one night, both found by someone else
+
+- **An unreviewed migration reached `main`.** The CTO's docs commit for GitHub #58 used
+  `git add -A` in a worktree where the backend engineer had uncommitted work: PR 11a's migration
+  (`drizzle/0001_crawl_runs_kind_ceiling.sql`), its snapshot, the journal and the change in
+  `schema.ts`. They merged with the docs, read by nobody. The engineer reported it in the first
+  lines of the hand-back. Reviewed afterwards as part of #59: two added columns and one check,
+  nothing rewritten, accepted. No real database had applied it.
+- **How it could happen:** an agent that hands back with no changes (here: a brief) loses its
+  worktree. Resumed, it works in the worktree of whoever resumed it, the CTO's.
+- **Rules:** the CTO commits named paths only and reads `git status` before every commit. After a
+  brief-only hand-back, the message that resumes an agent tells it to create its own worktree
+  first.
+- **A test the CTO approved was itself flaky.** PR 10f (#57) built a facts-only job on purpose,
+  and took as its target the top card of whichever search answered first. Nothing guaranteed that
+  job a place in the fused top 8. It failed CI on #59 about an hour after its merge ("expected
+  undefined to be defined"). The CTO's three mutations of #57 had all been caught: a mutation
+  finds a test that cannot fail, not one that fails by chance.
+- **Rule:** for a test that builds a case on top of data that differs per build, the review asks
+  what guarantees the precondition, and the test runs on N fresh builds before merge.
+
+## 2026-12-14: PR 10g, the facts-only test reaches its case on every build (GitHub #61)
+
+- **Agent:** ai-engineer, one sitting for this and PR 5f: ~17 min, 81 tool calls. 2 files, +14 −3.
+- **Cause shown, not guessed:** the target was first in one list of three and missing from the
+  fused result in 3 of 10 fresh builds. **Fix:** the target comes from a plain match's own result,
+  then the match runs again with that job's passages swapped for its facts sentence.
+- **Evidence:** 20 fresh builds, the file passed on all 20 (57 tests each). Merged 01:13 UTC, one
+  review round. $0.
+
+## 2026-12-14: PR 11a, what a run spends, merged in round 2 (GitHub #59)
+
+- **Agent:** backend-engineer. Brief ~7 min, 39 tool calls; first hand-in ~12 min, 68 tool calls;
+  the round after review ~7 min, 25 tool calls. 18 files, +857 −42 (the migration files arrived
+  through #58, see above).
+- **What it does:** a crawl writes its tokens to its run row as each board is charged, so a
+  killed crawl keeps what it spent (held by a test that kills a child process). Every crawl or
+  `pnpm embed` that would embed needs `VOYAGE_TOKEN_CEILING`, compared with the sum recorded in
+  `crawl_runs`; at zero left it refuses before any call. The run row says `crawl` or `embed`, so
+  "the last crawl" can no longer be an embedding run.
+- **Review:** first hand-in, 19 mutations, 17 caught. The two survivors were the lines in the
+  two scripts that require the ceiling: every test called the library with a ceiling in hand.
+  Sent back. The fix is one function both scripts call before connecting, with tests that start
+  the real scripts as child processes behind a fence on `fetch`. Seven mutations of the new
+  wiring: all caught. 2,636 tests.
+- **What the ceiling does not see:** the search service's query embeddings (recorded nowhere).
+  The engineer's estimate at the search limit: about 0.6 M tokens a day with short queries, 10
+  to 13 M a day if every query were 2,000 characters; the free tier stops a key at 14.4 M a day.
+  Not checked by the CTO. The page that documents the ceiling calls it a lower bound.
+- **Follows from the merge:** the pilot database needs migration 0001 before any run from this
+  code (the CTO applies it when run 6 ends), and every later embedding run sets the ceiling.
+- **Spend:** $0, 0 Voyage tokens.
+
+## 2026-12-14: PR 5f sent back in round 1, and PR 10b's brief approved
+
+- **PR 5f (GitHub #60, ai-engineer):** the text search broke ties by chunk id, which follows the
+  order the crawl wrote rows in, so two builds of the same corpus could rank differently. Now:
+  position in the ad, then job, then hash. On the fixture the saved text row goes from 98.2% to
+  96.5% recall@10 (one question's third answer moves from rank 8 to 11); hit@10 stays 96.7%,
+  MRR 0.846 → 0.840. The CTO ran the eval again and got the same three numbers.
+- **Decided:** keep the change. An order that does not depend on the build is a correctness
+  property; one answer either side of rank 10 between two arbitrary tie orders is not a ranking
+  loss. `/eval` will say it.
+- **Sent back for:** a comment that contradicts the `order by` under it; a saved row named after
+  a dirty tree at a commit without the change; no entry in `eval/tried.ts`; `main` not merged.
+  Four mutations of the order: all caught.
+- **PR 10b's brief (ai-engineer, ~3 min, 21 tool calls), approved:** up to 20 matches and $4.00,
+  stop after the first answered match if it costs more than $0.18 or takes more than 40 s; no
+  Voyage call. The engineer expects A6's 20 seconds to fail and about $0.06 a match.
+- **Found in the brief, open:** the answer step reserves $0.60 to $1.28 before it is sent and the
+  app's cap is $2 a UTC day, so about 12 matches a day fit although the limit allows 30. The CTO
+  decides with 10b's measured numbers (a lower `max_tokens`, a token count before reserving, or
+  leave it).
+
