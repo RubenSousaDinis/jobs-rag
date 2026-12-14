@@ -1264,3 +1264,18 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
     detached checkout at 11b's head). Neither holds unpushed commits.
 - **Brief lesson:** "tests pass" now means "tests pass with CI's environment". The 10b round 1
   brief asks for both runs.
+
+## 2026-12-14: PR 10b merged in round 2
+
+- **PR 10b (GitHub #64): merged.** Round 2 was done by `software-factory:ai-engineer`, its first
+  brief under the plugin: 31 tool calls, ~11 min, about 72k tokens.
+  - The fix was in the tests only. Each test now stubs `LLM_MODE` and the key itself. Production
+    code is unchanged.
+  - Re-run by the CTO with CI's `LLM_MODE=replay`: 117 files, 2,747 tests. Lint shows no warnings.
+  - Mutation: stubbing `replay` back in brings exactly the 6 CI failures back. CI is green.
+- **Reported by the engineer, not reproduced:** one flaky local run, in `redact.test.ts`
+  ("guardCv's cost on hostile input") and `src/lib/search/client.test.ts`. Both passed alone and in
+  three later full runs. Watch for it.
+- **Brief note:** the round 2 brief asked for both env runs and a mutation, and got them on the
+  first try.
+- **Spend:** $0 in round 2. The whole PR: $0.8736.
