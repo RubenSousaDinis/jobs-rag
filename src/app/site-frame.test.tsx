@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-// The header and footer every page shares (design 12 handoff 3.1, 6.1, 8). PR 12b.
+// The header and footer every page shares (design 12 handoff 3.1, 6.1, 8). PR 12b; PR 12c adds /eval.
 //
-// Rendered through the real layout around the real pages, with the match link off and on: the footer
-// carries "About, privacy and takedown" and then the unchanged disclaimer on every one, and no link
-// to /eval exists until PR 12c ships the page.
+// Rendered through the real layout around the real pages, with the match link off and on: the header
+// always carries "Eval", and the footer "How the search is measured" and "About, privacy and
+// takedown", then the unchanged disclaimer, on every one.
 
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -37,6 +37,7 @@ const { default: RootLayout } = await import("./layout");
 const { default: Home } = await import("./page");
 const { default: MatchPage } = await import("./match/page");
 const { default: About } = await import("./about/page");
+const { default: Eval } = await import("./eval/page");
 const { FootNav, SiteNav } = await import("@/components/site-nav");
 const { footerLinks, headerLinks } = await import("@/lib/ui/site-links");
 
@@ -44,6 +45,7 @@ const PAGES = {
   "/": async () => Home(),
   "/match": async () => MatchPage({ searchParams: Promise.resolve({}) }),
   "/about": async () => About(),
+  "/eval": async () => Eval(),
   // Any other page (search, not found): the layout alone.
   "/search": async () => null,
 } as const;
@@ -75,21 +77,24 @@ describe.each([
     expect(foot?.children[0]?.matches('nav.foot-nav[aria-label="About this site"]')).toBe(true);
     expect(foot?.children[1]?.outerHTML).toBe(`<p>${DISCLAIMER}</p>`);
     const links = [...d.querySelectorAll("footer nav a")];
-    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["About, privacy and takedown", "/about"]]);
-    expect(links[0]?.getAttribute("aria-current")).toBe(path === "/about" ? "page" : null);
-    // The header: "Match my CV" only with the link on; never "Eval" yet.
-    const header = [...d.querySelectorAll('header nav[aria-label="Site"] a')].map((a) => a.textContent);
-    expect(header).toEqual(flag ? ["Match my CV"] : []);
-    expect(d.querySelector('a[href="/eval"]')).toBeNull();
+    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["How the search is measured", "/eval"],
+      ["About, privacy and takedown", "/about"],
+    ]);
+    expect(links.map((a) => a.getAttribute("aria-current"))).toEqual([path === "/eval" ? "page" : null, path === "/about" ? "page" : null]);
+    // The header: "Match my CV" only with the link on; "Eval" always, after it.
+    const header = [...d.querySelectorAll('header nav[aria-label="Site"] a')];
+    expect(header.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([...(flag ? [["Match my CV", "/match"]] : []), ["Eval", "/eval"]]);
+    expect(header.at(-1)?.getAttribute("aria-current")).toBe(path === "/eval" ? "page" : null);
     expect(d.body.textContent).not.toContain("Source code");
     expect(d.body.innerHTML.toLowerCase()).not.toContain("to be confirmed");
   });
 });
 
-describe("landmarks on /about (handoff 8)", () => {
-  it("skip link, banner with the Site nav, main#main, contentinfo with “About this site”", async () => {
+describe("landmarks on /about and /eval (handoff 8)", () => {
+  it.each(["/about", "/eval"] as const)("%s: skip link, banner with the Site nav, main#main, contentinfo with “About this site”", async (path) => {
     vi.stubEnv("SEARCH_UI_TEST_STATES", "1");
-    const d = await page("/about");
+    const d = await page(path);
     const top = [...d.body.children].map((e) => e.tagName.toLowerCase() + (e.id ? `#${e.id}` : ""));
     expect(top).toEqual(["a", "header", "main#main", "footer"]);
     expect(d.body.firstElementChild?.getAttribute("href")).toBe("#main");
@@ -99,14 +104,18 @@ describe("landmarks on /about (handoff 8)", () => {
 });
 
 describe("the link lists (site-links.ts)", () => {
-  it("header: the match link only when shown", () => {
-    expect(headerLinks(false)).toEqual([]);
-    expect(headerLinks(true)).toEqual([{ href: "/match", words: "Match my CV" }]);
+  it("header: the match link only when shown, then “Eval” always", () => {
+    expect(headerLinks(false)).toEqual([{ href: "/eval", words: "Eval" }]);
+    expect(headerLinks(true)).toEqual([
+      { href: "/match", words: "Match my CV" },
+      { href: "/eval", words: "Eval" },
+    ]);
   });
 
   it("footer: “Source code” only once the repository's address is set, last", () => {
-    expect(footerLinks(null).map((l) => l.words)).toEqual(["About, privacy and takedown"]);
+    expect(footerLinks(null).map((l) => l.words)).toEqual(["How the search is measured", "About, privacy and takedown"]);
     expect(footerLinks("https://code.example/jobs-rag")).toEqual([
+      { href: "/eval", words: "How the search is measured" },
       { href: "/about", words: "About, privacy and takedown" },
       { href: "https://code.example/jobs-rag", words: "Source code" },
     ]);
@@ -121,7 +130,7 @@ describe("the link lists (site-links.ts)", () => {
       </>,
     );
     const d = new DOMParser().parseFromString(html, "text/html");
-    expect(d.querySelectorAll("a")).toHaveLength(3);
+    expect(d.querySelectorAll("a")).toHaveLength(5);
     expect(d.querySelectorAll("a[data-next-link]")).toHaveLength(0);
   });
 });

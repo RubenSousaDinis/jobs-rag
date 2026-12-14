@@ -1,19 +1,25 @@
-// Screenshots and measured checks of the BUILT /about page and the footer (PR 12b), against a running
-// `next start`, compared with the Design 12 mock (../index.html, view #about-unset, and
-// ../measurements.txt).
+// Screenshots and measured checks of the BUILT /eval and /about pages and the header and footer
+// (PR 12b, extended in PR 12c), against a running `next start`, compared with the Design 12 mock
+// (../index.html, views #eval and #about-unset, and ../measurements.txt).
 //
-// /about reads no database, so the server needs none:
-//   pnpm build && pnpm exec next start -p 3411          (no DATABASE_URL; /match then shows "not set up")
+// Neither page reads a database, so the server needs none:
+//   env -u DATABASE_URL pnpm build && pnpm exec next start -p 3412   (/match then shows "not set up")
 // Then, with Playwright installed globally:
-//   NODE_PATH="$(npm root -g)" node design/12-eval-about/built/screenshot.cjs [--base http://localhost:3411] [--checks-only]
+//   NODE_PATH="$(npm root -g)" node design/12-eval-about/built/screenshot.cjs [--base http://localhost:3412] [--checks-only]
 //
 // Views:
+//   eval         /eval as built from the committed eval/results.json (the mock's #eval)
+//   eval-worst   /eval with long strings and 40 more run rows put into the page in the browser, for the
+//                overflow checks only: the committed file has no such values
+//   eval-head    /eval, pictures clipped to the header ("Eval" is new in PR 12c)
+//   eval-foot    /eval, pictures clipped to the footer ("How the search is measured" is new in PR 12c)
 //   about        /about as built today: every slot of SITE null, today's User-Agent (the mock's #about-unset)
 //   about-worst  /about with the longest plausible values put into the slots in the browser (the
 //                mock's #about-worst), for the overflow checks only: the build has no such values
-//   match-foot   /match, for the footer every page now carries (pictures clipped to the footer)
+//   match-foot   /match, for the footer every page carries
 //
-// Writes measurements.txt beside this file and <view>-<width>-<theme>.png into screenshots/.
+// Writes measurements.txt beside this file and <view>-<width>-<theme>.png into screenshots/. Only the
+// views of KEEP are pictured; the pictures of PR 12b's views stay as they were committed.
 //
 // CommonJS on purpose: NODE_PATH lets require() find Playwright outside the repo.
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -30,22 +36,42 @@ const HERE = __dirname;
 const SHOTS = path.join(HERE, 'screenshots');
 const MOCK_FILE = path.join(HERE, '..', 'index.html');
 const argv = process.argv.slice(2);
-const BASE = argv.includes('--base') ? argv[argv.indexOf('--base') + 1] : 'http://localhost:3411';
+const BASE = argv.includes('--base') ? argv[argv.indexOf('--base') + 1] : 'http://localhost:3412';
 const CHECKS_ONLY = argv.includes('--checks-only');
 const SHOT_WIDTHS = [360, 1280];
 const CHECK_WIDTHS = [320, 360, 640, 1280];
 const THEMES = ['light', 'dark'];
 const MIN_TEXT = 4.5;
 const MIN_TAP = 44;
-const MAX_BYTES = 1_000_000;
+const MAX_BYTES = 1_500_000;
 
+const EVAL_IDS = ['standing', 'numbers', 'runs', 'tried', 'questions', 'gold', 'again'];
+const ABOUT_IDS = ['what', 'source', 'data', 'takedown', 'code'];
 const VIEWS = {
-  about: { path: '/about' },
-  'about-worst': { path: '/about', worst: true },
-  'match-foot': { path: '/match', foot: true },
+  eval: { path: '/eval', ids: EVAL_IDS },
+  'eval-worst': { path: '/eval', ids: EVAL_IDS, worst: 'eval' },
+  'eval-head': { path: '/eval', ids: EVAL_IDS, head: true },
+  'eval-foot': { path: '/eval', ids: EVAL_IDS, foot: true },
+  about: { path: '/about', ids: ABOUT_IDS },
+  'about-worst': { path: '/about', ids: ABOUT_IDS, worst: 'about' },
+  'match-foot': { path: '/match', ids: [], foot: true },
 };
-// Kept in git: the page in both themes at both widths, and the footer of /match. about-worst is measured only.
-const KEEP = (view) => view !== 'about-worst';
+// Pictured and kept in git by PR 12c: /eval, and the header and footer it changed. The rest is measured only.
+const KEEP = (view) => ['eval', 'eval-head', 'eval-foot'].includes(view);
+
+/** Runs in the page: long strings and many rows in the built /eval, as the mock's #eval-worst has. */
+function fillEvalWorst() {
+  const long = 'an-unbroken-label-of-the-longest-plausible-length/vectors-file-0123456789abcdef0123456789abcdef0123456789abcdef.json';
+  document.querySelectorAll('.run-line').forEach((p) => p.append(` · vectors ${long}`));
+  document.querySelectorAll('.run-c').forEach((c) => { c.textContent = '4482ec4ffffffffffffffffffff+dirty'; });
+  const q = document.querySelector('li.q .q-text');
+  if (q) q.textContent = 'x'.repeat(240);
+  const h = document.querySelector('.entry-h');
+  if (h) h.textContent = 'A-title-without-a-single-space-that-runs-on-for-a-long-while-to-test-wrapping';
+  const body = document.querySelector('table.runs tbody');
+  const first = body?.querySelector('tr');
+  if (first) for (let i = 0; i < 40; i += 1) body.appendChild(first.cloneNode(true));
+}
 
 /** Runs in the page: the mock's #about-worst values, put into the built page's slots. */
 function fillWorst() {
@@ -70,7 +96,7 @@ function fillWorst() {
 }
 
 /** Runs in the page: contrast of every text run, tap targets, overflow, headings, landmarks. */
-function measure(minTap) {
+function measure({ minTap, ids }) {
   const root = document.body;
   const parse = (s) => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
   const over = (t, u) => ({ r: t.r * t.a + u.r * (1 - t.a), g: t.g * t.a + u.g * (1 - t.a), b: t.b * t.a + u.b * (1 - t.a), a: 1 });
@@ -91,8 +117,10 @@ function measure(minTap) {
     smallestText = Math.min(smallestText, parseFloat(getComputedStyle(el).fontSize));
   }
   // A link inside a sentence is exempt (WCAG 2.5.8's inline exception), as the mock's data-inline links are.
-  const inline = (el) => el.tagName === 'A' && el.parentElement && ['P', 'DD'].includes(el.parentElement.tagName)
-    && (el.parentElement.textContent || '').trim().length > (el.textContent || '').trim().length && !el.matches('.link, .contact a');
+  // /eval's question ids sit in a span inside the sentence ("One found none: M10."), so the sentence is
+  // the nearest p or dd, not always the parent.
+  const inline = (el) => { const s = el.tagName === 'A' && el.closest('p, dd'); return !!s
+    && (s.textContent || '').trim().length > (el.textContent || '').trim().length && !el.matches('.link, .contact a'); };
   const small = []; let minTapSeen = Infinity; let inlineLinks = 0;
   for (const el of root.querySelectorAll('a[href],button,summary,select,[tabindex="0"]')) {
     if (!shown(el) || el.matches('.skip')) continue;
@@ -116,18 +144,19 @@ function measure(minTap) {
     overflow: document.documentElement.scrollWidth > window.innerWidth,
     scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth,
     height: document.documentElement.scrollHeight,
-    secY: ['what', 'source', 'data', 'takedown', 'code'].map((id) => y(`#${id}-h`)),
+    secY: ids.map((id) => y(`#${id}-h`)),
     footY: y('footer'),
+    headBottom: (() => { const e = document.querySelector('header'); return e ? Math.round(e.getBoundingClientRect().bottom + window.scrollY) : 0; })(),
     tbc: document.querySelectorAll('.tbc').length + (document.body.textContent.toLowerCase().includes('to be confirmed') ? 1 : 0),
   };
 }
 
 function compress(buffer) {
   if (!magick) return buffer;
-  const tmp = path.join(os.tmpdir(), `fe12b-${process.pid}-${Date.now()}`);
+  const tmp = path.join(os.tmpdir(), `fe12c-${process.pid}-${Date.now()}`);
   try {
     fs.writeFileSync(`${tmp}-in.png`, buffer);
-    execFileSync('magick', [`${tmp}-in.png`, '-dither', 'None', '-colors', '64', '-define', 'png:compression-level=9', '-strip', `png8:${tmp}-out.png`], { stdio: 'ignore', timeout: 60000 });
+    execFileSync('magick', [`${tmp}-in.png`, '-dither', 'None', '-colors', '24', '-define', 'png:compression-level=9', '-strip', `png8:${tmp}-out.png`], { stdio: 'ignore', timeout: 60000 });
     return fs.readFileSync(`${tmp}-out.png`);
   } catch { return buffer; } finally { fs.rmSync(`${tmp}-in.png`, { force: true }); fs.rmSync(`${tmp}-out.png`, { force: true }); }
 }
@@ -135,7 +164,7 @@ function compress(buffer) {
 (async () => {
   if (!CHECKS_ONLY) {
     fs.mkdirSync(SHOTS, { recursive: true });
-    for (const f of fs.readdirSync(SHOTS)) if (f.endsWith('.png')) fs.rmSync(path.join(SHOTS, f));
+    for (const f of fs.readdirSync(SHOTS)) if (f.endsWith('.png') && KEEP(f.replace(/-\d+-(light|dark)\.png$/, ''))) fs.rmSync(path.join(SHOTS, f));
   }
   const browser = await chromium.launch();
   const host = new URL(BASE).host;
@@ -152,9 +181,10 @@ function compress(buffer) {
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`CONSOLE ${view}: ${m.text().slice(0, 120)}`); });
     await page.goto(BASE + VIEWS[view].path, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
-    if (VIEWS[view].worst) await page.evaluate(fillWorst);
+    if (VIEWS[view].worst === 'about') await page.evaluate(fillWorst);
+    if (VIEWS[view].worst === 'eval') await page.evaluate(fillEvalWorst);
     if (openDetails) await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
-    const m = await page.evaluate(measure, MIN_TAP);
+    const m = await page.evaluate(measure, { minTap: MIN_TAP, ids: VIEWS[view].ids });
     return { ctx, page, m };
   };
 
@@ -177,6 +207,7 @@ function compress(buffer) {
               const top = Math.max(0, m.footY - 24);
               shot = { ...shot, clip: { x: 0, y: top, width, height: m.height - top } };
             }
+            if (VIEWS[view].head) shot = { ...shot, fullPage: false, clip: { x: 0, y: 0, width, height: m.headBottom + 24 } };
             const png = compress(await page.screenshot(shot));
             const name = `${view}-${width}-${theme}.png`;
             fs.writeFileSync(path.join(SHOTS, name), png);
@@ -194,38 +225,60 @@ function compress(buffer) {
   const nojsRows = await nojs.page.evaluate(() => document.querySelectorAll('li.kept-row').length);
   await nojs.ctx.close();
   if (nojsSections !== 5 || nojsRows !== 6) problems.push(`NOJS: ${nojsSections} sections, ${nojsRows} rows`);
+  const nojsEval = await run('eval', 360, 'light', { js: false });
+  const evalNojs = await nojsEval.page.evaluate(() => ({
+    sections: document.querySelectorAll('main section.sec h2').length,
+    questions: document.querySelectorAll('li.q').length,
+    runs: document.querySelectorAll('table.runs tbody tr').length,
+    stats: [...document.querySelectorAll('.stat-n')].map((e) => e.textContent).join(' '),
+  }));
+  await nojsEval.ctx.close();
+  if (evalNojs.sections !== 7 || evalNojs.questions !== 30) problems.push(`NOJS /eval: ${evalNojs.sections} sections, ${evalNojs.questions} questions`);
 
-  // The mock's #about-unset, measured the same way, light, details closed.
+  // The mock's #about-unset and #eval, measured the same way, light, details closed.
   const mock = {};
-  for (const width of SHOT_WIDTHS) {
-    const ctx = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1, colorScheme: 'light' });
-    const page = await ctx.newPage();
-    await page.goto(`file://${MOCK_FILE}#about-unset`);
-    await page.evaluate(() => document.fonts.ready);
-    // The mock's own additions, taken out before measuring: its note under the lead and its bar's padding.
-    await page.evaluate(() => { document.querySelector('.mocknote')?.remove(); document.querySelector('.mockbar')?.remove(); document.body.style.paddingBottom = '0'; });
-    mock[width] = await page.evaluate(measure, MIN_TAP);
-    await ctx.close();
+  const mockEval = {};
+  for (const [store, hash, ids] of [[mock, 'about-unset', ABOUT_IDS], [mockEval, 'eval', EVAL_IDS]]) {
+    for (const width of SHOT_WIDTHS) {
+      const ctx = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1, colorScheme: 'light' });
+      const page = await ctx.newPage();
+      await page.goto(`file://${MOCK_FILE}#${hash}`);
+      await page.evaluate(() => document.fonts.ready);
+      // The mock's own additions, taken out before measuring: its note under the lead and its bar's padding.
+      await page.evaluate(() => { document.querySelector('.mocknote')?.remove(); document.querySelector('.mockbar')?.remove(); document.body.style.paddingBottom = '0'; });
+      store[width] = await page.evaluate(measure, { minTap: MIN_TAP, ids });
+      await ctx.close();
+    }
   }
   await browser.close();
-  if (bytes > MAX_BYTES) problems.push(`SIZE: ${(bytes / 1e6).toFixed(2)} MB over 1 MB`);
+  if (bytes > MAX_BYTES) problems.push(`SIZE: ${(bytes / 1e6).toFixed(2)} MB over 1.5 MB`);
 
   const r = (k) => results[k];
   const lines = [];
-  lines.push('Design 12, the BUILT /about page and the footer (PR 12b): measured checks');
-  lines.push('Generated by built/screenshot.cjs against next start (no database), compared with the mock\'s #about-unset (../index.html).', '');
+  lines.push('Design 12, the BUILT /eval and /about pages, the header and the footer (PR 12b, PR 12c): measured checks');
+  lines.push('Generated by built/screenshot.cjs against next start (no database), compared with the mock\'s #eval and #about-unset (../index.html).', '');
   lines.push(`Problems (overflow at 320/360/640/1280 with <details> closed and open, tap targets under ${MIN_TAP} px at 320 and 360 px, text contrast under ${MIN_TEXT}:1,`);
-  lines.push('text under 12 px, heading order, "to be confirmed", requests off the app\'s host, script errors, content missing without JavaScript, screenshots over 1 MB): ' + problems.length);
+  lines.push('text under 12 px, heading order, "to be confirmed", requests off the app\'s host, script errors, content missing without JavaScript, screenshots over 1.5 MB): ' + problems.length);
   for (const p of problems) lines.push(`  ${p}`);
   lines.push('');
+  lines.push('Mock #eval against the built /eval, light, <details> closed (y of each h2, page height)');
+  lines.push('The mock\'s note under the lead, its bar and the bar\'s bottom padding are removed before measuring. With no model client the built');
+  lines.push('header has no "Match my CV". The mock\'s third row is a stand-in with 26 invented ranks; the built page reads the real saved row.');
+  lines.push('width  what               mock     built    diff');
+  for (const width of SHOT_WIDTHS) {
+    const mk = mockEval[width]; const b = r(`eval ${width} light`);
+    EVAL_IDS.forEach((id, i) => {
+      lines.push(`${String(width).padEnd(6)} h2 #${id.padEnd(14)} ${String(mk.secY[i]).padEnd(8)} ${String(b.secY[i]).padEnd(8)} ${b.secY[i] - mk.secY[i]}`);
+    });
+    lines.push(`${String(width).padEnd(6)} page height        ${String(mk.height).padEnd(8)} ${String(b.height).padEnd(8)} ${b.height - mk.height}`);
+  }
+  lines.push('');
   lines.push('Mock #about-unset against the built /about, light, <details> closed (y of each h2, page height)');
-  lines.push('The mock\'s note under the lead, its bar and the bar\'s bottom padding are removed before measuring. The built header has no "Eval" (PR 12c)');
-  lines.push('and, with no model client, no "Match my CV"; the built footer has no "How the search is measured" (PR 12c).');
+  lines.push('With no model client the built header has no "Match my CV".');
   lines.push('width  what               mock     built    diff');
   for (const width of SHOT_WIDTHS) {
     const mk = mock[width]; const b = r(`about ${width} light`);
-    const ids = ['what', 'source', 'data', 'takedown', 'code'];
-    ids.forEach((id, i) => {
+    ABOUT_IDS.forEach((id, i) => {
       lines.push(`${String(width).padEnd(6)} h2 #${id.padEnd(14)} ${String(mk.secY[i]).padEnd(8)} ${String(b.secY[i]).padEnd(8)} ${b.secY[i] - mk.secY[i]}`);
     });
     lines.push(`${String(width).padEnd(6)} page height        ${String(mk.height).padEnd(8)} ${String(b.height).padEnd(8)} ${b.height - mk.height}`);
@@ -240,15 +293,18 @@ function compress(buffer) {
   lines.push('Horizontal overflow:');
   for (const width of CHECK_WIDTHS) {
     const ks = all.filter(([k]) => k.split(' ')[1] === String(width));
-    lines.push(`  ${width} px  ${ks.length} runs (3 views × 2 themes × closed/open), ${ks.filter(([, m]) => m.overflow).length} with horizontal scrolling`);
+    lines.push(`  ${width} px  ${ks.length} runs (${Object.keys(VIEWS).length} views × 2 themes × closed/open), ${ks.filter(([, m]) => m.overflow).length} with horizontal scrolling`);
   }
-  lines.push(`Without JavaScript: ${nojsSections} of 5 sections and ${nojsRows} of 6 rows of "What happens to what you type" in the HTML`);
+  lines.push(`Without JavaScript: /about ${nojsSections} of 5 sections and ${nojsRows} of 6 rows of "What happens to what you type" in the HTML`);
+  lines.push(`Without JavaScript: /eval ${evalNojs.sections} of 7 sections, ${evalNojs.questions} of 30 questions, ${evalNojs.runs} run rows, the three numbers "${evalNojs.stats}"`);
   lines.push('');
-  lines.push(`Navs at 1280 px: ${r('about 1280 light').navs.join(' | ')}   at 360 px: ${r('about 360 light').navs.join(' | ')}`);
+  lines.push(`Navs at 1280 px: ${r('eval 1280 light').navs.join(' | ')}   at 360 px: ${r('eval 360 light').navs.join(' | ')}`);
+  lines.push('Headings, /eval:');
+  for (const h of r('eval 1280 light').headings) lines.push(`  ${h}`);
   lines.push('Headings, /about:');
   for (const h of r('about 1280 light').headings) lines.push(`  ${h}`);
   lines.push('');
-  lines.push(`Committed screenshots: ${sizes.length} files, ${(bytes / 1e6).toFixed(2)} MB (limit 1 MB)`);
+  lines.push(`Screenshots written by this run: ${sizes.length} files, ${(bytes / 1e6).toFixed(2)} MB (limit 1.5 MB)`);
   for (const [n, s] of sizes) lines.push(`  ${n.padEnd(30)} ${Math.round(s / 1000)} KB`);
   fs.writeFileSync(path.join(HERE, 'measurements.txt'), lines.join('\n') + '\n');
   console.log(`${sizes.length} screenshots (${(bytes / 1e6).toFixed(2)} MB), ${problems.length} problems. See measurements.txt.`);

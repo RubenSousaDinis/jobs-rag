@@ -99,7 +99,9 @@ export function parseResultRows(data: unknown, source = RESULTS_JSON): SavedRow[
  * broken checkout, not "nothing measured yet" (an empty array is that).
  */
 export function readResultRows(file = RESULTS_JSON): SavedRow[] {
-  const text = readFileSync(file, "utf8");
+  // Not traced on purpose: /eval imports results.json statically and never calls this. It is for the
+  // CLI and the tests, which run from the repository, so no deployed route needs the file.
+  const text = readFileSync(/*turbopackIgnore: true*/ file, "utf8");
   let data: unknown;
   try {
     data = JSON.parse(text);

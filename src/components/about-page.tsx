@@ -6,6 +6,7 @@
 
 import { ABOUT_SECTIONS, ABOUT_SLOTS, crawlerParagraph, KEPT_ROWS, RECEIVERS } from "@/lib/ui/about-words";
 import type { SiteFacts } from "@/lib/ui/site-facts";
+import { EVAL_PATH } from "@/lib/ui/site-links";
 import type { ReactNode } from "react";
 
 function Toc() {
@@ -83,10 +84,8 @@ export function AboutPage({ site, crawlerNamesAbout }: { site: SiteFacts; crawle
             ad.
           </p>
           <p>
-            {/* PR 12c: "the search is measured against a fixed list of questions" becomes a link to /eval.
-                Until /eval exists it is text: a link ships in the PR that ships its target. */}
-            Nothing here is meant to be taken on trust. Every search can show how it ran, the search is measured against a fixed list of questions, and{" "}
-            <a href="#code">{ABOUT_SLOTS.codeLink(site)}</a>.
+            Nothing here is meant to be taken on trust. Every search can show how it ran,{" "}
+            <a href={EVAL_PATH}>the search is measured against a fixed list of questions</a>, and <a href="#code">{ABOUT_SLOTS.codeLink(site)}</a>.
           </p>
           <p>
             It is free to use, within limits that keep its costs fixed.

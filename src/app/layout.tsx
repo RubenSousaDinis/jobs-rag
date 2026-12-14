@@ -4,7 +4,7 @@
 // anything. PR 7's header is the wordmark alone and its footer the disclaimer alone: a link ships in
 // the PR that ships its target (handoff 1). PR 10d adds the header's "Match my CV", shown only when a
 // match can run (match-page.ts, matchLinksShown). PR 12b adds the footer's links before the
-// disclaimer (design 12 handoff 3.1); both lists are in site-links.ts, where PR 12c adds /eval's.
+// disclaimer (design 12 handoff 3.1); both lists are in site-links.ts. PR 12c adds the links to /eval.
 
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Newsreader, Schibsted_Grotesk } from "next/font/google";

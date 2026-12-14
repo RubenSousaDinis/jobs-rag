@@ -284,9 +284,12 @@ describe("headings, landmarks and links (handoff 8)", () => {
     for (const n of navs) expect([...n.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["#what", "#source", "#data", "#takedown", "#code"]);
   });
 
-  it("no link to /eval until PR 12c ships it", () => {
-    expect(d.querySelector('a[href="/eval"]')).toBeNull();
-    expect(d.body.textContent).toContain("the search is measured against a fixed list of questions");
+  it("section 1 links to /eval inside its sentence (PR 12c)", () => {
+    const a = d.querySelector('#what a[href="/eval"]');
+    expect(a?.textContent).toBe("the search is measured against a fixed list of questions");
+    expect(doc(UNSET).text("#what .prose p")[2]).toBe(
+      "Nothing here is meant to be taken on trust. Every search can show how it ran, the search is measured against a fixed list of questions, and the code is published when the site launches.",
+    );
   });
 
   it("the Ashby notice is a note", () => {

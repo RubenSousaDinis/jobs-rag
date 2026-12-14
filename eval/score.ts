@@ -134,7 +134,9 @@ export function summarise(scores: readonly QueryScore[]): Summary {
 
 /** The gold set's version: the first 12 hex characters of the sha256 of the gold file's bytes. */
 export function goldVersion(path: string): string {
-  return createHash("sha256").update(readFileSync(path)).digest("hex").slice(0, 12);
+  // Not traced on purpose: the one route that calls it, /eval, is force-static, so it runs at build
+  // time in the repository, never in a deployed function.
+  return createHash("sha256").update(readFileSync(/*turbopackIgnore: true*/ path)).digest("hex").slice(0, 12);
 }
 
 export type Mode = "text" | "vector" | "hybrid";

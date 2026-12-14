@@ -99,6 +99,24 @@ Two queries failed outright, and both are lessons:
   a one-answer query. That was chosen (each right job is one a person wanted), and it changes the
   number: say which one you report.
 
+## Showing the numbers (PR 12c, `/eval`)
+
+The saved rows are published as a page, `/eval`, rendered at build time from `eval/results.json`
+and nothing else. Three rules came out of building it:
+
+- **The page types no number.** Every figure on it comes from a saved row, the gold file or a
+  constant like `K`. A test collects each value the committed rows hold (98.2, 56, 57, `4482ec4`, the
+  dates, the gold version) and fails if any of them appears in the page's source. A typed number
+  stays the same when the next saved run changes the real one.
+- **A row is a log entry, so the page says what it lacks.** The first two rows were saved before the
+  rank of each answer was kept. The page does not fill the gap: their questions section reads "The
+  ranks of this run were not saved", and the line comparing the latest run with the one before says
+  the questions that moved "cannot be listed". The code that lists them is there, and tested with
+  invented rows, for the day two runs in a row both have ranks.
+- **A count is shown only when it is one.** "56 of 57" is printed only when share × total is within
+  1e-6 of a whole number; otherwise the sentence says "this share". A recall saved from a different
+  gold file would otherwise print a count that never happened.
+
 ## Try it
 
 ```sh
