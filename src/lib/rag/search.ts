@@ -223,6 +223,14 @@ function textQuery(sql: Sql, words: readonly string[], filters: Filters, now: Da
   // The words are already stemmed lexemes, so 'simple' only lowercases; quote_literal escapes each
   // one as a quoted tsquery operand, so no word can inject tsquery operators. No words: a null
   // query, which matches nothing.
+  // Ties: most hits share a score (on the fixture, 59 to 200 of a query's top 200), so the
+  // tie-break decides which chunks make the depth cut and which job ranks first. It is the chunk's
+  // place in its ad, then the job, then the hash ((job_id, hash) is unique): never `c.id`, which
+  // follows the order the crawl wrote the boards in and changes from one build to the next (PR 5f,
+  // search-order.test.ts). Place first, not job first: among tied chunks the cut takes every job's
+  // early chunks before any job's later ones, so it reaches more jobs (on the fixture gold set,
+  // 1,642 jobs in the queries' top 200s against 1,596; 6 of the 7 queries that differ gain, C05
+  // loses 5), and with the job first needle E6 lost its place in search.test.ts.
   return sql`
     with q as (
       select to_tsquery('simple', string_agg(quote_literal(w), ' | ')) as query
@@ -231,7 +239,7 @@ function textQuery(sql: Sql, words: readonly string[], filters: Filters, now: Da
     select c.id, c.job_id, c.heading, c.text
     from chunks c, q
     where c.tsv @@ q.query ${andFilters(sql, filters, "c", "chunks", now)}
-    order by ts_rank_cd(c.tsv, q.query) desc, c.id
+    order by ts_rank_cd(c.tsv, q.query) desc, c.position, c.job_id, c.hash
     limit ${SEARCH_DEPTH}`;
 }
 

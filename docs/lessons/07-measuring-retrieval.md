@@ -98,6 +98,14 @@ Two queries failed outright, and both are lessons:
 - **Recall per answer, not per query.** "Thistlecove" has seven right answers and weighs seven times
   a one-answer query. That was chosen (each right job is one a person wanted), and it changes the
   number: say which one you report.
+- **A tie broken by row id is a hidden variable** *(PR 5f)*. On the fixture, 59 to 200 of a word
+  query's top 200 chunks share a `ts_rank_cd` score, and the order among them came from `c.id`, which
+  follows the order the crawl happened to write the boards in. The 98.2% recall@10 row depended on
+  it. Broken by the chunk's place in its ad, then the job, the same search scores 96.5%. That
+  is a loss on the number but not on the search: the old figure was luck that a fresh database
+  could take away. A test now reverses every chunk id and checks that nothing moves. The row was
+  first saved from a dirty tree, so it named a commit without the change; it was saved again from a
+  clean tree at the commit that has it. Commit the code, then `--save`, then commit the row.
 
 ## Showing the numbers (PR 12c, `/eval`)
 

@@ -42,3 +42,4 @@ Run to run, the same prompt moved by one field (F06), as much as the one change 
 | 2026-12-13 | db524d0 | fixture | text | 8c6b97bdc810 | 30 | 94.7% | 93.3% | 0.812 | 92.9% | 100.0% | 84.6% | 100.0% | none |
 | 2026-12-13 | 4482ec4 | fixture | text | 8c6b97bdc810 | 30 | 98.2% | 96.7% | 0.846 | 92.9% | 100.0% | 100.0% | 100.0% | none |
 | 2026-12-13 | f97a3a1 | fixture | text | 8c6b97bdc810 | 30 | 98.2% | 96.7% | 0.846 | 92.9% | 100.0% | 100.0% | 100.0% | none |
+| 2026-12-14 | 9f27a66 | fixture | text | 8c6b97bdc810 | 30 | 96.5% | 96.7% | 0.840 | 85.7% | 100.0% | 100.0% | 100.0% | none |

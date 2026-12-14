@@ -36,6 +36,18 @@ export interface TriedEntry {
 
 export const TRIED: readonly TriedEntry[] = [
   {
+    title: "A fixed order for passages with the same score",
+    decision: "kept",
+    where: "PR 5f",
+    before: "f97a3a1",
+    after: "9f27a66",
+    tried:
+      "Word search gives many passages exactly the same score. Their order used to follow the order the passages were written into the database, which changes every time the database is built. Now it follows each passage's place in its ad.",
+    decided:
+      "Kept, although the score went down: the old score depended on an order that a fresh build would not repeat, so it could not be reproduced. One question lost an answer from the top 10: M05's third answer went from rank 8 to rank 11.",
+    moved: "M05: 3 of 3 → 2 of 3 in the top 10 · M01, M03 and M06 moved down inside the top 10 · E04, E06 and E07 changed order",
+  },
+  {
     title: "Common words inside a filtered search",
     decision: "kept",
     where: "PR 5d",
