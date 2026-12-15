@@ -1,14 +1,18 @@
-# CTO state (2026-12-15, after PR 11d)
+# CTO state (2026-12-15, after PRs 11d, 13a, 10h)
 
 ## In flight
-- Nothing. 11d (#75) merged 2026-12-15: the forced alarm fix, split out of 11c.
+- PR 10i (frontend-engineer): the UI side of #71, pairs and marked sentences. Then label #71
+  needs-acceptance.
+- Merged 2026-12-15: 11d (#75), 13a (#77, #73 is needs-acceptance), 10h (#78).
+- Asked Rúben: #70, the example match (rec: yes, build the invented-jobs fallback now), and the
+  deployment session.
 
 ## Next
 - **PR 11c** waits on the deployment session with Rúben (asked 2026-12-15). It must start by 2027-01-04,
   because the embedding run takes ~7 days. The alarm fix is done (11d).
 - 11c also measures the crawler's memory in the container, tini → tsx SIGTERM, and the real daily
   tokens to set `CRAWL_DAILY_MAX_TOKENS`.
-- **The CPO seeds** `docs/product/vision.md`, one PRD per open feature, and the issues with labels
+- **Always** run `gh issue list --state open`, not only ready-for-build. The CPO seeds `docs/product/vision.md`, one PRD per open feature, and the issues with labels
   (migrating.md steps 3–4). Until then the plan's PR list is the queue.
 - **The CMO seeds** `docs/marketing/positioning.md`.
 - **To the CPO:** PR 10b's experiments A (one block per sentence: cited text 112–131 chars instead of

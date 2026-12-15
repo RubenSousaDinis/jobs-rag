@@ -1294,3 +1294,36 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Flaky:** 1 failure out of 2,749 tests, seen twice locally by the engineer, test not named. Same
   pattern as 10b's. Next brief: capture the name of any failing test.
 - **Spend:** $0.
+
+## 2026-12-15: PRs 13a and 10h merged
+
+- **A miss by the CTO:** at the start of the session I read an empty `ready-for-build` list and
+  stopped after 11d. The CPO had filed #70, #71 and #73. Rúben asked why I'd stopped. From now on,
+  list every open issue, not just one label.
+- **PR 13a (GitHub #77, frontend-engineer): merged in round 1.** 38 tool calls, ~47 min, about
+  104k tokens.
+  - `SITE_INDEXABLE` (exactly "1") opens the layout's robots. `/search` and `/match` are always
+    closed.
+  - The footer already had the disclaimer.
+  - The launch checklist is now `docs/launch-checklist.md`.
+  - Re-run by the CTO: `src/app` 182/182.
+  - Mutations: removing the closed robots from `/search` fails 3 tests; opening by default fails 4.
+  - The real build/start, with curl over 5 routes × 2 flag states, matched.
+  - Named failure: `src/service/image.test.ts` failed while a `next` import sat in `src/lib`. It
+    was the guard working, not a flake.
+  - **Spend:** $0.
+- **PR 10h (GitHub #78, ai-engineer): merged in round 2.**
+  - The first run stalled: two background shell calls hung for 10 min. Resumed with SendMessage,
+    and no work was lost.
+  - **Round 1 rejected:** the engineer squashed with `git reset --soft origin/main` after main had
+    moved, so the commit reverted PR 13a. Caught by `git diff --stat origin/main...branch`.
+    Rebuilt with only its 15 files.
+  - **Real run** on 5 synthetic CVs: cited text median 109–151 chars (was 673–927). 41/41
+    reasons labelled, 40/40 sections parsed, 0 citations dropped. Mean $0.074 per match (bar
+    $0.11).
+  - Re-run by the CTO: the match tests 373/373. Removing the "whole" branch fails 4 tests.
+  - **Spend: $0.3684** Anthropic (approved $0.60). Voyage: 0.
+  - Total: 58 tool calls, about 196k tokens.
+- **Brief lessons:**
+  - Every brief now asks for `git diff --stat origin/main...HEAD` before pushing.
+  - The 1-in-2,700 flake didn't appear in 13a or 10h. It is still unnamed.
