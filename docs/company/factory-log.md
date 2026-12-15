@@ -1327,3 +1327,16 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Brief lessons:**
   - Every brief now asks for `git diff --stat origin/main...HEAD` before pushing.
   - The 1-in-2,700 flake didn't appear in 13a or 10h. It is still unnamed.
+
+## 2026-12-15: PR 10i merged in round 1
+
+- **PR 10i (GitHub #80, frontend-engineer): merged.** 44 tool calls, ~7 min, about 132k tokens.
+  - Reasons render as CV / Job pairs. The cited sentence is marked inside its passage.
+  - When the whole passage is cited, or the sentence can't be found in it, nothing is marked.
+  - Marks are checked against the passage length before use.
+  - Re-run by the CTO: 438/438 in `src/lib/ui` and `src/components/match`. Removing the end-bound
+    check fails 1 test.
+  - Screenshots: 4, 444 KB. The diff stat showed only the PR's 11 files.
+  - #71 is now `needs-acceptance`.
+- **Not verified:** a real screen reader. That's the CPO's acceptance.
+- **Spend:** $0.

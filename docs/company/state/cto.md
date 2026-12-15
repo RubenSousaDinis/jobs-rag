@@ -1,9 +1,8 @@
 # CTO state (2026-12-15, after PRs 11d, 13a, 10h)
 
 ## In flight
-- PR 10i (frontend-engineer): the UI side of #71, pairs and marked sentences. Then label #71
+- Nothing. Merged 2026-12-15: 11d (#75), 13a (#77), 10h (#78), 10i (#80). #71 and #73 are
   needs-acceptance.
-- Merged 2026-12-15: 11d (#75), 13a (#77, #73 is needs-acceptance), 10h (#78).
 - Asked Rúben: #70, the example match (rec: yes, build the invented-jobs fallback now), and the
   deployment session.
 
