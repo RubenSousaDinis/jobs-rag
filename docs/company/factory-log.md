@@ -1464,3 +1464,15 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
   - Not verified: Firefox, Safari, phone pickers, a screen reader (CPO acceptance on two phones).
   - 88 tool calls, ~210k tokens, ~23 min + ~2 min.
 - **Spend:** $0.
+
+## 2026-12-15 (afternoon): 11c embed run cut by a power loss, restarted
+
+- **Run 8** (`embed-full`) stopped after 13 batches, **101,300 Voyage tokens**: the server lost power
+  at ~13:14 UTC (the CEO unplugged it while cleaning; not a fault). It booted at 14:20; the run row
+  stayed `running` until the restart marked it `failed`. Nothing lost: the backfill resumes by hash.
+- **Run 9** started 14:44 UTC, same command; ~8,000 tokens/min measured over 4 batches (the
+  no-card ceiling). ETA ~2026-12-21.
+- Found by the CTO only because the CEO asked: nothing alarms on a stalled embed run. The token
+  counter in `runs` not moving for >10 min is the signal.
+- CEO asked whether it can go faster for free: no. The no-card limit is the bottleneck; a payment
+  method was not recommended, as 12-21 is two weeks before the 01-04 start-by date.
