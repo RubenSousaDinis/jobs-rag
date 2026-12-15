@@ -24,9 +24,14 @@ import {
   RETRY_MAX_FILTERED_JOBS,
   search,
   shouldRetryDropped,
+  MIN_DF,
+  RARE_DF,
+  rareTextList,
+  termWeight,
   textSide,
   vectorSide,
   type RetryInput,
+  type TextTerm,
   type SearchResult,
 } from "./search";
 import { searchRequestSchema, searchResultSchema } from "./search-schema";
@@ -65,6 +70,96 @@ const EXACT_QUERIES: Record<string, string> = {
   E6: "SOC 2",
   E7: "Thistlecove",
 };
+
+describe("text side: a rare word weighs more than a common one (PR 5g)", () => {
+  const filters = parseSearchRequest({ query: "x" }).request.filters;
+  // Two fixture words, chosen for their shapes (asserted below so a corpus change can't make the
+  // tests vacuous): "kubernet" is in some chunks once and never twice; "python" is in some chunks
+  // twice or more without "kubernet".
+  const A = "kubernet";
+  const B = "python";
+
+  /** Each chunk's occurrences of `words`, read from its own tsv, not from the text side. */
+  async function occurrences(ids: readonly number[], words: readonly string[]): Promise<Map<number, Map<string, number>>> {
+    const rows = await db.sql<{ id: string; lexeme: string; n: number }[]>`
+      select c.id, u.lexeme, cardinality(u.positions)::int as n
+      from chunks c, unnest(c.tsv) u
+      where c.id = any(${ids as number[]}::bigint[]) and u.lexeme = any(${words as string[]}::text[])`;
+    const out = new Map<number, Map<string, number>>(ids.map((id) => [id, new Map()]));
+    for (const r of rows) out.get(Number(r.id))!.set(r.lexeme, r.n);
+    return out;
+  }
+
+  /** The score the text side is meant to rank by, computed here: Σ weight × (1 + ln occurrences). */
+  const expected = (counts: Map<string, number>, terms: readonly TextTerm[]) =>
+    terms.reduce((sum, t) => sum + (counts.has(t.word) ? termWeight(t.df) * (1 + Math.log(counts.get(t.word)!)) : 0), 0);
+
+  async function ranked(terms: TextTerm[]) {
+    const hits = await textSide(db.sql, terms, filters, now());
+    const occ = await occurrences(hits.map((h) => h.id), terms.map((t) => t.word));
+    return hits.map((h) => ({ id: h.id, counts: occ.get(h.id)!, score: expected(occ.get(h.id)!, terms) }));
+  }
+
+  it("marks a hit rare exactly when it contains a query word under RARE_DF", async () => {
+    const terms = [{ word: A, df: RARE_DF / 2 }, { word: B, df: RARE_DF * 2 }];
+    const hits = await textSide(db.sql, terms, filters, now());
+    const occ = await occurrences(hits.map((h) => h.id), [A]);
+    expect(hits.some((h) => h.rare) && hits.some((h) => !h.rare)).toBe(true);
+    for (const h of hits) expect(h.rare, String(h.id)).toBe(occ.get(h.id)!.has(A));
+    // df exactly at the threshold is not rare; an unknown df is not rare.
+    const none = await textSide(db.sql, [{ word: A, df: RARE_DF }, { word: B, df: null }], filters, now());
+    expect(none.every((h) => !h.rare)).toBe(true);
+  });
+
+  it("rareTextList: the rare hits in text order, and nothing without a vector list", () => {
+    const hit = (id: number, rare: boolean) => ({ id, jobId: `j${id}`, heading: "", text: "", rare });
+    const byText = [hit(1, false), hit(2, true), hit(3, false), hit(4, true)];
+    expect(rareTextList([hit(9, false)], byText).map((h) => h.id)).toEqual([2, 4]);
+    expect(rareTextList([], byText)).toEqual([]);
+  });
+
+  it("termWeight is ln(1 / df): rarer is heavier, unknown is the rarest, never negative", () => {
+    expect(termWeight(0.0015)).toBeCloseTo(6.5, 1);
+    expect(termWeight(0.082)).toBeCloseTo(2.5, 1);
+    expect(termWeight(0.0015)).toBeGreaterThan(termWeight(0.029));
+    expect(termWeight(null)).toBeCloseTo(Math.log(1 / MIN_DF), 9);
+    expect(termWeight(0)).toBe(termWeight(null));
+    expect(termWeight(1)).toBe(0);
+    expect(termWeight(1.5)).toBe(0);
+  });
+
+  it("ranks chunks by Σ weight × (1 + ln occurrences), under both weightings", async () => {
+    for (const terms of [
+      [{ word: A, df: 0.001 }, { word: B, df: 0.05 }],
+      [{ word: A, df: 0.05 }, { word: B, df: 0.001 }],
+    ]) {
+      const hits = await ranked(terms);
+      expect(hits.length).toBeGreaterThan(10);
+      for (let i = 1; i < hits.length; i++) expect(hits[i]!.score, `rank ${i + 1}`).toBeLessThanOrEqual(hits[i - 1]!.score + 1e-9);
+    }
+  });
+
+  it("with one occurrence each, every chunk with the rare word comes before every chunk with only the common one", async () => {
+    for (const [rare, common] of [[A, B], [B, A]] as const) {
+      const hits = await ranked([{ word: rare, df: 0.001 }, { word: common, df: 0.08 }]);
+      const onlyRare = hits.flatMap((h, i) => (h.counts.get(rare) === 1 && !h.counts.has(common) ? [i] : []));
+      const onlyCommon = hits.flatMap((h, i) => (h.counts.get(common) === 1 && !h.counts.has(rare) ? [i] : []));
+      expect(onlyRare.length, rare).toBeGreaterThan(0);
+      expect(onlyCommon.length, common).toBeGreaterThan(0);
+      expect(Math.max(...onlyRare), `${rare} over ${common}`).toBeLessThan(Math.min(...onlyCommon));
+    }
+  });
+
+  it("a word said twice can outweigh a slightly rarer word said once (the logarithm, not presence alone)", async () => {
+    // weight(A) = ln 100 = 4.6; weight(B) = ln 50 = 3.9, and 3.9 × (1 + ln 2) = 6.6 > 4.6.
+    const hits = await ranked([{ word: A, df: 0.01 }, { word: B, df: 0.02 }]);
+    const twiceB = hits.flatMap((h, i) => ((h.counts.get(B) ?? 0) >= 2 && !h.counts.has(A) ? [i] : []));
+    const onceA = hits.flatMap((h, i) => (h.counts.get(A) === 1 && !h.counts.has(B) ? [i] : []));
+    expect(twiceB.length).toBeGreaterThan(0);
+    expect(onceA.length).toBeGreaterThan(0);
+    expect(Math.max(...twiceB)).toBeLessThan(Math.min(...onceA));
+  });
+});
 
 describe("text mode, no keys: exact-term needles", () => {
   it.each(NEEDLES.filter((n) => n.group === "exact-term").map((n) => [n.id, n] as const))(
@@ -290,7 +385,7 @@ describe("common words inside a small filtered set (PR 5d)", () => {
     expect(r.terms.retried!.firstPassJobs).toBeGreaterThan(0);
     expect(r.terms.retried!.firstPassJobs).toBeLessThan(r.counts.jobsPassingFilters);
     const { request } = parseSearchRequest(input);
-    const first = await textSide(db.sql, ["kotlin"], request.filters, now());
+    const first = await textSide(db.sql, [{ word: "kotlin", df: null }], request.filters, now());
     const firstJobs = [...new Set(first.map((h) => h.jobId))];
     expect(r.jobs.length).toBeGreaterThan(firstJobs.length);
     expect(new Set(r.jobs.slice(0, firstJobs.length).map((j) => j.jobId))).toEqual(new Set(firstJobs));
@@ -517,13 +612,37 @@ describe("vector side, on stand-in vectors", () => {
     expect(r.jobs[0]!.jobId).toBe(target.jobId);
   });
 
+  it("hybrid: a chunk with a rare query word gets a third RRF term, at its rank among the rare text hits (PR 5g)", async () => {
+    const input = { query: "kotlin developer", vectorPath: "exact", noCache: true } as const;
+    const r = await run(input, pointing(near(target.vector, 9)));
+    expect(r.mode.used).toBe("hybrid");
+    const { request } = parseSearchRequest(input);
+    const terms = await queryTerms(db.sql, request.query);
+    // Asserted, so a corpus change can't make this vacuous: "kotlin" is rare, and not every hit has it.
+    expect(terms.kept.find((t) => t.word === "kotlin")!.df!).toBeLessThan(RARE_DF);
+    const byText = await textSide(db.sql, terms.kept, request.filters, now());
+    const rare = byText.filter((h) => h.rare);
+    expect(rare.length).toBeGreaterThan(0);
+    expect(rare.length).toBeLessThan(byText.length);
+    const rareRank = new Map(rare.map((h, i) => [h.id, i + 1]));
+    const term = (rank: number | null | undefined) => (rank ? 1 / (60 + rank) : 0);
+    let boosted = 0;
+    for (const card of r.jobs) {
+      const c = card.bestChunk;
+      const extra = term(rareRank.get(c.id));
+      if (extra > 0) boosted++;
+      expect(card.score, card.title).toBeCloseTo(term(c.vectorRank) + term(c.textRank) + extra, 12);
+    }
+    expect(boosted).toBeGreaterThan(0);
+  });
+
   it("hybrid: each matched chunk's ranks are its positions in the two raw lists, not swapped", async () => {
     const embedding = near(target.vector, 6);
     const input = { query: "OCaml compiler", vectorPath: "exact", noCache: true } as const;
     const r = await run(input, pointing(embedding));
     const { request } = parseSearchRequest(input);
     const terms = await queryTerms(db.sql, request.query);
-    const byText = (await textSide(db.sql, terms.kept.map((t) => t.word), request.filters, now())).map((c) => c.id);
+    const byText = (await textSide(db.sql, terms.kept, request.filters, now())).map((c) => c.id);
     const byVector = (await vectorSide(db.sql, embedding, request.filters, now(), "exact")).map((c) => c.id);
     const rankIn = (list: number[], id: number) => (list.indexOf(id) < 0 ? null : list.indexOf(id) + 1);
     let both = 0;
@@ -606,7 +725,7 @@ describe("vector side, on stand-in vectors", () => {
     const r = await run({ ...input, noCache: true, limit: 20 }, pointing(embedding));
     const { request } = parseSearchRequest(input);
     const terms = await queryTerms(db.sql, request.query);
-    const byText = await textSide(db.sql, terms.kept.map((t) => t.word), request.filters, now());
+    const byText = await textSide(db.sql, terms.kept, request.filters, now());
     const byVector = request.mode === "text" ? [] : await vectorSide(db.sql, embedding, request.filters, now(), "exact");
     const jobsInOrder = [...new Set(rrf([byVector, byText]).map((f) => f.item.jobId))];
     const keys = await db.sql<{ id: string; dedupe_key: string }[]>`select id, dedupe_key from jobs where id = any(${jobsInOrder}::uuid[])`;

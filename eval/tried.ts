@@ -36,6 +36,30 @@ export interface TriedEntry {
 
 export const TRIED: readonly TriedEntry[] = [
   {
+    title: "Rare words count for more in word search",
+    decision: "kept",
+    where: "PR 5g",
+    before: "ccb6447",
+    after: "771bc2e",
+    tried:
+      "Word search used to score every word of the question the same, so in “backend engineer ruby remote” a passage that said “remote” three times beat one that named Ruby. Now a word found in few passages weighs more than a common one, and a word said again adds a little, less each time.",
+    decided:
+      "Kept. On these synthetic ads no right answer left the top 10, and the first right answer came back higher. On real ads, in a separate series of questions that each name one rare skill, it put many more jobs that mention the skill in the top 10.",
+    moved: "M01, M03, M07, M09, C02 and C04 moved up · M02's second answer from rank 2 to rank 8 · M06 from 8 to 9 · C01 from 2 to 4",
+  },
+  {
+    title: "Rare words only, with no credit for repeating a word",
+    decision: "not_kept",
+    where: "PR 5g",
+    before: "ccb6447",
+    after: "b20e26d",
+    tried:
+      "The same weight for rare words, but a passage scored only by which words it contains, not by how often. Every passage naming Ruby then came before every passage without it.",
+    decided:
+      "Not kept. On the real-ads series it did best of all, but here it lost a right answer from the top 10: M02, “reduce food waste in supermarkets”, whose answer says “food” many times and none of the rarer words, fell from rank 2 to rank 12 behind passages holding one rare word by chance.",
+    moved: "M02's second answer from rank 2 to rank 12 · M01, M03, M07, M09, C02 and C04 moved up · M06 from 8 to 9 · C01 from 2 to 5",
+  },
+  {
     title: "A fixed order for passages with the same score",
     decision: "kept",
     where: "PR 5f",

@@ -35,6 +35,28 @@ Read with care: the labels follow the prompt's own written rules where a sentenc
 ways, so this set measures whether the model follows those rules, not whether the rules are right.
 Run to run, the same prompt moved by one field (F06), as much as the one change that was adopted.
 
+## Named-skill series (PR 5g, `pnpm eval:skills --save`)
+
+A separate series on a real corpus: 20 queries "<role> <tech>" (`eval/named-skill.ts`), 18
+technologies each under 2% of chunks, 6 of them with the remote filter. Relevance is computed, not
+labelled: a job is relevant when one of its passages contains the tech as a whole word (and it is
+remote, for a remote query). It rewards the mention, not the fit, and it shares the text side's
+view of the world (a word match), so it measures whether a rare word pulls its jobs up, never
+whether the search understands. Units are cards (copies of one ad count once). precision@10 over
+10 cards; recall@20 over min(relevant, 20). Rows carry ids and numbers only, no ad text.
+
+- **Corpus** `pilot`: the pilot snapshot of 2026-12-15 (4,190 jobs, 33,604 chunks), restored into a
+  throwaway database. Not reproducible without that dump, which is not in the repository.
+
+| Date | Commit | Corpus | Mode | Series | precision@10 | recall@20 | No relevant card in the top 10 |
+|---|---|---|---|---|---|---|---|
+| 2026-12-15 | 9627469 | pilot | text | b8e89a2380c9 | 43.5% | 48.7% | 3 of 20 |
+| 2026-12-15 | b20e26d | pilot | text | b8e89a2380c9 | 93.0% | 98.0% | 0 of 20 |
+| 2026-12-15 | 771bc2e | pilot | text | b8e89a2380c9 | 78.5% | 74.0% | 1 of 20 |
+| 2026-12-15 | eeefa46 | pilot | hybrid | b8e89a2380c9 | 76.0% | 71.9% | 0 of 20 |
+| 2026-12-15 | a8fc293 | pilot | hybrid | b8e89a2380c9 | 88.0% | 89.6% | 0 of 20 |
+<!-- named-skill rows -->
+
 ## Retrieval (`--save`)
 
 | Date | Commit | Corpus | Mode | Gold | Queries | recall@10 | hit@10 | MRR | meaning | exact-term | filter | cv | Vectors |
@@ -43,3 +65,6 @@ Run to run, the same prompt moved by one field (F06), as much as the one change 
 | 2026-12-13 | 4482ec4 | fixture | text | 8c6b97bdc810 | 30 | 98.2% | 96.7% | 0.846 | 92.9% | 100.0% | 100.0% | 100.0% | none |
 | 2026-12-13 | f97a3a1 | fixture | text | 8c6b97bdc810 | 30 | 98.2% | 96.7% | 0.846 | 92.9% | 100.0% | 100.0% | 100.0% | none |
 | 2026-12-14 | 9f27a66 | fixture | text | 8c6b97bdc810 | 30 | 96.5% | 96.7% | 0.840 | 85.7% | 100.0% | 100.0% | 100.0% | none |
+| 2026-12-15 | ccb6447 | fixture | text | 8c6b97bdc810 | 30 | 96.5% | 96.7% | 0.840 | 85.7% | 100.0% | 100.0% | 100.0% | none |
+| 2026-12-15 | b20e26d | fixture | text | 8c6b97bdc810 | 30 | 94.7% | 96.7% | 0.904 | 78.6% | 100.0% | 100.0% | 100.0% | none |
+| 2026-12-15 | 771bc2e | fixture | text | 8c6b97bdc810 | 30 | 96.5% | 96.7% | 0.904 | 85.7% | 100.0% | 100.0% | 100.0% | none |

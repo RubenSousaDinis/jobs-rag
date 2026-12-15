@@ -25,6 +25,7 @@
     "term-stats": "tsx scripts/term-stats.ts",
     "search": "tsx scripts/search.ts",
     "eval": "tsx scripts/eval.ts",
+    "eval:skills": "tsx scripts/eval-skills.ts",
     "search:bench": "tsx scripts/search-bench.ts",
     "service": "tsx scripts/service.ts",
     "dev:setup": "tsx scripts/dev-setup.ts",

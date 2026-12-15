@@ -59,6 +59,14 @@ export const MAX_DF = 0.1;
 export const RETRY_MAX_FILTERED_JOBS = 50;
 
 /**
+ * A kept query word found in fewer than this share of chunks is a rare word: a language, a tool, a
+ * product name ("ruby" 0.15%, "kafka" 0.37%, "terraform" 0.48% on the pilot). In hybrid, the text
+ * hits that contain one get a third RRF list (rareTextList; PR 5g). Not tuned: 1% was set before
+ * the hybrid runs, as "about one passage in a hundred".
+ */
+export const RARE_DF = 0.01;
+
+/**
  * Below this many candidate chunks the vector side scans them exactly instead of walking the HNSW
  * graph. An exact scan is always right, and cheap at this size: 5.6 ms p50 for 311 candidates and
  * 19 ms for 8,866 at the pilot's size (stand-in vectors, PR 5), where HNSW on the 311 needed 95 ms
@@ -106,6 +114,9 @@ interface ChunkRow {
   job_id: string;
   heading: string;
   text: string;
+}
+interface TextRow extends ChunkRow {
+  rare: boolean;
 }
 const toHit = (r: ChunkRow): ChunkHit => ({ id: Number(r.id), jobId: r.job_id, heading: r.heading, text: r.text });
 
@@ -175,11 +186,48 @@ function splitByDf(terms: TermInfo[]): SearchResult["terms"] {
   return { kept, dropped, allCommon: false };
 }
 
-/** Text side: an OR of the kept terms over `tsv`, ranked by ts_rank_cd, top SEARCH_DEPTH. */
-export async function textSide(sql: Sql, words: readonly string[], filters: Filters, now: Date): Promise<ChunkHit[]> {
-  if (words.length === 0) return [];
-  const rows = await sql<ChunkRow[]>`${textQuery(sql, words, filters, now)}`;
-  return rows.map(toHit);
+/** The rarest a term is taken to be: a term missing from `term_stats` weighs as 1 chunk in 100,000. */
+export const MIN_DF = 1e-5;
+
+/**
+ * A term's weight in the text score: its inverse document frequency, ln(1 / df) (PR 5g). Postgres'
+ * ts_rank has no IDF, so before this "ruby" (df 0.15% on the pilot) counted the same as "remote"
+ * (8.2%). Now it weighs 6.5 against remote's 2.5 and backend's (2.9%) 3.5.
+ */
+export function termWeight(df: number | null): number {
+  return Math.log(1 / Math.min(1, Math.max(df ?? MIN_DF, MIN_DF)));
+}
+
+/** A term for the text side: the stemmed word and its document frequency (null: unknown). */
+export type TextTerm = Pick<TermInfo, "word" | "df">;
+
+/** A text hit, and whether it contains one of the query's rare words (isRare). */
+export type TextHit = ChunkHit & { rare: boolean };
+
+/** Whether a term is rare (RARE_DF). An unknown df is not: such a word matches no chunk anyway. */
+export const isRare = (t: TextTerm) => t.df !== null && t.df < RARE_DF;
+
+/** Text side: an OR of the terms over `tsv`, ranked by IDF-weighted matches (textQuery), top SEARCH_DEPTH. */
+export async function textSide(sql: Sql, terms: readonly TextTerm[], filters: Filters, now: Date): Promise<TextHit[]> {
+  if (terms.length === 0) return [];
+  const rows = await sql<TextRow[]>`${textQuery(sql, terms, filters, now)}`;
+  return rows.map((r) => ({ ...toHit(r), rare: r.rare }));
+}
+
+/**
+ * The third RRF list of a hybrid search (PR 5g): the text hits that contain a rare query word, in
+ * text order. Empty when the query has no rare word or there is no vector list to balance: in text
+ * mode the text side's own order already weighs rarity (termWeight), and a second copy of it would
+ * change nothing but the scores.
+ *
+ * Why: the text side put the 7 remote jobs that mention Ruby at ranks 1–11 for "backend engineer
+ * ruby" (remote filter), but after RRF they were at 2, 5, 6 and 17. A chunk the vector side liked
+ * (rank 1) with any text match (rank 30, "backend") scores 1/61 + 1/90; a Ruby chunk at text rank 1
+ * that the vector side never returned scores 1/61. The vector side doesn't know "ruby" matters.
+ */
+export function rareTextList(byVector: readonly ChunkHit[], byText: readonly TextHit[]): ChunkHit[] {
+  if (byVector.length === 0) return [];
+  return byText.filter((h) => h.rare);
 }
 
 export interface RetryInput {
@@ -213,12 +261,31 @@ export function shouldRetryDropped(x: RetryInput): boolean {
 }
 
 /** `first`, then the chunks of `second` not already in it, cut at SEARCH_DEPTH. */
-export function appendNew(first: readonly ChunkHit[], second: readonly ChunkHit[]): ChunkHit[] {
+export function appendNew<T extends ChunkHit>(first: readonly T[], second: readonly T[]): T[] {
   const seen = new Set(first.map((h) => h.id));
   return [...first, ...second.filter((h) => !seen.has(h.id))].slice(0, SEARCH_DEPTH);
 }
 
-function textQuery(sql: Sql, words: readonly string[], filters: Filters, now: Date) {
+function textQuery(sql: Sql, terms: readonly TextTerm[], filters: Filters, now: Date) {
+  const words = terms.map((t) => t.word);
+  const weights = terms.map((t) => termWeight(t.df));
+  const rare = terms.map(isRare);
+  // The score (PR 5g): for each query term the chunk contains, its weight (termWeight, the IDF)
+  // times 1 + ln(occurrences). ts_rank_cd, the score before, has no IDF: in "backend engineer ruby
+  // remote" a passage saying "remote" three times outranked one naming Ruby, and none of the 18
+  // jobs that mention Ruby reached the 20 cards. The logarithm keeps some of the old reward for
+  // repetition: with presence alone (variant A, b20e26d) the pilot's named-skill series went from
+  // 43.5% to 93.0% precision@10, but the fixture gold set lost M02's right answer (rank 2 → 12): a
+  // query no word of which is rare in its answer, found by "food" repeated, lost to chunks holding
+  // one incidental rare word ("waste", "reduce"). ts_rank_cd stays as the first tie-break.
+  //
+  // The occurrence count is ts_rank_cd of the one term with the heading (A) and body (B) labels both
+  // weighted 1: for a single lexeme every occurrence is a cover of length 1, so the rank is the
+  // count (checked equal to cardinality(positions) on 4,210 lexeme rows of the pilot, and in
+  // search.test.ts). Reading positions with unnest(c.tsv) gives the same count but expands every
+  // lexeme of every matching chunk: on the pilot's worst query (12,484 matching chunks) ~245 ms
+  // against ~110 ms here and ~52 ms for the old ts_rank_cd order.
+  //
   // OR, not AND: websearch_to_tsquery would need every word in one chunk and match almost nothing.
   // The words are already stemmed lexemes, so 'simple' only lowercases; quote_literal escapes each
   // one as a quoted tsquery operand, so no word can inject tsquery operators. No words: a null
@@ -232,14 +299,19 @@ function textQuery(sql: Sql, words: readonly string[], filters: Filters, now: Da
   // 1,642 jobs in the queries' top 200s against 1,596; 6 of the 7 queries that differ gain, C05
   // loses 5), and with the job first needle E6 lost its place in search.test.ts.
   return sql`
-    with q as (
-      select to_tsquery('simple', string_agg(quote_literal(w), ' | ')) as query
-      from unnest(${words as string[]}::text[]) as w
+    with t as (
+      select w, to_tsquery('simple', quote_literal(w)) as term, wt, rare
+      from unnest(${words}::text[], ${weights}::float8[], ${rare}::bool[]) as x(w, wt, rare)
+    ), q as (
+      select to_tsquery('simple', string_agg(quote_literal(w), ' | ')) as query from t
     )
-    select c.id, c.job_id, c.heading, c.text
+    select c.id, c.job_id, c.heading, c.text,
+           exists (select 1 from t where t.rare and c.tsv @@ t.term) as rare
     from chunks c, q
     where c.tsv @@ q.query ${andFilters(sql, filters, "c", "chunks", now)}
-    order by ts_rank_cd(c.tsv, q.query) desc, c.position, c.job_id, c.hash
+    order by (select sum(t.wt * (1 + ln(ts_rank_cd('{0.1, 0.2, 1, 1}', c.tsv, t.term))))
+              from t where c.tsv @@ t.term) desc,
+             ts_rank_cd(c.tsv, q.query) desc, c.position, c.job_id, c.hash
     limit ${SEARCH_DEPTH}`;
 }
 
@@ -343,7 +415,7 @@ export async function explainVectorSide(
 export async function explainTextSide(sql: Sql, query: string, filters: Filters, now: Date, words: "kept" | "all" = "kept"): Promise<string[]> {
   const terms = await queryTerms(sql, query);
   const chosen = words === "all" ? [...terms.kept, ...terms.dropped] : terms.kept;
-  const rows = await sql<{ "QUERY PLAN": string }[]>`explain (analyze, buffers) ${textQuery(sql, chosen.map((t) => t.word), filters, now)}`;
+  const rows = await sql<{ "QUERY PLAN": string }[]>`explain (analyze, buffers) ${textQuery(sql, chosen, filters, now)}`;
   return rows.map((r) => r["QUERY PLAN"]);
 }
 
@@ -475,9 +547,9 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
   let retried: SearchResult["terms"]["retried"] = null;
   const textPromise =
     used === "vector"
-      ? Promise.resolve([] as ChunkHit[])
+      ? Promise.resolve([] as TextHit[])
       : timed("text", async () => {
-          const first = await textSide(sql, terms.kept.map((t) => t.word), f, now);
+          const first = await textSide(sql, terms.kept, f, now);
           // The job count is only awaited when a retry is possible, so other searches wait for
           // nothing new (it runs alongside the terms anyway).
           if (used !== "text" || !hasFilters(f) || terms.dropped.length === 0) return first;
@@ -490,7 +562,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
             firstPassJobs: new Set(first.map((h) => h.jobId)).size,
           };
           if (!shouldRetryDropped(x)) return first;
-          const all = await textSide(sql, [...terms.kept, ...terms.dropped].map((t) => t.word), f, now);
+          const all = await textSide(sql, [...terms.kept, ...terms.dropped], f, now);
           retried = { firstPassHits: x.firstPassHits, firstPassJobs: x.firstPassJobs, jobsPassingFilters: x.jobsPassingFilters };
           return appendNew(first, all);
         });
@@ -499,7 +571,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
   deps.signal?.throwIfAborted();
 
   const t0 = performance.now();
-  const hits = groupByJob(fuseChunks(byVector, byText));
+  const hits = groupByJob(fuseChunks(byVector, byText, rareTextList(byVector, byText)));
   timings.fuse = elapsed(t0);
 
   const jobs = await timed("details", async () => {

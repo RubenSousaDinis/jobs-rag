@@ -107,7 +107,7 @@ describe("the committed eval/results.json, as the route renders it", () => {
   });
 
   it("section 1: the latest row's three numbers, 55 of 57 and 29 of 30", () => {
-    expect(page.text("#standing .stat-n")).toEqual(["96.5%", "96.7%", "0.840"]);
+    expect(page.text("#standing .stat-n")).toEqual(["96.5%", "96.7%", "0.904"]);
     expect(page.text("#standing .stat-s").slice(0, 2)).toEqual([
       "55 of the 57 right answers came back in the top 10 results.",
       "29 of the 30 questions got at least one right answer in the top 10.",
@@ -125,7 +125,7 @@ describe("the committed eval/results.json, as the route renders it", () => {
     const right = [...page.d.querySelectorAll("#numbers ol.worked li.right .pos")].map((e) => e.textContent);
     expect(right).toEqual(["2", "4"]);
     expect(page.body).toContain("ranks 2, 4, 11 · 11 is below the top 10 · first at 2 → 1 ÷ 2 = 0.500");
-    expect(page.body).toContain("The first right answer is second, so this question scores 1 ÷ 2 = 0.500. The mean of the 30 such scores is 0.840.");
+    expect(page.body).toContain("The first right answer is second, so this question scores 1 ÷ 2 = 0.500. The mean of the 30 such scores is 0.904.");
     expect(page.one("#numbers .takeaway")).toBe(
       "Hit counts this question as found. Recall does not let it off: 1 of its 3 right answers is missing from the top 10.",
     );
@@ -139,9 +139,9 @@ describe("the committed eval/results.json, as the route renders it", () => {
     expect(page.d.querySelectorAll("#questions .tag-none")).toHaveLength(1);
   });
 
-  it("section 5: the questions that moved against the run before (PR 5f's tie-break)", () => {
+  it("section 5: the questions that moved against the run before (PR 5g: variant A, then the kept change)", () => {
     expect(page.text("#questions p.missed")[1]).toBe(
-      "Against the run before it (2026-12-13, commit f97a3a1), 7 questions moved: M01 from rank 2 to rank 4; M03 from ranks 3, 4 to ranks 3, 9; M05 from ranks 3, 4, 8 to ranks 2, 4, 11; M06 from rank 5 to rank 8; E04 from ranks 1, 2 to ranks 1, 2; E06 from ranks 1, 2, 3 to ranks 1, 2, 3; and 1 more.",
+      "Against the run before it (2026-12-15, commit b20e26d), 3 questions moved: M02 from ranks 1, 12 to ranks 1, 8; M03 from ranks 1, 8 to ranks 1, 2; C01 from ranks 1, 5 to ranks 1, 4.",
     );
   });
 
@@ -152,7 +152,7 @@ describe("the committed eval/results.json, as the route renders it", () => {
   });
 
   it("section 4: the kept entry reads its before and after rows by commit; the also-tried paragraph has no figure", () => {
-    const entry = page.d.querySelectorAll("#tried li.entry")[1]!;
+    const entry = page.d.querySelectorAll("#tried li.entry")[3]!;
     expect(squash(entry.querySelector("h3")?.textContent)).toBe("Common words inside a filtered search");
     const cells = [...entry.querySelectorAll("table.delta tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => squash(td.textContent)));
     expect(cells[0]).toEqual(["94.7%54 of 57", "98.2%56 of 57", "+3.53.5 points up on the run before"]);
@@ -163,7 +163,7 @@ describe("the committed eval/results.json, as the route renders it", () => {
   });
 
   it("section 4: a change kept although the number went down shows the fall, read from its rows (PR 5f)", () => {
-    const entry = page.d.querySelector("#tried li.entry")!;
+    const entry = page.d.querySelectorAll("#tried li.entry")[2]!;
     expect(squash(entry.querySelector("h3")?.textContent)).toBe("A fixed order for passages with the same score");
     const cells = [...entry.querySelectorAll("table.delta tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => squash(td.textContent)));
     expect(cells[0]).toEqual(["98.2%56 of 57", "96.5%55 of 57", "−1.81.8 points down on the run before"]);
@@ -193,12 +193,14 @@ describe("the committed eval/results.json, as the route renders it", () => {
       "On synthetic ads",
       "One question, worked through",
       "And one the search missed",
-      "Synthetic ads: 4 runs",
+      "Synthetic ads: 7 runs",
+      "Rare words count for more in word search",
+      "Rare words only, with no credit for repeating a word",
       "A fixed order for passages with the same score",
       "Common words inside a filtered search",
       "Rerank",
       "Contextual retrieval",
-      "Synthetic ads: word search only, run of 2026-12-14",
+      "Synthetic ads: word search only, run of 2026-12-15",
       "Synthetic ads: 30 questions, 57 right answers",
       "What these numbers do not say",
     ]);

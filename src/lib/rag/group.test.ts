@@ -91,3 +91,25 @@ describe("sectionOf", () => {
     expect(sectionOf(heading)).toBe(section);
   });
 });
+
+describe("fuseChunks with a third list (PR 5g)", () => {
+  it("a rare-word chunk at text rank 1 overtakes a vector-favoured chunk with a weak text match", () => {
+    // Chunk 1: vector rank 1, text rank 30 ("backend"). Chunk 2: text rank 1 ("ruby"), no vector rank.
+    const filler = Array.from({ length: 28 }, (_, i) => chunk(100 + i, `F${i}`));
+    const byVector = [chunk(1, "V")];
+    const byText = [chunk(2, "R"), ...filler, chunk(1, "V")];
+    expect(groupByJob(fuseChunks(byVector, byText))[0]!.jobId).toBe("V");
+    const jobs = groupByJob(fuseChunks(byVector, byText, [chunk(2, "R")]));
+    expect(jobs[0]!.jobId).toBe("R");
+    expect(jobs[0]!.score).toBeCloseTo(2 / 61, 12);
+    // The third list's rank is in the score only: the ranks shown stay the vector and text ones.
+    expect(jobs[0]!.best).toMatchObject({ vectorRank: null, textRank: 1 });
+  });
+
+  it("an empty third list changes nothing", () => {
+    const byVector = [chunk(1, "A"), chunk(2, "B")];
+    const byText = [chunk(2, "B"), chunk(3, "C")];
+    expect(fuseChunks(byVector, byText, [])).toEqual(fuseChunks(byVector, byText));
+  });
+});
+

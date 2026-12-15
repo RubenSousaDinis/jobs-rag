@@ -1,0 +1,692 @@
+[
+  {
+    "date": "2026-12-15",
+    "commit": "9627469",
+    "corpus": "pilot",
+    "mode": "text",
+    "series": {
+      "file": "eval/named-skill.ts",
+      "version": "b8e89a2380c9",
+      "queries": 20
+    },
+    "precisionK": 10,
+    "recallK": 20,
+    "precisionAtK": 0.43499999999999994,
+    "recallAtK": 0.48733437314319666,
+    "zeroAtK": 3,
+    "perQuery": [
+      {
+        "id": "S01",
+        "relevant": 17,
+        "precision": 0,
+        "recall": 0
+      },
+      {
+        "id": "S02",
+        "relevant": 7,
+        "precision": 0,
+        "recall": 0
+      },
+      {
+        "id": "S03",
+        "relevant": 9,
+        "precision": 0.9,
+        "recall": 1
+      },
+      {
+        "id": "S04",
+        "relevant": 8,
+        "precision": 0.8,
+        "recall": 1
+      },
+      {
+        "id": "S05",
+        "relevant": 18,
+        "precision": 0,
+        "recall": 0.1111111111111111
+      },
+      {
+        "id": "S06",
+        "relevant": 18,
+        "precision": 0.2,
+        "recall": 0.1111111111111111
+      },
+      {
+        "id": "S07",
+        "relevant": 23,
+        "precision": 0.4,
+        "recall": 0.25
+      },
+      {
+        "id": "S08",
+        "relevant": 23,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S09",
+        "relevant": 24,
+        "precision": 0.2,
+        "recall": 0.2
+      },
+      {
+        "id": "S10",
+        "relevant": 27,
+        "precision": 0.1,
+        "recall": 0.3
+      },
+      {
+        "id": "S11",
+        "relevant": 43,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S12",
+        "relevant": 46,
+        "precision": 0.3,
+        "recall": 0.4
+      },
+      {
+        "id": "S13",
+        "relevant": 7,
+        "precision": 0.7,
+        "recall": 1
+      },
+      {
+        "id": "S14",
+        "relevant": 11,
+        "precision": 0.2,
+        "recall": 0.18181818181818182
+      },
+      {
+        "id": "S15",
+        "relevant": 16,
+        "precision": 0.3,
+        "recall": 0.375
+      },
+      {
+        "id": "S16",
+        "relevant": 100,
+        "precision": 0.3,
+        "recall": 0.2
+      },
+      {
+        "id": "S17",
+        "relevant": 34,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S18",
+        "relevant": 45,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S19",
+        "relevant": 16,
+        "precision": 0.1,
+        "recall": 0.5
+      },
+      {
+        "id": "S20",
+        "relevant": 17,
+        "precision": 0.2,
+        "recall": 0.11764705882352941
+      }
+    ]
+  },
+  {
+    "date": "2026-12-15",
+    "commit": "b20e26d",
+    "corpus": "pilot",
+    "mode": "text",
+    "series": {
+      "file": "eval/named-skill.ts",
+      "version": "b8e89a2380c9",
+      "queries": 20
+    },
+    "precisionK": 10,
+    "recallK": 20,
+    "precisionAtK": 0.93,
+    "recallAtK": 0.979718137254902,
+    "zeroAtK": 0,
+    "perQuery": [
+      {
+        "id": "S01",
+        "relevant": 17,
+        "precision": 0.5,
+        "recall": 0.8823529411764706
+      },
+      {
+        "id": "S02",
+        "relevant": 7,
+        "precision": 0.7,
+        "recall": 1
+      },
+      {
+        "id": "S03",
+        "relevant": 9,
+        "precision": 0.9,
+        "recall": 1
+      },
+      {
+        "id": "S04",
+        "relevant": 8,
+        "precision": 0.8,
+        "recall": 1
+      },
+      {
+        "id": "S05",
+        "relevant": 18,
+        "precision": 1,
+        "recall": 0.8333333333333334
+      },
+      {
+        "id": "S06",
+        "relevant": 18,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S07",
+        "relevant": 23,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S08",
+        "relevant": 23,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S09",
+        "relevant": 24,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S10",
+        "relevant": 27,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S11",
+        "relevant": 43,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S12",
+        "relevant": 46,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S13",
+        "relevant": 7,
+        "precision": 0.7,
+        "recall": 1
+      },
+      {
+        "id": "S14",
+        "relevant": 11,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S15",
+        "relevant": 16,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S16",
+        "relevant": 100,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S17",
+        "relevant": 34,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S18",
+        "relevant": 45,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S19",
+        "relevant": 16,
+        "precision": 1,
+        "recall": 0.9375
+      },
+      {
+        "id": "S20",
+        "relevant": 17,
+        "precision": 1,
+        "recall": 0.9411764705882353
+      }
+    ]
+  },
+  {
+    "date": "2026-12-15",
+    "commit": "771bc2e",
+    "corpus": "pilot",
+    "mode": "text",
+    "series": {
+      "file": "eval/named-skill.ts",
+      "version": "b8e89a2380c9",
+      "queries": 20
+    },
+    "precisionK": 10,
+    "recallK": 20,
+    "precisionAtK": 0.785,
+    "recallAtK": 0.7401585710041592,
+    "zeroAtK": 1,
+    "perQuery": [
+      {
+        "id": "S01",
+        "relevant": 17,
+        "precision": 0.5,
+        "recall": 0.29411764705882354
+      },
+      {
+        "id": "S02",
+        "relevant": 7,
+        "precision": 0.6,
+        "recall": 1
+      },
+      {
+        "id": "S03",
+        "relevant": 9,
+        "precision": 0.9,
+        "recall": 1
+      },
+      {
+        "id": "S04",
+        "relevant": 8,
+        "precision": 0.8,
+        "recall": 1
+      },
+      {
+        "id": "S05",
+        "relevant": 18,
+        "precision": 0,
+        "recall": 0.2222222222222222
+      },
+      {
+        "id": "S06",
+        "relevant": 18,
+        "precision": 0.8,
+        "recall": 0.5
+      },
+      {
+        "id": "S07",
+        "relevant": 23,
+        "precision": 0.5,
+        "recall": 0.25
+      },
+      {
+        "id": "S08",
+        "relevant": 23,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S09",
+        "relevant": 24,
+        "precision": 0.9,
+        "recall": 0.5
+      },
+      {
+        "id": "S10",
+        "relevant": 27,
+        "precision": 0.8,
+        "recall": 0.4
+      },
+      {
+        "id": "S11",
+        "relevant": 43,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S12",
+        "relevant": 46,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S13",
+        "relevant": 7,
+        "precision": 0.7,
+        "recall": 1
+      },
+      {
+        "id": "S14",
+        "relevant": 11,
+        "precision": 0.8,
+        "recall": 0.7272727272727273
+      },
+      {
+        "id": "S15",
+        "relevant": 16,
+        "precision": 0.6,
+        "recall": 0.375
+      },
+      {
+        "id": "S16",
+        "relevant": 100,
+        "precision": 1,
+        "recall": 0.95
+      },
+      {
+        "id": "S17",
+        "relevant": 34,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S18",
+        "relevant": 45,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S19",
+        "relevant": 16,
+        "precision": 1,
+        "recall": 0.9375
+      },
+      {
+        "id": "S20",
+        "relevant": 17,
+        "precision": 0.8,
+        "recall": 0.6470588235294118
+      }
+    ]
+  },
+  {
+    "date": "2026-12-15",
+    "commit": "eeefa46",
+    "corpus": "pilot",
+    "mode": "hybrid",
+    "series": {
+      "file": "eval/named-skill.ts",
+      "version": "b8e89a2380c9",
+      "queries": 20
+    },
+    "precisionK": 10,
+    "recallK": 20,
+    "precisionAtK": 0.76,
+    "recallAtK": 0.7191351540616246,
+    "zeroAtK": 0,
+    "perQuery": [
+      {
+        "id": "S01",
+        "relevant": 17,
+        "precision": 0.2,
+        "recall": 0.11764705882352941
+      },
+      {
+        "id": "S02",
+        "relevant": 7,
+        "precision": 0.3,
+        "recall": 0.5714285714285714
+      },
+      {
+        "id": "S03",
+        "relevant": 9,
+        "precision": 0.7,
+        "recall": 1
+      },
+      {
+        "id": "S04",
+        "relevant": 8,
+        "precision": 0.8,
+        "recall": 1
+      },
+      {
+        "id": "S05",
+        "relevant": 18,
+        "precision": 0.7,
+        "recall": 0.5
+      },
+      {
+        "id": "S06",
+        "relevant": 18,
+        "precision": 0.6,
+        "recall": 0.3333333333333333
+      },
+      {
+        "id": "S07",
+        "relevant": 23,
+        "precision": 0.7,
+        "recall": 0.6
+      },
+      {
+        "id": "S08",
+        "relevant": 23,
+        "precision": 1,
+        "recall": 0.75
+      },
+      {
+        "id": "S09",
+        "relevant": 24,
+        "precision": 0.4,
+        "recall": 0.25
+      },
+      {
+        "id": "S10",
+        "relevant": 27,
+        "precision": 1,
+        "recall": 0.9
+      },
+      {
+        "id": "S11",
+        "relevant": 43,
+        "precision": 1,
+        "recall": 0.85
+      },
+      {
+        "id": "S12",
+        "relevant": 46,
+        "precision": 0.9,
+        "recall": 0.65
+      },
+      {
+        "id": "S13",
+        "relevant": 7,
+        "precision": 0.7,
+        "recall": 1
+      },
+      {
+        "id": "S14",
+        "relevant": 11,
+        "precision": 0.9,
+        "recall": 1
+      },
+      {
+        "id": "S15",
+        "relevant": 16,
+        "precision": 0.9,
+        "recall": 0.8125
+      },
+      {
+        "id": "S16",
+        "relevant": 100,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S17",
+        "relevant": 34,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S18",
+        "relevant": 45,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S19",
+        "relevant": 16,
+        "precision": 1,
+        "recall": 0.8125
+      },
+      {
+        "id": "S20",
+        "relevant": 17,
+        "precision": 0.4,
+        "recall": 0.23529411764705882
+      }
+    ]
+  },
+  {
+    "date": "2026-12-15",
+    "commit": "a8fc293",
+    "corpus": "pilot",
+    "mode": "hybrid",
+    "series": {
+      "file": "eval/named-skill.ts",
+      "version": "b8e89a2380c9",
+      "queries": 20
+    },
+    "precisionK": 10,
+    "recallK": 20,
+    "precisionAtK": 0.8799999999999999,
+    "recallAtK": 0.8964665032679738,
+    "zeroAtK": 0,
+    "perQuery": [
+      {
+        "id": "S01",
+        "relevant": 17,
+        "precision": 0.4,
+        "recall": 0.4117647058823529
+      },
+      {
+        "id": "S02",
+        "relevant": 7,
+        "precision": 0.7,
+        "recall": 1
+      },
+      {
+        "id": "S03",
+        "relevant": 9,
+        "precision": 0.9,
+        "recall": 1
+      },
+      {
+        "id": "S04",
+        "relevant": 8,
+        "precision": 0.8,
+        "recall": 1
+      },
+      {
+        "id": "S05",
+        "relevant": 18,
+        "precision": 0.7,
+        "recall": 0.4444444444444444
+      },
+      {
+        "id": "S06",
+        "relevant": 18,
+        "precision": 0.9,
+        "recall": 0.9444444444444444
+      },
+      {
+        "id": "S07",
+        "relevant": 23,
+        "precision": 0.7,
+        "recall": 0.6
+      },
+      {
+        "id": "S08",
+        "relevant": 23,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S09",
+        "relevant": 24,
+        "precision": 0.9,
+        "recall": 0.65
+      },
+      {
+        "id": "S10",
+        "relevant": 27,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S11",
+        "relevant": 43,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S12",
+        "relevant": 46,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S13",
+        "relevant": 7,
+        "precision": 0.7,
+        "recall": 1
+      },
+      {
+        "id": "S14",
+        "relevant": 11,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S15",
+        "relevant": 16,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S16",
+        "relevant": 100,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S17",
+        "relevant": 34,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S18",
+        "relevant": 45,
+        "precision": 1,
+        "recall": 1
+      },
+      {
+        "id": "S19",
+        "relevant": 16,
+        "precision": 1,
+        "recall": 0.9375
+      },
+      {
+        "id": "S20",
+        "relevant": 17,
+        "precision": 0.9,
+        "recall": 0.9411764705882353
+      }
+    ]
+  }
+]

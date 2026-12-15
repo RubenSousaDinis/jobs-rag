@@ -718,5 +718,1022 @@
       "jobs": 199,
       "boards": 19
     }
+  },
+  {
+    "date": "2026-12-15",
+    "commit": "ccb6447",
+    "corpus": "fixture",
+    "mode": "text",
+    "gold": {
+      "file": "eval/gold-fixture.ts",
+      "version": "8c6b97bdc810",
+      "queries": 30,
+      "answers": 57
+    },
+    "vectors": "none",
+    "k": 10,
+    "depth": 20,
+    "recallAtK": 0.9649122807017544,
+    "hitAtK": 0.9666666666666667,
+    "mrr": 0.8402777777777778,
+    "perGroupRecall": {
+      "meaning": 0.8571428571428571,
+      "exact-term": 1,
+      "filter": 1,
+      "cv": 1
+    },
+    "perQuery": [
+      {
+        "id": "M01",
+        "ranks": [
+          4
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M02",
+        "ranks": [
+          2,
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M03",
+        "ranks": [
+          3,
+          9
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M04",
+        "ranks": [
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M05",
+        "ranks": [
+          2,
+          4,
+          11
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M06",
+        "ranks": [
+          8
+        ],
+        "returned": 17
+      },
+      {
+        "id": "M07",
+        "ranks": [
+          2
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M08",
+        "ranks": [
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M09",
+        "ranks": [
+          2
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M10",
+        "ranks": [
+          null
+        ],
+        "returned": 20
+      },
+      {
+        "id": "E01",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 2
+      },
+      {
+        "id": "E02",
+        "ranks": [
+          1
+        ],
+        "returned": 1
+      },
+      {
+        "id": "E03",
+        "ranks": [
+          1
+        ],
+        "returned": 2
+      },
+      {
+        "id": "E04",
+        "ranks": [
+          2,
+          1
+        ],
+        "returned": 2
+      },
+      {
+        "id": "E05",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 2
+      },
+      {
+        "id": "E06",
+        "ranks": [
+          2,
+          1,
+          3
+        ],
+        "returned": 20
+      },
+      {
+        "id": "E07",
+        "ranks": [
+          6,
+          7,
+          5,
+          3,
+          2,
+          1,
+          4
+        ],
+        "returned": 7
+      },
+      {
+        "id": "E08",
+        "ranks": [
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "F01",
+        "ranks": [
+          2,
+          1
+        ],
+        "returned": 2
+      },
+      {
+        "id": "F02",
+        "ranks": [
+          2,
+          1
+        ],
+        "returned": 2
+      },
+      {
+        "id": "F03",
+        "ranks": [
+          2,
+          3,
+          1
+        ],
+        "returned": 3
+      },
+      {
+        "id": "F04",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 2
+      },
+      {
+        "id": "F05",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 2
+      },
+      {
+        "id": "F06",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 2
+      },
+      {
+        "id": "C01",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 20
+      },
+      {
+        "id": "C02",
+        "ranks": [
+          1,
+          9
+        ],
+        "returned": 20
+      },
+      {
+        "id": "C03",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 20
+      },
+      {
+        "id": "C04",
+        "ranks": [
+          2,
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "C05",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 20
+      },
+      {
+        "id": "C06",
+        "ranks": [
+          1
+        ],
+        "returned": 20
+      }
+    ],
+    "example": {
+      "id": "M05",
+      "cards": [
+        {
+          "rank": 1,
+          "title": "Agency Sales Representative",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 2,
+          "title": "Parametric Product Analyst",
+          "company": "Saltmarsh",
+          "right": true
+        },
+        {
+          "rank": 3,
+          "title": "Senior Underwriter, Livestock",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 4,
+          "title": "Claims Field Specialist",
+          "company": "Saltmarsh",
+          "right": true
+        },
+        {
+          "rank": 5,
+          "title": "HR Business Partner",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 6,
+          "title": "Compliance Analyst",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 7,
+          "title": "Software Engineer I",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 8,
+          "title": "Marketing Coordinator",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 9,
+          "title": "Legacy Systems Engineer (COBOL)",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 10,
+          "title": "Actuarial Analyst",
+          "company": "Saltmarsh",
+          "right": false
+        }
+      ],
+      "missing": [
+        {
+          "title": "Data Engineer, Weather Data",
+          "company": "Saltmarsh",
+          "rank": 11
+        }
+      ]
+    },
+    "corpusStats": {
+      "jobs": 199,
+      "boards": 19
+    }
+  },
+  {
+    "date": "2026-12-15",
+    "commit": "b20e26d",
+    "corpus": "fixture",
+    "mode": "text",
+    "gold": {
+      "file": "eval/gold-fixture.ts",
+      "version": "8c6b97bdc810",
+      "queries": 30,
+      "answers": 57
+    },
+    "vectors": "none",
+    "k": 10,
+    "depth": 20,
+    "recallAtK": 0.9473684210526315,
+    "hitAtK": 0.9666666666666667,
+    "mrr": 0.9037037037037037,
+    "perGroupRecall": {
+      "meaning": 0.7857142857142857,
+      "exact-term": 1,
+      "filter": 1,
+      "cv": 1
+    },
+    "perQuery": [
+      {
+        "id": "M01",
+        "ranks": [
+          2
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M02",
+        "ranks": [
+          12,
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M03",
+        "ranks": [
+          8,
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M04",
+        "ranks": [
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M05",
+        "ranks": [
+          2,
+          4,
+          11
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M06",
+        "ranks": [
+          9
+        ],
+        "returned": 17
+      },
+      {
+        "id": "M07",
+        "ranks": [
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M08",
+        "ranks": [
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M09",
+        "ranks": [
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M10",
+        "ranks": [
+          null
+        ],
+        "returned": 20
+      },
+      {
+        "id": "E01",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 2
+      },
+      {
+        "id": "E02",
+        "ranks": [
+          1
+        ],
+        "returned": 1
+      },
+      {
+        "id": "E03",
+        "ranks": [
+          1
+        ],
+        "returned": 2
+      },
+      {
+        "id": "E04",
+        "ranks": [
+          2,
+          1
+        ],
+        "returned": 2
+      },
+      {
+        "id": "E05",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 2
+      },
+      {
+        "id": "E06",
+        "ranks": [
+          2,
+          1,
+          3
+        ],
+        "returned": 20
+      },
+      {
+        "id": "E07",
+        "ranks": [
+          6,
+          7,
+          5,
+          3,
+          2,
+          1,
+          4
+        ],
+        "returned": 7
+      },
+      {
+        "id": "E08",
+        "ranks": [
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "F01",
+        "ranks": [
+          2,
+          1
+        ],
+        "returned": 2
+      },
+      {
+        "id": "F02",
+        "ranks": [
+          2,
+          1
+        ],
+        "returned": 2
+      },
+      {
+        "id": "F03",
+        "ranks": [
+          2,
+          3,
+          1
+        ],
+        "returned": 3
+      },
+      {
+        "id": "F04",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 2
+      },
+      {
+        "id": "F05",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 2
+      },
+      {
+        "id": "F06",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 2
+      },
+      {
+        "id": "C01",
+        "ranks": [
+          1,
+          5
+        ],
+        "returned": 20
+      },
+      {
+        "id": "C02",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 20
+      },
+      {
+        "id": "C03",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 20
+      },
+      {
+        "id": "C04",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 20
+      },
+      {
+        "id": "C05",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 20
+      },
+      {
+        "id": "C06",
+        "ranks": [
+          1
+        ],
+        "returned": 20
+      }
+    ],
+    "example": {
+      "id": "M05",
+      "cards": [
+        {
+          "rank": 1,
+          "title": "Agency Sales Representative",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 2,
+          "title": "Parametric Product Analyst",
+          "company": "Saltmarsh",
+          "right": true
+        },
+        {
+          "rank": 3,
+          "title": "Senior Underwriter, Livestock",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 4,
+          "title": "Claims Field Specialist",
+          "company": "Saltmarsh",
+          "right": true
+        },
+        {
+          "rank": 5,
+          "title": "HR Business Partner",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 6,
+          "title": "Compliance Analyst",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 7,
+          "title": "Software Engineer I",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 8,
+          "title": "Marketing Coordinator",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 9,
+          "title": "Legacy Systems Engineer (COBOL)",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 10,
+          "title": "Actuarial Analyst",
+          "company": "Saltmarsh",
+          "right": false
+        }
+      ],
+      "missing": [
+        {
+          "title": "Data Engineer, Weather Data",
+          "company": "Saltmarsh",
+          "rank": 11
+        }
+      ]
+    },
+    "corpusStats": {
+      "jobs": 199,
+      "boards": 19
+    }
+  },
+  {
+    "date": "2026-12-15",
+    "commit": "771bc2e",
+    "corpus": "fixture",
+    "mode": "text",
+    "gold": {
+      "file": "eval/gold-fixture.ts",
+      "version": "8c6b97bdc810",
+      "queries": 30,
+      "answers": 57
+    },
+    "vectors": "none",
+    "k": 10,
+    "depth": 20,
+    "recallAtK": 0.9649122807017544,
+    "hitAtK": 0.9666666666666667,
+    "mrr": 0.9037037037037037,
+    "perGroupRecall": {
+      "meaning": 0.8571428571428571,
+      "exact-term": 1,
+      "filter": 1,
+      "cv": 1
+    },
+    "perQuery": [
+      {
+        "id": "M01",
+        "ranks": [
+          2
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M02",
+        "ranks": [
+          8,
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M03",
+        "ranks": [
+          2,
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M04",
+        "ranks": [
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M05",
+        "ranks": [
+          2,
+          4,
+          11
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M06",
+        "ranks": [
+          9
+        ],
+        "returned": 17
+      },
+      {
+        "id": "M07",
+        "ranks": [
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M08",
+        "ranks": [
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M09",
+        "ranks": [
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "M10",
+        "ranks": [
+          null
+        ],
+        "returned": 20
+      },
+      {
+        "id": "E01",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 2
+      },
+      {
+        "id": "E02",
+        "ranks": [
+          1
+        ],
+        "returned": 1
+      },
+      {
+        "id": "E03",
+        "ranks": [
+          1
+        ],
+        "returned": 2
+      },
+      {
+        "id": "E04",
+        "ranks": [
+          2,
+          1
+        ],
+        "returned": 2
+      },
+      {
+        "id": "E05",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 2
+      },
+      {
+        "id": "E06",
+        "ranks": [
+          2,
+          1,
+          3
+        ],
+        "returned": 20
+      },
+      {
+        "id": "E07",
+        "ranks": [
+          6,
+          7,
+          5,
+          3,
+          2,
+          1,
+          4
+        ],
+        "returned": 7
+      },
+      {
+        "id": "E08",
+        "ranks": [
+          1
+        ],
+        "returned": 20
+      },
+      {
+        "id": "F01",
+        "ranks": [
+          2,
+          1
+        ],
+        "returned": 2
+      },
+      {
+        "id": "F02",
+        "ranks": [
+          2,
+          1
+        ],
+        "returned": 2
+      },
+      {
+        "id": "F03",
+        "ranks": [
+          2,
+          3,
+          1
+        ],
+        "returned": 3
+      },
+      {
+        "id": "F04",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 2
+      },
+      {
+        "id": "F05",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 2
+      },
+      {
+        "id": "F06",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 2
+      },
+      {
+        "id": "C01",
+        "ranks": [
+          1,
+          4
+        ],
+        "returned": 20
+      },
+      {
+        "id": "C02",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 20
+      },
+      {
+        "id": "C03",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 20
+      },
+      {
+        "id": "C04",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 20
+      },
+      {
+        "id": "C05",
+        "ranks": [
+          1,
+          2
+        ],
+        "returned": 20
+      },
+      {
+        "id": "C06",
+        "ranks": [
+          1
+        ],
+        "returned": 20
+      }
+    ],
+    "example": {
+      "id": "M05",
+      "cards": [
+        {
+          "rank": 1,
+          "title": "Agency Sales Representative",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 2,
+          "title": "Parametric Product Analyst",
+          "company": "Saltmarsh",
+          "right": true
+        },
+        {
+          "rank": 3,
+          "title": "Senior Underwriter, Livestock",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 4,
+          "title": "Claims Field Specialist",
+          "company": "Saltmarsh",
+          "right": true
+        },
+        {
+          "rank": 5,
+          "title": "HR Business Partner",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 6,
+          "title": "Compliance Analyst",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 7,
+          "title": "Software Engineer I",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 8,
+          "title": "Marketing Coordinator",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 9,
+          "title": "Legacy Systems Engineer (COBOL)",
+          "company": "Saltmarsh",
+          "right": false
+        },
+        {
+          "rank": 10,
+          "title": "Actuarial Analyst",
+          "company": "Saltmarsh",
+          "right": false
+        }
+      ],
+      "missing": [
+        {
+          "title": "Data Engineer, Weather Data",
+          "company": "Saltmarsh",
+          "rank": 11
+        }
+      ]
+    },
+    "corpusStats": {
+      "jobs": 199,
+      "boards": 19
+    }
   }
 ]

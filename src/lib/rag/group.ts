@@ -44,9 +44,16 @@ export interface JobHit {
 
 const minRank = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.min(a, b));
 
-/** RRF over the two chunk lists. Either may be empty (text-only mode, or no vectors yet). */
-export function fuseChunks(byVector: readonly ChunkHit[], byText: readonly ChunkHit[]): FusedChunk[] {
-  return rrf([byVector, byText]).map(({ item, score, ranks: [vectorRank, textRank] }) => ({
+/**
+ * RRF over the two chunk lists. Either may be empty (text-only mode, or no vectors yet).
+ *
+ * `byRareText` (PR 5g) is a third list: the text hits that contain one of the query's rare words,
+ * in text order (search.ts, rareTextList). A chunk in it gets a second RRF term, as if a second
+ * judge had ranked it; its rank there is not shown anywhere.
+ */
+export function fuseChunks(byVector: readonly ChunkHit[], byText: readonly ChunkHit[], byRareText: readonly ChunkHit[] = []): FusedChunk[] {
+  const lists = byRareText.length ? [byVector, byText, byRareText] : [byVector, byText];
+  return rrf(lists).map(({ item, score, ranks: [vectorRank, textRank] }) => ({
     ...item,
     score,
     vectorRank: vectorRank ?? null,
