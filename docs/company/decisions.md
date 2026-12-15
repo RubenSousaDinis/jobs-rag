@@ -7,6 +7,9 @@ proposed and the evidence. Reopen a decision only with new evidence.
 
 | Date | Decision | Who | Why | Rejected alternative | Dissent |
 |---|---|---|---|---|---|
+| 2026-12-15 | PR 10b's experiment A (one block per sentence, the page marks the cited sentence) ships before launch; B (`CV:`/`Job:` pairs) ships with it, if a combined run on the 5 synthetic CVs keeps every citation and section | CPO | A: cited text 112–131 chars instead of 673–927 (M), +$0.01 a match; a checkable quote is the differentiator (`docs/product/vision.md`). B: 30 of 30 lines labelled (M), same prompt and parser. PRD 005 | Leave both for after launch; A alone | — |
+| 2026-12-15 | Add an example match anyone can see, refreshed daily on the real corpus with a synthetic CV (PRD 006), before launch | CPO, pending the CEO's veto | The match allows 30 a day in total (M, `rules.ts`); launch visitors would mostly meet "used up" | A fixed example on invented jobs (kept as the fallback); raising the caps | — |
+| 2026-12-15 | Success for launch is 300 searchers in 10 days (sum of daily distinct rate-limit keys), with freshness, completeness, eval and spend guardrails | CPO | It counts with data we already keep, adds no tracking (spec §11) | Visitor analytics (a third-party script, against §11) | — |
 | 2026-12-14 | `max_tokens` for the CV answer stays at 8,000 | CTO | 12 real answers (largest 2,356 out) are too few to cut at 1.7× the largest; 4,000 gains about 4 matches a day under the $2 day | 4,000 now (PR 10b's recommendation); a token-count call before reserving | — |
 | 2026-12-14 | The factory runs on the `software-factory` plugin (v0.3.0); CPO and CMO join; the repo's own agents are deleted | Rúben | Fable reached its weekly cap in 2 days; one leader session used 218M context tokens | Keep `.claude/agents/` on Fable | — |
 
