@@ -466,9 +466,13 @@ describe("the result", () => {
 
   it("ads open in a new tab without an opener (decision 10)", async () => {
     await run("result");
-    const view = screen.getAllByRole("link", { name: /^View ad: Senior Backend Engineer, Ledger/ })[0]!;
-    expect(view.getAttribute("target")).toBe("_blank");
-    expect(view.getAttribute("rel")).toContain("noopener");
+    const links = screen.getAllByRole("link", { name: /^(View ad|Apply):/ });
+    expect(links.length).toBeGreaterThan(1);
+    for (const a of links) {
+      expect(a.getAttribute("target")).toBe("_blank");
+      expect(a.getAttribute("rel")?.split(" ")).toEqual(expect.arrayContaining(["noopener", "noreferrer"]));
+      expect(a.getAttribute("aria-label")).toMatch(/ \(opens in a new tab\)$/);
+    }
   });
 
   it("16 · one job", async () => {

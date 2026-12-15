@@ -44,8 +44,8 @@ describe("states on the page", () => {
     expect(card.querySelector("time")!.textContent).toBe("11 days ago");
     expect(card.querySelector("cite")!.textContent).toBe("From the ad, under “You’ll need”");
     expect([...card.querySelectorAll(".quote mark")].map((m) => m.textContent)).toEqual(["backend", "Python"]);
-    expect(within(card).getByRole("link", { name: "View ad: Senior Backend Engineer, Ledger" }).getAttribute("href")).toMatch(/^https:\/\/jobs\.example\.com\//);
-    expect(within(card).getByRole("link", { name: "Apply: Senior Backend Engineer, Ledger" }).getAttribute("href")).toMatch(/\/application$/);
+    expect(within(card).getByRole("link", { name: "View ad: Senior Backend Engineer, Ledger (opens in a new tab)" }).getAttribute("href")).toMatch(/^https:\/\/jobs\.example\.com\//);
+    expect(within(card).getByRole("link", { name: "Apply: Senior Backend Engineer, Ledger (opens in a new tab)" }).getAttribute("href")).toMatch(/\/application$/);
     expect(card.querySelector(".sum")!.textContent).toBe(`1/(60+3) + 1/(60+1) = ${makeCard().score.toFixed(4)} → 1st`);
     expect(document.querySelector(".searchnote")!.textContent).toContain("hybrid · 200 passages by meaning, 87 by words");
     expect(document.querySelector(".searchnote")!.textContent).toContain("too common for the word search: “engineer”");
@@ -178,6 +178,28 @@ describe("states on the page", () => {
     await user.click(toggle);
     expect(within(li).getAllByRole("link", { name: /^View ad:/ })).toHaveLength(3);
     expect(within(li).getAllByRole("link", { name: /^Apply:/ })).toHaveLength(3);
+  });
+
+  it("job links open in a new tab, without an opener or referrer, and say so (CEO, PR 7b)", async () => {
+    const user = userEvent.setup();
+    const id = "00000000-0000-4000-8000-0000000000aa";
+    const copies = ["Lisbon", "Berlin"].map((location, i) => ({
+      jobId: `${id.slice(0, -1)}${i}`,
+      location,
+      jobUrl: `https://jobs.example.com/c/${i}`,
+      applyUrl: `https://jobs.example.com/c/${i}/application`,
+      publishedAt: "2026-12-12T09:00:00.000Z",
+    }));
+    show(result(makeResult({ jobs: [makeCard(), makeCard({ copies })], counts: { jobsPassingFilters: 199, jobsRetrieved: 4, cards: 2, jobsNoSalary: null } })));
+    for (const t of screen.getAllByRole("button", { name: /^The same ad in/ })) await user.click(t);
+    const links = screen.getAllByRole("link", { name: /^(View ad|Apply):/ });
+    // One card's pair and two copies' pairs: the copies are covered too.
+    expect(links).toHaveLength(6);
+    for (const a of links) {
+      expect(a.getAttribute("target")).toBe("_blank");
+      expect(a.getAttribute("rel")?.split(" ")).toEqual(expect.arrayContaining(["noopener", "noreferrer"]));
+      expect(a.getAttribute("aria-label")).toMatch(/ \(opens in a new tab\)$/);
+    }
   });
 
   it.each([
@@ -333,8 +355,8 @@ describe("keys", () => {
       // From 1180 px this margin button is the one shown and the one above is hidden by CSS.
       "How this search ran",
       "1st: Senior Backend Engineer, Ledger, Quarrylane",
-      "View ad: Senior Backend Engineer, Ledger",
-      "Apply: Senior Backend Engineer, Ledger",
+      "View ad: Senior Backend Engineer, Ledger (opens in a new tab)",
+      "Apply: Senior Backend Engineer, Ledger (opens in a new tab)",
       expect.stringMatching(/^words #1Why 1stAll 2 matched passages$/),
     ]);
   });

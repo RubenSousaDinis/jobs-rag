@@ -70,6 +70,15 @@ describe("every slot of SITE, null (today: the mock's #about-unset)", () => {
 describe("every slot of SITE, set", () => {
   const { d, text } = doc(SET);
 
+  it("its external links stay in the same tab: only job links open a new one (PR 7b)", () => {
+    const external = [...d.querySelectorAll<HTMLAnchorElement>("a[href^='http']")];
+    expect(external.length).toBeGreaterThan(0);
+    for (const a of external) {
+      expect(a.hasAttribute("target")).toBe(false);
+      expect(a.getAttribute("aria-label") ?? "").not.toContain("new tab");
+    }
+  });
+
   it("takedown: the address as a mailto link", () => {
     const a = d.querySelector(".contact a");
     expect(a?.getAttribute("href")).toBe("mailto:takedown@jobs-rag.example");

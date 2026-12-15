@@ -1075,7 +1075,9 @@ h1 About jobs-rag
 
 Not links: commits, gold versions, PR numbers ("PR 5d"), question ids in a table or a rank line, the
 word "Ashby". External links open in the same tab (nothing here is lost by leaving), so none needs
-"opens in a new tab".
+"opens in a new tab". Job links are the exception (CEO, 2026-12-15, PR 7b): every View ad and Apply
+link, on the search results, their copies and the match result, opens in a new tab with
+`rel="noopener noreferrer"`, and its accessible name ends "(opens in a new tab)".
 
 **Keyboard.** Tab order is the reading order: skip link, wordmark, header links, then at 1280 px the
 seven rows of the list, at 360 px its one folded row. Three things open, all native `<details>`, so

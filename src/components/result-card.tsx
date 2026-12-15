@@ -26,8 +26,10 @@ export function Marked({ segments }: { segments: Segment[] }) {
 
 function OutLink({ href, label, name }: { href: string | null; label: string; name: string }) {
   if (!href) return null;
+  // A new tab, so the results stay where they were (CEO, 2026-12-15); the same words as the match
+  // result's links, so a screen reader hears it before leaving.
   return (
-    <a className="link" href={href} rel="noopener noreferrer" aria-label={`${label}: ${name}`}>
+    <a className="link" href={href} target="_blank" rel="noopener noreferrer" aria-label={`${label}: ${name} (opens in a new tab)`}>
       {label} <ArrowOut />
     </a>
   );
