@@ -5,8 +5,7 @@
 [line removed before the repo went public]
   (also `runs`, `counts`, `size`, `stats`; `run-stop embed-full`; rerun `embed-full` resumes).
   57,536 jobs, 486,137 chunks, DB 1.3 GB before vectors, DB cap 2 GB.
-- **PR 10k** (#91, CV PDF upload read in the browser), frontend-engineer, briefed 12-15. Review:
-  bundle numbers (pdfjs lazy, `/match` initial JS unchanged), real Playwright upload, screenshots.
+- **PR 10k** merged 12-15 (#95); #91 is needs-acceptance (CPO, two phones).
 - **6b labelling:** Rúben has the page (`fixtures/real/eval-labelling.html`, 650 judgements, two
   sittings). On his export → `eval/gold-real-labels.json` → 6b part 2: score text/vector/hybrid and
   the variants, pick the common-word rule, save rows (needs `/eval` to tell variant rows apart).

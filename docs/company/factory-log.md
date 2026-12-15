@@ -1448,3 +1448,19 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Issue #91 (CV PDF upload, read in the browser):** CEO approved the CTO's proposal; CPO amended
   PRD 002 (#92), designer drew §11 (#93); both merged. PR 10k briefed to the frontend engineer.
 - **Spend:** $0 Anthropic; Voyage 358 tokens + the embed run (logged when it ends).
+
+## 2026-12-15 (evening): PR 10k merged in round 2
+
+- **PR 10k (#95, frontend-engineer), issue #91:** CV upload (PDF) read in the browser with PDF.js
+  (`pdfjs-dist` 6.5.438, legacy build: the modern one failed in Chromium 131), lazy on the first
+  pick, worker from our origin. Every handoff §11 state.
+  - Round 1: 2,985 tests; a real Chromium run on `next start`, 45/45 checks (six synthetic PDFs, an
+    over-10 MB file, offline retry, no request with a body or to another origin).
+    `/match` initial JS +8.5 KB raw / +3 KB gzip (the form's own words); PDF.js on the first pick
+    1.78 MB raw / 551 KB gzip.
+  - Round 2 (CTO): `isEvalSupported: false` and a test that the shipped PDF.js has no `new Function(`.
+  - CTO break test: emptied the `%PDF-` check → 4 tests fail.
+  - Accepted: PRD wording over the handoff for locked / no-text / blank items.
+  - Not verified: Firefox, Safari, phone pickers, a screen reader (CPO acceptance on two phones).
+  - 88 tool calls, ~210k tokens, ~23 min + ~2 min.
+- **Spend:** $0.
