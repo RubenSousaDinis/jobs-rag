@@ -7,7 +7,7 @@
 // chunks, and only then are chunks grouped:
 //
 //   1. group by job: a job's score is its best chunk's fused score (spec §7; the alternative, the
-//      sum of its top 3, is for the PR 6 eval to measure);
+//      sum of its top 3, is `grouping: "top3-sum"`, for the PR 6b eval to measure);
 //   2. collapse copies: jobs sharing a `dedupe_key` (same company, title and description, posted in
 //      several cities) become one card, scored by its best copy, listing every copy.
 
@@ -61,8 +61,30 @@ export function fuseChunks(byVector: readonly ChunkHit[], byText: readonly Chunk
   }));
 }
 
-/** Jobs in fused order; each keeps its best chunk. */
-export function groupByJob(fused: readonly FusedChunk[]): JobHit[] {
+/**
+ * How a job's score comes from its chunks. `best-chunk` (the default, spec §7): its best chunk's
+ * fused score. `top3-sum` (PR 6b, an eval variant only): the sum of its best three chunks' scores,
+ * so a job that matches in several passages can pass one that matches strongly in one. Which is
+ * better is for the real gold set to say; nothing in the app asks for top3-sum.
+ */
+export type Grouping = "best-chunk" | "top3-sum";
+export const GROUPINGS: readonly Grouping[] = ["best-chunk", "top3-sum"];
+
+/** Chunks summed under `top3-sum`. */
+export const TOP_N_SUM = 3;
+
+/**
+ * Jobs in fused order; each keeps its best chunk. Under `top3-sum` the jobs are re-sorted by the
+ * sum of their first TOP_N_SUM chunks' scores; ties keep fused order (Array.prototype.sort is stable).
+ */
+export function groupByJob(fused: readonly FusedChunk[], grouping: Grouping = "best-chunk"): JobHit[] {
+  const jobs = groupByBestChunk(fused);
+  if (grouping === "best-chunk") return jobs;
+  for (const j of jobs) j.score = j.chunks.slice(0, TOP_N_SUM).reduce((n, c) => n + c.score, 0);
+  return jobs.sort((a, b) => b.score - a.score);
+}
+
+function groupByBestChunk(fused: readonly FusedChunk[]): JobHit[] {
   const byJob = new Map<string, JobHit>();
   for (const chunk of fused) {
     const hit = byJob.get(chunk.jobId);

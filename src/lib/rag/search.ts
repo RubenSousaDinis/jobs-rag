@@ -20,7 +20,7 @@
 
 import type { Sql } from "postgres";
 import { andFilters, filterConditions, hasFilters, parseSearchRequest, type Filters } from "./filters";
-import { collapseCopies, fuseChunks, groupByJob, sectionOf, topChunks, type ChunkHit } from "./group";
+import { collapseCopies, fuseChunks, groupByJob, sectionOf, topChunks, type ChunkHit, type Grouping } from "./group";
 import { embedFailureKind, embedQuery, vectorLiteral, type QueryEmbedder } from "./query-cache";
 import type { JobCard, SearchResult, TermInfo } from "./search-schema";
 
@@ -84,8 +84,34 @@ export const EXACT_SCAN_MAX_CANDIDATES = 5_000;
  */
 export const MATCHED_CHUNKS_MAX = 5;
 
+/**
+ * How the text side treats common words (PR 6b, plan "The common-word rule does not fit job
+ * titles"). Eval variants only: the default is today's rule, and nothing in the app asks for another.
+ *
+ *   chunk-df      today: a word's frequency is the share of chunks holding it (term_stats), and a
+ *                 word in more than MAX_DF of them is dropped.
+ *   job-df        (a) the frequency is the share of jobs holding the word in any chunk, for the drop
+ *                 rule, the weights and the rare-word list alike. Counted per query here (one scan of
+ *                 the query words' chunks); a default would need it precomputed like term_stats.
+ *   all-then-any  (b) first the chunks of jobs that hold every query word (dropped ones included)
+ *                 somewhere in the ad, then today's any-kept-word chunks after them.
+ */
+export type TextVariant = "chunk-df" | "job-df" | "all-then-any";
+export const TEXT_VARIANTS: readonly TextVariant[] = ["chunk-df", "job-df", "all-then-any"];
+
+/** An eval variant of the search. Absent fields are the defaults, which are what the app runs. */
+export interface SearchVariant {
+  text?: TextVariant;
+  grouping?: Grouping;
+}
+
 export interface SearchDeps {
   sql: Sql;
+  /**
+   * Eval variants (PR 6b). Deliberately here and not on the request: a visitor can't reach them, and
+   * the search service's contract does not change.
+   */
+  variant?: SearchVariant;
   /** Query embedder. Null or absent: text-only, and the result says why. */
   embedder?: QueryEmbedder | null;
   /** Clock for "posted within N days". Tests pin it to the fixture corpus' date. */
@@ -130,7 +156,7 @@ export async function queryTerms(sql: Sql, query: string): Promise<SearchResult[
  * round trip. The count is read even when the query has no term left (only stop words), so the
  * corpus line never depends on the words.
  */
-export async function termsAndCorpus(sql: Sql, query: string): Promise<{ terms: SearchResult["terms"]; chunks: number }> {
+export async function termsAndCorpus(sql: Sql, query: string, df: "chunk" | "job" = "chunk"): Promise<{ terms: SearchResult["terms"]; chunks: number }> {
   // The stems come from to_tsvector of the whole query, exactly as before PR 5e: the same stemming
   // as `chunks.tsv` ('english'), so they match term_stats' lexemes. `typed` is only looked up beside
   // them, so it can never change a stem: the query is split into tokens by the parser 'english'
@@ -171,10 +197,30 @@ export async function termsAndCorpus(sql: Sql, query: string): Promise<{ terms: 
   const terms = rows
     .filter((r): r is typeof r & { word: string } => r.word !== null)
     .map((r) => {
-      const df = r.ndoc === null || r.chunk_count === 0 ? null : r.ndoc / r.chunk_count;
-      return { word: r.word, df, chunks: df === null ? 0 : r.ndoc!, typed: r.typed ?? [] };
+      const share = r.ndoc === null || r.chunk_count === 0 ? null : r.ndoc / r.chunk_count;
+      return { word: r.word, df: share, chunks: share === null ? 0 : r.ndoc!, typed: r.typed ?? [] };
     });
+  if (df === "job" && terms.length > 0) {
+    const perJob = await jobFrequencies(sql, terms.map((t) => t.word));
+    // `chunks` stays the chunk count the panel shows; only the share that decides drop, weight and
+    // rarity changes. A word no chunk holds keeps df null, as before.
+    for (const t of terms) if (t.df !== null) t.df = perJob.get(t.word) ?? t.df;
+  }
   return { terms: splitByDf(terms), chunks };
+}
+
+/**
+ * Per word, the share of jobs with at least one chunk holding it (TextVariant `job-df`). The
+ * denominator is the jobs that have chunks, the population the text side searches.
+ */
+export async function jobFrequencies(sql: Sql, words: readonly string[]): Promise<Map<string, number>> {
+  const rows = await sql<{ word: string; njobs: number; total: number }[]>`
+    with total as (select count(distinct job_id)::int as n from chunks)
+    select w.word, (select count(distinct c.job_id)::int from chunks c
+                    where c.tsv @@ to_tsquery('simple', quote_literal(w.word))) as njobs,
+           total.n as total
+    from unnest(${words as string[]}::text[]) as w(word), total`;
+  return new Map(rows.filter((r) => r.total > 0).map((r) => [r.word, r.njobs / r.total]));
 }
 
 function splitByDf(terms: TermInfo[]): SearchResult["terms"] {
@@ -208,10 +254,22 @@ export type TextHit = ChunkHit & { rare: boolean };
 export const isRare = (t: TextTerm) => t.df !== null && t.df < RARE_DF;
 
 /** Text side: an OR of the terms over `tsv`, ranked by IDF-weighted matches (textQuery), top SEARCH_DEPTH. */
-export async function textSide(sql: Sql, terms: readonly TextTerm[], filters: Filters, now: Date): Promise<TextHit[]> {
+export async function textSide(sql: Sql, terms: readonly TextTerm[], filters: Filters, now: Date, requireAll = false): Promise<TextHit[]> {
   if (terms.length === 0) return [];
-  const rows = await sql<TextRow[]>`${textQuery(sql, terms, filters, now)}`;
+  const rows = await sql<TextRow[]>`${textQuery(sql, terms, filters, now, requireAll)}`;
   return rows.map((r) => ({ ...toHit(r), rare: r.rare }));
+}
+
+/**
+ * TextVariant `all-then-any`: the chunks of jobs whose ad holds every word of `all` (kept and
+ * dropped), ranked as usual, then the any-kept-word chunks (`textSide` on `kept`) not already in it.
+ * Per job and not per chunk: a chunk holding every word of "senior product designer" is rare, an ad
+ * holding them all is the point.
+ */
+export async function textSideAllThenAny(sql: Sql, all: readonly TextTerm[], kept: readonly TextTerm[], filters: Filters, now: Date): Promise<TextHit[]> {
+  const first = await textSide(sql, all, filters, now, true);
+  if (first.length >= SEARCH_DEPTH) return first;
+  return appendNew(first, await textSide(sql, kept, filters, now));
 }
 
 /**
@@ -266,7 +324,7 @@ export function appendNew<T extends ChunkHit>(first: readonly T[], second: reado
   return [...first, ...second.filter((h) => !seen.has(h.id))].slice(0, SEARCH_DEPTH);
 }
 
-function textQuery(sql: Sql, terms: readonly TextTerm[], filters: Filters, now: Date) {
+function textQuery(sql: Sql, terms: readonly TextTerm[], filters: Filters, now: Date, requireAll = false) {
   const words = terms.map((t) => t.word);
   const weights = terms.map((t) => termWeight(t.df));
   const rare = terms.map(isRare);
@@ -309,10 +367,23 @@ function textQuery(sql: Sql, terms: readonly TextTerm[], filters: Filters, now: 
            exists (select 1 from t where t.rare and c.tsv @@ t.term) as rare
     from chunks c, q
     where c.tsv @@ q.query ${andFilters(sql, filters, "c", "chunks", now)}
+    ${requireAll ? sql`and c.job_id in (${allTermsJobs(sql)})` : sql``}
     order by (select sum(t.wt * (1 + ln(ts_rank_cd('{0.1, 0.2, 1, 1}', c.tsv, t.term))))
               from t where c.tsv @@ t.term) desc,
              ts_rank_cd(c.tsv, q.query) desc, c.position, c.job_id, c.hash
     limit ${SEARCH_DEPTH}`;
+}
+
+/**
+ * The jobs whose chunks, together, hold every term of `t` (textQuery's CTE). No filters here: the
+ * filter columns are copied from the job onto each of its chunks, so the outer query's filter on
+ * `c` already decides the job.
+ */
+function allTermsJobs(sql: Sql) {
+  return sql`
+    select c2.job_id from chunks c2 join t on c2.tsv @@ t.term
+    group by c2.job_id
+    having count(distinct t.w) = (select count(*) from t)`;
 }
 
 /**
@@ -515,7 +586,8 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
   // Both are awaited later, behind other awaits. If one rejects first (a dead database), the other's
   // rejection would have no handler yet, and in a long-lived service an unhandled rejection exits
   // the process (PR 5 review). `observed` attaches a handler now; awaiting still throws.
-  const termsPromise = observed(timed("terms", () => termsAndCorpus(sql, query)));
+  const textVariant = deps.variant?.text ?? "chunk-df";
+  const termsPromise = observed(timed("terms", () => termsAndCorpus(sql, query, textVariant === "job-df" ? "job" : "chunk")));
   const countPromise = observed(timed("count", () => countJobs(sql, f, now)));
 
   let used: ModeUsed = request.mode;
@@ -549,7 +621,10 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
     used === "vector"
       ? Promise.resolve([] as TextHit[])
       : timed("text", async () => {
-          const first = await textSide(sql, terms.kept, f, now);
+          const first =
+            textVariant === "all-then-any"
+              ? await textSideAllThenAny(sql, [...terms.kept, ...terms.dropped], terms.kept, f, now)
+              : await textSide(sql, terms.kept, f, now);
           // The job count is only awaited when a retry is possible, so other searches wait for
           // nothing new (it runs alongside the terms anyway).
           if (used !== "text" || !hasFilters(f) || terms.dropped.length === 0) return first;
@@ -571,7 +646,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
   deps.signal?.throwIfAborted();
 
   const t0 = performance.now();
-  const hits = groupByJob(fuseChunks(byVector, byText, rareTextList(byVector, byText)));
+  const hits = groupByJob(fuseChunks(byVector, byText, rareTextList(byVector, byText)), deps.variant?.grouping);
   timings.fuse = elapsed(t0);
 
   const jobs = await timed("details", async () => {

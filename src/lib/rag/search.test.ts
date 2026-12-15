@@ -29,6 +29,8 @@ import {
   rareTextList,
   termWeight,
   textSide,
+  textSideAllThenAny,
+  termsAndCorpus,
   vectorSide,
   type RetryInput,
   type TextTerm,
@@ -1020,5 +1022,69 @@ describe("an aborted signal (the search service's deadline, PR 5b)", () => {
     const controller = new AbortController();
     controller.abort();
     await expect(search({ sql: db.sql, now, signal: controller.signal }, { query: "OCaml", mode: "text" })).rejects.toThrow(/abort/i);
+  });
+});
+
+describe("eval variants of the text side and grouping (PR 6b)", () => {
+  const plain = (r: SearchResult) => r.jobs.map((j) => [j.jobId, j.score]);
+
+  it("the defaults are today's search: no variant and the default variant give the same cards", async () => {
+    const q = { query: "senior software engineer remote", mode: "text" as const };
+    const none = await search({ sql: db.sql, now }, q);
+    const defaults = await search({ sql: db.sql, now, variant: { text: "chunk-df", grouping: "best-chunk" } }, q);
+    expect(plain(defaults)).toEqual(plain(none));
+  });
+
+  it("job-df: a word's frequency is the share of jobs holding it, counted independently", async () => {
+    const query = "software engineer kubernetes";
+    const byJob = await termsAndCorpus(db.sql, query, "job");
+    const byChunk = await termsAndCorpus(db.sql, query, "chunk");
+    const all = [...byJob.terms.kept, ...byJob.terms.dropped];
+    const n = (await db.sql<{ n: number }[]>`select count(distinct job_id)::int as n from chunks`)[0]!.n;
+    for (const t of all) {
+      const k = (
+        await db.sql<{ k: number }[]>`
+          select count(distinct job_id)::int as k from chunks where tsv @@ to_tsquery('simple', quote_literal(${t.word}))`
+      )[0]!.k;
+      expect(t.df).toBeCloseTo(k / n, 12);
+    }
+    // The chunk count shown on the panel does not change, only the share.
+    const chunkCounts = (x: typeof byJob) => Object.fromEntries([...x.terms.kept, ...x.terms.dropped].map((t) => [t.word, t.chunks]));
+    expect(chunkCounts(byJob)).toEqual(chunkCounts(byChunk));
+    expect(byJob.chunks).toBe(byChunk.chunks);
+  });
+
+  it("all-then-any: chunks of jobs holding every word come first, then the any-word chunks", async () => {
+    const terms = await queryTerms(db.sql, "data engineer remote");
+    const all = [...terms.kept, ...terms.dropped];
+    expect(all.length).toBeGreaterThan(1);
+    const hits = await textSideAllThenAny(db.sql, all, terms.kept, parseSearchRequest({ query: "x" }).request.filters, now());
+    const fullJobs = new Set(
+      (
+        await db.sql<{ job_id: string }[]>`
+          select c.job_id from chunks c join unnest(${all.map((t) => t.word)}::text[]) as w(word)
+            on c.tsv @@ to_tsquery('simple', quote_literal(w.word))
+          group by c.job_id having count(distinct w.word) = ${all.length}`
+      ).map((r) => r.job_id),
+    );
+    expect(fullJobs.size).toBeGreaterThan(0);
+    const firstOther = hits.findIndex((h) => !fullJobs.has(h.jobId));
+    // Every hit before the first other job is from a job holding every word, and none after it is
+    // missing from the any-word list's order: a prefix of full-match jobs, then the rest.
+    const prefix = firstOther === -1 ? hits : hits.slice(0, firstOther);
+    expect(prefix.length).toBeGreaterThan(0);
+    expect(prefix.every((h) => fullJobs.has(h.jobId))).toBe(true);
+    expect(new Set(hits.map((h) => h.id)).size).toBe(hits.length);
+    expect(hits.length).toBeLessThanOrEqual(200);
+  });
+
+  it("the variants reach search(): each changes what text mode ranks, and says nothing on the result", async () => {
+    const q = { query: "data engineer remote", mode: "text" as const };
+    const base = await search({ sql: db.sql, now }, q);
+    const allAny = await search({ sql: db.sql, now, variant: { text: "all-then-any" } }, q);
+    const top3 = await search({ sql: db.sql, now, variant: { grouping: "top3-sum" } }, q);
+    expect(searchResultSchema.safeParse(allAny).success).toBe(true);
+    expect(plain(allAny)).not.toEqual(plain(base));
+    expect(plain(top3)).not.toEqual(plain(base));
   });
 });

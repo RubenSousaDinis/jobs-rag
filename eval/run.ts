@@ -23,7 +23,7 @@ import { andFilters, parseSearchRequest } from "../src/lib/rag/filters";
 import { decodeFixtureVectors, encodeFixtureVectors, fixtureVectorPaths, loadFixtureVectors, type VectorEntry } from "../src/lib/rag/fixture-vectors";
 import { queryHash, type QueryEmbedder } from "../src/lib/rag/query-cache";
 import { readCorpus } from "../src/lib/rag/corpus";
-import { search, type SearchResult } from "../src/lib/rag/search";
+import { search, type SearchResult, type SearchVariant } from "../src/lib/rag/search";
 import { loadFixtureCorpus } from "../src/lib/rag/test-support/corpus";
 import type { GoldQuery } from "./gold-fixture";
 import { assertSavable, parseResultRows, RESULTS_JSON, type SavedRow } from "./results";
@@ -178,10 +178,24 @@ export function topCard(job: SearchResult["jobs"][number], answers: readonly str
  * (no embedder, or the embedder failed): a "vector" row that was really text would be a lie.
  */
 export async function runFixtureEval(sql: Sql, gold: readonly GoldQuery[], mode: Mode, embedder: QueryEmbedder | null): Promise<ModeRun> {
-  const now = () => new Date(CORPUS_DATE);
+  return runGoldEval(sql, gold, mode, embedder, { now: new Date(CORPUS_DATE), noCache: true });
+}
+
+export interface RunOptions {
+  /** The clock "posted within N days" is measured from: the corpus' own date, never today's. */
+  now: Date;
+  /** True on the fixture (vectors from a committed file); false on the snapshot, whose query vectors are in eval.query_cache. */
+  noCache: boolean;
+  /** An eval variant of the search (PR 6b); absent: the app's search. */
+  variant?: SearchVariant;
+}
+
+/** `runFixtureEval` for any corpus `sql` reads: the snapshot's runs go through here (PR 6b). */
+export async function runGoldEval(sql: Sql, gold: readonly GoldQuery[], mode: Mode, embedder: QueryEmbedder | null, o: RunOptions): Promise<ModeRun> {
+  const now = () => o.now;
   const queries: QueryRun[] = [];
   for (const q of gold) {
-    const result = await search({ sql, embedder, now }, { query: q.query, filters: q.filters, mode, limit: DEPTH, noCache: true });
+    const result = await search({ sql, embedder, now, variant: o.variant }, { query: q.query, filters: q.filters, mode, limit: DEPTH, noCache: o.noCache });
     if (result.mode.used !== mode) {
       throw new Error(`${q.id}: asked for ${mode}, search ran ${result.mode.used} (${result.mode.degraded?.reason ?? "?"}: ${result.mode.degraded?.detail ?? "?"})`);
     }

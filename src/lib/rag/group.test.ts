@@ -113,3 +113,27 @@ describe("fuseChunks with a third list (PR 5g)", () => {
   });
 });
 
+
+describe("groupByJob, top3-sum (PR 6b variant)", () => {
+  it("scores a job by its best three chunks and can pass a job with one better chunk", () => {
+    // A: vector 1 alone. B: vector 2, 3 and 4. Best chunk: A first. Sum of top 3: B first.
+    const byVector = [chunk(1, "A"), chunk(2, "B"), chunk(3, "B"), chunk(4, "B")];
+    const best = groupByJob(fuseChunks(byVector, []));
+    expect(best.map((j) => j.jobId)).toEqual(["A", "B"]);
+    const sum = groupByJob(fuseChunks(byVector, []), "top3-sum");
+    expect(sum.map((j) => j.jobId)).toEqual(["B", "A"]);
+    expect(sum[0]!.score).toBeCloseTo(1 / 62 + 1 / 63 + 1 / 64);
+    expect(sum[0]!.best.id).toBe(2);
+  });
+
+  it("sums at most three chunks", () => {
+    const hit = groupByJob(fuseChunks([1, 2, 3, 4, 5].map((id) => chunk(id, "A")), []), "top3-sum")[0]!;
+    expect(hit.score).toBeCloseTo(1 / 61 + 1 / 62 + 1 / 63);
+    expect(hit.chunksMatched).toBe(5);
+  });
+
+  it("keeps fused order on a tie", () => {
+    const sum = groupByJob(fuseChunks([chunk(1, "A")], [chunk(2, "B")]), "top3-sum");
+    expect(sum.map((j) => j.jobId)).toEqual(["A", "B"]);
+  });
+});

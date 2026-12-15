@@ -30,12 +30,19 @@ export interface ConnectOptions {
   connectTimeoutSeconds?: number;
   /** Shown in `pg_stat_activity`, so an operator (and a test) can tell whose queries are running. */
   applicationName?: string;
+  /**
+   * Postgres' `search_path`, sent at connection start. PR 6b: the eval runs the production search
+   * against schema `eval` with "eval, public", so unqualified `jobs` and `chunks` are the snapshot's
+   * and pgvector's types (in public) still resolve. Unset: the server's default.
+   */
+  searchPath?: string;
 }
 
 export function connect(url: string, options: ConnectOptions = {}): DbHandle {
   const connection: Record<string, string> = {};
   if (options.statementTimeoutMs !== undefined) connection.statement_timeout = String(options.statementTimeoutMs);
   if (options.applicationName !== undefined) connection.application_name = options.applicationName;
+  if (options.searchPath !== undefined) connection.search_path = options.searchPath;
   // onnotice silenced: "relation already exists, skipping" notices from migrations are noise.
   const sql = postgres(url, {
     max: options.max ?? 10,
