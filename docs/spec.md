@@ -44,7 +44,8 @@ the storage decision and the CTO's that followed). References to "§0" elsewhere
 - Accounts, saved searches, alerts, e-mail.
 - Applying on the candidate's behalf, or any write to Ashby.
 - Other ATSs (Greenhouse, Lever). The schema keeps an `ats` column so they can come later.
-- CV file upload (PDF/DOCX). Paste text only.
+- CV upload other than PDF (DOCX, images, OCR). A PDF is read into text in the browser and never
+  sent (CEO, 2026-12-15, #91; `docs/product/prd/002-cv-match.md`).
 - Our own job detail pages or SEO pages. Cards show excerpts and link out.
 - Rerank and contextual retrieval: both measured in vagas and neither won (§7).
 - Deciding "can this job hire in Portugal?" beyond country and region tags (§17).
@@ -72,7 +73,7 @@ the storage decision and the CTO's that followed). References to "§0" elsewhere
 
 ### 3.2 CV match
 
-1. **Form** (`/match`). Textarea (≤ 15,000 characters), the same filter chips (optional), a
+1. **Form** (`/match`). Textarea (≤ 15,000 characters), or a PDF read into it in the browser, the same filter chips (optional), a
    three-line privacy note (§11), a submit button showing the per-day limit.
 2. **Progress.** "Reading your CV → searching N jobs → writing the reasons" (8–20 s **(E)**).
 3. **Result.** Up to 8 jobs. Each shows: a verdict (strong / possible / stretch), 2–4 reasons

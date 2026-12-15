@@ -56,8 +56,9 @@ Guardrails, each checked on launch day and on 01-26:
 | 3 | CV match with cited reasons | [002](prd/002-cv-match.md) | The differentiator; built, needs the deployment |
 | 4 | An example match anyone can see | [006](prd/006-example-match.md) | 30 matches a day across the whole internet: most launch visitors would never see the differentiator without it |
 | 5 | The exact cited sentence and CV/Job pairs | [005](prd/005-cited-sentence-and-pairs.md) | Makes each reason checkable at a glance; it improves the match but doesn't unblock anything |
-| 6 | Eval and about pages on real data | [003](prd/003-eval-and-about.md) | Built on the fixture; needs the real rows from 6b and the takedown contact |
-| 7 | Public launch | [007](prd/007-public-launch.md) | The gate: last because it needs all of the above |
+| 6 | CV upload (PDF), read in the browser | [002](prd/002-cv-match.md#pdf-upload-read-in-the-browser-amendment-91) | Removes the hardest step on a phone; ranked after 005 because the match is capped at 30 a day, so more starts matter less than better answers |
+| 7 | Eval and about pages on real data | [003](prd/003-eval-and-about.md) | Built on the fixture; needs the real rows from 6b and the takedown contact |
+| 8 | Public launch | [007](prd/007-public-launch.md) | The gate: last because it needs all of the above |
 
 After launch, in this order (no issues yet): the match's "under the hood" panel (plan 15b), the
 citation-support eval (14), streaming the match (15), a bot check on `/match` (17, sooner if the
