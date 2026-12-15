@@ -13,6 +13,9 @@ proposed and the evidence. Reopen a decision only with new evidence.
 | 2026-12-15 | Success for launch is 300 searchers in 10 days (sum of daily distinct rate-limit keys), with freshness, completeness, eval and spend guardrails | CPO | It counts with data we already keep, adds no tracking (spec §11) | Visitor analytics (a third-party script, against §11) | — |
 | 2026-12-14 | `max_tokens` for the CV answer stays at 8,000 | CTO | 12 real answers (largest 2,356 out) are too few to cut at 1.7× the largest; 4,000 gains about 4 matches a day under the $2 day | 4,000 now (PR 10b's recommendation); a token-count call before reserving | — |
 | 2026-12-14 | The factory runs on the `software-factory` plugin (v0.3.0); CPO and CMO join; the repo's own agents are deleted | Rúben | Fable reached its weekly cap in 2 days; one leader session used 218M context tokens | Keep `.claude/agents/` on Fable | — |
+| 2026-12-15 | The full crawl (11c) starts now and is not gated on PR 6b's common-word decision | CEO, on the CTO's proposal | The common-word rule is query-time ranking; it changes no chunk, so nothing embedded is wasted. Starting on 12-15 instead of by 01-04 buys ~2 weeks against a failed 5–7-day run | Wait for 6b as the plan said | — |
+| 2026-12-15 | The real eval snapshot is the pilot as is (179 boards, 4,190 jobs), not ~300 boards; base runs pool top-10, variant runs top-5 (650 judgements) | CTO | No new Voyage spend; the pool's 754 judgements were ~3–4 h of the CEO's time | ~300 boards; top-10 for every run | — |
+| 2026-12-15 | Full corpus: text-only crawl first, then one `pnpm embed` run capped at 90 M tokens (`VOYAGE_TOKEN_CEILING` 135 M on the machine) | CTO | Every job is findable by words within an hour; the ~5-day embed resumes from stored vectors after any restart | `pnpm crawl --max-tokens` doing both, holding the lock for days | — |
 
 ## Before the plugin: Rúben's decisions of 2026-12-12 and the CTO's that followed
 

@@ -1419,3 +1419,32 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend today:** Anthropic $0.3684 (10h) + $0.0852 (5g) = $0.45. Voyage: 52 tokens.
 - **Brief lesson:** an engineer can't run anything that needs a key. Name in the brief who runs
   the key-bearing steps (the CTO), and seed the cache first, so the engineer can iterate keyless.
+
+## 2026-12-15 (afternoon): PR 6b part 1 merged; the full crawl ran; the embed run started
+
+- **PR 74 (CPO seed)** merged by the CTO, docs only. Two stale worktrees from the Dec 12 session removed.
+- **PR 6b part 1 (#90, ai-engineer, 2 rounds):** the real snapshot (pilot: 179 boards, 4,190 jobs,
+  33,604 chunks with vectors) frozen into schema `eval`; 31 gold queries (4 written by the CEO);
+  `eval:pool` and a local labelling page; the common-word variants behind an eval-only option.
+  - Review: 2,942 tests at round 1, CI green at round 2. Broke `assertSnapshotReady` → 2 tests fail;
+    flipped the default text variant → 15 fail (incl. the fixture gate).
+  - Round 2: the real pool was 754 judgements (~3–4 h of the CEO). Variant runs cut to top-5 → 650.
+    The base runs alone are ~608 (vector alone adds 157), so it stays ~2.7–3.6 h, in two sittings.
+  - The CTO seeded `eval.query_cache` with the key: **358 Voyage tokens.** Sourcing `.env` was refused
+    by the permission classifier until the CEO approved it in chat.
+  - 74 + 4 tool calls; ~470k tokens.
+- **PR 11c started (CEO's OK, 12-15):** DB memory cap 1 → 2 GB (`.env` on the machine; server had
+  2.2 GB available). New fixed subcommands in the root-owned ops script (`tenants-sync`,
+  `crawl-full`, `embed-full`, `run-logs`, `run-stop`, `embed-dry`, `runs`, `size`), installed by the
+  CEO with sudo. The first attempt ran on his Mac (macOS has no `root` group, nothing changed):
+  briefs for the CEO must say "on the server" with `ssh server` as step one.
+  - tenants:sync: 3,568 boards (+6). Crawl run 7, text-only: 3,395 ok, 132 × 304, 41 × 404;
+    **jobs +53,467 (57,536 total), 486,137 chunks, 453,822 pending; 2,627 s; DB 1.3 GB.**
+    The crawler container peaked at ~213 MB of 768 MB.
+  - Embed dry run: 410,923 distinct inputs, 286.6 M characters, ~57–96 M tokens (measured
+    4.5 chars/token in the first batches → ~64 M), ~119 h at 10k TPM.
+  - `embed-full` started 12-15 ~13:00 UTC, `--max-tokens 90,000,000`. Running Voyage total before it:
+    4,699,445 (crawl_runs) + 358 + earlier query tokens.
+- **Issue #91 (CV PDF upload, read in the browser):** CEO approved the CTO's proposal; CPO amended
+  PRD 002 (#92), designer drew §11 (#93); both merged. PR 10k briefed to the frontend engineer.
+- **Spend:** $0 Anthropic; Voyage 358 tokens + the embed run (logged when it ends).
