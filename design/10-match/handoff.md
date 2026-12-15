@@ -13,7 +13,7 @@ section 0 included.
 
 Contents: what is new · 1 scope · 2 tokens · 3 components · 4 screens and addresses · 5 data contract ·
 6 states and their exact words · 7 the slot table · 8 keyboard and screen readers · 9 decisions and
-open questions · 10 what to cut first.
+open questions · 10 what to cut first · 11 amendment 91: a PDF, read in the browser.
 
 **Review round 1 (PR #39).** The match code merged while this was in review (PR 10a,
 `src/lib/llm/match/`). This file is now written against its types: `MatchOutcome`, `MatchedJob`
@@ -1087,3 +1087,161 @@ its zero case; the cut-off notice, its heading and the "not reached" rows (a job
 must not read as a job it rejected or skipped); the notice of a section that did not parse; the
 sentence that says an attempt counted (states 8, 9, 10, 24); the caption of a citation of another job's
 ad; the list of the jobs at the top.
+
+---
+
+## 11. Amendment 91: a PDF, read in the browser
+
+PRD 002, section "PDF upload, read in the browser (amendment, #91)"; issue #91. The mock is
+`design/10-match/upload/index.html` (open it, pick a view in the bar at the bottom, or put `#idle`,
+`#reading`, `#filled`, `#no-text`, … in the address). Unlike the mock above, its sections 1 and 2 are
+`src/app/tokens.css` and `src/app/globals.css` **as on main today**, so it shows the built form; its
+section 3 is everything this amendment adds. Measured numbers: `upload/measurements.txt`. Research:
+`design/91-research.md`. Where this section and the mock disagree, this section wins.
+
+**What does not change:** the route, the limits, the budget, the textarea's rules (3.8: no `name`, no
+`maxlength`, the count from 13,500, the error words, `aria-invalid`), the focus rules of section 8, the
+CV living in page memory only. The server still receives text only. No new token, no new colour.
+
+### 11.1 Where it goes on the form
+
+```
+label.cv-label "Your CV, as text"
+p#cv-hint.cv-hint
+textarea#cv.cv              ← or, while reading, div#cv-reading.cv-reading in its place (11.3)
+p#cv-source.cv-source       ← new: only when the box's text came from a PDF and was not edited since
+p#cv-count.cv-count         (unchanged)
+p#cv-error.field-error      (unchanged: empty, over 15,000)
+div.cv-file                 ← new: "or", the picker's button, the hidden input, its hint
+p#cv-file-error.field-error ← new: the file's own errors (11.5)
+div#cv-replace.notice.cv-replace ← new: only while asking to replace edited text (11.4)
+div.cv-filters …            (unchanged from here down, but one new privacy paragraph, 11.6)
+```
+
+The file's errors are **not** the box's: they never set `aria-invalid` on the textarea, and the box's
+text is unchanged by every one of them. A PDF over 15,000 characters is the one case that sets the
+box's error, because the box then holds too much text (11.5).
+
+### 11.2 Components
+
+| Part | Spec |
+|---|---|
+| `div.cv-file` | flex, wrap, `align-items: center`, gap 8 px × 12 px, 12 px under whatever is above it, max 640 px |
+| `span.or` | `or`, sans 13, `--c-muted`, `aria-hidden="true"` (the button's name stands alone) |
+| `button#cv-file-btn.btn.btn-line` | `type="button"`. Text **Choose a PDF**; **Choose another PDF** once the box holds text from a PDF or a PDF is being read. 44 px tall (`--tap`), sans 13 600, padding 0 12 px, a 16 px file outline icon before the text (`aria-hidden`, `currentColor`, 1.5 px stroke; the mock's SVG). `aria-describedby="cv-file-hint"`, plus `cv-file-error` while that shows. Click calls `input.click()`. **Never** `disabled` or `aria-disabled`: choosing a file while one is being read cancels the first read |
+| `input#cv-file[type=file]` | `accept="application/pdf,.pdf"`, `hidden`, `tabindex="-1"`, no `name`, no `multiple`, not inside the form's submission (it has no `name`). Its `value` is reset to `""` after each pick, so picking the same file again fires `change` |
+| `p#cv-file-hint.cv-file-hint` | `PDF, up to 10 MB. Read on this device, never sent.` sans 13, `--c-muted`, `flex: 1 1 220px` (beside the button from about 420 px, under it on a phone) |
+| `div#cv-reading.cv-reading` | Same box as `.cv`: 100% wide, max 640, height `16 × 1.5 × --cv-lines + 32` = 272 px (measured equal, so nothing under it moves), 1 px **dashed** `--c-control` border, radius 8, `--c-surface` fill, padding 16, content centred vertically, gap 8. Holds: `p.name` (sans 16/1.5, 500, `--c-ink`, `overflow-wrap: anywhere`), `div.bar` (`aria-hidden`; 4 px, max 320 px, `--c-line` track, `--c-machine` fill set by `--done`, 140 ms width transition, none under reduced motion), `p.machine` (page progress, 11.6). While it shows, the textarea stays in the DOM with `hidden`, so `label[for=cv]` still points at it |
+| `p#cv-source.cv-source` | 8 px under the box; 12 px left padding and a 1 px `--c-machine` rule at its left (the margin note's rule: the text was taken out by code); sans 13/1.5, `--c-ink` (not muted: it asks for something); the file name in 600; `overflow-wrap: anywhere`. Added to the textarea's `aria-describedby` while shown |
+| `p#cv-file-error.field-error` | PR 7's `.field-error`, unchanged, 4 px under `.cv-file`, `role="alert"`, the text inside a `<span>` (so a long file name wraps instead of pushing the `!` out: `min-width: 0` on the span, `overflow-wrap: anywhere`) |
+| `div#cv-replace.notice.cv-replace` | The form's `.notice`, unchanged (3 px left rule), `role="group"`, `aria-labelledby="cv-replace-h"`, `tabindex="-1"`. `strong#cv-replace-h` then the sentence, then `.ways` (12 px above): `button.btn.btn-solid` **Replace the text** and `button.btn.btn-line` **Keep my text** |
+| Match button while reading | `aria-disabled="true"` with 3.8's refused style. Pressing it starts nothing and says `Still reading {file}.` in the status region; the focus stays |
+
+The file name is untrusted text: a React text node, never HTML, never a link, never cut (it wraps).
+The mock's `long-name` views measure an 81-character name at 320 px: no overflow.
+
+### 11.3 The flow, and what each step does
+
+1. **Choosing** (system picker open): the page does not change. Cancelling the picker changes nothing.
+2. **Checked before reading**, in this order, from the `File` object only: type (`type ===
+   "application/pdf"` or a name ending `.pdf`, case-insensitive; then the first 5 bytes are `%PDF-`,
+   so a renamed `.docx` is caught as "not a PDF", not as "could not be read"), then size (over
+   10 × 1024 × 1024 bytes). A refusal here shows its error (11.5); PDF.js is not loaded.
+3. **Asking**, only if the box has text the visitor wrote or changed (11.4). Otherwise straight on.
+4. **Reading:** the panel replaces the box; PDF.js is imported (the first time only, the machine line
+   says `loading the PDF reader` and the bar sits at 12 %); then each page sets `page {p} of {t}` and
+   `--done`. The status region says `Reading {file}.` once, never the pages.
+5. **Filled:** the box comes back with the text, scrolled to its top; `#cv-source` shows; the button
+   reads **Choose another PDF**; the status region says `Text from {file} is in the box: {n}
+   characters. Check it before you match.` The focus stays on the picker's button (where the picker
+   returns it). It does **not** move to the box: on a phone that opens the keyboard over the text the
+   visitor should read. The count and the box's error then behave as if the text had been pasted.
+6. Any failure at 4 (11.5) puts the box back exactly as it was before step 1.
+
+**Text from PDF.js:** items joined with a space within a line and a newline between lines (PDF.js's
+`hasEOL`), one blank line between pages, then `trim()`. No other cleaning: what the box shows is what
+the server gets. **"Edited"** means the box's text differs from the text last filled from a PDF, or
+the box had any text and none came from a PDF. Once the visitor edits filled text, `#cv-source` goes
+(it would no longer be true that the box is "text from {file}").
+
+### 11.4 Replacing text the visitor wrote
+
+Shown after the file is picked and passes step 2, before reading, under the file row; the box keeps
+the visitor's text in view while they decide. The focus moves to `#cv-replace` (its name is the
+heading). Tab: **Replace the text**, then **Keep my text**.
+
+- **Replace the text:** the notice goes, reading starts (11.3, step 4), the focus goes to
+  `#cv-file-btn`.
+- **Keep my text**, or Escape while the focus is inside the notice: the notice goes, nothing else
+  changes, the focus goes to `#cv-file-btn`, the status region says `Kept your text.`
+- Typing in the box, or picking another file, while it shows: the notice goes as if **Keep my text**.
+
+Never `window.confirm`, never a modal.
+
+### 11.5 Every state, and its exact words
+
+`{file}` is `File.name` as given. `{mb}` is the size in MB (1024 × 1024 bytes), one decimal.
+
+| # | State | Box | Where the words go | Words |
+|---|---|---|---|---|
+| U1 | Idle | empty or as typed | `#cv-file-hint` | `PDF, up to 10 MB. Read on this device, never sent.` |
+| U2 | Choosing | unchanged | — | (the system picker) |
+| U3 | Reading | the panel | `.cv-reading .name` / `.machine` | `Reading {file}…` / `loading the PDF reader` (first pick only), then `page {p} of {t}` |
+| U4 | Text filled | the text | `#cv-source` | `Text from **{file}**. Check it: two-column CVs can come out in the wrong order. Your file stays on this device.` |
+| U5 | No text found (a scan: the trimmed text is empty) | unchanged | `#cv-file-error` | `No text found in this PDF. Paste the text instead.` |
+| U6 | Not a PDF | unchanged | `#cv-file-error` | `{file} is not a PDF. Save it as a PDF, or paste the text.` |
+| U7 | Too large (over 10 MB) | unchanged | `#cv-file-error` | `{file} is {mb} MB, over the limit of 10 MB. Paste the text instead.` |
+| U8 | Could not be read (password, broken, PDF.js threw) | unchanged | `#cv-file-error` | `This PDF could not be read. Paste the text instead.` |
+| U9 | The PDF reader did not load (the import failed: offline, blocked) | unchanged | `#cv-file-error` | `The PDF reader did not load. Check your connection and choose the file again, or paste the text.` |
+| U10 | Over 15,000 characters | **filled, whole, never cut** | `#cv-source` and `#cv-error` (state 2 of 6.1, shown at once) | U4's words, and `{n} characters: {n − 15,000} over the limit of 15,000. Shorten it and match again.` |
+| U11 | Replacing edited text | unchanged, in view | `#cv-replace` | **Replace the text in the box?** `It has text you wrote or changed. The text from {file} would take its place, and yours would be lost.` Buttons: `Replace the text` · `Keep my text` |
+
+U9 is not in the PRD: PDF.js is fetched on the first pick, so that fetch can fail. A file error stays
+until the next pick or the next change to the box. Numbers in every sentence come from constants
+(`MAX_CV_CHARS`, and a new `MAX_PDF_BYTES = 10 * 1024 * 1024` beside it), as `words.ts` does today.
+
+### 11.6 Words that change elsewhere
+
+| Where | Today | From this amendment |
+|---|---|---|
+| `p.lead` | `Paste your CV. A model reads it…` | `Paste your CV, or choose its PDF. A model reads it against the open jobs closest to it and says which fit, with each reason tied to a passage of the ad.` |
+| `#cv-hint` | `Up to 15,000 characters, about five pages. No file upload. Write in any language: …` | `Up to 15,000 characters, about five pages. Write in any language: the answer comes in the CV’s language.` ("No file upload." goes) |
+| Privacy, new **first** paragraph | — | **A PDF stays on this device.** `This browser takes the text out of it and puts it in the box above. The file is never sent: only the text in the box is, when you press Match my CV.` |
+| Margin note, new 4th line | — | `a PDF is read in this browser, never sent` |
+| `/about`, section 3, a new paragraph in `.prose` before "What is removed first." | — | **A PDF is read on your device.** `If you choose a PDF on the match page, your browser takes the text out of it and puts it in the box, where you can check it. The file itself is never sent, to this site or anyone else: only the text is, when you press Match my CV, as if you had pasted it.` |
+
+### 11.7 Keyboard and screen readers
+
+- **Tab order** (measured): box → **Choose a PDF** → Filter → … → Match my CV. The hidden input is
+  never a tab stop.
+- **Name:** the button's name is its visible text (`Choose a PDF` / `Choose another PDF`; WCAG 2.5.3);
+  its description is the hint, and the error while one shows. Measured: `Choose a PDF | described
+  by: PDF, up to 10 MB. Read on this device, never sent.`
+- **Announcements** go through the page's one existing `role="status"` element (section 8), whose
+  text only changes: `Reading {file}.` · `Text from {file} is in the box: {n} characters. Check it
+  before you match.` · `Kept your text.` · `Still reading {file}.` The file errors and U10's box error
+  are `role="alert"` (already in the DOM, empty, as `#cv-error` is), so they are read once, when set.
+- **Focus:** stays on the picker's button through reading and filling; moves to `#cv-replace` when it
+  appears and back to the button when it goes. Escape inside it is **Keep my text**.
+- **Voice control:** "click Choose a PDF" works because it is a real button.
+
+### 11.8 Measured, and not verified
+
+Measured in Chromium (`upload/measurements.txt`), 15 views: lowest text contrast 6.32:1 light, 7.22:1
+dark (the refused Match button while reading, already 3.8's pair); every new pair is an existing one.
+No target under 44 px at 320 or 360 px. No horizontal overflow at 320, 360, 640 or 1280 px, the
+81-character file name included. Reading panel 272 px = box 272 px, and the Match button does not
+move between idle and reading. The picker's button sits at 580 to 624 px from the top at 360 px:
+inside a 760 px-tall phone screen, under the fold of a 640 px one (the lead now names the PDF, so it
+is announced above the fold either way). No request, no console error.
+
+**Not verified:** a real PDF.js run (the mock fakes reading); how real two-column CVs come out (the
+mock's jumbled text is written by hand to look like it); iOS and Android pickers (whether `accept`
+greys out non-PDFs in Files / Drive); Firefox and Safari; a screen reader.
+
+### 11.9 Committed screenshots (`upload/screenshots/`, 1x)
+
+`idle-360-light`, `reading-360-dark`, `filled-360-light`, `filled-two-column-1280-light`,
+`no-text-360-dark`, `not-pdf-1280-dark`, `over-limit-360-light`, `replace-1280-light`. Every view at
+both widths and themes: `NODE_PATH="$(npm root -g)" node design/10-match/upload/screenshot.cjs --all`
+(into the git-ignored `upload/screenshots/all/`).

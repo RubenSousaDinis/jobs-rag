@@ -1,0 +1,32 @@
+# Measured by screenshot.cjs, Chromium 131.0.6778.33
+
+amendment 91 mock: 15 views; file 357 KB (fonts embedded)
+
+## Text contrast (lowest per theme, all views; minimum 4.5)
+light: lowest 6.32:1 (button.btn, reading-first); under 4.5: none
+dark: lowest 7.22:1 (button.btn, reading-first); under 4.5: none
+
+## Tap targets under 44 px in <main> (320 and 360 px), and horizontal overflow
+320 px: overflow none; small targets none
+360 px: overflow none; small targets none
+640 px: overflow none
+1280 px: overflow none
+
+## Geometry
+360 px: box 272px, reading panel 272px; picker button top 580px idle / 580px reading (bottom 624px); Match button top 1218 / 1218
+1280 px: box 272px, reading panel 272px; picker button top 516px idle / 516px reading (bottom 560px); Match button top 946 / 946
+
+## Keyboard
+idle, from the box: cv-file-btn → Filter → Match my CV → See an example: a synthe
+filled, from the box: cv-file-btn → Filter → Match my CV → See an example: a synthe
+replace: focus on #cv-replace; name "Replace the text in the box?"
+replace, Tab: "Replace the text"
+replace, Escape: focus on #cv-file-btn, live "Kept your text."
+picker button: Choose a PDF | described by: PDF, up to 10 MB. Read on this device, never sent. / No text found in this PDF. Paste the text instead.
+file input: input accept="application/pdf,.pdf" tabindex=-1 hidden=true
+over-limit: box aria-invalid=true, describedby "cv-hint cv-count cv-source cv-error"
+
+## Committed screenshots: 8, 409 KB in all
+
+## Requests to the network: none
+## Console errors: none
