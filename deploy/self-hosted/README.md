@@ -121,7 +121,7 @@ repository → Settings → Secrets and variables → Actions):
 Prove once that it fires and that the e-mail arrives. The workflow must be on the default branch:
 
 ```sh
-gh workflow run crawl-alarm.yml -f max_age_hours=0   # 0 hours: any crawl is too old, so it fails
+gh workflow run crawl-alarm.yml -f max_age_hours=0   # 0 forces a failure: "ALARM: forced check (MAX_AGE_HOURS=0)"
 gh run list --workflow crawl-alarm.yml --limit 1     # a failed run, and an e-mail about it
 gh workflow run crawl-alarm.yml                      # the normal check: passes after a good crawl
 ```

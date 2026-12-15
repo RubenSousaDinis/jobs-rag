@@ -56,7 +56,12 @@ export function judgeHealth(status, body, maxAgeHours) {
   }
   const reasons = [];
   if (last.status === "failed" || last.status === "aborted") reasons.push(`the last crawl ended ${last.status}`);
-  if (last.ageHours > maxAgeHours) {
+  // A limit of 0 is the forced run, and it must fail on its own terms: the service rounds ageHours
+  // to 0.1 h, so a crawl under ~3 minutes old reports 0 (or -0, or below 0 with clock skew), and
+  // no comparison against the age (> or >=) fails all of those. -0 === 0, so "-0" forces too.
+  if (maxAgeHours === 0) {
+    reasons.push("forced check (MAX_AGE_HOURS=0)");
+  } else if (last.ageHours > maxAgeHours) {
     reasons.push(
       last.status === "running"
         ? `a crawl has been running for ${last.ageHours} h (limit ${maxAgeHours} h)`
