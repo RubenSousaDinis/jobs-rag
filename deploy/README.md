@@ -28,6 +28,11 @@ untracked `deploy/self-hosted/.env` on the machine.
 
 Not on Vercel: `DATABASE_URL`, `VOYAGE_API_KEY`, `SEARCH_UI_TEST_STATES`.
 
+The functions run in London (`vercel.json`, `regions`): the app database is in London and the
+machine is a short hop away, while Vercel's default is US East. A project setting alone does not
+move a redeploy; the file does. `APP_DATABASE_URL` is the app database's **direct** address: the
+app sends `statement_timeout` as a startup parameter, which a transaction pooler may refuse.
+
 **The self-hosted machine** (`deploy/self-hosted/.env`, untracked, never committed):
 
 | Name | What |
