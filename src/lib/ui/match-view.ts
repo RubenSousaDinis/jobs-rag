@@ -111,11 +111,30 @@ export interface Source {
   text: string;
   /** This site's facts sentence: sans, never a blockquote. */
   facts: boolean;
+  /**
+   * The cited parts of `text`, as `text.slice(start, end)`: sorted, apart, never empty, never all of
+   * it (#match-sentences). Empty: show `text` unmarked, and the caption says nothing of a mark.
+   */
+  marks: Mark[];
+  /** `text` is the cited sentence alone: it could not be placed in its passage (never a guess). */
+  unlocated: boolean;
   key: string;
 }
 
+export interface Mark {
+  start: number;
+  end: number;
+}
+
+export interface SpanView {
+  text: string;
+  numbers: number[];
+}
+
 export interface LineView {
-  spans: { text: string; numbers: number[] }[];
+  spans: SpanView[];
+  /** A reason written "CV: … Job: …" (#match-pairs); null shows `spans` as a paragraph. */
+  pair: { cv: SpanView[]; job: SpanView[] } | null;
   sources: Source[];
   uncited: boolean;
 }
@@ -141,6 +160,7 @@ export interface JobView {
   empty: boolean;
 }
 
+const MARKED = " The model cited the marked part.";
 const FACTS_CAPTION = "Written by this site from the job’s fields: title, company, location, workplace, pay. Not the employer’s wording.";
 const FACTS_WHERE = "job facts, written by this site";
 
@@ -171,47 +191,89 @@ class Numbering {
       this.keys.set(key, n);
     }
     if (b.kind === "facts") {
-      return { n, key, where: FACTS_WHERE, caption: FACTS_CAPTION, text: b.text, facts: true };
+      return { n, key, where: FACTS_WHERE, caption: FACTS_CAPTION, text: b.text, facts: true, marks: [], unlocated: false };
     }
-    // The passage shown is the whole one the model was given, found by its chunk (3.12).
-    const passage = owner?.excerpts.find((e) => e.chunkId === b.chunkId)?.text ?? b.text;
+    // The passage shown is the whole one the model was given (3.12). With sentences cited, the
+    // marks index `b.text`, which is that passage; an unlocated sentence is shown alone.
+    const unlocated = b.cited.kind === "unlocated";
+    const marks = b.cited.kind === "sentences" ? validMarks(b.cited.marks, b.text.length) : [];
+    const text = unlocated || marks.length ? b.text : owner?.excerpts.find((e) => e.chunkId === b.chunkId)?.text ?? b.text;
+    const base = { n, key, facts: false, text, marks, unlocated };
     if (other) {
       const title = owner?.job.title ?? null;
       return {
-        n,
-        key,
-        facts: false,
-        text: passage,
+        ...base,
         where: title === null ? "another job’s ad" : `another job’s ad: ${cut(title, 40)}`,
         caption: owner ? `From a different job’s ad: ${owner.job.title}, ${owner.job.company.name}. Not this job’s ad.` : "From a different job’s ad. Not this job’s ad.",
       };
     }
     return {
-      n,
-      key,
-      facts: false,
-      text: passage,
+      ...base,
       where: b.section === "" ? "the top of the ad" : `“${cut(b.section, 60)}”`,
       caption: b.section === "" ? "From the top of the ad" : `From the ad, under “${b.section}”`,
     };
   }
 }
 
+/**
+ * The wire promises sorted, apart, non-empty marks inside the text and never all of it; the page
+ * checks rather than trusts. A mark that breaks it is dropped, never moved: a dropped mark shows
+ * less, a moved one would point at words the model did not cite.
+ */
+export function validMarks(marks: readonly Mark[], length: number): Mark[] {
+  const out: Mark[] = [];
+  for (const m of [...marks].sort((a, b) => a.start - b.start)) {
+    if (!Number.isInteger(m.start) || !Number.isInteger(m.end) || m.start < 0 || m.end > length || m.start >= m.end) continue;
+    const last = out.at(-1);
+    if (last && m.start <= last.end) last.end = Math.max(last.end, m.end);
+    else out.push({ start: m.start, end: m.end });
+  }
+  // Every part cited is the first form: nothing marked (3.12).
+  return out.length === 1 && out[0]!.start === 0 && out[0]!.end === length ? [] : out;
+}
+
+/**
+ * Two citations of one passage in one line are one row (3.12): their marks join. A whole-passage
+ * citation covers any mark, so the row goes unmarked; a placed sentence beats an unplaced one,
+ * whose words are then inside the passage shown; two unplaced sentences are shown one per line.
+ */
+function joinSources(a: Source, b: Source): Source {
+  if (a.facts) return a;
+  const whole = (s: Source) => !s.unlocated && s.marks.length === 0;
+  if (whole(a)) return a;
+  if (whole(b)) return b;
+  if (a.unlocated && b.unlocated) return a.text === b.text ? a : { ...a, text: `${a.text}\n${b.text}` };
+  if (a.unlocated) return b;
+  if (b.unlocated) return a;
+  return { ...a, marks: validMarks([...a.marks, ...b.marks], a.text.length) };
+}
+
+/** The caption under an opened passage: it says what the mark means, for a reader that skips a `<mark>`. */
+export const captionOf = (s: Source) => (s.marks.length ? `${s.caption}${s.caption.endsWith(".") ? "" : "."}${MARKED}` : s.caption);
+
 function lineView(l: WireLine, numbering: Numbering): LineView | null {
   if (!l.text.trim() && l.spans.every((s) => !s.text.trim())) return null;
   const sources: Source[] = [];
-  const spans = l.spans.map((span) => {
-    const numbers: number[] = [];
-    for (const c of span.citations) {
-      for (const b of c.blocks) {
-        const src = numbering.source(c, b);
-        if (!numbers.includes(src.n)) numbers.push(src.n);
-        if (!sources.some((x) => x.key === src.key)) sources.push(src);
+  const spansOf = (ss: WireLine["spans"], collect: boolean): SpanView[] =>
+    ss.map((span) => {
+      const numbers: number[] = [];
+      for (const c of span.citations) {
+        for (const b of c.blocks) {
+          const src = numbering.source(c, b);
+          if (!numbers.includes(src.n)) numbers.push(src.n);
+          if (!collect) continue;
+          const at = sources.findIndex((x) => x.key === src.key);
+          if (at === -1) sources.push(src);
+          else sources[at] = joinSources(sources[at]!, src);
+        }
       }
-    }
-    return { text: span.text, numbers };
-  });
-  return { spans, sources, uncited: l.uncited || sources.length === 0 };
+      return { text: span.text, numbers };
+    });
+  // The whole line first: it numbers the passages and gathers the rows. The pair's sides hold the
+  // same citations, so they only read their numbers back.
+  const spans = spansOf(l.spans, true);
+  const pair = l.pair ? { cv: spansOf(l.pair.cv.spans, false), job: spansOf(l.pair.job.spans, false) } : null;
+  return { spans, pair, sources, uncited: l.uncited || sources.length === 0 };
 }
 
 export function jobView(j: MatchedJob, all: readonly MatchedJob[]): JobView {
@@ -296,7 +358,7 @@ export function resultAsText(m: Matched, heading: string): string {
       if (ls.length) out.push(`${title}:`, ...ls.map((x) => `- ${lineText(x)}`));
     }
     const sources = [...v.reasons, ...v.gaps, ...v.notes].flatMap((x) => x.sources).filter((s, i, all) => all.findIndex((t) => t.key === s.key) === i);
-    for (const s of sources) out.push(`[${s.n}] ${s.caption}`, s.text);
+    for (const s of sources) out.push(`[${s.n}] ${captionOf(s)}`, s.text);
     out.push("");
   }
   return out.join("\n").trimEnd() + "\n";

@@ -519,6 +519,60 @@ describe("the result", () => {
   });
 });
 
+describe("PRD 005: CV / Job pairs and the cited sentence", () => {
+  const firstCard = () => screen.getAllByRole("listitem").find((li) => li.classList.contains("fit"))!;
+  /** Opens a line's first source row and returns its passage. */
+  const openFirst = (item: Element) => {
+    const row = within(item as HTMLElement).getAllByRole("button", { name: /^Citation \d/ })[0]!;
+    fireEvent.click(row);
+    const panel = document.getElementById(row.getAttribute("aria-controls")!)!;
+    expect(panel.hidden).toBe(false);
+    return panel;
+  };
+  const items = () => Array.from(firstCard().querySelectorAll(".item"));
+
+  it("a labelled reason is a CV / Job pair, the number after the Job line; an unlabelled one stays a paragraph", async () => {
+    await run("pairs");
+    const [pair, , paragraph] = items();
+    const dl = pair!.querySelector("dl.pair")!;
+    expect(Array.from(dl.querySelectorAll("dt")).map((d) => d.textContent)).toEqual(["CV", "Job"]);
+    const [cv, job] = Array.from(dl.querySelectorAll("dd"));
+    expect(cv!.textContent).toBe("Seven years of backend work in Python and Django, on PostgreSQL.");
+    expect(cv!.querySelector(".cn")).toBeNull();
+    expect(job!.textContent).toBe("Six or more years of backend engineering in Python, with Django and PostgreSQL in production.citation 1");
+    expect(paragraph!.querySelector("dl")).toBeNull();
+    expect(paragraph!.querySelector(".claim > p")!.textContent).toBe("You want remote work in the EU, and the job is fully remote inside the EUcitation 3citation 4.");
+  });
+
+  it("sentences: the opened passage marks the cited part, and the caption says so to a screen reader", async () => {
+    await run("pairs");
+    const panel = openFirst(items()[0]!);
+    expect(Array.from(panel.querySelectorAll("mark")).map((m) => m.textContent)).toEqual(["Six or more years of backend engineering, mostly in Python", "Real production experience of Django and PostgreSQL"]);
+    // The rest of the passage stays, unmarked: the context is part of the proof.
+    expect(panel.querySelector("p")!.textContent).toContain("You have owned a money-moving system end to end");
+    expect(within(panel).getByText("From the ad, under “You’ll need”. The model cited the marked part.")).toBeTruthy();
+    // The source row is a disclosure for its passage: the caption is inside the controlled region.
+    expect(screen.getAllByRole("button", { name: /^Citation 1/ })[0]!.getAttribute("aria-controls")).toBe(panel.id);
+  });
+
+  it("whole: the passage unmarked, and no caption about a marked part", async () => {
+    await run("pairs");
+    const panel = openFirst(items()[1]!);
+    expect(panel.querySelector("mark")).toBeNull();
+    expect(panel.querySelector("p")!.textContent).toBe("You will rebuild our ledger as double-entry postings, so that every balance can be explained from its entries.");
+    expect(panel.querySelector("cite")!.textContent).toBe("From the ad, under “The job”");
+  });
+
+  it("unlocated: the cited sentence alone, unmarked, never a guess", async () => {
+    await run("pairs");
+    const panel = openFirst(items()[3]!);
+    expect(panel.querySelector("mark")).toBeNull();
+    expect(panel.querySelector("p")!.textContent).toBe("You have owned a money-moving system, end to end.");
+    expect(panel.querySelector("cite")!.textContent).toBe("From the ad, under “You’ll need”");
+    expect(main().textContent).not.toContain("<mark>");
+  });
+});
+
 describe("the jobs without reasons (3.15)", () => {
   it.each<[MatchTestState, string]>([
     ["failed-refused", "but the model declined to answer."],

@@ -57,6 +57,8 @@ export const MATCH_STATES = [
   "cut",
   "fallback",
   "worst",
+  // PRD 005: reasons as CV / Job pairs, and citations of a sentence marked in their passage
+  "pairs",
   // the wait over 20 s (state 23), and a line that does not parse (state 30 without an outcome)
   "slow",
   "garbled",
@@ -279,6 +281,21 @@ const adBlock = (s: Seed, i: number): Block => {
   return { kind: "ad", chunkId: p.chunkId, section: p.section, text: p.text, cited: { kind: "whole" } };
 };
 const factsBlock = (s: Seed): Block => ({ kind: "facts", text: factsOf(s) });
+/** Passage `i`, the given sentences of it cited: one mark each, found here once, as the server places them. */
+const sentenceBlock = (s: Seed, i: number, ...sentences: string[]): Block => {
+  const p = s.passages[i]!;
+  const marks = sentences.map((x) => {
+    const start = p.text.indexOf(x);
+    if (start < 0) throw new Error(`"${x}" is not in passage ${p.chunkId}`);
+    return { start, end: start + x.length };
+  });
+  return { kind: "ad", chunkId: p.chunkId, section: p.section, text: p.text, cited: { kind: "sentences", marks } };
+};
+/** A cited sentence the server could not place in passage `i`: the sentence alone, unmarked. */
+const unlocatedBlock = (s: Seed, i: number, sentence: string): Block => {
+  const p = s.passages[i]!;
+  return { kind: "ad", chunkId: p.chunkId, section: p.section, text: sentence, cited: { kind: "unlocated" } };
+};
 
 function cite(of: Seed, blocks: Block[], sameJob = true): Citation {
   return { jobId: of.id, citedText: blocks.map((b) => b.text).join(" "), blocks, includesFacts: blocks.some((b) => b.kind === "facts"), sameJobAsSection: sameJob };
@@ -287,6 +304,13 @@ function cite(of: Seed, blocks: Block[], sameJob = true): Citation {
 /** A line from [text, citations] spans. */
 function line(...spans: [string, Citation[]][]): Line {
   return { text: spans.map(([t]) => t).join(""), spans: spans.map(([text, citations]) => ({ text, citations })), uncited: spans.every(([, c]) => c.length === 0), pair: null };
+}
+
+/** A "CV: … Job: …" reason (PRD 005): the whole line keeps its labels, `pair` holds the two sides. */
+function pairLine(cv: [string, Citation[]][], job: [string, Citation[]][]): Line {
+  const whole = line(["CV: ", []], ...cv, [" Job: ", []], ...job);
+  const side = (ss: [string, Citation[]][]) => ({ text: ss.map(([t]) => t).join(""), spans: ss.map(([text, citations]) => ({ text, citations })) });
+  return { ...whole, pair: { cv: side(cv), job: side(job) } };
 }
 
 type Assessment = Job["assessment"];
@@ -322,6 +346,42 @@ function ordinaryJobs(now: Date): Job[] {
     job(NW, 6, fit("no_fit", [], [], [line(["An iOS role; the CV has no Swift.", []])]), now),
     job(TW, 7, null, now),
     job(OM, 8, { parsed: false, raw: "This is a design role.\nReasons: the CV is about backend work, not product design.\n- No portfolio is mentioned." }, now),
+  ];
+}
+
+/**
+ * PRD 005 on the page: reasons as CV / Job pairs and one paragraph among them (`pair: null`), and
+ * every form of a cited ad block: sentences marked in their passage, the passage whole, a sentence
+ * that could not be placed. The other six jobs are the ordinary result's.
+ */
+function pairJobs(now: Date): Job[] {
+  const rest = ordinaryJobs(now).slice(2);
+  return [
+    job(
+      QL,
+      1,
+      fit(
+        "strong",
+        [
+          pairLine([["Seven years of backend work in Python and Django, on PostgreSQL.", []]], [["Six or more years of backend engineering in Python, with Django and PostgreSQL in production.", [cite(QL, [sentenceBlock(QL, 0, "Six or more years of backend engineering, mostly in Python", "Real production experience of Django and PostgreSQL")])]]]),
+          pairLine([["Rebuilt an invoicing ledger as double-entry postings.", []]], [["The main project is rebuilding the ledger as double-entry postings.", [cite(QL, [adBlock(QL, 1)])]]]),
+          line(["You want remote work in the EU, ", []], ["and the job is fully remote inside the EU", [cite(QL, [sentenceBlock(QL, 2, "Fully remote inside the EU")]), cite(QL, [factsBlock(QL)])]], [".", []]),
+        ],
+        [pairLine([["Part of a payments system, not all of it.", []]], [["Someone who has owned a money-moving system end to end.", [cite(QL, [unlocatedBlock(QL, 0, "You have owned a money-moving system, end to end.")])]]])],
+      ),
+      now,
+    ),
+    job(
+      FH,
+      2,
+      fit(
+        "possible",
+        [pairLine([["Celery workers and idempotent webhooks.", []]], [["Queues and idempotent webhooks.", [cite(FH, [sentenceBlock(FH, 0, "Comfortable with queues and idempotent webhooks")])]]])],
+        [pairLine([["Porto.", []]], [["Hybrid in Lisbon.", [cite(FH, [factsBlock(FH)])]]])],
+      ),
+      now,
+    ),
+    ...rest,
   ];
 }
 
@@ -541,6 +601,8 @@ export function matchTestLines(state: MatchTestState, now: Date): TimedLine[] {
         { ...ok, answerMs: 4_000 },
         call("cv_answer", `claude-opus-5-5 ${HOSTILE[2]}`, "0.412000", true),
       );
+    case "pairs":
+      return answered(pairJobs(now));
     case "slow":
       return answered(ordinaryJobs(now), {}, {}, { ...ok, answerMs: 23_000 });
     case "garbled":

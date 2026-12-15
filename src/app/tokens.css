@@ -4,7 +4,7 @@
   /* colour, light */
   --c-bg: #FFFFFF;          /* page */
   --c-surface: #F5F6F8;     /* hover fill of chips and outline buttons; disabled button */
-  --c-tint: #EEF2FF;        /* the "How this search ran" panel, nothing else */
+  --c-tint: #EEF2FF;        /* the "How this search ran" panel, and the cited part of a passage (match, design 10 section 8) */
   --c-ink: #111318;         /* text; solid button; selected switch; rules that mean "results start here" */
   --c-ink-hover: #2B2F38;   /* solid button, hover */
   --c-muted: #555B66;       /* secondary text */

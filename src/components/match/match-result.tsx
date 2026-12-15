@@ -15,6 +15,7 @@ import { ageText, count, daysSince, euroLine, ordinal, safeHref } from "@/lib/ui
 import { WORKPLACE_LABELS } from "@/lib/ui/labels";
 import {
   answeredParts,
+  captionOf,
   droppedLine,
   jobView,
   layout,
@@ -29,6 +30,7 @@ import {
   type Matched,
   type MatchedJob,
   type Source,
+  type SpanView,
 } from "@/lib/ui/match-view";
 import { ArrowOut } from "../icons";
 
@@ -107,27 +109,51 @@ export function Facts({ job, now }: { job: MatchedJob["job"]; now: Date }) {
 
 const Uncited = () => <span className="tag tag-none unc">uncited</span>;
 
-/** One answer line: its text with a number after each cited span, and one source row per passage. */
+/** Spans in order, each followed by its citation numbers. */
+function Spans({ spans }: { spans: SpanView[] }) {
+  return (
+    <span>
+      {spans.map((s, i) => (
+        <span key={i}>
+          {s.text}
+          {s.numbers.map((n) => (
+            <span className="cn" key={n}>
+              <span className="vh">citation </span>
+              {n}
+            </span>
+          ))}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * One answer line: its text with a number after each cited span, and one source row per passage.
+ * A "CV: … Job: …" reason is a CV / Job pair (#match-pairs); any other line stays a paragraph.
+ */
 function Item({ v, uid, open, toggle }: { v: LineView; uid: string; open: ReadonlySet<string>; toggle(id: string): void }) {
   return (
     <div className="item">
       <div className="claim">
-        <p>
-          <span>
-            {v.spans.map((s, i) => (
-              <span key={i}>
-                {s.text}
-                {s.numbers.map((n) => (
-                  <span className="cn" key={n}>
-                    <span className="vh">citation </span>
-                    {n}
-                  </span>
-                ))}
-              </span>
-            ))}
-          </span>
-          {v.uncited ? <Uncited /> : null}
-        </p>
+        {v.pair ? (
+          <dl className="pair">
+            <dt>CV</dt>
+            <dd>
+              <Spans spans={v.pair.cv} />
+            </dd>
+            <dt>Job</dt>
+            <dd>
+              <Spans spans={v.pair.job} />
+              {v.uncited ? <Uncited /> : null}
+            </dd>
+          </dl>
+        ) : (
+          <p>
+            <Spans spans={v.spans} />
+            {v.uncited ? <Uncited /> : null}
+          </p>
+        )}
       </div>
       <div className="srcs">
         {v.sources.length === 0 ? <p className="src-none machine">no passage cited for this line</p> : v.sources.map((s) => <SourceRow key={s.key} s={s} id={`${uid}-${s.n}`} open={open.has(`${uid}-${s.n}`)} toggle={toggle} />)}
@@ -166,12 +192,28 @@ function SourceRow({ s, id, open, toggle }: { s: Source; id: string; open: boole
         </div>
       ) : (
         <blockquote className="cited" id={panel} hidden={!open}>
-          <p>{s.text}</p>
-          <cite>{s.caption}</cite>
+          <p>
+            <Marked text={s.text} marks={s.marks} />
+          </p>
+          <cite>{captionOf(s)}</cite>
         </blockquote>
       )}
     </div>
   );
+}
+
+/** The passage, its cited parts inside `<mark>` (#match-sentences). Text nodes only: no HTML is set. */
+function Marked({ text, marks }: { text: string; marks: Source["marks"] }) {
+  if (marks.length === 0) return <>{text}</>;
+  const parts: ReactNode[] = [];
+  let at = 0;
+  for (const m of marks) {
+    if (m.start > at) parts.push(text.slice(at, m.start));
+    parts.push(<mark key={m.start}>{text.slice(m.start, m.end)}</mark>);
+    at = m.end;
+  }
+  if (at < text.length) parts.push(text.slice(at));
+  return <>{parts}</>;
 }
 
 const allIds = (v: JobView, uid: string) =>

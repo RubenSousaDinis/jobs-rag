@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { WireOutcomeLine } from "../llm/match/wire";
 import { matchTestLines, type MatchTestState } from "./server/match-test-states";
-import { answeredParts, droppedLine, givenLine, jobView, layout, resultAsText, resultHeading, resultLead, resultNote, spendLine, type Matched } from "./match-view";
+import { answeredParts, captionOf, droppedLine, givenLine, jobView, layout, resultAsText, resultHeading, resultLead, resultNote, spendLine, validMarks, type Matched } from "./match-view";
 
 const NOW = new Date("2026-12-13T14:48:00.000Z");
 const matched = (s: MatchTestState) => {
@@ -81,5 +81,53 @@ describe("the closing block (3.14)", () => {
     expect(text.split("\n").slice(0, 4)).toEqual(["The one job found fits your CV", "", "Strong fit: Senior Backend Engineer, Ledger, Quarrylane", "https://jobs.example.com/ql-ledger"]);
     expect(text).toContain("- You have seven years of backend work in Python and Django; the ad asks for six or more, with Django in production [1].");
     expect(text).toContain("[1] From the ad, under “You’ll need”");
+  });
+});
+
+describe("PRD 005: pairs and the cited sentence (#match-pairs, #match-sentences)", () => {
+  const ql = () => {
+    const m = matched("pairs");
+    return jobView(m.jobs[0]!, m.jobs);
+  };
+
+  it("a labelled reason keeps its two sides, with the Job side's number; an unlabelled one is a paragraph", () => {
+    const v = ql();
+    expect(v.reasons.map((r) => r.pair !== null)).toEqual([true, true, false]);
+    const p = v.reasons[0]!.pair!;
+    expect(p.cv).toEqual([{ text: "Seven years of backend work in Python and Django, on PostgreSQL.", numbers: [] }]);
+    expect(p.job[0]!.numbers).toEqual([1]);
+    // The whole line still carries the labels, for the paragraph and the text copy.
+    expect(v.reasons[0]!.spans.map((s) => s.text).join("")).toMatch(/^CV: Seven years.* Job: Six or more/);
+  });
+
+  it("sentences: the passage whole, its cited parts marked, and the caption says so", () => {
+    const src = ql().reasons[0]!.sources[0]!;
+    expect(src.marks.map((m) => src.text.slice(m.start, m.end))).toEqual(["Six or more years of backend engineering, mostly in Python", "Real production experience of Django and PostgreSQL"]);
+    expect(src.text).toContain("You have owned a money-moving system end to end");
+    expect(captionOf(src)).toBe("From the ad, under “You’ll need”. The model cited the marked part.");
+  });
+
+  it("whole: the passage unmarked, and no word of a mark", () => {
+    const src = ql().reasons[1]!.sources[0]!;
+    expect(src.marks).toEqual([]);
+    expect(src.unlocated).toBe(false);
+    expect(captionOf(src)).toBe("From the ad, under “The job”");
+  });
+
+  it("unlocated: the sentence alone, unmarked, never placed in the passage", () => {
+    const src = ql().gaps[0]!.sources[0]!;
+    expect(src).toMatchObject({ text: "You have owned a money-moving system, end to end.", marks: [], unlocated: true, n: 1 });
+    expect(captionOf(src)).toBe("From the ad, under “You’ll need”");
+  });
+
+  it("marks the page can't trust are dropped, never moved; overlapping ones join; all of it is no mark", () => {
+    expect(validMarks([{ start: 5, end: 9 }, { start: 0, end: 3 }], 10)).toEqual([{ start: 0, end: 3 }, { start: 5, end: 9 }]);
+    expect(validMarks([{ start: 0, end: 4 }, { start: 3, end: 6 }], 10)).toEqual([{ start: 0, end: 6 }]);
+    expect(validMarks([{ start: 4, end: 4 }, { start: 8, end: 12 }, { start: -1, end: 2 }], 10)).toEqual([]);
+    expect(validMarks([{ start: 0, end: 10 }], 10)).toEqual([]);
+  });
+
+  it("the text copy keeps the caption's words about the mark", () => {
+    expect(resultAsText(matched("pairs"), "h")).toContain("[1] From the ad, under “You’ll need”. The model cited the marked part.");
   });
 });
