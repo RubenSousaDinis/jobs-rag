@@ -2,15 +2,15 @@
 // refusals-and-fallback pages, read 2026-12-13). Pure. PR 10a.
 
 import { describe, expect, it } from "vitest";
-import { mapCitation, parseAnswer, type JobAssessment } from "./parse-answer";
+import { citedPart, mapCitation, parseAnswer, type JobAssessment } from "./parse-answer";
 import type { MatchContentBlock } from "./response";
-import { answerResponse, cite, jobId, matchJob, textBlock } from "./test-support";
+import { answerResponse, chunk, cite, jobId, matchJob, textBlock } from "./test-support";
 
 const jobs = [matchJob(1), matchJob(2), matchJob(3)];
 const id = (i: number) => jobs[i]!.card.jobId;
 
-function parsed(content: MatchContentBlock[], over = {}) {
-  const r = parseAnswer(answerResponse(content, over), jobs);
+function parsed(content: MatchContentBlock[], over = {}, sent: typeof jobs = jobs) {
+  const r = parseAnswer(answerResponse(content, over), sent);
   if (!r.ok) throw new Error(`expected an answer, got ${JSON.stringify(r)}`);
   return r.answer;
 }
@@ -53,7 +53,7 @@ describe("sections and verdicts", () => {
           {
             jobId: id(0),
             citedText: "Job 1: you will build payment APIs in Go.",
-            blocks: [{ kind: "ad", chunkId: 11, section: "Requirements", text: "Job 1: you will build payment APIs in Go." }],
+            blocks: [{ kind: "ad", chunkId: 11, section: "Requirements", text: "Job 1: you will build payment APIs in Go.", cited: { kind: "whole" } }],
             includesFacts: false,
             sameJobAsSection: true,
           },
@@ -66,7 +66,7 @@ describe("sections and verdicts", () => {
 
   it("keep text without a citation marked uncited", () => {
     const first = assessed(a.assessments[0]!);
-    expect(first.gaps).toEqual([{ text: "No Kafka in the CV.", spans: [{ text: "No Kafka in the CV.", citations: [] }], uncited: true }]);
+    expect(first.gaps).toEqual([{ text: "No Kafka in the CV.", spans: [{ text: "No Kafka in the CV.", citations: [] }], uncited: true, pair: null }]);
   });
 
   it("put the one line of a no-fit in notes", () => {
@@ -203,5 +203,126 @@ describe("fallbacks and stop reasons", () => {
     const content = [null, { type: "text", text: 5 }, { type: "text", text: `### job:${id(0)}\nVerdict: strong\n`, citations: "x" }] as unknown as MatchContentBlock[];
     expect(() => parseAnswer(answerResponse(content), jobs)).not.toThrow();
     expect(parseAnswer(answerResponse(content), jobs)).toMatchObject({ ok: true });
+  });
+});
+
+// ---- PR 10h: sentence citations and CV/Job pairs ----
+
+describe("a citation of sentences comes back as the whole passage with the cited sentence marked", () => {
+  const PASSAGE = "- Six years of Python.\n\n- Built a ledger. Tell us what broke\n- Clear written English";
+  const multi = [matchJob(1, { matchedChunks: [chunk(41, PASSAGE), chunk(42, "Remote in the EU.")] })];
+  // Blocks sent: 0 facts, 1 "Six years of Python.", 2 "Built a ledger.", 3 "Tell us what broke",
+  // 4 "Clear written English", 5 "Remote in the EU." (the second passage).
+  const blocksOf = (start: number, end: number) => mapCitation(cite(multi, 0, start, end), multi)!.blocks;
+  const marked = (b: ReturnType<typeof blocksOf>[number]) =>
+    b.kind === "ad" && b.cited.kind === "sentences" ? b.cited.marks.map((m) => b.text.slice(m.start, m.end)) : b.kind === "ad" ? b.cited.kind : "facts";
+
+  it("sends one block per sentence, list markers left out", () => {
+    expect(cite(multi, 0, 1, 6).cited_text).toBe("Six years of Python.Built a ledger.Tell us what brokeClear written EnglishRemote in the EU.");
+  });
+
+  it("marks one sentence inside its whole passage", () => {
+    const [b] = blocksOf(2, 3);
+    expect(b).toMatchObject({ kind: "ad", chunkId: 41, text: PASSAGE });
+    expect(marked(b!)).toEqual(["Built a ledger."]);
+  });
+
+  it("marks a run of sentences as one mark, the space between them included", () => {
+    expect(marked(blocksOf(2, 4)[0]!)).toEqual(["Built a ledger. Tell us what broke"]);
+  });
+
+  it("every sentence of a passage cited: the passage, unmarked", () => {
+    expect(blocksOf(1, 5).map(marked)).toEqual(["whole"]);
+    expect(blocksOf(5, 6).map(marked)).toEqual(["whole"]); // a one-sentence passage
+  });
+
+  it("a range across two passages: one block per passage, each with its own state", () => {
+    const blocks = blocksOf(4, 6);
+    expect(blocks.map((b) => (b.kind === "ad" ? b.chunkId : 0))).toEqual([41, 42]);
+    expect(blocks.map(marked)).toEqual([["Clear written English"], "whole"]);
+  });
+
+  it("the facts block stays the facts, next to a marked sentence", () => {
+    const blocks = blocksOf(0, 2);
+    expect(blocks.map(marked)).toEqual(["facts", ["Six years of Python."]]);
+  });
+
+  it("two citations of different sentences of one passage on one span are both kept", () => {
+    const a = parsed([textBlock(`### job:${multi[0]!.card.jobId}\nVerdict: strong\nReasons:\n- `), textBlock("ledger and Python", [cite(multi, 0, 1, 2), cite(multi, 0, 2, 3), cite(multi, 0, 2, 3)])], {}, multi);
+    const cites = assessed(a.assessments[0]!).reasons[0]!.spans[0]!.citations;
+    expect(cites.map((c) => marked(c.blocks[0]!))).toEqual([["Six years of Python."], ["Built a ledger."]]);
+  });
+});
+
+describe("citedPart: the two states with no mark", () => {
+  const passage = "We use Go. And Postgres.";
+  const go = { start: 0, end: 10, text: "We use Go." };
+
+  it("a sentence not at its offsets in the passage: the sentence alone, unlocated, never a guess", () => {
+    // "We use Go." is in the passage, but not at 3..13: no search for it.
+    expect(citedPart(passage, [{ ...go, start: 3, end: 13 }], 2)).toEqual({ text: "We use Go.", cited: { kind: "unlocated" } });
+    expect(citedPart(passage, [{ start: 0, end: 10, text: "We use Rust." }], 2)).toEqual({ text: "We use Rust.", cited: { kind: "unlocated" } });
+    expect(citedPart(passage, [{ start: 4, end: 4, text: "" }], 2)).toEqual({ text: "", cited: { kind: "unlocated" } });
+  });
+
+  it("every sentence cited: the passage, whole", () => {
+    expect(citedPart(passage, [go, { start: 11, end: 24, text: "And Postgres." }], 2)).toEqual({ text: passage, cited: { kind: "whole" } });
+  });
+
+  it("otherwise: the passage and one mark", () => {
+    expect(citedPart(passage, [go], 2)).toEqual({ text: passage, cited: { kind: "sentences", marks: [{ start: 0, end: 10 }] } });
+  });
+});
+
+describe("reasons labelled CV: / Job: become pairs; anything else stays a paragraph", () => {
+  const reasonsOf = (body: MatchContentBlock[]) => assessed(parsed([textBlock(`### job:${id(0)}\nVerdict: strong\nReasons:\n`), ...body]).assessments[0]!).reasons;
+  const sides = (l: { pair: { cv: { text: string }; job: { text: string } } | null }) => (l.pair ? [l.pair.cv.text, l.pair.job.text] : null);
+
+  it("labelled: the two sides without labels; the citation goes with the Job side; the line is unchanged", () => {
+    const [r] = reasonsOf([textBlock("- CV: Eight years of Go. Job: "), textBlock("payment APIs in Go", [cite(jobs, 0, 1)]), textBlock("\n")]);
+    expect(r!.text).toBe("CV: Eight years of Go. Job: payment APIs in Go");
+    expect(sides(r!)).toEqual(["Eight years of Go.", "payment APIs in Go"]);
+    expect(r!.pair!.cv.spans.every((s) => s.citations.length === 0)).toBe(true);
+    expect(r!.pair!.job.spans).toHaveLength(1);
+    expect(r!.pair!.job.spans[0]!.citations).toHaveLength(1);
+  });
+
+  it("a citation on a span that holds the label stays on the side's text", () => {
+    const [r] = reasonsOf([textBlock("- CV: Go. "), textBlock("Job: payment APIs in Go", [cite(jobs, 0, 1)])]);
+    expect(sides(r!)).toEqual(["Go.", "payment APIs in Go"]);
+    expect(r!.pair!.job.spans[0]!.citations).toHaveLength(1);
+  });
+
+  it("unlabelled: a paragraph", () => {
+    const [r] = reasonsOf([textBlock("- You built payment APIs in Go; the ad asks for them.\n")]);
+    expect(r!.pair).toBeNull();
+    expect(r!.text).toBe("You built payment APIs in Go; the ad asks for them.");
+  });
+
+  it("half-labelled: a paragraph, never a pair with an empty side", () => {
+    for (const text of ["CV: Eight years of Go.", "Job: payment APIs in Go", "CV: Job: payment APIs", "CV: Go. Job:   ", "Eight years. CV: Go Job: Go"]) {
+      const [r] = reasonsOf([textBlock(`- ${text}\n`)]);
+      expect(r!.pair, text).toBeNull();
+      expect(r!.text).toBe(text.trim());
+    }
+  });
+
+  it("extra colons are text; the first Job: at a word start splits; a separator before it is dropped", () => {
+    const cases: [string, string[]][] = [
+      ["CV: Languages: Go, Rust Job: Requirements: Go", ["Languages: Go, Rust", "Requirements: Go"]],
+      ["CV: Standups at 10:00 daily; Job: Async: written updates", ["Standups at 10:00 daily", "Async: written updates"]],
+      ["CV: Previous BlowJob: none — Job: Go", ["Previous BlowJob: none", "Go"]],
+      ["CV: Go Job: Go Job: twice", ["Go", "Go Job: twice"]],
+      ["CV: changed job: twice Job: stability", ["changed job: twice", "stability"]],
+    ];
+    for (const [text, want] of cases) {
+      const [r] = reasonsOf([textBlock(`- ${text}\n`)]);
+      expect(sides(r!), text).toEqual(want);
+    }
+  });
+
+  it("gaps and notes are never pairs, labelled or not", () => {
+    const a = assessed(parsed([textBlock(`### job:${id(0)}\nVerdict: stretch\nCV: x Job: y\nGaps:\n- CV: x Job: y\n`)]).assessments[0]!);
+    expect([...a.gaps, ...a.notes].map((l) => l.pair)).toEqual([null, null]);
   });
 });

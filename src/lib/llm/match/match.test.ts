@@ -15,6 +15,7 @@ import { queryHash, type QueryEmbedder } from "../../rag/query-cache";
 import { fillStandInVectors, loadFixtureCorpus, standInVector } from "../../rag/test-support/corpus";
 import type { SearchClient, SearchOutcome } from "../../search/client";
 import type { AnswerRequest } from "./answer-request";
+import { splitSentences } from "./sentences";
 import { ANSWER_TIMEOUT_MS, MATCH_WORST_CASE_MS, matchCv, MATCHES_PER_DAY, MESSAGES, PROFILE_TIMEOUT_MS, type MatchClient, type MatchDeps, type MatchErrorEvent, type MatchOutcome, type MatchStepEvent } from "./match";
 import type { ProfileRequest } from "./profile";
 import { PLACEHOLDERS } from "./redact";
@@ -601,8 +602,10 @@ describe("every failure is a typed outcome, and nothing is retried", () => {
     expect(o.jobs.every((j) => j.assessment === null)).toBe(true);
     // The excerpts are exactly the ad passages the answer was sent, job by job (none for a job found
     // by its facts alone), not "at least one somewhere": which chunks match varies by build (PR 10f).
+    // Sent one block per sentence since PR 10h, so the excerpts are compared cut the same way.
     const sent = (answerCalls()[0]!.params as AnswerRequest).messages[0].content.filter((b) => b.type === "search_result");
-    expect(o.jobs.map((j) => j.excerpts.map((e) => e.text))).toEqual(sent.map((r) => (r.type === "search_result" ? r.content.slice(1).map((c) => c.text) : [])));
+    const sentences = (t: string) => splitSentences(t).map((r) => t.slice(r.start, r.end));
+    expect(o.jobs.map((j) => j.excerpts.flatMap((e) => sentences(e.text)))).toEqual(sent.map((r) => (r.type === "search_result" ? r.content.slice(1).map((c) => c.text) : [])));
     await expectExcerptsPromise(o);
     expect(answerCalls()).toHaveLength(1);
     expect(events).toEqual([{ step: "answer", kind }]);

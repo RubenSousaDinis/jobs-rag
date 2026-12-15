@@ -113,12 +113,37 @@ const card = z.strictObject({
   chunksTotal: z.number().int().positive().optional(),
 });
 
+// The cited passage and its mark (PR 10h, PRD 005; the contract PR 10i renders). The model cites
+// sentences (one block per sentence, answer-request.ts), and an ad block carries the whole passage
+// plus what of it was cited:
+//
+//   { kind: "ad", chunkId, section, text: <the whole passage>, cited: { kind: "sentences", marks: [{ start, end }] } }
+//       mark text.slice(start, end): the cited sentence(s). Offsets are UTF-16 indexes, as JS
+//       strings count them; marks are sorted, don't overlap, and are never empty or the whole text.
+//   { kind: "ad", …, text: <the whole passage>, cited: { kind: "whole" } }
+//       every sentence of the passage was cited: show it unmarked.
+//   { kind: "ad", …, text: <the cited sentence(s) alone>, cited: { kind: "unlocated" } }
+//       the sentence could not be placed in its passage: show it alone, unmarked. Never a guess.
+//
+// `citedText` stays what the API returned (now the sentence or sentences, not the passage).
+const mark = z.strictObject({ start: count, end: count });
+
 const citation = z.strictObject({
   jobId: z.string(),
   citedText: z.string(),
   blocks: z.array(
     z.discriminatedUnion("kind", [
-      z.strictObject({ kind: z.literal("ad"), chunkId: int, section: z.string(), text: z.string() }),
+      z.strictObject({
+        kind: z.literal("ad"),
+        chunkId: int,
+        section: z.string(),
+        text: z.string(),
+        cited: z.discriminatedUnion("kind", [
+          z.strictObject({ kind: z.literal("sentences"), marks: z.array(mark).min(1) }),
+          z.strictObject({ kind: z.literal("whole") }),
+          z.strictObject({ kind: z.literal("unlocated") }),
+        ]),
+      }),
       z.strictObject({ kind: z.literal("facts"), text: z.string() }),
     ]),
   ),
@@ -126,10 +151,19 @@ const citation = z.strictObject({
   sameJobAsSection: z.boolean(),
 });
 
+const span = z.strictObject({ text: z.string(), citations: z.array(citation) });
+
+// A reason written "CV: … Job: …" (PRD 005) carries `pair`: the two sides without their labels,
+// each with its own spans, so the citation numbers go after the Job line. `text` and `spans` are
+// still the whole line, labels included, so a page that ignores `pair` shows it as a paragraph.
+// `pair` is null for a reason without both labels, and for every gap and note.
+const pairSide = z.strictObject({ text: z.string(), spans: z.array(span) });
+
 const line = z.strictObject({
   text: z.string(),
-  spans: z.array(z.strictObject({ text: z.string(), citations: z.array(citation) })),
+  spans: z.array(span),
   uncited: z.boolean(),
+  pair: z.strictObject({ cv: pairSide, job: pairSide }).nullable(),
 });
 
 const assessment = z.discriminatedUnion("parsed", [

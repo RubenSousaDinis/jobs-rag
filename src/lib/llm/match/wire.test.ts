@@ -25,10 +25,29 @@ const spend: MatchSpend = {
 const profile = { titles: ["Synthetic Engineer"], seniority: "senior" as const, skills: ["Go"], domains: ["payments"], years: 8, languages: ["English"], searchQueries: ["a", "b", "c"] };
 const resetsAt = new Date("2026-12-14T00:00:00.000Z");
 
-const line = { text: "You have shipped Go services; the ad asks for Go", uncited: false, spans: [
-  { text: "You have shipped Go services; ", citations: [] },
-  { text: "the ad asks for Go", citations: [{ jobId: card(1).jobId, citedText: "Go", blocks: [{ kind: "ad" as const, chunkId: 11, section: "Requirements", text: "Go" }, { kind: "facts" as const, text: "Company 1 hires." }], includesFacts: true, sameJobAsSection: true }] },
-] };
+// A labelled reason (PR 10h): the whole line in spans, the pair beside it, and a mark on the sentence.
+const goCitation = {
+  jobId: card(1).jobId,
+  citedText: "Go.",
+  blocks: [
+    { kind: "ad" as const, chunkId: 11, section: "Requirements", text: "We use Go. And Postgres.", cited: { kind: "sentences" as const, marks: [{ start: 7, end: 10 }] } },
+    { kind: "facts" as const, text: "Company 1 hires." },
+  ],
+  includesFacts: true,
+  sameJobAsSection: true,
+};
+const line = {
+  text: "CV: You have shipped Go services. Job: the ad asks for Go",
+  uncited: false,
+  spans: [
+    { text: "CV: You have shipped Go services. Job: ", citations: [] },
+    { text: "the ad asks for Go", citations: [goCitation] },
+  ],
+  pair: {
+    cv: { text: "You have shipped Go services.", spans: [{ text: "You have shipped Go services.", citations: [] }] },
+    job: { text: "the ad asks for Go", spans: [{ text: "the ad asks for Go", citations: [goCitation] }] },
+  },
+};
 
 const jobs: MatchedJob[] = [
   {
@@ -37,7 +56,7 @@ const jobs: MatchedJob[] = [
     queryRanks: [1, null, 3],
     excerpts: [{ chunkId: 11, section: "Requirements", text: "Job 1: you will build payment APIs in Go." }],
     facts: "Company 1 hires a Backend Engineer 1 in Lisbon.",
-    assessment: { parsed: true, verdict: "strong", reasons: [line], gaps: [{ text: "No Kafka.", spans: [{ text: "No Kafka.", citations: [] }], uncited: true }], notes: [] },
+    assessment: { parsed: true, verdict: "strong", reasons: [line], gaps: [{ text: "No Kafka.", spans: [{ text: "No Kafka.", citations: [] }], uncited: true, pair: null }], notes: [] },
   },
   // A card from an older search service, without the optional fields.
   {
@@ -174,6 +193,45 @@ describe("every outcome survives the route's serialiser and the browser's schema
     expect(outcomeLineSchema.safeParse(sent).success).toBe(true);
     expect(outcomeLineSchema.safeParse({ ...sent, outcome: { ...sent.outcome, profile } }).success).toBe(false);
     expect(outcomeLineSchema.safeParse({ ...sent, cv: "text" }).success).toBe(false);
+  });
+});
+
+describe("the cited sentence and the pair (PR 10h, the contract PR 10i renders)", () => {
+  const sent = () => JSON.parse(JSON.stringify(outcomeLine(VARIANTS.matched[0]!.outcome)));
+  const firstReason = (o: ReturnType<typeof sent>) => o.outcome.jobs[0].assessment.reasons[0];
+  const firstAd = (o: ReturnType<typeof sent>) => firstReason(o).spans[1].citations[0].blocks[0];
+
+  it("carries the whole passage with the mark, and the pair beside the whole line", () => {
+    const o = outcomeLineSchema.parse(sent());
+    const reason = firstReason(o);
+    expect(reason.text.startsWith("CV: ")).toBe(true);
+    expect(reason.pair).toMatchObject({ cv: { text: "You have shipped Go services." }, job: { text: "the ad asks for Go" } });
+    const ad = firstAd(o);
+    expect(ad.text.slice(ad.cited.marks[0].start, ad.cited.marks[0].end)).toBe("Go.");
+  });
+
+  it("takes every state of a cited block: sentences, whole, unlocated", () => {
+    for (const cited of [{ kind: "whole" }, { kind: "unlocated" }, { kind: "sentences", marks: [{ start: 0, end: 2 }] }]) {
+      const o = sent();
+      firstAd(o).cited = cited;
+      expect(outcomeLineSchema.safeParse(o).success).toBe(true);
+    }
+  });
+
+  it("rejects an ad block without `cited`, a sentences state with no mark, a negative offset, a line without `pair`", () => {
+    const bad: ((o: ReturnType<typeof sent>) => void)[] = [
+      (o) => delete firstAd(o).cited,
+      (o) => (firstAd(o).cited = { kind: "sentences", marks: [] }),
+      (o) => (firstAd(o).cited = { kind: "sentences", marks: [{ start: -1, end: 2 }] }),
+      (o) => (firstAd(o).cited = { kind: "guess", marks: [{ start: 0, end: 2 }] }),
+      (o) => delete firstReason(o).pair,
+      (o) => (firstReason(o).pair = { cv: { text: "x", spans: [] } }),
+    ];
+    for (const mutate of bad) {
+      const o = sent();
+      mutate(o);
+      expect(outcomeLineSchema.safeParse(o).success).toBe(false);
+    }
   });
 });
 

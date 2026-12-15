@@ -11,7 +11,7 @@ import { searchResultSchema, type SearchResult } from "../../rag/search-schema";
 import { standInVector } from "../../rag/test-support/corpus";
 import { createSearchClient, type SearchClient } from "../../search/client";
 import type { LlmRequestOptions } from "../budget";
-import type { AnswerRequest } from "./answer-request";
+import { sentBlocks, type AnswerRequest } from "./answer-request";
 import type { MatchClient, MatchRequest } from "./match";
 import { PROFILE_MODEL } from "./profile";
 import type { MatchContentBlock, MatchResponse, SearchResultCitation } from "./response";
@@ -109,10 +109,10 @@ export function textBlock(text: string, citations: SearchResultCitation[] | null
   return { type: "text", text, citations };
 }
 
-/** A citation of job `i` of `jobs`, blocks [start, end). */
+/** A citation of job `i` of `jobs`, blocks [start, end) of what was sent (one per sentence, PR 10h). */
 export function cite(jobs: readonly MatchJob[], i: number, start = 1, end = start + 1, source = `job:${jobs[i]!.card.jobId}`): SearchResultCitation {
   const j = jobs[i]!;
-  const sent = [j.facts, ...j.passages.map((p) => p.text)];
+  const sent = sentBlocks(j).map((b) => b.text);
   return {
     type: "search_result_location",
     source,

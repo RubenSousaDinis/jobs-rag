@@ -262,6 +262,24 @@ describe("matchCv with the page's client", () => {
     expect(o.jobs).toHaveLength(8);
     expect(o.jobs.every((j) => j.assessment?.parsed)).toBe(true);
     expect(pageFetch.calls).toHaveLength(0);
+    // PR 10h's recording: sentences cited inside their passages, every reason a CV/Job pair.
+    if (!o.answer.ok) throw new Error("expected an answer");
+    expect(o.answer.droppedCitations).toBe(0);
+    const reasons = o.jobs.flatMap((j) => (j.assessment?.parsed ? j.assessment.reasons : []));
+    expect(reasons.length).toBeGreaterThan(0);
+    expect(reasons.every((r) => r.pair !== null && r.pair.cv.text !== "" && r.pair.job.text !== "")).toBe(true);
+    const ads = o.jobs.flatMap((j) => (j.assessment?.parsed ? [...j.assessment.reasons, ...j.assessment.gaps, ...j.assessment.notes] : []).flatMap((l) => l.spans.flatMap((s) => s.citations.flatMap((c) => c.blocks))));
+    expect(ads.length).toBeGreaterThan(0);
+    for (const b of ads) {
+      if (b.kind !== "ad") continue;
+      expect(b.cited.kind).not.toBe("unlocated");
+      if (b.cited.kind !== "sentences") continue;
+      const [m] = b.cited.marks;
+      // Inside the passage and shorter than it (PRD 005: "a marked part shorter than the passage").
+      expect(m!.end).toBeLessThanOrEqual(b.text.length);
+      expect(m!.end - m!.start).toBeLessThan(b.text.length);
+    }
+    expect(ads.filter((b) => b.kind === "ad" && b.cited.kind === "sentences").length).toBeGreaterThan(0);
   });
 
   describe("nothing logs the key or the CV, on either call", () => {

@@ -276,7 +276,7 @@ function card(s: Seed, now: Date): Job["job"] {
 
 const adBlock = (s: Seed, i: number): Block => {
   const p = s.passages[i]!;
-  return { kind: "ad", chunkId: p.chunkId, section: p.section, text: p.text };
+  return { kind: "ad", chunkId: p.chunkId, section: p.section, text: p.text, cited: { kind: "whole" } };
 };
 const factsBlock = (s: Seed): Block => ({ kind: "facts", text: factsOf(s) });
 
@@ -286,7 +286,7 @@ function cite(of: Seed, blocks: Block[], sameJob = true): Citation {
 
 /** A line from [text, citations] spans. */
 function line(...spans: [string, Citation[]][]): Line {
-  return { text: spans.map(([t]) => t).join(""), spans: spans.map(([text, citations]) => ({ text, citations })), uncited: spans.every(([, c]) => c.length === 0) };
+  return { text: spans.map(([t]) => t).join(""), spans: spans.map(([text, citations]) => ({ text, citations })), uncited: spans.every(([, c]) => c.length === 0), pair: null };
 }
 
 type Assessment = Job["assessment"];

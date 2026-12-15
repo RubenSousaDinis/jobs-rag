@@ -12,6 +12,7 @@ import {
   answerModelFrom,
   buildAnswerRequest,
   FALLBACK_BETA,
+  sentBlocks,
 } from "./answer-request";
 import { MAX_CV_CHARS } from "./redact";
 import { chunk, matchJob } from "./test-support";
@@ -133,5 +134,25 @@ describe("the reservation", () => {
     );
     expect(escaped.worstCaseMicros).toBeLessThan(2_000_000);
     expect(longest.worstCaseMicros).toBeLessThan(escaped.worstCaseMicros);
+  });
+});
+
+describe("PR 10h: one block per sentence, and labelled reasons", () => {
+  it("cuts each passage into its sentences, in order, after the facts; every block is a substring of its passage", () => {
+    const job = matchJob(4, { matchedChunks: [chunk(41, "- Go. Rust too!\n\n- Postgres"), chunk(42, "Remote.")] });
+    const [result] = buildAnswerRequest([job], "cv", "claude-opus-5-5").messages[0].content;
+    expect(result).toMatchObject({ content: [{ text: job.facts }, { text: "Go." }, { text: "Rust too!" }, { text: "Postgres" }, { text: "Remote." }] });
+    expect(sentBlocks(job).map((b) => (b.kind === "ad" ? [b.passage, b.sentence, job.passages[b.passage]!.text.slice(b.start, b.end) === b.text] : "facts"))).toEqual([
+      "facts",
+      [0, 0, true],
+      [0, 1, true],
+      [0, 2, true],
+      [1, 0, true],
+    ]);
+  });
+
+  it("asks for reasons as CV: … Job: …, labels in English, the citation after Job:", () => {
+    expect(ANSWER_SYSTEM_PROMPT).toContain('"CV: <one fact from the CV> Job: <the requirement of the ad it meets>"');
+    expect(ANSWER_SYSTEM_PROMPT).toContain('Keep the words "CV:" and "Job:" in English.');
   });
 });
