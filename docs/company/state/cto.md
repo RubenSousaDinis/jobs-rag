@@ -1,11 +1,11 @@
-# CTO state (2026-12-14, after the plugin migration)
+# CTO state (2026-12-15, after PR 11d)
 
 ## In flight
-- Nothing. Merged today: 11b (#63), the migration (#65), 10b (#64). No issues exist yet to label.
+- Nothing. 11d (#75) merged 2026-12-15: the forced alarm fix, split out of 11c.
 
 ## Next
-- **PR 11c** (the real daily crawl run) carries 11b's bug: `MAX_AGE_HOURS=0` must always fail. Use
-  `>=`, or treat 0 as "force", with a test against a fresh crawl.
+- **PR 11c** waits on the deployment session with Rúben (asked 2026-12-15). It must start by 2027-01-04,
+  because the embedding run takes ~7 days. The alarm fix is done (11d).
 - 11c also measures the crawler's memory in the container, tini → tsx SIGTERM, and the real daily
   tokens to set `CRAWL_DAILY_MAX_TOKENS`.
 - **The CPO seeds** `docs/product/vision.md`, one PRD per open feature, and the issues with labels
@@ -23,7 +23,7 @@
 - The local DB is Docker `jobs-rag-db-1`, port 55432. Throwaway DBs are named `jobsrag_cto_*`.
   Never touch `jobsrag`.
 - The old Fable session (pid 26684, Dec 12) held 2 worktree locks (02b, a detached bridge). Remove both once it's closed.
-- Watch: a flaky `redact.test.ts` / `search/client.test.ts` under load (seen once in 10b r2).
+- Watch (seen again in 11d, 1/2749, unnamed; ask briefs to name it): a flaky `redact.test.ts` / `search/client.test.ts` under load (seen once in 10b r2).
 - Running Voyage total: see the last embedding entry in the factory log. The stop is at 150M.
 - Review cheaply: `gh pr diff --stat`, then 🔴 files only. Run the tests in a scratch worktree with
   `pnpm install --prefer-offline`.

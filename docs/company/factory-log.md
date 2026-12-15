@@ -1279,3 +1279,18 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Brief note:** the round 2 brief asked for both env runs and a mutation, and got them on the
   first try.
 - **Spend:** $0 in round 2. The whole PR: $0.8736.
+
+## 2026-12-15: PR 11d merged in round 1
+
+- **PR 11d (GitHub #75, backend-engineer): merged.** Split from 11c, because 11c (the full crawl on
+  the machine) waits on the deployment, which isn't done. 32 tool calls, ~9 min, about 82k tokens.
+  - The fix: a limit of 0 always fails, with the reason `forced check (MAX_AGE_HOURS=0)`. Every
+    other limit keeps `>`. `>=` was rejected because a negative age from clock skew would still pass.
+  - The real run (throwaway DB, fixtures): the crawl reported `ageHours: 0`. Main's alarm exited 0,
+    which reproduces the bug. The fix exits 1 with the forced reason. With no limit set, it exits 0.
+  - Re-run by the CTO: 24/24 alarm tests. Disabling the guard fails 3 of them. CI is green.
+  - Also fixed: a false line in `deploy/self-hosted/README.md`. The brief pointed to the wrong
+    README.
+- **Flaky:** 1 failure out of 2,749 tests, seen twice locally by the engineer, test not named. Same
+  pattern as 10b's. Next brief: capture the name of any failing test.
+- **Spend:** $0.
