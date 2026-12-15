@@ -150,6 +150,10 @@ export function AboutPage({ site, crawlerNamesAbout }: { site: SiteFacts; crawle
         </dl>
         <div className="prose">
           <p>
+            <b>A PDF is read on your device.</b> If you choose a PDF on the match page, your browser takes the text out of it and puts it in the box, where you
+            can check it. The file itself is never sent, to this site or anyone else: only the text is, when you press Match my CV, as if you had pasted it.
+          </p>
+          <p>
             <b>What is removed first.</b> Before a CV leaves this site, e-mail addresses, phone numbers and links are removed from it. Not your name or street
             address: delete those yourself if you prefer.
           </p>

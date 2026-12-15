@@ -14,7 +14,7 @@
 import { LIMITS } from "../../limits/rules";
 import { BUDGET_CAPS } from "../budget-rules";
 import { ANSWER_MAX_TOKENS, ANSWER_TIMEOUT_MS, MATCH_WORST_CASE_MS, PROFILE_MODEL, PROFILE_TIMEOUT_MS, REMOTE_TIMEOUT_MS } from "./constants";
-import { MAX_CV_CHARS } from "./redact";
+import { MAX_CV_CHARS, MAX_PDF_BYTES } from "./redact";
 import type { WireOutcome } from "./wire";
 
 const rule = (scope: "ip" | "global") => {
@@ -64,9 +64,9 @@ export function inTime(at: Date, now: Date | null): string {
 
 export const FORM_WORDS = {
   title: "Match my CV",
-  lead: "Paste your CV. A model reads it against the open jobs closest to it and says which fit, with each reason tied to a passage of the ad.",
+  lead: "Paste your CV, or choose its PDF. A model reads it against the open jobs closest to it and says which fit, with each reason tied to a passage of the ad.",
   label: "Your CV, as text",
-  hint: `Up to ${n(MAX_CV_CHARS)} characters, about five pages. No file upload. Write in any language: the answer comes in the CV’s language.`,
+  hint: `Up to ${n(MAX_CV_CHARS)} characters, about five pages. Write in any language: the answer comes in the CV’s language.`,
   placeholder: "Paste the text of your CV here",
   filtersHeading: "Only look at jobs that pass these filters",
   filtersOptional: "(optional)",
@@ -74,15 +74,48 @@ export const FORM_WORDS = {
   editorNote: "Filters narrow the jobs your CV is matched against. Nothing is sent until you press Match my CV.",
   privacyHeading: "Before you send it",
   privacy: [
+    ["A PDF stays on this device.", "This browser takes the text out of it and puts it in the box above. The file is never sent: only the text in the box is, when you press Match my CV."],
     ["Where it goes.", "To Anthropic, whose models read it twice. Three search phrases drafted from it go to Voyage AI."],
     ["What is removed first.", "E-mail addresses, phone numbers and links, and the result says how many of each. Not your name or street address: delete those yourself if you prefer."],
     ["What is stored: nothing of the CV.", "Not its text, not the result. Only counters (tokens, cost, time) and a scramble of your network address that changes daily, for the limit. The result lives in this tab: a reload loses it."],
   ] as const,
   button: "Match my CV",
-  margin: ["a match runs 2 model calls and 3 searches", `usually 8 to 20 s · about ${MATCH_COST}, paid by this site`, "kept afterwards: counters and a daily hash of your IP address"],
+  margin: ["a match runs 2 model calls and 3 searches", `usually 8 to 20 s · about ${MATCH_COST}, paid by this site`, "kept afterwards: counters and a daily hash of your IP address", "a PDF is read in this browser, never sent"],
   /** Not in the handoff (PR 10d, decision 8): the page reads a stream, so it can't run without JavaScript. */
   noscript: "Matching needs JavaScript: the page reads the match as it runs. Without it, you can still",
   noscriptLink: "search the jobs",
+} as const;
+
+/**
+ * A CV's PDF, read in this browser (handoff 11.5 and 11.7, PR 10k). `{file}` is File.name as given:
+ * untrusted text, always a React text node. One exception to the handoff: a locked PDF has its own
+ * sentence, the PRD's (#91), where the handoff folds it into "could not be read".
+ */
+export const PDF_WORDS = {
+  or: "or",
+  choose: "Choose a PDF",
+  chooseAgain: "Choose another PDF",
+  hint: `PDF, up to ${MAX_PDF_BYTES / 1024 / 1024} MB. Read on this device, never sent.`,
+  reading: (file: string) => `Reading ${file}…`,
+  loadingReader: "loading the PDF reader",
+  page: (p: number, t: number) => `page ${p} of ${t}`,
+  sourceBefore: "Text from ",
+  sourceAfter: ". Check it: two-column CVs can come out in the wrong order. Your file stays on this device.",
+  noText: "No text found in this PDF. Paste the text instead.",
+  notPdf: (file: string) => `${file} is not a PDF. Save it as a PDF, or paste the text.`,
+  tooLarge: (file: string, bytes: number) => `${file} is ${(bytes / 1024 / 1024).toFixed(1)} MB, over the limit of ${MAX_PDF_BYTES / 1024 / 1024} MB. Paste the text instead.`,
+  locked: "This PDF is locked with a password. Paste the text instead.",
+  unreadable: "This PDF could not be read. Paste the text instead.",
+  readerFailed: "The PDF reader did not load. Check your connection and choose the file again, or paste the text.",
+  replaceHeading: "Replace the text in the box?",
+  replaceSentence: (file: string) => `It has text you wrote or changed. The text from ${file} would take its place, and yours would be lost.`,
+  replaceYes: "Replace the text",
+  replaceNo: "Keep my text",
+  // The status region's words (11.7).
+  liveReading: (file: string) => `Reading ${file}.`,
+  liveFilled: (file: string, chars: number) => `Text from ${file} is in the box: ${n(chars)} characters. Check it before you match.`,
+  liveKept: "Kept your text.",
+  liveStillReading: (file: string) => `Still reading ${file}.`,
 } as const;
 
 /** Beside the button: `3 a day per address · 2 left today`. `left` null: the count is unknown. */

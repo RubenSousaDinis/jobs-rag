@@ -16,6 +16,11 @@
 
 /** Spec §3.2 and §9.1. Counted in UTF-16 code units, as the form's `maxlength` counts them. */
 export const MAX_CV_CHARS = 15_000;
+/**
+ * The largest PDF the match page reads (PRD 002, #91). Never sent anywhere: the browser takes the
+ * text out (src/lib/ui/cv-pdf.ts). Beside MAX_CV_CHARS because the form's words take both.
+ */
+export const MAX_PDF_BYTES = 10 * 1024 * 1024;
 
 export const PLACEHOLDERS = {
   email: "[email removed]",

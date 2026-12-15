@@ -316,3 +316,14 @@ describe("the route", () => {
     expect(dynamic).toBe("force-static");
   });
 });
+
+describe("section 3 says a PDF is read on the device (PR 10k, handoff 11.6)", () => {
+  it("a paragraph before “What is removed first.”, word for word", () => {
+    const paras = doc(UNSET).text(".prose p");
+    const pdf = paras.findIndex((p) => p.startsWith("A PDF is read on your device."));
+    expect(paras[pdf]).toBe(
+      "A PDF is read on your device. If you choose a PDF on the match page, your browser takes the text out of it and puts it in the box, where you can check it. The file itself is never sent, to this site or anyone else: only the text is, when you press Match my CV, as if you had pasted it.",
+    );
+    expect(paras[pdf + 1]).toMatch(/^What is removed first\./);
+  });
+});

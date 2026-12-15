@@ -37,6 +37,7 @@ import {
   searchNotice,
   WAIT_WORDS,
   wordsOnlyNotice,
+  PDF_WORDS,
   type MatchNotice,
 } from "@/lib/llm/match/words";
 import { requestFilters, type AddressFilters } from "@/lib/ui/address";
@@ -47,6 +48,7 @@ import { EXAMPLE_PATH, EXAMPLE_REFUSAL_LINK, exampleLinkText, type ExampleKind }
 import { ArrowOn, ArrowOut } from "../icons";
 import { FilterChips } from "../filter-chips";
 import { LocalFiltersProvider, useSearchState } from "../search-state";
+import { CvFileRow, CvReading, CvSource, useCvPdf, useScrollBoxTop, type CvPdf } from "./cv-file";
 import { MatchFailed, MatchResult, Notice } from "./match-result";
 
 type Refusal = Extract<WireOutcome, { status: "refused" }>["refusal"];
@@ -65,6 +67,8 @@ export interface MatchScreenProps {
   testState: string | null;
   /** Which example /match/example shows (PR 10j, PRD 006), for the link under the form. */
   exampleKind: ExampleKind;
+  /** Where PDF.js comes from (PR 10k); tests hand in a fake. The browser build by default. */
+  loadPdfReader?: () => Promise<import("@/lib/ui/cv-pdf").PdfReader>;
 }
 
 /** A refusal that means "no match for you today": it links to the example (PRD 006, flow 3). */
@@ -126,7 +130,7 @@ function useNow(tickMs: number | null): Date | null {
   return now;
 }
 
-export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpusJobs, testState, exampleKind }: MatchScreenProps) {
+export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpusJobs, testState, exampleKind, loadPdfReader }: MatchScreenProps) {
   const [cv, setCv] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<AddressFilters>(initialFilters);
@@ -186,7 +190,7 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
 
   const steps = WAIT_WORDS.steps(corpusJobs);
 
-  const onCvChange = (next: string) => {
+  const setCvText = (next: string) => {
     setCv(next);
     // State 2 shows while typing; any error clears as soon as the text is valid again (3.8).
     const err = cvError(next);
@@ -196,6 +200,14 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
       announced.current = say;
       if (say) setLive(say);
     }
+  };
+
+  const pdf = useCvPdf({ cv, fill: setCvText, say: setLive, load: loadPdfReader });
+  useScrollBoxTop(pdf.filled);
+
+  const onCvChange = (next: string) => {
+    setCvText(next);
+    pdf.boxEdited();
   };
 
   const showForm = (notice: FormNoticeSource | null, focusOn: "banner" | "h1" | null) => {
@@ -230,6 +242,11 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
   };
 
   const start = async () => {
+    // While a PDF is read the button is refused, and says why (11.2); the focus stays.
+    if (pdf.reading) {
+      setLive(PDF_WORDS.liveStillReading(pdf.reading.name));
+      return;
+    }
     const err = cvError(cv);
     if (err) {
       setError(err);
@@ -351,10 +368,12 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
             exampleInNotice={usedUp(view.notice)}
             h1={h1}
             box={box}
+            pdf={pdf}
             onCv={onCvChange}
             onSubmit={onSubmit}
             onRetry={() => void start()}
             onRefused={() => setFocus("banner")}
+            onStillReading={(file) => setLive(PDF_WORDS.liveStillReading(file))}
           />
         ) : view.kind === "wait" ? (
           <Wait chars={cv.length} steps={view.steps} names={steps} now={now} slow={slow} h1={h1} onCancel={cancel} />
@@ -405,14 +424,18 @@ interface FormProps {
   exampleInNotice: boolean;
   h1: React.Ref<HTMLHeadingElement>;
   box: React.Ref<HTMLTextAreaElement>;
+  pdf: CvPdf;
   onCv(next: string): void;
   onSubmit(e: FormEvent): void;
   onRetry(): void;
   onRefused(): void;
+  onStillReading(file: string): void;
 }
 
-function Form({ cv, error, left, blocked, notice, noticeRole, switchOff, exampleKind, exampleInNotice, h1, box, onCv, onSubmit, onRetry, onRefused }: FormProps) {
+function Form({ cv, error, left, blocked, notice, noticeRole, switchOff, exampleKind, exampleInNotice, h1, box, pdf, onCv, onSubmit, onRetry, onRefused, onStillReading }: FormProps) {
   const counted = cvCount(cv.length);
+  // While a PDF is read the button is refused as when matching is closed; pressing it says why.
+  const refused = blocked || pdf.reading !== null;
   return (
     <div className="split">
       <div>
@@ -447,8 +470,10 @@ function Form({ cv, error, left, blocked, notice, noticeRole, switchOff, example
           <p className="cv-hint" id="cv-hint">
             {FORM_WORDS.hint}
           </p>
+          {pdf.reading ? <CvReading r={pdf.reading} /> : null}
           {/* No `name`: nothing of the CV can leave in a form submission. No `maxlength`: a paste over
-              the limit arrives whole and is refused in words, not cut in silence (3.8). */}
+              the limit arrives whole and is refused in words, not cut in silence (3.8). While a PDF
+              is read it stays in the DOM, hidden, so the label still points at it (11.2). */}
           <textarea
             ref={box}
             className="cv"
@@ -458,15 +483,18 @@ function Form({ cv, error, left, blocked, notice, noticeRole, switchOff, example
             spellCheck={false}
             autoComplete="off"
             placeholder={FORM_WORDS.placeholder}
-            aria-describedby={`cv-hint cv-count${error ? " cv-error" : ""}`}
+            aria-describedby={`cv-hint cv-count${pdf.source !== null ? " cv-source" : ""}${error ? " cv-error" : ""}`}
             aria-invalid={error ? true : undefined}
+            hidden={pdf.reading !== null}
           />
+          {pdf.source !== null && !pdf.reading ? <CvSource name={pdf.source} /> : null}
           <p className="cv-count" id="cv-count" hidden={counted === null}>
             {counted}
           </p>
           <p className="field-error" id="cv-error" role="alert" hidden={error === null}>
             {error}
           </p>
+          <CvFileRow pdf={pdf} />
           <div className="cv-filters">
             <h2>
               {FORM_WORDS.filtersHeading} <span>{FORM_WORDS.filtersOptional}</span>
@@ -484,15 +512,16 @@ function Form({ cv, error, left, blocked, notice, noticeRole, switchOff, example
           <div className="go">
             <button
               className="btn btn-solid"
-              type={blocked ? "button" : "submit"}
+              type={refused ? "button" : "submit"}
               aria-describedby="left"
-              aria-disabled={blocked || undefined}
+              aria-disabled={refused || undefined}
               onClick={
-                blocked
+                refused
                   ? (e) => {
                       // Refused, not removed: it stays in the tab order and says why (3.8).
                       e.preventDefault();
-                      onRefused();
+                      if (pdf.reading) onStillReading(pdf.reading.name);
+                      else onRefused();
                     }
                   : undefined
               }
