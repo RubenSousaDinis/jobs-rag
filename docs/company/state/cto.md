@@ -1,9 +1,13 @@
-# CTO state (2026-12-15, after PRs 11d, 13a, 10h)
+# CTO state (2026-12-15, evening: deployed behind protection)
 
 ## In flight
-- The deployment, day 1 (factory log 2026-12-15): Vercel project `jobs-rag` (protection `all`,
-  Node 22, three env vars set), Neon migrated. Next: Rúben's machine and tunnel, then the service
-  env vars, section 5 checks, section 6 measurements, and the function region.
+- Deployed (factory log 2026-12-15): Vercel `jobs-rag` (protection `all`, lhr1, Node 22, five env
+  vars), Neon migrated, server running db, service and tunnel. Ops:
+[line removed before the repo went public]
+  Code reaches the server by `git archive main | ssh server tar -x -C /srv/jobs-rag`,
+  then `up`.
+- Next: 11c (full crawl) needs Rúben's OK on ~84 M Voyage tokens and a raised DB memory cap. Also
+  automate the server code deploy.
 - Merged 2026-12-15: 11d, 13a, 10h, 10i, 10j. #70, #71 and #73 are needs-acceptance.
 - The corpus dump for the machine is at ~/jobs-rag-deploy/corpus.dump (pilot, 4.70 M Voyage
   tokens spent).

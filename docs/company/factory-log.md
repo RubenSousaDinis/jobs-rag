@@ -1375,3 +1375,47 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
   - **Waiting on Rúben:** the machine (restore, service), the tunnel, then `SEARCH_SERVICE_URL`
     and `SEARCH_SERVICE_SECRET`. Also the Neon and machine regions, to choose the function region
     (today `iad1`).
+
+## 2026-12-15 (later): the machine is live; PRs 1c, 7b and 5g
+
+- **The machine (CTO over SSH, with one sudo step by Rúben):**
+  - jobs-rag runs in its own compose on the server: database, service, and a `cloudflared`
+    container on the compose network.
+[line removed before the repo went public]
+    Same pattern as vagas.
+  - The `.env` secrets were generated on the server and never printed.
+  - Tunnel `jobs-rag` (its own, created with this Mac's `cloudflared` login). The hostname is in
+    Vercel's settings only.
+  - Restored 4,190 jobs and 33,604 embedded chunks. It took over 10 minutes under the 1 GB
+    database cap.
+  - Memory: db 448 MB, service 110 MB, tunnel 16 MB.
+  - Checks: health `{"database":"ok"}`; POST without the secret → 401; hybrid search 200 in
+    1.03 s cold.
+  - Code reaches the server by `git archive main` over SSH, then `up`. Not automated.
+- **Measured (`deploy/README.md` section 6), from the Mac in Portugal, not from Vercel:**
+  - Hop: text searches median 219 ms (worst 659). Corpus reads median 124 ms (worst 154).
+  - Cold limit on Neon after 10 idle minutes: first check median 1,194 ms (worst 1,274), against
+    the app's 1.5 s limit. Then 167 ms.
+  - Under the limit, with ~0.2 s to spare. Re-measure from `lhr1`.
+- **PR 1c (#84, CTO):** `vercel.json` pins `lhr1`. Three redeploys after changing the project
+  setting stayed in `iad1`. The preview and production now run in `lhr1`.
+- **PR 7b (#87, frontend-engineer, round 1):** job links open a new tab (CEO's call, issue #86).
+  16 tool calls, ~3 min.
+- **PR 5g (#88, ai-engineer, round 2), issue #85, found by Rúben on the deployed app:**
+  - The bug: "backend engineer ruby remote" returned 0 Ruby jobs.
+  - Round 1: IDF-weighted text scoring. Sent back because hybrid, the deployed mode, still put
+    Ruby at rank 17. The CTO ran hybrid himself: the engineer had no Voyage key, and the
+    permission system correctly refused `.env`.
+  - Round 2: a third RRF list of text hits that contain a query word under 1% df.
+    - Named-skill series, hybrid: P@10 76.0 → 88.0%, R@20 71.9 → 89.6%.
+    - The fixture text gate held: 96.5% / 96.7% / MRR 0.904.
+    - Live on the server: Ruby at ranks 1, 2, 3, 4, 5, 8, 10 with the remote filter.
+  - Replay re-recorded by the CTO: one Opus match, **$0.0852**.
+  - **Watch:**
+    - That recorded match has 4 uncited lines; 10h's run had 0.
+    - The hybrid fixture gate can't run without fixture vectors.
+    - "Rubie" and "ruby" collide as stems.
+  - The engineer took 122 tool calls over two rounds, about 420k tokens.
+- **Spend today:** Anthropic $0.3684 (10h) + $0.0852 (5g) = $0.45. Voyage: 52 tokens.
+- **Brief lesson:** an engineer can't run anything that needs a key. Name in the brief who runs
+  the key-bearing steps (the CTO), and seed the cache first, so the engineer can iterate keyless.
