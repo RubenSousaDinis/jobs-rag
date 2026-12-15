@@ -1,0 +1,146 @@
+// @vitest-environment jsdom
+// `/match/example` (PRD 006, issue #70). PR 10j.
+//
+// Viewing the example must not touch a visitor's matches, the model or the ledger. Two proofs: the
+// page's import graph reaches no limiter, ledger, database, model client or request API (so the
+// build can't wire one in by accident), and a render with the network fenced and those modules
+// replaced by throwing fakes calls none of them.
+
+import { readFileSync, existsSync } from "node:fs";
+import path from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+const forbidden = vi.hoisted(() => ({ calls: [] as string[] }));
+const trap = (name: string) => () => {
+  forbidden.calls.push(name);
+  throw new Error(`${name} was called by /match/example`);
+};
+vi.mock("@/lib/limits/rate-limit", () => ({ limitRequest: trap("limitRequest"), takeSlot: trap("takeSlot"), readWindows: trap("readWindows") }));
+vi.mock("@/lib/llm/budget", () => ({ callClaude: trap("callClaude"), reserve: trap("reserve"), settle: trap("settle"), budgetAllows: trap("budgetAllows"), liveLlmClient: trap("liveLlmClient") }));
+vi.mock("@/lib/llm/match/client-from-env", () => ({ matchClientFromEnv: trap("matchClientFromEnv") }));
+vi.mock("@/lib/ui/server/match-availability", () => ({ matchAvailability: trap("matchAvailability") }));
+vi.mock("next/headers", () => ({ headers: trap("headers"), cookies: trap("cookies") }));
+vi.mock("next/server", () => ({ connection: trap("connection") }));
+
+const page = await import("./page");
+const { default: MatchExamplePage, metadata } = page;
+
+const SRC = path.resolve(__dirname, "../../..");
+
+/** Every module the page loads, following relative and "@/" imports, with the packages it reaches. */
+function importGraph(entry: string): { files: string[]; packages: Set<string> } {
+  const files: string[] = [];
+  const packages = new Set<string>();
+  const resolve = (from: string, spec: string): string => {
+    const base = spec.startsWith("@/") ? path.join(SRC, spec.slice(2)) : path.resolve(path.dirname(from), spec);
+    for (const c of [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts")]) if (existsSync(c) && !c.endsWith("/") && path.extname(c)) return c;
+    throw new Error(`cannot resolve ${spec} from ${from}`);
+  };
+  const visit = (file: string) => {
+    if (files.includes(file)) return;
+    files.push(file);
+    if (file.endsWith(".json")) return;
+    const source = readFileSync(file, "utf8");
+    // Type-only imports are erased from the bundle; everything else is loaded.
+    for (const m of source.matchAll(/^import\s+(type\s+)?(?:[^;]*?from\s+)?"([^"]+)";/gms)) {
+      if (m[1]) continue;
+      const spec = m[2]!;
+      if (spec.startsWith(".") || spec.startsWith("@/")) visit(resolve(file, spec));
+      else packages.add(spec);
+    }
+  };
+  visit(entry);
+  return { files: files.map((f) => path.relative(SRC, f)), packages };
+}
+
+let fetched = 0;
+beforeAll(() => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => {
+      fetched += 1;
+      throw new Error("/match/example called the network");
+    }),
+  );
+});
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("/match/example uses nothing of a visitor's matches, the model or the ledger", () => {
+  const { files, packages } = importGraph(path.join(__dirname, "page.tsx"));
+
+  it("imports no limiter, ledger, database, search, model client or request API", () => {
+    // limits/rules.ts and llm/budget-rules.ts are allowed: constants with no import (the "3 a day"
+    // and "$2 a day" of the words), which the match page's browser code loads too.
+    const banned = [/^lib\/limits\/(?!rules\.ts$)/, /^lib\/db\//, /^lib\/search\//, /^lib\/llm\/(budget\.ts|anthropic|replay|mode)/, /^lib\/llm\/match\/(match|client-from-env|profile|answer-request|retrieve)\.ts$/, /^lib\/ui\/server\//];
+    expect(files.filter((f) => banned.some((b) => b.test(f)))).toEqual([]);
+    for (const p of ["postgres", "drizzle-orm", "@anthropic-ai/sdk", "next/headers", "next/server"]) expect(packages.has(p)).toBe(false);
+    // The walk did reach what it should: the result component and the committed example.
+    expect(files).toContain("components/match/match-result.tsx");
+    expect(files).toContain("lib/match/example/fallback.json");
+  });
+
+  it("is static and sets no robots of its own (it follows the layout, unlike /match)", () => {
+    expect(page.dynamic).toBe("force-static");
+    expect(metadata).not.toHaveProperty("robots");
+  });
+
+  it("renders with nothing called: no fetch, no limiter, no ledger, no model client, no request API", () => {
+    renderToStaticMarkup(MatchExamplePage());
+    expect(forbidden.calls).toEqual([]);
+    expect(fetched).toBe(0);
+  });
+});
+
+describe("what the page shows", () => {
+  const html = renderToStaticMarkup(MatchExamplePage());
+  const doc = new DOMParser().parseFromString(html, "text/html");
+
+  it("says it is an example on invented jobs, with its date, and that the CV is invented", () => {
+    expect(doc.querySelector("h1")!.textContent).toBe("6 of 8 jobs fit the invented CV");
+    expect(doc.querySelector(".notice strong")!.textContent).toBe("An example on invented jobs.");
+    expect(doc.querySelector(".notice")!.textContent).toContain("The CV is invented, and so are the jobs");
+    expect(doc.querySelector(".notice")!.textContent).toContain("made 10 Dec 2026, 00:00 UTC · opening it uses none of your matches");
+  });
+
+  it("shows the CV itself, labelled", () => {
+    expect(doc.querySelector(".example-cv summary")!.textContent).toMatch(/^Read the invented CV \([\d,]+ characters\)$/);
+    expect(doc.querySelector(".example-cv pre")!.textContent).toContain("Backend engineer, 7 years.");
+  });
+
+  it("shows at least 3 job cards, each with a citation button", () => {
+    const cards = [...doc.querySelectorAll("li.card.fit")];
+    expect(cards.length).toBeGreaterThanOrEqual(3);
+    for (const c of cards.slice(0, 3)) expect(c.querySelector(".src-btn")).not.toBeNull();
+  });
+
+  it("has no View ad or Apply link: the jobs are invented", () => {
+    const links = [...doc.querySelectorAll("a")];
+    expect(links.filter((a) => /View ad|Apply/.test(a.textContent ?? ""))).toEqual([]);
+    expect(links.filter((a) => (a.getAttribute("href") ?? "").includes("example.com"))).toEqual([]);
+  });
+
+  it("ends with a way to match one's own CV, and no 'Change the CV' button", () => {
+    expect([...doc.querySelectorAll("a")].find((a) => a.textContent === "Match your own CV")?.getAttribute("href")).toBe("/match");
+    expect(html).not.toContain("Change the CV or the filters");
+    expect(html).not.toContain("Your CV was not stored");
+  });
+});
+
+describe("words that would be wrong on an example", () => {
+  const html = renderToStaticMarkup(MatchExamplePage());
+
+  it("says 'the invented CV', never 'your CV', in the heading, lead and margin", () => {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const top = doc.querySelector(".split")!.textContent!;
+    expect(top).toContain("3 search phrases drafted from the invented CV");
+    expect(top).not.toContain("your CV");
+  });
+
+  it("does not describe this deployment's embedder as the example's (no words-only notice)", () => {
+    expect(html).not.toContain("No embedding provider is set up on this deployment");
+    expect(html).toContain("words only");
+  });
+});

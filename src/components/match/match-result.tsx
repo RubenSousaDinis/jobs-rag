@@ -64,8 +64,8 @@ function OutLink({ href, label, title }: { href: string; label: string; title: s
   );
 }
 
-function Acts({ job }: { job: MatchedJob["job"] }) {
-  if (!safeHref(job.jobUrl) && !safeHref(job.applyUrl)) return null;
+function Acts({ job, live = true }: { job: MatchedJob["job"]; live?: boolean }) {
+  if (!live || (!safeHref(job.jobUrl) && !safeHref(job.applyUrl))) return null;
   return (
     <p className="acts">
       <OutLink href={job.jobUrl} label="View ad" title={job.title} />
@@ -226,7 +226,7 @@ const allIds = (v: JobView, uid: string) =>
   ).flatMap(([k, ls]) => ls.flatMap((l, i) => l.sources.filter((s) => s.text).map((s) => `${uid}-${k}${i}-${s.n}`)));
 
 /** A job with a verdict, or with a section that did not parse (3.11). */
-function FitCard({ v, index, cutHere, selected, onSelect, onKey, now }: { v: JobView; index: number; cutHere: boolean; selected: boolean; onSelect(): void; onKey(e: KeyboardEvent<HTMLLIElement>, toggleAll: () => void): void; now: Date }) {
+function FitCard({ v, index, cutHere, selected, onSelect, onKey, now, live }: { v: JobView; index: number; cutHere: boolean; selected: boolean; onSelect(): void; onKey(e: KeyboardEvent<HTMLLIElement>, toggleAll: () => void): void; now: Date; live: boolean }) {
   const j = v.job.job;
   const uid = domId(j.jobId);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -326,14 +326,14 @@ function FitCard({ v, index, cutHere, selected, onSelect, onKey, now }: { v: Job
             {v.empty ? <p className="plain">The model gave a verdict and no reasons for this job.</p> : null}
           </>
         )}
-        <Acts job={j} />
+        <Acts job={j} live={live} />
       </div>
     </li>
   );
 }
 
 /** A row under the cards: not a fit (its lines), or no section (one machine line). 3.13. */
-function RestRow({ v, unreached }: { v: JobView; unreached: boolean | null }) {
+function RestRow({ v, unreached, live }: { v: JobView; unreached: boolean | null; live: boolean }) {
   const j = v.job.job;
   const uid = domId(j.jobId);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -345,7 +345,7 @@ function RestRow({ v, unreached }: { v: JobView; unreached: boolean | null }) {
       return next;
     });
   const lines = [...v.notes, ...v.reasons, ...v.gaps];
-  const safe = safeHref(j.jobUrl);
+  const safe = live ? safeHref(j.jobUrl) : null;
   return (
     <li className="rest-item" id={uid} tabIndex={-1}>
       <div className="rest-head">
@@ -439,10 +439,26 @@ function JobIndex({ views, rest, total }: { views: JobView[]; rest: { v: JobView
   );
 }
 
+/**
+ * /match/example (PR 10j, PRD 006): the same result about an invented CV. `notices.notSaved` then
+ * carries the example's own notice (what it is, when it was made), and the closing lines about the
+ * visitor's CV and the "Change the CV" button give way to `footer`.
+ */
+export interface ResultExample {
+  /** Whose CV, in the heading and the lead, in place of "your CV". */
+  cv: string;
+  /** Inside the notice, under its copy button: the CV itself. */
+  aside: ReactNode;
+  /** False for invented jobs: their View ad and Apply addresses go nowhere, so no link is shown. */
+  liveLinks: boolean;
+  footer: ReactNode;
+}
+
 export interface ResultProps {
   m: Matched;
   answerMs: number | undefined;
   notices: { notSaved: MatchNotice; cutOff: MatchNotice | null; wordsOnly: MatchNotice | null };
+  example?: ResultExample;
   /** "Matched inside: Country Portugal · Seniority Senior", or null without filters. */
   matchedInside: string | null;
   searched: number | null;
@@ -453,7 +469,7 @@ export interface ResultProps {
 }
 
 /** The result: answer.ok (3.10 to 3.14). */
-export function MatchResult({ m, answerMs, notices, matchedInside, searched, headingRef, onCopy, onBack, now }: ResultProps) {
+export function MatchResult({ m, answerMs, notices, example, matchedInside, searched, headingRef, onCopy, onBack, now }: ResultProps) {
   const l = layout(m);
   const n = m.jobs.length;
   const views = l.cards.map((j) => jobView(j, m.jobs));
@@ -478,7 +494,8 @@ export function MatchResult({ m, answerMs, notices, matchedInside, searched, hea
   const parts = answeredParts(m);
   const secs = seconds(answerMs);
   const dropped = droppedLine(m);
-  const heading = resultHeading(n, l);
+  const heading = resultHeading(n, l, example?.cv);
+  const live = example?.liveLinks ?? true;
   return (
     <>
       <div className="split">
@@ -487,13 +504,14 @@ export function MatchResult({ m, answerMs, notices, matchedInside, searched, hea
             {heading}
           </h1>
           <p className="lead">
-            {resultLead(n, matchedInside !== null)} Each reason carries a number: open it to read the passage it rests on. A line marked <span className="tag tag-none">uncited</span> has no passage behind it.
+            {resultLead(n, matchedInside !== null, example?.cv)} Each reason carries a number: open it to read the passage it rests on. A line marked <span className="tag tag-none">uncited</span> has no passage behind it.
           </p>
           {matchedInside ? <p className="unfiltered">{matchedInside}</p> : null}
           <Notice n={notices.notSaved} role="note">
             <button className="link" type="button" onClick={onCopy}>
               Copy the result as text
             </button>
+            {example?.aside}
           </Notice>
           {notices.cutOff ? <Notice n={notices.cutOff} role="status" /> : null}
           {notices.wordsOnly ? <Notice n={notices.wordsOnly} role="status" /> : null}
@@ -507,7 +525,7 @@ export function MatchResult({ m, answerMs, notices, matchedInside, searched, hea
             />
           ) : null}
           <aside className="searchnote machine" aria-label="How this match ran, in short">
-            {resultNote(m, l, searched).map((t, i) => (
+            {resultNote(m, l, searched, example?.cv).map((t, i) => (
               <p key={i}>{t}</p>
             ))}
           </aside>
@@ -525,6 +543,7 @@ export function MatchResult({ m, answerMs, notices, matchedInside, searched, hea
               onSelect={() => setSelected(i)}
               onKey={(e, toggleAll) => onKey(e, toggleAll, i)}
               now={now}
+              live={live}
             />
           ))}
         </ol>
@@ -537,7 +556,7 @@ export function MatchResult({ m, answerMs, notices, matchedInside, searched, hea
           <p>One line each, as the model wrote it.</p>
           <ul>
             {notFits.map((v) => (
-              <RestRow key={v.job.job.jobId} v={v} unreached={null} />
+              <RestRow key={v.job.job.jobId} v={v} unreached={null} live={live} />
             ))}
           </ul>
         </section>
@@ -554,7 +573,7 @@ export function MatchResult({ m, answerMs, notices, matchedInside, searched, hea
           </p>
           <ul>
             {noSection.map(({ v, unreached }) => (
-              <RestRow key={v.job.job.jobId} v={v} unreached={unreached} />
+              <RestRow key={v.job.job.jobId} v={v} unreached={unreached} live={live} />
             ))}
           </ul>
         </section>
@@ -591,18 +610,26 @@ export function MatchResult({ m, answerMs, notices, matchedInside, searched, hea
             )}
           </p>
         ) : null}
-        <p>{removedLong(m.removed)}</p>
-        <p>Your CV was not stored: not its text, not the profile drafted from it, not this result.</p>
+        {example ? null : (
+          <>
+            <p>{removedLong(m.removed)}</p>
+            <p>Your CV was not stored: not its text, not the profile drafted from it, not this result.</p>
+          </>
+        )}
         <p className="machine">{spendLine(m.spend)}</p>
         {dropped ? <p className="machine">{dropped}</p> : null}
-        <div className="go">
-          <button className="btn btn-line" type="button" onClick={onBack}>
-            Change the CV or the filters
-          </button>
-          <button className="btn btn-line" type="button" onClick={onCopy}>
-            Copy the result as text
-          </button>
-        </div>
+        {example ? (
+          example.footer
+        ) : (
+          <div className="go">
+            <button className="btn btn-line" type="button" onClick={onBack}>
+              Change the CV or the filters
+            </button>
+            <button className="btn btn-line" type="button" onClick={onCopy}>
+              Copy the result as text
+            </button>
+          </div>
+        )}
       </div>
     </>
   );

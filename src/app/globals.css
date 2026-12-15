@@ -321,6 +321,14 @@ mark { background: none; color: inherit; text-decoration: underline; text-decora
 /* Refused, not removed: the button stays in the tab order and says why beside it. */
 .btn[aria-disabled="true"] { background: var(--c-surface); color: var(--c-muted); border: var(--rule) dashed var(--c-control); cursor: not-allowed; }
 .btn[aria-disabled="true"]:active { translate: none; }
+/* PR 10j: the example match. The link under the form; the invented CV inside the example's notice.
+   The CV keeps its line breaks but wraps, so no horizontal scroll at 360 px. */
+.example-link { margin-top: var(--space-4); max-width: var(--col-main); }
+.example-link .link { font-size: var(--text-sm); font-weight: 500; }
+.notice > .link + .link, .notice > button + .link { margin-left: var(--space-4); }
+.example-cv { margin-top: 0; }
+.example-cv summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.example-cv pre { margin-top: var(--space-2); padding: var(--space-3); background: var(--c-surface); border-radius: var(--radius-sm); font: var(--text-note)/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ---- the wait: three steps, the running one marked, real seconds, no bar ---- */
 .steps { margin-top: var(--space-5); max-width: var(--col-main); border-top: var(--rule) solid var(--c-ink); }

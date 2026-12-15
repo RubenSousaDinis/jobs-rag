@@ -48,7 +48,7 @@ function answerSteps(steps: unknown[]) {
   fetchMock.mockImplementation((_url: string, init: RequestInit) => Promise.resolve(streamed(steps, init.signal ?? undefined, true)));
 }
 
-const props = (over: Partial<MatchScreenProps> = {}): MatchScreenProps => ({ initialFilters: EMPTY_FILTERS, initialLeft: 2, initialRefusal: null, corpusJobs: 199, testState: null, ...over });
+const props = (over: Partial<MatchScreenProps> = {}): MatchScreenProps => ({ initialFilters: EMPTY_FILTERS, initialLeft: 2, initialRefusal: null, corpusJobs: 199, testState: null, exampleKind: "fallback", ...over });
 const show = (over: Partial<MatchScreenProps> = {}) => render(<MatchScreen {...props(over)} />);
 const box = () => screen.getByLabelText("Your CV, as text") as HTMLTextAreaElement;
 const paste = (text = CV) => fireEvent.change(box(), { target: { value: text } });
@@ -632,5 +632,32 @@ describe("user typing, end to end", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Match my CV" }));
     await waitFor(() => expect(h1().textContent).toBe("The one job found fits your CV"));
+  });
+});
+
+describe("the example match (PR 10j, PRD 006)", () => {
+  const exampleLinks = (root: HTMLElement) => within(root).queryAllByRole("link").filter((a) => a.getAttribute("href") === "/match/example");
+
+  it("under the form, one link to /match/example, worded for the example it opens", () => {
+    show();
+    expect(exampleLinks(main()).map((a) => a.textContent)).toEqual(["See an example: a synthetic backend engineer’s CV, matched on invented jobs "]);
+    cleanup();
+    show({ exampleKind: "today" });
+    expect(exampleLinks(main()).map((a) => a.textContent)).toEqual(["See an example: a synthetic backend engineer’s CV, matched today "]);
+  });
+
+  it.each<MatchTestState>(["limit-ip", "limit-site", "budget-day", "budget-month"])("%s: the used-up refusal links to the example", async (state) => {
+    await run(state);
+    expect(exampleLinks(banner()).map((a) => a.textContent)).toEqual(["See an example match instead "]);
+  });
+
+  it.each<MatchTestState>(["config", "counter", "search-down", "no-jobs"])("%s: a notice that is not a used-up refusal has no example link of its own", async (state) => {
+    await run(state);
+    expect(exampleLinks(banner())).toEqual([]);
+  });
+
+  it("a used-up refusal on arrival links to the example too", () => {
+    show({ initialLeft: 0, initialRefusal: { reason: "rate_limited", action: "cv_match", scope: "ip", retryAt: "2026-12-14T00:00:00.000Z" } });
+    expect(exampleLinks(banner())).toHaveLength(1);
   });
 });

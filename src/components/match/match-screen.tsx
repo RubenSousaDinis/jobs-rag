@@ -43,7 +43,8 @@ import { requestFilters, type AddressFilters } from "@/lib/ui/address";
 import { chipsOf, type Chip } from "@/lib/ui/chips";
 import { layout, resultAsText, resultHeading, type Matched } from "@/lib/ui/match-view";
 import { ndjsonLines, parseLine } from "@/lib/ui/match-stream";
-import { ArrowOut } from "../icons";
+import { EXAMPLE_PATH, EXAMPLE_REFUSAL_LINK, exampleLinkText, type ExampleKind } from "@/lib/match/example/words";
+import { ArrowOn, ArrowOut } from "../icons";
 import { FilterChips } from "../filter-chips";
 import { LocalFiltersProvider, useSearchState } from "../search-state";
 import { MatchFailed, MatchResult, Notice } from "./match-result";
@@ -62,7 +63,12 @@ export interface MatchScreenProps {
   corpusJobs: number | null;
   /** A `match-…` test state to forward to the route; only ever set by the server when its flag is on. */
   testState: string | null;
+  /** Which example /match/example shows (PR 10j, PRD 006), for the link under the form. */
+  exampleKind: ExampleKind;
 }
+
+/** A refusal that means "no match for you today": it links to the example (PRD 006, flow 3). */
+const usedUp = (n: FormNoticeSource | null) => n?.type === "refusal" && (n.refusal.reason === "rate_limited" || n.refusal.reason === "budget_exhausted");
 
 type Step = { state: "waiting" | "running" | "done" | "failed"; startedAt?: number; ms?: number };
 const STEP_INDEX = { profile: 0, search: 1, answer: 2 } as const;
@@ -120,7 +126,7 @@ function useNow(tickMs: number | null): Date | null {
   return now;
 }
 
-export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpusJobs, testState }: MatchScreenProps) {
+export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpusJobs, testState, exampleKind }: MatchScreenProps) {
   const [cv, setCv] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<AddressFilters>(initialFilters);
@@ -341,6 +347,8 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
             notice={view.notice ? formNotice(view.notice, left, now) : null}
             noticeRole={view.notice?.type === "cancelled" ? "status" : "alert"}
             switchOff={view.notice?.type === "outcome" && view.notice.outcome.status === "no_jobs" && view.notice.filtered ? chipsOf(filters) : []}
+            exampleKind={exampleKind}
+            exampleInNotice={usedUp(view.notice)}
             h1={h1}
             box={box}
             onCv={onCvChange}
@@ -392,6 +400,9 @@ interface FormProps {
   noticeRole: "alert" | "status";
   /** State 10: one "Switch off" button per chip that is on. */
   switchOff: Chip[];
+  exampleKind: ExampleKind;
+  /** The notice is a "used up" refusal: it carries the link to the example too. */
+  exampleInNotice: boolean;
   h1: React.Ref<HTMLHeadingElement>;
   box: React.Ref<HTMLTextAreaElement>;
   onCv(next: string): void;
@@ -400,7 +411,7 @@ interface FormProps {
   onRefused(): void;
 }
 
-function Form({ cv, error, left, blocked, notice, noticeRole, switchOff, h1, box, onCv, onSubmit, onRetry, onRefused }: FormProps) {
+function Form({ cv, error, left, blocked, notice, noticeRole, switchOff, exampleKind, exampleInNotice, h1, box, onCv, onSubmit, onRetry, onRefused }: FormProps) {
   const counted = cvCount(cv.length);
   return (
     <div className="split">
@@ -421,6 +432,11 @@ function Form({ cv, error, left, blocked, notice, noticeRole, switchOff, h1, box
               <button className="link" type="button" onClick={onRetry}>
                 Try again
               </button>
+            ) : null}
+            {exampleInNotice ? (
+              <a className="link" href={EXAMPLE_PATH}>
+                {EXAMPLE_REFUSAL_LINK} <ArrowOn />
+              </a>
             ) : null}
           </Notice>
         ) : null}
@@ -486,6 +502,11 @@ function Form({ cv, error, left, blocked, notice, noticeRole, switchOff, h1, box
             <p id="left">{leftLine(left)}</p>
           </div>
         </form>
+        <p className="example-link">
+          <a className="link" href={EXAMPLE_PATH}>
+            {exampleLinkText(exampleKind)} <ArrowOn />
+          </a>
+        </p>
       </div>
       <div className="side">
         <aside className="searchnote machine" aria-label="What a match runs, in short">

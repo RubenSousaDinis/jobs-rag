@@ -31,7 +31,8 @@
     "measure:chunks": "tsx scripts/measure-chunks.ts",
     "storage:report": "tsx scripts/storage-report.ts",
     "measure:hop": "tsx scripts/measure-hop.ts",
-    "measure:cold-limit": "tsx scripts/measure-cold-limit.ts"
+    "measure:cold-limit": "tsx scripts/measure-cold-limit.ts",
+    "match:example": "tsx scripts/match-example.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.20.0",

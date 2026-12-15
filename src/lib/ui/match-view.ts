@@ -67,27 +67,28 @@ export function layout(m: Matched): Layout {
 }
 
 /** The result's `h1` (3.10). */
-export function resultHeading(n: number, l: Layout): string {
+/** `cv`: whose CV, "your CV" on a real match, the example's own words on /match/example (PR 10j). */
+export function resultHeading(n: number, l: Layout, cv = "your CV"): string {
   if (l.unreached > 0) {
     const fits = l.fit === 0 ? "No job fits" : l.fit === 1 ? "1 job fits" : `${l.fit} jobs fit`;
-    return `${fits} your CV; ${l.unreached} of the ${n} ${l.unreached === 1 ? "was" : "were"} not reached`;
+    return `${fits} ${cv}; ${l.unreached} of the ${n} ${l.unreached === 1 ? "was" : "were"} not reached`;
   }
   if (l.cards.length === 0 && l.notFits.length === 0 && n > 0) return `No answer for any of the ${n} jobs`;
-  if (n === 1) return l.fit ? "The one job found fits your CV" : "The one job found does not fit your CV";
-  if (l.fit === 0) return `None of the ${n} jobs fits your CV`;
-  return `${l.fit} of ${n} jobs ${l.fit === 1 ? "fits" : "fit"} your CV`;
+  if (n === 1) return l.fit ? `The one job found fits ${cv}` : `The one job found does not fit ${cv}`;
+  if (l.fit === 0) return `None of the ${n} jobs fits ${cv}`;
+  return `${l.fit} of ${n} jobs ${l.fit === 1 ? "fits" : "fit"} ${cv}`;
 }
 
 /** The lead's first sentence (3.10); the page adds the sentence about numbers and "uncited". */
-export function resultLead(n: number, filtered: boolean): string {
+export function resultLead(n: number, filtered: boolean, cv = "your CV"): string {
   const inside = filtered ? " inside your filters" : "";
-  if (n === MATCH_JOBS) return `A model read the ${n} open jobs closest to your CV${inside}.`;
-  if (n === 1) return `The search found one open job close to your CV${inside}, and a model read it.`;
-  return `The search found ${n} open jobs close to your CV${inside}, and a model read each.`;
+  if (n === MATCH_JOBS) return `A model read the ${n} open jobs closest to ${cv}${inside}.`;
+  if (n === 1) return `The search found one open job close to ${cv}${inside}, and a model read it.`;
+  return `The search found ${n} open jobs close to ${cv}${inside}, and a model read each.`;
 }
 
 /** The margin note's three lines (3.10). `searched`: the corpus count, when the page has it. */
-export function resultNote(m: Matched, l: Layout, searched: number | null): string[] {
+export function resultNote(m: Matched, l: Layout, searched: number | null, cv = "your CV"): string[] {
   const n = m.jobs.length;
   const mode = m.searchMode.used === "words_only" ? "words only" : "hybrid";
   const parts = [`${n} sent to the model`, `${l.fit} fit`];
@@ -95,7 +96,7 @@ export function resultNote(m: Matched, l: Layout, searched: number | null): stri
   if (l.unparsed) parts.push(`${l.unparsed} without a verdict`);
   if (l.skipped) parts.push(`${l.skipped} not mentioned`);
   if (l.unreached) parts.push(`${l.unreached} not reached`);
-  return ["3 search phrases drafted from your CV", `${searched === null ? "" : `${num(searched)} jobs searched · `}${mode} · ${n} kept, at most 2 per company`, parts.join(" · ")];
+  return [`3 search phrases drafted from ${cv}`, `${searched === null ? "" : `${num(searched)} jobs searched · `}${mode} · ${n} kept, at most 2 per company`, parts.join(" · ")];
 }
 
 // ---- one job's lines, numbers and sources (3.11, 3.12) ----

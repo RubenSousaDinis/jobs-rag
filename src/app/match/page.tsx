@@ -10,6 +10,7 @@ import { headers } from "next/headers";
 import { connection } from "next/server";
 import { MatchScreen } from "@/components/match/match-screen";
 import { matchClientFromEnv } from "@/lib/llm/match/client-from-env";
+import { loadExample } from "@/lib/match/example/load";
 import { parseAddress } from "@/lib/ui/address";
 import { homeCorpus } from "@/lib/ui/server/corpus";
 import { matchAvailability, type MatchAvailability } from "@/lib/ui/server/match-availability";
@@ -49,6 +50,7 @@ export default async function MatchPage({ searchParams }: { searchParams: Params
       initialRefusal={refusal}
       corpusJobs={corpus?.jobs ?? null}
       testState={matchState ? `match-${matchState}` : null}
+      exampleKind={loadExample(now).kind}
     />
   );
 }
