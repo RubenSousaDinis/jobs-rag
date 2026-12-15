@@ -1340,3 +1340,38 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
   - #71 is now `needs-acceptance`.
 - **Not verified:** a real screen reader. That's the CPO's acceptance.
 - **Spend:** $0.
+
+## 2026-12-15: PR 10j merged; the deployment, day 1 (Vercel and the app database)
+
+- **PR 10j (GitHub #82, frontend-engineer): merged in round 1.** 96 tool calls, ~15 min, about
+  202k tokens.
+  - `/match/example` comes from the committed fallback, a replayed synthetic match. View ad and
+    Apply are hidden, because those jobs are invented.
+  - The loader prefers a fresh daily file (PRD 006 option b, a later PR).
+  - Re-run by the CTO: 495/495. Turning live links off by default fails a real-match test.
+  - **Carried to option b:** a file read at runtime on Vercel won't see a file written after the
+    build. Option b needs a store.
+  - **Spend:** $0. #70 is `needs-acceptance`.
+- **The deployment (with Rúben):**
+  - The corpus dump is outside the repo (87 MB). Restore rehearsed into a throwaway DB: 4,190
+    jobs and 33,604 embedded chunks, identical.
+  - The pilot's Voyage tokens, read from `crawl_runs`: 13,126 + 888,751 + 3,797,568 = **4.70 M**
+    (never logged before).
+  - Neon project created by Rúben. App tables migrated by the CTO, with the address hidden in the
+    output.
+  - The Vercel project was created by the CTO through the MCP; Rúben approved the access.
+    - Rúben told the CTO to set Vercel's secrets. Production only: `IP_HASH_SECRET` (generated,
+      shown nowhere), `APP_DATABASE_URL`, `ANTHROPIC_API_KEY`. Each was piped from `.env` to the
+      CLI, and no value was printed.
+    - `APP_DATABASE_URL` on Vercel is Neon's **direct** address, not the pooled one. The app's
+      connections send `statement_timeout` as a startup parameter, which PgBouncer can refuse.
+      The limiter tests against the pooled address stay a measurement for later.
+    - Node pinned to 22.x on the project. Vercel had picked 26 from `>=22.11`.
+  - **Incident:** Vercel's default protection on Hobby leaves the production domain public.
+    - The production address answered 200 for about 4 minutes. That build had no env vars, no
+      model key and no search service, and its pages were `noindex`.
+    - Fixed by setting the protection to `all`. All paths now answer 302.
+    - Lesson: curl the production alias straight after any project is created.
+  - **Waiting on Rúben:** the machine (restore, service), the tunnel, then `SEARCH_SERVICE_URL`
+    and `SEARCH_SERVICE_SECRET`. Also the Neon and machine regions, to choose the function region
+    (today `iad1`).

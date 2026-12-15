@@ -1,8 +1,12 @@
 # CTO state (2026-12-15, after PRs 11d, 13a, 10h)
 
 ## In flight
-- Nothing. Merged 2026-12-15: 11d (#75), 13a (#77), 10h (#78), 10i (#80). #71 and #73 are
-  needs-acceptance.
+- The deployment, day 1 (factory log 2026-12-15): Vercel project `jobs-rag` (protection `all`,
+  Node 22, three env vars set), Neon migrated. Next: Rúben's machine and tunnel, then the service
+  env vars, section 5 checks, section 6 measurements, and the function region.
+- Merged 2026-12-15: 11d, 13a, 10h, 10i, 10j. #70, #71 and #73 are needs-acceptance.
+- The corpus dump for the machine is at ~/jobs-rag-deploy/corpus.dump (pilot, 4.70 M Voyage
+  tokens spent).
 - Asked Rúben: #70, the example match (rec: yes, build the invented-jobs fallback now), and the
   deployment session.
 
