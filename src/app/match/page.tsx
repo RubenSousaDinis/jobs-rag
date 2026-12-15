@@ -16,11 +16,12 @@ import { matchAvailability, type MatchAvailability } from "@/lib/ui/server/match
 import { firstLoad } from "@/lib/ui/server/match-page";
 import { readAvailabilityTestState, readMatchTestState, testAvailability } from "@/lib/ui/server/match-test-states";
 import { clientIp } from "@/lib/ui/server/search-limit";
+import { ROBOTS_CLOSED } from "@/lib/ui/site-indexing";
 import { testStatesOn } from "@/lib/ui/server/test-states";
 
 export const metadata: Metadata = {
   title: "Match my CV · jobs-rag",
-  robots: { index: false, follow: false },
+  robots: ROBOTS_CLOSED,
 };
 
 type Params = Promise<Record<string, string | string[] | undefined>>;

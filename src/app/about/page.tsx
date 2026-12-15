@@ -3,7 +3,7 @@
 //
 // Static: no database, no request, no client code. Every fact comes from constants (site-facts.ts),
 // so the build prerenders it. The crawler's User-Agent points here once it has a domain (spec 5.6),
-// so the path is fixed. No robots of its own: it follows the layout's, which PR 13 opens.
+// so the path is fixed. No robots of its own: it follows the layout's, open when SITE_INDEXABLE=1 (PR 13a).
 
 import type { Metadata } from "next";
 import { AboutPage } from "@/components/about-page";

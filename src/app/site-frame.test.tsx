@@ -4,6 +4,10 @@
 // Rendered through the real layout around the real pages, with the match link off and on: the header
 // always carries "Eval", and the footer "How the search is measured" and "About, privacy and
 // takedown", then the unchanged disclaimer, on every one.
+//
+// PR 13a: the robots each route ends up with, with SITE_INDEXABLE off and on. Next takes a page's
+// own `robots` over the layout's whole (it does not merge the two objects), which `effectiveRobots`
+// copies; the real build is checked by hand in the PR (curl of each page's <meta name="robots">).
 
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -33,11 +37,13 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const { default: RootLayout } = await import("./layout");
+const { default: RootLayout, generateMetadata: layoutMetadata } = await import("./layout");
 const { default: Home } = await import("./page");
-const { default: MatchPage } = await import("./match/page");
-const { default: About } = await import("./about/page");
-const { default: Eval } = await import("./eval/page");
+const { default: MatchPage, metadata: matchMetadata } = await import("./match/page");
+const { generateMetadata: searchMetadata } = await import("./search/page");
+const { default: About, metadata: aboutMetadata } = await import("./about/page");
+const { default: Eval, metadata: evalMetadata } = await import("./eval/page");
+const { siteIndexable } = await import("@/lib/ui/site-indexing");
 const { FootNav, SiteNav } = await import("@/components/site-nav");
 const { footerLinks, headerLinks } = await import("@/lib/ui/site-links");
 
@@ -132,5 +138,43 @@ describe("the link lists (site-links.ts)", () => {
     const d = new DOMParser().parseFromString(html, "text/html");
     expect(d.querySelectorAll("a")).toHaveLength(5);
     expect(d.querySelectorAll("a[data-next-link]")).toHaveLength(0);
+  });
+});
+
+describe("robots per route (PR 13a, SITE_INDEXABLE)", () => {
+  type Robots = { index?: boolean; follow?: boolean } | string | null | undefined;
+  const search = (params: Record<string, string>) => async () => (await searchMetadata({ searchParams: Promise.resolve(params) })).robots as Robots;
+  // The page's own robots, or undefined when it has none and inherits the layout's.
+  const ROUTES: Record<string, () => Promise<Robots>> = {
+    "/": async () => undefined,
+    "/about": async () => aboutMetadata.robots as Robots,
+    "/eval": async () => evalMetadata.robots as Robots,
+    "/search": search({}),
+    "/search?q=test": search({ q: "test" }),
+    "/search?q=test&f=…&state=…": search({ q: "test", f: "remote", state: "error" }),
+    "/match": async () => matchMetadata.robots as Robots,
+  };
+  const OPEN_WHEN_ON = new Set(["/", "/about", "/eval"]);
+  const closed = { index: false, follow: false };
+
+  async function effectiveRobots(path: string) {
+    return (await ROUTES[path]!()) ?? (layoutMetadata().robots as Robots);
+  }
+
+  it.each(Object.keys(ROUTES))("flag off (unset): %s is noindex, nofollow", async (path) => {
+    vi.stubEnv("SITE_INDEXABLE", undefined);
+    expect(await effectiveRobots(path)).toEqual(closed);
+  });
+
+  it.each(Object.keys(ROUTES))("flag on (\"1\"): %s is indexable only if it is one of ours, not a result", async (path) => {
+    vi.stubEnv("SITE_INDEXABLE", "1");
+    expect(await effectiveRobots(path)).toEqual(OPEN_WHEN_ON.has(path) ? { index: true, follow: true } : closed);
+  });
+
+  it("the flag is on for the exact value 1 only", () => {
+    expect(siteIndexable({})).toBe(false);
+    for (const v of ["", "0", "true", "yes", "on", "2"]) expect(siteIndexable({ SITE_INDEXABLE: v })).toBe(false);
+    expect(siteIndexable({ SITE_INDEXABLE: "1" })).toBe(true);
+    expect(siteIndexable({ SITE_INDEXABLE: " 1 " })).toBe(true);
   });
 });

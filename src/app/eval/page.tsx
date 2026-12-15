@@ -5,7 +5,7 @@
 // the JSON, so the route has no file read of its own for them: invalid JSON fails the bundle and a
 // malformed row fails the prerender (parseResultRows throws). A broken file must not publish a page
 // that looks fine (handoff 7).
-// No robots of its own: it follows the layout's, which PR 13 opens.
+// No robots of its own: it follows the layout's, open when SITE_INDEXABLE=1 (PR 13a).
 
 import type { Metadata } from "next";
 import { EvalPage } from "@/components/eval-page";

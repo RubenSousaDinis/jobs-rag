@@ -12,6 +12,7 @@ import { hasFilterParam, parseAddress, searchHref } from "@/lib/ui/address";
 import { readSentence, readsSentences, searchFiltersFor, searchQueryFor } from "@/lib/ui/server/read-sentence";
 import { runSearch } from "@/lib/ui/server/run-search";
 import { clientIp } from "@/lib/ui/server/search-limit";
+import { ROBOTS_CLOSED } from "@/lib/ui/site-indexing";
 import { readTestState } from "@/lib/ui/server/test-states";
 
 type Params = Promise<Record<string, string | string[] | undefined>>;
@@ -21,7 +22,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Params 
   return {
     // The query is set as the document's title text by React, never as markup.
     title: q ? `${q.length > 80 ? `${q.slice(0, 79)}…` : q} · jobs-rag search` : "Search · jobs-rag",
-    robots: { index: false, follow: false },
+    robots: ROBOTS_CLOSED,
   };
 }
 

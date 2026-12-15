@@ -5,6 +5,7 @@
 // the PR that ships its target (handoff 1). PR 10d adds the header's "Match my CV", shown only when a
 // match can run (match-page.ts, matchLinksShown). PR 12b adds the footer's links before the
 // disclaimer (design 12 handoff 3.1); both lists are in site-links.ts. PR 12c adds the links to /eval.
+// PR 13a: robots follow SITE_INDEXABLE (site-indexing.ts); results pages override them, always closed.
 
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Newsreader, Schibsted_Grotesk } from "next/font/google";
@@ -12,6 +13,7 @@ import type { ReactNode } from "react";
 import { FootNav, SiteNav, Wordmark } from "@/components/site-nav";
 import { matchLinksShown } from "@/lib/ui/server/match-page";
 import { SITE } from "@/lib/ui/site-facts";
+import { siteRobots } from "@/lib/ui/site-indexing";
 import { footerLinks, headerLinks } from "@/lib/ui/site-links";
 import "./tokens.css";
 import "./globals.css";
@@ -20,12 +22,15 @@ const sans = Schibsted_Grotesk({ subsets: ["latin"], display: "swap", variable: 
 const serif = Newsreader({ subsets: ["latin"], display: "swap", axes: ["opsz"], variable: "--font-newsreader" });
 const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], display: "swap", variable: "--font-plex-mono" });
 
-export const metadata: Metadata = {
-  title: "jobs-rag: search open jobs in plain words",
-  description: "Search open jobs in plain words, then see why each result ranked where it did.",
-  // Not public yet (plan: PR 13 turns indexing on).
-  robots: { index: false, follow: false },
-};
+// A function, not a constant, so the flag is read when the page renders (at build for static pages)
+// and not once when the module loads.
+export function generateMetadata(): Metadata {
+  return {
+    title: "jobs-rag: search open jobs in plain words",
+    description: "Search open jobs in plain words, then see why each result ranked where it did.",
+    robots: siteRobots(process.env),
+  };
+}
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 

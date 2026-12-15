@@ -24,6 +24,7 @@ untracked `deploy/self-hosted/.env` on the machine.
 | `SEARCH_SERVICE_URL` | `https://<service-hostname>` | The base; the app adds `/v1/search` and `/v1/corpus`. A path prefix is kept |
 | `SEARCH_SERVICE_SECRET` | the same value as on the machine | 32+ characters |
 | the model key | later (PRs 9b, 10b) | Until then the match says "not set up" and no sentence is read |
+| `SITE_INDEXABLE` | `1` on launch day, **Production only**; unset before | Unset (or anything but `1`): every page is `noindex, nofollow`. `1`: home, `/eval` and `/about` become indexable; `/search` and `/match` stay `noindex, nofollow` always. Section 7 |
 
 Not on Vercel: `DATABASE_URL`, `VOYAGE_API_KEY`, `SEARCH_UI_TEST_STATES`.
 
@@ -152,3 +153,25 @@ APP_DATABASE_URL=... IP_HASH_SECRET=... pnpm measure:cold-limit --idle-minutes 1
 `measure:cold-limit` writes two `rate_limits` rows per sample for the documentation address
 192.0.2.1, and says when a check took longer than the app's 1.5 s limit (in the app, that search
 would have run as words only).
+
+## 7. Launch day: turn indexing on
+
+Before launch every page says `<meta name="robots" content="noindex, nofollow">`. On launch day, after
+the domain is live and protection is off (`docs/launch-checklist.md`):
+
+1. Vercel → Settings → Environment Variables: add `SITE_INDEXABLE` = `1` for **Production** only.
+   Previews keep the default, so no preview URL is ever indexed.
+2. Redeploy production. The variable is read when a page renders, and `/about` and `/eval` render
+   at build time: without a new deployment they keep the old value.
+3. Check each page's `robots` line:
+
+   ```sh
+   for p in / /about /eval '/search?q=test' /match; do
+     printf '%-16s ' "$p"; curl -s "https://<domain>$p" | grep -o '<meta name="robots"[^>]*>'
+   done
+   ```
+
+   Expected: `/`, `/about`, `/eval` say `index, follow`; `/search?q=test` and `/match` say
+   `noindex, nofollow`.
+
+To take it back, delete the variable and redeploy.
