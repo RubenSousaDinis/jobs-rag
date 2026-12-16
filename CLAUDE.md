@@ -61,13 +61,14 @@ These override any "ask first" rule in Rúben's global instructions, for this re
 
 - Claude: Claude Code runs on Rúben's subscription. The app's API calls use his included API credits
   only. The live app's LLM cap is $40/month (and $2 a UTC day in the ledger, `BUDGET_CAPS`).
-- Voyage: free tokens only (200M for `voyage-4`), no payment method on the account. Log every
-  embedding run's tokens; stop and escalate before the running total passes 150M.
+- Voyage: free tokens only (200M for `voyage-4`). A card is on file (decision 7, 2026-12-16), so
+  usage past 200M would be billed: log every embedding run's tokens; stop and escalate before the
+  running total passes 150M.
 - Neon Free, Vercel Hobby, GitHub Actions free minutes; the corpus database is self-hosted on Rúben's
   hardware (`docs/company/decisions.md`, decision 6), and its details never enter this repo.
 
 Every run that calls a paid API needs its leader's OK with an estimate first, and its real cost goes
-in the factory log. Never upgrade a plan, add a payment method or choose a paid option: escalate.
+in the factory log. Never upgrade a plan, buy credits or choose a paid option: escalate.
 
 ## Stack and conventions
 

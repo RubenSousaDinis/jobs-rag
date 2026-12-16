@@ -41,6 +41,12 @@ Moved here from `docs/spec.md` §0 on 2026-12-14, unchanged; its history before 
    minute (vagas' measurement; Voyage's page gives no figure for this tier, so PR 4c measures it
    first). At that pace the pilot takes ~10 hours and the full corpus ~7 days of continuous
    running **(E)**.
+   - **Superseded 2026-12-16:** Rúben added a payment method (CEO, in chat). The account is at
+     Usage tier 1: 2,000 RPM and 8M TPM for `voyage-4` (Voyage dashboard, 2026-12-16). Voyage's
+     docs: "Even with a payment method entered, the free tokens ... will still apply"; the first
+     200M `voyage-4` tokens are free, billing starts after. Rule now: free tokens only, stop and
+     escalate before 150M (14.58M used on 12-16 per the dashboard). Embedding runs are paced at
+     300 RPM / 1M TPM, an eighth of the limit. Live search no longer risks the 3 RPM ceiling.
 8. **The app runs on Vercel (2026-12-12).** With decision 6 the app and the corpus database are in
    different places. §14 has the design that connects them; that design is the CTO's.
 
