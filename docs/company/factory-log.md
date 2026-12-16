@@ -1476,3 +1476,14 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
   counter in `runs` not moving for >10 min is the signal.
 - CEO asked whether it can go faster for free: no. The no-card limit is the bottleneck; a payment
   method was not recommended, as 12-21 is two weeks before the 01-04 start-by date.
+
+## 2026-12-16: 11c embed run re-paced after the Voyage card
+
+- Rúben's Voyage dashboard shows Usage tier 1 (he had added a card): 2,000 RPM / 8M TPM for
+  `voyage-4`; free tokens still apply (Voyage docs). Decision 7 updated (#98). Dashboard total
+  12-16: 14,579,636 tokens used, which agrees with `crawl_runs` plus unrecorded query embeddings.
+- Run 9 stopped at 10:36 UTC: **9,176,073 tokens** over ~20 h at ~7,750/min. Rúben changed the
+  server ops script's `embed-full` to `--rpm 300 --tpm 1000000` (sudo; the CTO has none outside it).
+- Run 10 from 10:37 UTC: 128-input batches of ~17k tokens, **~59,800 tokens/min measured** over
+  5 min (~17 s a batch, sequential: the server's write, not Voyage, is now the limit). 344,992
+  hashes left; ETA ~2026-12-17 02:00 UTC.

@@ -1,8 +1,8 @@
 # CTO state (2026-12-15, afternoon: full corpus crawled, embedding)
 
 ## In flight
-- **11c embed run** on the server: run 9 since 12-15 14:44 UTC (run 8 cut by a power loss, 101,300
-  tokens), `embed-full`, `--max-tokens 90M`, ~64 M tokens, ETA ~12-21. Check daily that `runs`'
+- **11c embed run** on the server: run 10 since 12-16 10:37 UTC at 300 RPM / 1M TPM (Voyage card, tier 1;
+  ~60k tokens/min), ETA ~12-17 02:00 UTC. Runs 8 (power loss, 101,300) and 9 (9,176,073) before it.
 [line removed before the repo went public]
   (also `runs`, `counts`, `size`, `stats`; `run-stop embed-full`; rerun `embed-full` resumes).
   57,536 jobs, 486,137 chunks, DB 1.3 GB before vectors, DB cap 2 GB.
