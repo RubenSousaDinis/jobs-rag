@@ -1,11 +1,9 @@
 # CTO state (2026-12-15, afternoon: full corpus crawled, embedding)
 
 ## In flight
-- **11c embed run** on the server: run 10 since 12-16 10:37 UTC at 300 RPM / 1M TPM (Voyage card, tier 1;
-  ~60k tokens/min), ETA ~12-17 02:00 UTC. Runs 8 (power loss, 101,300) and 9 (9,176,073) before it.
+- **11c embed done** 12-17 13:31 UTC: 486,137 chunks with vectors, 48.5M tokens (run 10); Voyage
+  total in crawl_runs 62.5M. DB 2,502 MB on disk. Ops script: `ssh server sudo -n
 [line removed before the repo went public]
-  (also `runs`, `counts`, `size`, `stats`; `run-stop embed-full`; rerun `embed-full` resumes).
-  57,536 jobs, 486,137 chunks, DB 1.3 GB before vectors, DB cap 2 GB.
 - **PR 10k** merged 12-15 (#95); #91 is needs-acceptance (CPO, two phones).
 - **6b labelling:** Rúben has the page (`fixtures/real/eval-labelling.html`, 650 judgements, two
   sittings). On his export → `eval/gold-real-labels.json` → 6b part 2: score text/vector/hybrid and

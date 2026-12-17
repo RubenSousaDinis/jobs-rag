@@ -1487,3 +1487,13 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - Run 10 from 10:37 UTC: 128-input batches of ~17k tokens, **~59,800 tokens/min measured** over
   5 min (~17 s a batch, sequential: the server's write, not Voyage, is now the limit). 344,992
   hashes left; ETA ~2026-12-17 02:00 UTC.
+
+## 2026-12-17: 11c embed run finished
+
+- **Run 10 ok**, 2026-12-16 10:37 → 2026-12-17 13:31 UTC (97,260 s, ~27 h; the 15 h ETA from the
+  first 5 minutes was wrong: the pace fell as the table filled, cause not measured). 344,992 inputs
+  into 380,579 chunks, 2,696 requests, **48,529,338 Voyage tokens**; term_stats 171,110 terms.
+- Corpus: 57,536 jobs, **486,137 chunks, all with vectors**. DB on disk 2,502 MB.
+- Voyage running total in `crawl_runs`: **62,506,156** (+ unrecorded query embeddings), of the
+  150M stop and 200M free. Spend $0.
+- Not yet done: the daily crawler (the corpus is as of 12-15), the full-size latency measurements.
