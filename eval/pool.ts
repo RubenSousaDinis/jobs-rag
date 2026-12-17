@@ -24,7 +24,7 @@ import path from "node:path";
 import type { Sql } from "postgres";
 import type { QueryEmbedder } from "../src/lib/rag/query-cache";
 import { search, type JobCard, type SearchVariant } from "../src/lib/rag/search";
-import type { RealGoldQuery } from "./gold-real";
+import { GOLD_REAL, slimGold, SLIM_IDS, type RealGoldQuery } from "./gold-real";
 import { K, type Mode } from "./score";
 
 export const POOL_DIR = path.join("fixtures", "real");
@@ -64,6 +64,35 @@ export const POOL_RUNS: readonly PoolRun[] = [
   { name: "hybrid all-then-any", mode: "hybrid", variant: { text: "all-then-any" }, depth: VARIANT_DEPTH },
   { name: "hybrid top3-sum", mode: "hybrid", variant: { grouping: "top3-sum" }, depth: VARIANT_DEPTH },
 ];
+
+/**
+ * The slim round's only run (decision 2026-12-17): the top 5 of hybrid, the mode the site deploys.
+ * Its bias: every job graded right is, by construction, in hybrid's top 5, so hybrid's recall@10 on
+ * these labels is 100% and means nothing. A row on them leads with the share of the top 5 graded
+ * right and MRR; recall returns when other rankings are pooled.
+ */
+export const SLIM_DEPTH = 5;
+export const SLIM_RUNS: readonly PoolRun[] = [{ name: "hybrid", mode: "hybrid", variant: {}, depth: SLIM_DEPTH }];
+
+export type PoolScope = "all" | "text-only" | "slim";
+
+export interface PoolPlan {
+  gold: readonly RealGoldQuery[];
+  runs: readonly PoolRun[];
+  /** Shown on the labelling page when the pool is not the full one; null for the full pool. */
+  round: string | null;
+  /** Whether every query needs a cached vector (any run that isn't text). */
+  needsVectors: boolean;
+}
+
+/** Which queries and rankings `pnpm eval:pool` pools, per flag. Pure. */
+export function poolPlan(scope: PoolScope): PoolPlan {
+  if (scope === "slim") {
+    return { gold: slimGold(), runs: SLIM_RUNS, round: `Slim round: ${SLIM_IDS.length} questions, hybrid's top ${SLIM_DEPTH}`, needsVectors: true };
+  }
+  const runs = scope === "text-only" ? POOL_RUNS.filter((r) => r.mode === "text") : POOL_RUNS;
+  return { gold: GOLD_REAL, runs, round: null, needsVectors: scope !== "text-only" };
+}
 
 /** Passages shown per candidate, and their length cap: enough to judge, short enough to read in seconds. */
 export const PASSAGES_MAX = 3;

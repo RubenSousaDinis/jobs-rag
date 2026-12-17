@@ -82,3 +82,80 @@ open fixtures/real/eval-labelling.html
 Grade ten candidates and watch the median seconds a judgement in the header. Then look at the
 "found by one ranking only" line the pool printed: that number is what each extra ranking costs the
 labeller, and it is the honest price of comparing it.
+
+## The slim round (PR 6c)
+
+### Why a slim set
+
+The full pool asked for 650 judgements, about three hours of the one person who can label. That
+was more than he could give before launch, and a launch page needs one real human-labelled row more
+than it needs a comparison of eight rankings. So the first row rests on a **slim set**: 15 of the 31
+questions, judged on **hybrid's top 5 only**, hybrid being the mode the site runs
+(decision 2026-12-17).
+
+The 15 were picked by a rule written before any result was looked at: id order inside each group.
+The first four by meaning, E01 plus the CEO's four, the first three filter queries and the first
+three CV queries ([`SLIM_IDS`](../../../../blob/main/eval/gold-real.ts)). Choosing by id rather than
+by "the ones that look interesting" is what keeps the choice from leaning on the outcome. All four
+groups of spec §10 are in, but three questions a group is too few for a per-group number: the row
+shows one overall number, and says it rests on 15 questions.
+
+### The bias of pooling one ranking
+
+Pooling several rankings gives each one a fair chance to be credited for what it found. Pooling one
+ranking gives that ranking every chance and no one else any. In particular **hybrid's recall@10 is
+100% by construction**: recall's denominator is the right jobs that were labelled, and every
+labelled job is, by definition, in hybrid's top 5. That number would look like a triumph and measure
+nothing.
+
+So the slim row leads with two numbers that don't have that problem:
+
+- **Right in the top 5**: the share of hybrid's top 5 graded 1 or 2. It asks "of what we show
+  first, how much is worth a look?", and every card in it was judged.
+- **MRR**: where the first right job sits, on average (1 = always first).
+
+Recall comes back when other rankings are pooled. Text and vector, scored on these labels, would be
+punished for every right job they found that hybrid didn't, because those were never labelled. The
+slim labels can't compare rankings; they can only describe hybrid.
+
+### What was measured
+
+| What | Value | Measured / estimated | Command |
+|---|---|---|---|
+| Slim pool | 71 judgements: 5 for 14 questions, 1 for F01 | measured | `pnpm eval:pool --slim` |
+| Time to pool | 3.3 s, no keys, no network (vectors from `eval.query_cache`) | measured | same |
+| Labelling time | 18–24 min at 15–20 s a judgement | estimated | same |
+| Full pool, for comparison | 650 judgements, 163–217 min | measured | `pnpm eval:pool` |
+
+F01 ("backend engineer" with filters) has one candidate: hybrid found only one job in the snapshot
+that passes its filters. That is a finding about the query and the corpus, not a bug to fix by
+rewriting the query.
+
+Every slim card is also in hybrid's top 10, so every one of them was on the full page: any grade
+already given there counts.
+
+![The slim labelling page, with the ads' text blurred](images/06c-slim-labelling-page-blurred.jpg)
+
+### Pitfalls
+
+- **Editing the gold file changes its version.** The version is a hash of `eval/gold-real.ts`'s
+  bytes, and the page keeps grades in localStorage under `jobs-rag-labels:<version>`. Appending
+  `SLIM_IDS` to the file moved the version from `dc49a8d3d3d7` to a new one, which would have hidden
+  every grade given on the full page. The page now also reads the keys of earlier versions whose
+  queries are byte-for-byte the same (`CARRY_OVER_GOLD_VERSIONS` in `eval/labels.ts`), and copies
+  them under the new key on load. A version that changed a query must never go in that list.
+- **One ad, several ids.** A card is shown under one copy's id, and a different pool can pick a
+  different copy. A grade saved under any copy's id lands on the card.
+- **Exporting a smaller page must not lose the bigger page's work.** The export keeps every grade in
+  the browser, including those for jobs the slim pool doesn't hold.
+- **Same file, same browser storage.** The slim page is written to the same path as the full page.
+  Some browsers scope `file://` storage by path, so a new file name could have lost the grades.
+
+### Exercise
+
+Run `pnpm eval:pool` (the full pool) and, in `fixtures/real/eval-pool.json`, count the jobs for E10
+whose `foundBy` holds "text" but not "hybrid". On slim labels every one of them would score as wrong
+for text without anyone having read it. Then take one question where hybrid's top 5 holds two right
+jobs, and suppose a job only text found turns out to be right too: what happens to hybrid's
+recall@10 on that question, and to "right in the top 5"? Which of the two numbers did the extra
+label leave alone, and why is that the one to lead with?

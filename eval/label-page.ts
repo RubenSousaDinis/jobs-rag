@@ -18,9 +18,21 @@ export function scriptJson(value: unknown): string {
   return JSON.stringify(value).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 }
 
+export interface PageOptions {
+  /** Which round this page is, shown in the header ("Slim round: …"); absent for the full pool. */
+  round?: string | null;
+  /**
+   * Earlier gold versions whose grades in localStorage this page reads too, because their queries are
+   * the same as this version's (eval/labels.ts, CARRY_OVER_GOLD_VERSIONS). The current key wins.
+   */
+  carryOver?: readonly string[];
+}
+
 /** What the page embeds: the pool without `foundBy` (where a job came from is not shown). */
-export function pageData(pool: Pool, existing: LabelsFile) {
+export function pageData(pool: Pool, existing: LabelsFile, page: PageOptions = {}) {
   return {
+    round: page.round ?? null,
+    carryOver: [...(page.carryOver ?? [])],
     goldVersion: pool.goldVersion,
     capturedOn: pool.capturedOn,
     queries: pool.queries.map((q) => ({
@@ -35,7 +47,7 @@ export function pageData(pool: Pool, existing: LabelsFile) {
   };
 }
 
-export function labelPageHtml(pool: Pool, existing: LabelsFile): string {
+export function labelPageHtml(pool: Pool, existing: LabelsFile, page: PageOptions = {}): string {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -77,11 +89,14 @@ button kbd { font: 12px ui-monospace, monospace; color:var(--muted); margin-righ
 .help { font-size:12px; color:var(--muted); margin-top:14px; }
 a { color:var(--accent); }
 .done { font-size:18px; }
+#round { color:var(--fg); font-weight:600; background:var(--mark); border-radius:4px; padding:0 6px; }
+#round:empty { display:none; }
 </style>
 </head>
 <body>
 <header>
   <div class="bar">
+    <span id="round"></span>
     <span>Query <strong id="qpos"></strong> · <span id="qgroup"></span></span>
     <span>Candidate <strong id="cpos"></strong></span>
     <span>Judged <strong id="judged"></strong></span>
@@ -97,7 +112,7 @@ a { color:var(--accent); }
   <nav><ol id="list"></ol></nav>
   <section id="view"></section>
 </main>
-<script type="application/json" id="data">${scriptJson(pageData(pool, existing))}</script>
+<script type="application/json" id="data">${scriptJson(pageData(pool, existing, page))}</script>
 <script>
 "use strict";
 const D = JSON.parse(document.getElementById("data").textContent);
@@ -110,8 +125,20 @@ for (const q of D.queries) for (const c of q.candidates) {
   const hit = D.existing.find((l) => l.q === q.id && c.copies.includes(l.job));
   if (hit) grades.set(q.id + " " + c.job, hit.grade);
 }
-try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(KEY) || "{}"))) grades.set(k, v); } catch (e) {}
+// "Q copy" -> "Q card": another pool may have shown the card under a different copy's id.
+const own = new Map();
+for (const q of D.queries) for (const c of q.candidates) for (const id of c.copies) own.set(q.id + " " + id, q.id + " " + c.job);
+function load(key) {
+  try {
+    for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(key) || "{}"))) if (v === 0 || v === 1 || v === 2) grades.set(own.get(k) || k, v);
+  } catch (e) {}
+}
+// Grades given on a page of an earlier, equivalent gold version first, so this version's win.
+for (const v of D.carryOver) load("jobs-rag-labels:" + v);
+load(KEY);
 const save = () => localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(grades)));
+// Carried-over grades are written under this version's key at once, so they no longer depend on the old key.
+if (D.carryOver.length && grades.size) save();
 
 const flat = [];
 D.queries.forEach((q, qi) => q.candidates.forEach((c, ci) => flat.push({ qi, ci })));
@@ -161,6 +188,7 @@ function render() {
   const c = q.candidates[ci];
   $("qpos").textContent = (qi + 1) + " / " + D.queries.length + " (" + q.id + ")";
   $("qgroup").textContent = q.group;
+  $("round").textContent = D.round || "";
   $("cpos").textContent = (ci + 1) + " / " + q.candidates.length;
   $("query").textContent = q.query;
   $("intent").textContent = q.intent;
@@ -230,8 +258,15 @@ function exportLabels() {
     const g = grades.get(q.id + " " + c.job);
     if (g != null) labels.push({ q: q.id, job: c.job, grade: g });
   }
-  // Labels from the committed file for jobs no longer in this pool are kept, never dropped.
-  for (const l of D.existing) if (!inPool.has(l.q + " " + l.job)) labels.push(l);
+  // Grades for jobs not in this pool (given on another pool's page, or carried over) and labels from
+  // the committed file are kept, never dropped: a slim page's export must not lose the full page's work.
+  const kept = new Set();
+  for (const [k, g] of grades) {
+    if (inPool.has(k)) continue;
+    const [q, job] = k.split(" ");
+    if (q && job) { labels.push({ q, job, grade: g }); kept.add(k); }
+  }
+  for (const l of D.existing) if (!inPool.has(l.q + " " + l.job) && !kept.has(l.q + " " + l.job)) labels.push(l);
   labels.sort((a, b) => (a.q < b.q ? -1 : a.q > b.q ? 1 : a.job < b.job ? -1 : a.job > b.job ? 1 : 0));
   const lines = labels.map((l) => "    " + JSON.stringify({ q: l.q, job: l.job, grade: l.grade }));
   const text = '{\\n  "version": 1,\\n  "goldVersion": ' + JSON.stringify(D.goldVersion) + ',\\n  "labels": [' + (lines.length ? "\\n" + lines.join(",\\n") + "\\n  " : "") + "]\\n}\\n";

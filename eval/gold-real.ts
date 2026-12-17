@@ -255,3 +255,21 @@ export const GOLD_REAL: readonly RealGoldQuery[] = [
     intent: "Security engineering roles (cloud, corporate, detection) they qualify for. 1: GRC / compliance roles, or IT roles with a security part.",
   },
 ];
+
+/**
+ * The slim set the first real row rests on (CEO decision and PRD 003 amendment, 2026-12-17): 15 of
+ * the 31, so the CEO labels ~75 cards instead of 650. Chosen by id order inside each group, before
+ * any result was looked at, so nobody picked by outcome: the first four by meaning, E01 plus the
+ * CEO's four (E08–E11), the first three filter and the first three CV queries. All four groups of
+ * spec §10 are in; three a group is enough for one overall number, too few for per-group numbers.
+ */
+export const SLIM_IDS: readonly string[] = ["M01", "M02", "M03", "M04", "E01", "E08", "E09", "E10", "E11", "F01", "F02", "F03", "C01", "C02", "C03"];
+
+/** The slim set's queries, in SLIM_IDS order. Throws on an id the gold set doesn't have. */
+export function slimGold(gold: readonly RealGoldQuery[] = GOLD_REAL): RealGoldQuery[] {
+  return SLIM_IDS.map((id) => {
+    const q = gold.find((g) => g.id === id);
+    if (!q) throw new Error(`slim id ${id} is not in the gold set`);
+    return q;
+  });
+}

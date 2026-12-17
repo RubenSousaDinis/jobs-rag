@@ -48,6 +48,14 @@ export function goldRealVersion(file = GOLD_REAL_FILE): string {
 }
 
 /**
+ * Earlier versions of eval/gold-real.ts whose queries (ids, text, filters, intents) are the same as
+ * today's, so a grade given under one still holds: the labelling page reads their localStorage keys
+ * too. dc49a8d3d3d7 is the file before PR 6c appended SLIM_IDS (checked: today's file is its bytes
+ * plus appended lines). A version that changed a query must never be added here.
+ */
+export const CARRY_OVER_GOLD_VERSIONS: readonly string[] = ["dc49a8d3d3d7"];
+
+/**
  * The version a saved row carries: the gold file's and the labels' bytes together, so a row says
  * which labels scored it. Changing either starts a new series on /eval.
  */

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { MAX_QUERY_CHARS, parseSearchRequest } from "../src/lib/rag/filters";
-import { GOLD_REAL } from "./gold-real";
+import { GOLD_REAL, SLIM_IDS, slimGold } from "./gold-real";
 import { goldRealVersion, readLabels } from "./labels";
 
 describe("real gold set", () => {
@@ -35,5 +35,14 @@ describe("real gold set", () => {
   it("the committed labels belong to this version of the gold file", async () => {
     // A changed gold-real.ts must come with re-made labels (or an empty file for the new version).
     expect((await readLabels(GOLD_REAL)).goldVersion).toBe(goldRealVersion());
+  });
+
+  it("has a slim set of 15 for the first real row: all four groups, the CEO's four included", () => {
+    // PRD 003 amendment and decision 2026-12-17: the first row rests on 15 questions.
+    expect(SLIM_IDS).toEqual(["M01", "M02", "M03", "M04", "E01", "E08", "E09", "E10", "E11", "F01", "F02", "F03", "C01", "C02", "C03"]);
+    const slim = slimGold();
+    expect(slim.map((q) => q.id)).toEqual([...SLIM_IDS]);
+    expect(new Set(slim.map((q) => q.group))).toEqual(new Set(["meaning", "exact-term", "filter", "cv"]));
+    expect(slim.filter((q) => q.source === "ceo").map((q) => q.id)).toEqual(GOLD_REAL.filter((q) => q.source === "ceo").map((q) => q.id));
   });
 });
