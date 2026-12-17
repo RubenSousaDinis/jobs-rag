@@ -1,7 +1,7 @@
 # PRD 003: Eval and about pages on real data
 
 Status: **built** (PRs 12a–12c) and showing the fixture series only. Open: the real-snapshot rows
-(PR 6b, which needs ~2 hours of Rúben's labelling), the site facts (takedown contact), the deployment.
+(PR 6b on a slim gold set: 15 questions, top 5 of hybrid, ~45 min of Rúben's labelling; decision 2026-12-17), the site facts (takedown contact), the deployment.
 Spec §3.3, §3.4, §10. Design: `design/12-eval-about/`.
 
 - **User and job:** a hiring manager (or a learner) wants to know whether the search is any good, and
@@ -14,9 +14,11 @@ Spec §3.3, §3.4, §10. Design: `design/12-eval-about/`.
      CV and a search sentence, each provider's retention terms, the takedown contact, the repository.
 - **Acceptance criteria** (deployed app, 360 and 1280 px, light and dark):
   - [ ] `/eval` shows at least one row on the **real snapshot**, labelled apart from the fixture series,
-        with the date and the commit.
+        with the date, the commit, and how many questions it rests on (15 at first), said plainly
+        next to the headline number.
   - [ ] Each metric has a worked example a non-specialist can follow.
-  - [ ] "What didn't work" lists at least rerank, contextual retrieval and every losing variant from 6b.
+  - [ ] "What didn't work" lists at least rerank, contextual retrieval and every variant 6b measured (variants not measured on the slim set are not
+        claimed either way).
   - [ ] The per-question table scrolls inside itself at 360 px; the page does not.
   - [ ] `/about` shows a real takedown contact (not the fallback text) and links each provider's terms.
   - [ ] Nothing on either page says "Ashby" in a way that suggests a partnership.
