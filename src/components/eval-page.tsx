@@ -6,7 +6,7 @@
 // gold file is rendered as text, never as HTML.
 
 import type { ReactNode } from "react";
-import type { SavedRow } from "../../eval/results";
+import { questionCount, type SavedRow } from "../../eval/results";
 import { DEPTH, K } from "../../eval/score";
 import type { TriedEntry } from "../../eval/tried";
 import type { GoldQuery } from "../../eval/gold-fixture";
@@ -196,11 +196,13 @@ const metric = (s: { k: number }, which: "recall" | "hit") => `${which}@${s.k}`;
 
 // ---- 1 Where it stands ----
 
-function Stat({ name, value, sentence, machine }: { name: string; value: string | null; sentence: string; machine: ReactNode }) {
+function Stat({ name, value, questions, sentence, machine }: { name: string; value: string | null; questions: number | null; sentence: string; machine: ReactNode }) {
   return (
     <div className="stat">
       <dt>{name}</dt>
       <dd className={value === null ? "stat-n none" : "stat-n"}>{value === null ? <None why="not recorded for this run" /> : value}</dd>
+      {/* A number with no sample size reads as more certain than it is (CEO decision 2026-12-17). */}
+      {value !== null && questions !== null ? <dd className="stat-q machine">on {n(questions)} {questions === 1 ? "question" : "questions"}</dd> : null}
       <dd className="stat-s">{sentence}</dd>
       <dd className="stat-m machine">{machine}</dd>
     </div>
@@ -214,11 +216,13 @@ function Stats({ s, row }: { s: Series; row: Run }) {
   const hits = countOf(row.hitAtK, q);
   const missing = "Not recorded for this run.";
   const noValue = "no value in the saved row";
+  const questions = questionCount(row);
   return (
     <dl className="stats">
       <Stat
         name={metric(s, "recall")}
         value={isNum(row.recallAtK) ? pct(row.recallAtK) : null}
+        questions={questions}
         sentence={
           !isNum(row.recallAtK)
             ? missing
@@ -241,6 +245,7 @@ function Stats({ s, row }: { s: Series; row: Run }) {
       <Stat
         name={metric(s, "hit")}
         value={isNum(row.hitAtK) ? pct(row.hitAtK) : null}
+        questions={questions}
         sentence={
           !isNum(row.hitAtK)
             ? missing
@@ -263,6 +268,7 @@ function Stats({ s, row }: { s: Series; row: Run }) {
       <Stat
         name="MRR"
         value={isNum(row.mrr) ? dec3(row.mrr) : null}
+        questions={questions}
         sentence={!isNum(row.mrr) ? missing : "1.000 would mean the first result is always a right answer. 0.500 is the score when the first right answer is always second."}
         machine={
           !isNum(row.mrr) ? (

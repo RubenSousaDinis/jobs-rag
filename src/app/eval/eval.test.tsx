@@ -432,6 +432,25 @@ describe("a second mode present (hybrid next to text)", () => {
   });
 });
 
+describe("the question count beside each headline number (CEO decision 2026-12-17, PR 12d)", () => {
+  it("the committed file: every headline number says it rests on the row's 30 questions", () => {
+    const page = parse(renderToStaticMarkup(<Eval />));
+    expect(page.text("#standing .stat-q")).toEqual(["on 30 questions", "on 30 questions", "on 30 questions"]);
+    // The count sits right after the number it qualifies, so a screen reader hears them together.
+    const first = page.d.querySelector("#standing .stat-n")!;
+    expect(first.nextElementSibling?.classList.contains("stat-q")).toBe(true);
+  });
+
+  it("counts the row's own saved ranks, not the gold file; a row without them, or a number not recorded, gets no count", () => {
+    const three = render({ rows: [row({ perQuery: RANKS_A.slice(0, 3), recallAtK: Number.NaN })], golds: [GOLD_SET] });
+    expect(three.text("#standing .stat-q")).toEqual(["on 3 questions", "on 3 questions"]);
+    const old = render({ rows: [row({ perQuery: undefined })], golds: [GOLD_SET] });
+    expect(old.text("#standing .stat-n")).toEqual(["75.0%", "80.0%", "0.500"]);
+    expect(old.d.querySelectorAll(".stat-q")).toHaveLength(0);
+    expect(old.body).not.toMatch(/on \d+ questions/);
+  });
+});
+
 describe("missing and odd values", () => {
   const page = render({
     rows: [row({ recallAtK: undefined as unknown as number, hitAtK: 0.7, mrr: Number.NaN, vectors: "" })],

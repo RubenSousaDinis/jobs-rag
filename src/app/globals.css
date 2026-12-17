@@ -520,6 +520,8 @@ code, .path { font: 400 var(--text-sm)/1.4 var(--font-mono); overflow-wrap: anyw
 .stat dt { grid-column: 2; grid-row: 1; font: 600 var(--text-note)/1.55 var(--font-mono); color: var(--c-machine); }
 .stat-n { grid-column: 1; grid-row: 1 / span 3; font: 600 var(--text-display-narrow)/1 var(--font-sans); letter-spacing: var(--track-display); white-space: nowrap; }
 .stat-n.none { font-weight: 400; }
+/* The sample size under its number, in the same column: shares the number's rows and starts one number-height down (PR 12d) */
+.stat-q { grid-column: 1; grid-row: 1 / span 3; align-self: start; margin-top: calc(var(--text-display-narrow) + var(--space-1)); }
 .stat-s { grid-column: 2; }
 .stat-m { grid-column: 2; margin-top: var(--space-1); overflow-wrap: anywhere; }
 
@@ -670,6 +672,7 @@ code, .path { font: 400 var(--text-sm)/1.4 var(--font-mono); overflow-wrap: anyw
 @media (min-width: 600px) {
   .stat { grid-template-columns: 164px minmax(0, 1fr); }
   .stat-n { font-size: var(--text-display); }
+  .stat-q { margin-top: calc(var(--text-display) + var(--space-1)); }
   .files li { grid-template-columns: 300px minmax(0, 1fr); gap: var(--space-3); }
   .files.linked li { padding: 0; align-items: center; }
 }

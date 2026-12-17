@@ -111,6 +111,15 @@ export function readResultRows(file = RESULTS_JSON): SavedRow[] {
   return parseResultRows(data, file);
 }
 
+/**
+ * How many questions a row's numbers rest on: its saved per-question ranks, counted. Null for a row
+ * saved before per-question ranks existed, where the page shows no count rather than one borrowed
+ * from the gold file, which may have changed since that run (PR 12d).
+ */
+export function questionCount(row: Pick<SavedRow, "perQuery">): number | null {
+  return row.perQuery ? row.perQuery.length : null;
+}
+
 /** Throws unless `row` may be appended to the saved rows. The one gate every save goes through. */
 export function assertSavable(row: ResultRow): void {
   const parsed = writerRowSchema.safeParse(row);
