@@ -27,6 +27,8 @@ vi.mock("next/server", () => ({ connection: () => Promise.resolve() }));
 vi.mock("next/headers", () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock("@/lib/ui/server/corpus", () => ({ homeCorpus: () => Promise.resolve({ jobs: 199, companies: 19, lastCrawlAt: null }) }));
 vi.mock("@/lib/ui/server/match-availability", () => ({ matchAvailability: () => Promise.reject(new Error("no database here")) }));
+// The home page's example reason reads the app database; here it always finds no row (the fallback).
+vi.mock("@/lib/match/example/store", () => ({ exampleSql: () => ({}), readNewestExample: async () => null }));
 vi.mock("@/lib/llm/match/client-from-env", () => ({ matchClientFromEnv: () => null }));
 // A next/link renders an <a> too, so the markup alone can't tell them apart: this one marks itself.
 vi.mock("next/link", () => ({

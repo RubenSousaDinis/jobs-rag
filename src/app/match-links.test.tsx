@@ -26,6 +26,8 @@ const availability = vi.fn((): Promise<unknown> => Promise.reject(new Error("the
 vi.mock("@/lib/ui/server/match-availability", () => ({ matchAvailability: () => availability() }));
 // The one seam a configured client comes through (PR 10b fills it).
 const client = { value: null as unknown };
+// The home page's example reason reads the app database; here it always finds no row (the fallback).
+vi.mock("@/lib/match/example/store", () => ({ exampleSql: () => ({}), readNewestExample: async () => null }));
 vi.mock("@/lib/llm/match/client-from-env", () => ({ matchClientFromEnv: () => client.value }));
 
 const { default: RootLayout } = await import("./layout");
@@ -54,7 +56,9 @@ describe("no client, no flag (today, until PR 10b)", () => {
     expect(layoutHtml()).not.toContain("Match my CV");
     const home = await homeHtml();
     expect(home).not.toContain('href="/match"');
-    expect(home).not.toContain("paste your CV");
+    expect(home).not.toContain("Match my CV");
+    // PR 7c: the card's button gives way to the paused line, with the example kept.
+    expect(home).toContain('<a class="link" href="/match/example">See the whole example match</a>');
   });
 
   it("/match reached directly: the form, with state 7's config notice, and no database read", async () => {
@@ -74,10 +78,11 @@ describe("no client, no flag (today, until PR 10b)", () => {
 });
 
 describe("the test-states flag", () => {
-  it("on: the header link and the home line", async () => {
+  it("on: the header link and the home page’s Match my CV", async () => {
     vi.stubEnv("SEARCH_UI_TEST_STATES", "1");
     expect(layoutHtml()).toContain('<a href="/match">Match my CV</a>');
-    expect(await homeHtml()).toContain("Or paste your CV and see which of these jobs fit, and why");
+    // PR 7c: the home line is the proof card's button (design 14).
+    expect(await homeHtml()).toMatch(/<a class="btn btn-line" href="\/match">Match my CV/);
   });
 
   it("on, on Vercel production: nothing", async () => {

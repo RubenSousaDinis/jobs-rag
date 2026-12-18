@@ -33,6 +33,7 @@ import {
   type SpanView,
 } from "@/lib/ui/match-view";
 import { ArrowOut } from "../icons";
+import { Marked } from "./marked";
 
 /** An id the DOM can hold and a fragment can name: job ids are ours, but keep them to one alphabet. */
 export const domId = (jobId: string) => `job-${jobId.replace(/[^A-Za-z0-9_-]/g, "_")}`;
@@ -200,20 +201,6 @@ function SourceRow({ s, id, open, toggle }: { s: Source; id: string; open: boole
       )}
     </div>
   );
-}
-
-/** The passage, its cited parts inside `<mark>` (#match-sentences). Text nodes only: no HTML is set. */
-function Marked({ text, marks }: { text: string; marks: Source["marks"] }) {
-  if (marks.length === 0) return <>{text}</>;
-  const parts: ReactNode[] = [];
-  let at = 0;
-  for (const m of marks) {
-    if (m.start > at) parts.push(text.slice(at, m.start));
-    parts.push(<mark key={m.start}>{text.slice(m.start, m.end)}</mark>);
-    at = m.end;
-  }
-  if (at < text.length) parts.push(text.slice(at));
-  return <>{parts}</>;
 }
 
 const allIds = (v: JobView, uid: string) =>

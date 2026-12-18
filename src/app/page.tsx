@@ -1,17 +1,23 @@
-// Home (handoff 3.14, 4.1). PR 7.
+// Home (handoff 3.14, 4.1). PR 7; PR 7c lays out the first screen as design 14, direction A: search
+// first, then the proof card with one example reason, then "Try one" and the closed why-ranked note.
 //
-// The only request it makes is the corpus numbers (cached five minutes, src/lib/ui/server/corpus.ts);
-// without them it shows the heading without a number and no corpus line (M1). The example card is
-// fixed, synthetic content copied from the mock: an illustration, not a live result.
+// Two reads, both cached in this instance's memory: the corpus numbers (five minutes,
+// src/lib/ui/server/corpus.ts) and the example reason (an hour, home-reason.ts: the daily example's
+// first cited reason, else the committed fallback's). Neither calls a model. Without the corpus the
+// sub-line drops its count and time (state nocorpus); without a model client the card's button
+// gives way to the paused line (state paused), and the example stays.
 
 import { connection } from "next/server";
+import { ExampleReason } from "@/components/home-proof";
 import { NoteLines } from "@/components/result-card";
 import { ExampleLink, HomeMain, HomeStatus } from "@/components/home-nav";
 import { ArrowOn } from "@/components/icons";
 import { SearchBox } from "@/components/search-box";
+import { cachedHomeReason } from "@/lib/match/example/home-reason";
 import { searchHref } from "@/lib/ui/address";
-import { count, utcDateTime } from "@/lib/ui/format";
+import { count } from "@/lib/ui/format";
 import { HOME_EXAMPLES as EXAMPLES } from "@/lib/ui/home-examples";
+import { HOME_WORDS as W, updatedWords } from "@/lib/ui/home-words";
 import { homeCorpus } from "@/lib/ui/server/corpus";
 import { matchLinksShown } from "@/lib/ui/server/match-page";
 import { readsSentences } from "@/lib/ui/server/read-sentence";
@@ -19,46 +25,78 @@ import { readsSentences } from "@/lib/ui/server/read-sentence";
 export default async function Home() {
   // The corpus numbers are read at request time (and cached in memory), never baked in at build.
   await connection();
-  const corpus = await homeCorpus(process.env);
+  const now = new Date();
+  const [corpus, reason] = await Promise.all([homeCorpus(process.env), cachedHomeReason(now)]);
+  const sub = corpus ? W.sub(corpus.lastCrawlAt ? updatedWords(corpus.lastCrawlAt, now) : null) : null;
+  // Design 10 handoff 3.2: the links to /match only when a match can run (PR 10d, decision 3). Hidden
+  // means no client is configured, never the daily cap, so the paused line names no reopening time.
+  const matching = matchLinksShown(process.env);
   return (
     <HomeMain reads={readsSentences(process.env)}>
-      <div className="split">
-        <div>
-          <h1>
-            Search {corpus ? `${count(corpus.jobs)} ` : ""}open jobs in plain words, then see <em>why each result ranked where it did.</em>
-          </h1>
-          <SearchBox />
-          <HomeStatus />
-          <div className="examples">
-            <h2>Try one</h2>
-            {EXAMPLES.map((e) => (
-              <ExampleLink key={e.q} href={searchHref(e.q, e.filters)}>
-                <span>{e.q}</span>
-                <small>
-                  {e.hint} <ArrowOn />
-                </small>
-              </ExampleLink>
-            ))}
-          </div>
-          {corpus ? (
-            <p className="corpus">
-              {count(corpus.jobs)} jobs at {count(corpus.companies)} companies
-              {corpus.lastCrawlAt ? ` · updated ${utcDateTime(corpus.lastCrawlAt)}` : ""}
-            </p>
-          ) : null}
-          {/* Design 10 handoff 3.2: shown only when a match can run (PR 10d, decision 3). A plain
-              link: /match starts a fresh document, so its leave-the-page guard covers Back. */}
-          {matchLinksShown(process.env) ? (
-            <p className="more">
-              <a className="link" href="/match">
-                Or paste your CV and see which of these jobs fit, and why <ArrowOn />
+      <div className="hero-lead">
+        <h1>{W.h1}</h1>
+        <p className="hero-sub">
+          {corpus && sub ? (
+            <>
+              <b>{count(corpus.jobs)}</b>
+              {sub.afterCount}
+              {sub.updated}
+            </>
+          ) : (
+            W.subNoCorpus
+          )}
+        </p>
+        <SearchBox />
+        <HomeStatus />
+      </div>
+
+      <section className="proof" aria-labelledby="edge">
+        <h2 id="edge">
+          {W.edge.lead}
+          <em>{W.edge.em}</em>
+        </h2>
+        <ExampleReason r={reason} />
+        <div className="proof-go">
+          {matching ? (
+            <>
+              <a className="btn btn-line" href="/match">
+                {W.match} <ArrowOn />
+              </a>
+              <p className="claims">
+                {W.claims.lead}
+                <a href="/about#data">{W.claims.link}</a>
+              </p>
+            </>
+          ) : (
+            <p className="paused-line">
+              <b>{W.paused(false)}</b>{" "}
+              <a className="link" href="/match/example">
+                {W.pausedLink}
               </a>
             </p>
-          ) : null}
+          )}
         </div>
-        <div className="side">
-          <div className="specimen" role="group" aria-label="An example of a result and its note">
-            <h2>Every result carries a note like this one</h2>
+      </section>
+
+      <div className="below">
+        <div className="examples">
+          <h2>Try one</h2>
+          {EXAMPLES.map((e) => (
+            <ExampleLink key={e.q} href={searchHref(e.q, e.filters)}>
+              <span>{e.q}</span>
+              <small>
+                {e.hint} <ArrowOn />
+              </small>
+            </ExampleLink>
+          ))}
+        </div>
+        <details className="why-ranked">
+          <summary>
+            {W.whyRanked} <small>{W.whyRankedSmall}</small>
+            <i className="chev" aria-hidden="true" />
+          </summary>
+          <div className="inner">
+            <p>{W.whyRankedLead}</p>
             <p className="title">Compiler Engineer, Workflow DSL</p>
             <blockquote className="quote">
               <p>
@@ -78,7 +116,7 @@ export default async function Home() {
               }}
             />
           </div>
-        </div>
+        </details>
       </div>
     </HomeMain>
   );

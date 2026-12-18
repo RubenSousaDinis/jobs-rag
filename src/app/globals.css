@@ -209,22 +209,48 @@ mark { background: none; color: inherit; text-decoration: underline; text-decora
 .skel i:nth-child(4) { width: 80%; }
 
 /* ---- home ---- */
-.hero { padding-top: var(--space-6); }
-.hero h1 { font: 600 var(--text-display-narrow)/1.12 var(--font-sans); letter-spacing: var(--track-display); max-width: 17ch; }
-.hero h1 em { font-style: normal; color: var(--c-machine); }
-.hero .search { margin-top: var(--space-5); max-width: var(--col-main); }
 .examples { margin-top: var(--space-4); max-width: var(--col-main); }
 .examples h2 { font: 500 var(--text-sm)/1.4 var(--font-sans); color: var(--c-muted); }
 /* PR 7: the mock's buttons are links here, since each one navigates. */
 .examples a { width: 100%; min-height: var(--tap); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); border-bottom: var(--rule) solid var(--c-line); font-size: var(--text-base); padding: var(--space-2) 0; text-decoration: none; transition: padding var(--dur-fast) var(--ease); }
 .examples a:hover { padding-left: var(--space-2); }
 .examples small { font: 400 var(--text-note)/1.3 var(--font-mono); color: var(--c-machine); white-space: nowrap; }
-.corpus { margin-top: var(--space-4); font-size: var(--text-sm); color: var(--c-muted); }
-.specimen { margin-top: var(--space-6); padding: var(--space-4); border: var(--rule) solid var(--c-line); border-radius: var(--radius); }
-.specimen h2 { font: 500 var(--text-sm)/1.4 var(--font-sans); color: var(--c-muted); margin-bottom: var(--space-3); }
-.specimen .title { font-size: var(--text-quote); }
-.specimen .quote { font-size: var(--text-input); }
-.specimen .note-lines { display: grid; margin-top: var(--space-3); padding-bottom: 0; }
+
+/* ---- home (design 14, direction A; PR 7c). `main.frame.hero` is the grid (HomeMain renders it). ---- */
+.hero { padding-top: var(--space-5); display: grid; grid-template-columns: minmax(0, 1fr); }
+.hero h1 { font: 600 var(--text-display-narrow)/1.12 var(--font-sans); letter-spacing: var(--track-display); max-width: 17ch; }
+.hero-sub { margin-top: var(--space-2); color: var(--c-muted); max-width: 52ch; }
+.hero-sub b { color: var(--c-ink); font-weight: 600; }
+.hero .search { margin-top: var(--space-4); }
+.proof { margin-top: var(--space-4); padding: var(--space-4); border: var(--rule) solid var(--c-control); border-radius: var(--radius); max-width: var(--col-main); }
+.proof h2 { font: 600 var(--text-quote)/1.3 var(--font-sans); letter-spacing: -0.01em; }
+.proof h2 em { font-style: normal; color: var(--c-machine); }
+.ex { margin: var(--space-3) 0 0; padding-top: var(--space-3); border-top: var(--rule) solid var(--c-line); }
+.ex-cap { font-size: var(--text-note); color: var(--c-muted); line-height: 1.4; }
+.ex-job { margin-top: var(--space-2); font-size: var(--text-sm); font-weight: 600; line-height: 1.6; }
+.ex-job .verdict { margin-right: var(--space-2); vertical-align: 1px; }
+.ex-job .co { display: block; font-weight: 400; color: var(--c-muted); line-height: 1.4; }
+.ex .pair { margin-top: var(--space-2); font-size: var(--text-base); }
+.ex .pair dd.job { font-family: var(--font-serif); font-size: var(--text-quote); line-height: 1.32; }
+.ex .src-btn svg { flex: none; }
+.ex .cited { margin-bottom: var(--space-2); }
+.proof-go { margin-top: var(--space-2); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.proof-go .btn { flex: 1 1 auto; }
+.claims { font-size: var(--text-sm); color: var(--c-muted); }
+.claims a { text-underline-offset: 3px; }
+.paused-line { font-size: var(--text-sm); }
+.below { margin-top: var(--space-6); display: grid; align-content: start; gap: var(--space-5); max-width: var(--col-main); }
+.below .examples { margin-top: 0; }
+.examples h2 { margin-bottom: var(--space-1); }
+.why-ranked { max-width: var(--col-main); border-top: var(--rule) solid var(--c-line); border-bottom: var(--rule) solid var(--c-line); }
+.why-ranked summary { list-style: none; min-height: var(--tap); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); cursor: pointer; font-weight: 600; }
+.why-ranked summary::-webkit-details-marker { display: none; }
+.why-ranked summary small { font: 400 var(--text-note)/1.3 var(--font-mono); color: var(--c-machine); }
+.why-ranked[open] summary .chev { rotate: 225deg; translate: 0 2px; }
+.why-ranked .inner { padding: 0 0 var(--space-4); }
+.why-ranked .inner > p { font-size: var(--text-sm); color: var(--c-muted); max-width: 60ch; }
+.why-ranked .title { font: 600 var(--text-quote)/1.3 var(--font-sans); letter-spacing: var(--track-tight); margin-top: var(--space-3); }
+.why-ranked .note-lines { display: grid; margin-top: var(--space-3); }
 
 /* ---- footer ---- */
 .foot { margin-top: var(--space-7); padding: var(--space-4) 0 var(--space-5); border-top: var(--rule) solid var(--c-line); font-size: var(--text-sm); color: var(--c-muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-5); }
@@ -276,9 +302,6 @@ mark { background: none; color: inherit; text-decoration: underline; text-decora
   .note-sum { min-height: 28px; justify-content: flex-start; }
   .note-sum .narrow { display: none; }
   .note-sum .wide { display: inline; }
-  .hero { padding-top: var(--space-8); }
-  .hero h1 { font-size: var(--text-display); }
-  .specimen { margin-top: 0; }
   .keys { display: flex; gap: var(--space-4); align-items: center; font-size: var(--text-sm); color: var(--c-muted); margin-top: var(--space-4); }
 }
 /* A wide touch screen (a tablet on its side) keeps the 44 px target the narrow layout has. */
@@ -295,7 +318,6 @@ mark { background: none; color: inherit; text-decoration: underline; text-decora
 .nav { display: flex; gap: var(--space-5); }
 .nav a { min-height: var(--tap); display: inline-flex; align-items: center; font-weight: 500; font-size: var(--text-sm); text-underline-offset: 4px; }
 .nav a[aria-current="page"] { font-weight: 600; text-decoration-thickness: 2px; }
-.hero .more { margin-top: var(--space-2); }
 
 /* ---- A. CV match (PR 10): the form ---- */
 .match { padding-top: var(--space-5); }
@@ -454,6 +476,20 @@ mark { background: none; color: inherit; text-decoration: underline; text-decora
 }
 @media (min-width: 1180px) and (pointer: coarse) {
   .src-btn, .fit .note .all, .index a { min-height: var(--tap); }
+}
+/* Home, design 14 (PR 7c): the two columns from 1180 px. After the 28 px .src-btn above on purpose:
+   on the home page that button is the only way to the sentence, so it keeps the 44 px target. */
+@media (min-width: 1180px) {
+  /* auto 1fr: a card taller than the lead grows the second row, never the gap under the search box. */
+  .hero { grid-template-columns: var(--col-main) var(--col-margin); grid-template-rows: auto 1fr; column-gap: var(--gutter); padding-top: var(--space-7); }
+  .hero-lead { grid-column: 1; }
+  .hero h1 { font-size: var(--text-display); max-width: 15ch; }
+  .hero-sub { font-size: var(--text-quote); margin-top: var(--space-3); }
+  .hero .search { margin-top: var(--space-5); }
+  .proof { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; align-self: start; padding: var(--space-5); }
+  .below { grid-column: 1; margin-top: var(--space-5); }
+  .proof-go .btn { flex: 0 0 auto; }
+  .ex .src-btn { min-height: var(--tap); }
 }
 
 /* ---- Design 12 (PR 12b): the mock's part 3, "NEW IN DESIGN 12", unchanged but for its chrome,
