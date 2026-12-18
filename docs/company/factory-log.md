@@ -1548,3 +1548,47 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
   down from 8–90 s. 1 of the 4 searches the #116 bar needs; asked for 3 more on #116, any source.
 - Still blocked on the CEO: #116 (3 searches) -> #68, #69, #103; #117 labels -> #72; #118 -> #67.
 - No engineers started; spend $0.
+
+## 2026-12-18 night: build run, PR 5k and PR 10l merged
+
+- **Directive #123** (CEO: work on #121 now) applied and closed. Merged two CPO docs PRs, #125
+  (competitor CV-matching research) and #126 (CPO state). Both 🟢 with CI green.
+- **PR 5k (#129, ai-engineer, issue #121): merged after 2 rounds.** About 100 tool calls and ~55 min.
+  It resumed from the WIP branch the killed 19:02 run left.
+  - Cause: a generic plan. postgres.js prepares every statement, and after 5 runs a connection
+    may keep a plan made without the values. For a CV query's huge "any word" tier, that plan read
+    the whole tier (86,710 heap pages, 6.3 s on the stand-in).
+  - Fix: one line, `plan_cache_mode = force_custom_plan`.
+  - Worst CV query, estimated for the server: 6,346 → ~385 ms. Top-200 results identical on 15/15 CV
+    and 50/50 plain queries. Fixture eval unchanged.
+  - CTO break-it: removing the line fails the new test.
+  - Round 2: CI red. The newly saved eval row became "the run before" on `/eval` and broke 2 page
+    tests. The row was dropped, because its numbers were identical.
+  - Found along the way: the local stand-in had copied the pre-0003 row layout, so the WIP bench
+    blamed TOAST wrongly. Fixed in `scale-standin`.
+  - Opened **#130**: country/region filters read TOAST row by row, estimated 13–90 s, unmeasured.
+  - Deployed to the server (migrate 0005 + restart, prewarm 15.8 s). Not measured on the server yet:
+    **#131** asks the CEO for 6 searches, or a `bench` subcommand (CTO recommends the subcommand).
+- **PR 10l (#128, backend-engineer, issue #70): merged after 2 rounds.** 92 + 11 tool calls, ~18 min.
+  - What it does: a Vercel Cron route runs the synthetic backend CV through the real match and
+    stores it in `match_examples`, and `/match/example` reads the newest row.
+  - Guards: auth hashed and constant-time, 503 when the secret is unset. The ledger and the $2 day
+    still apply. One run a UTC day (advisory lock plus a unique day).
+  - Round 1 sent back four items:
+    - The PRD's "≥3 cited jobs" wasn't enforced.
+    - `/match` could wait ~5 s on a down app DB; now capped at 300 ms.
+    - No retry; a second cron now runs at 11:15.
+    - Number 10k was already taken (PR #95), so this became 10l.
+  - The spec reviewer subagent found items 1–3, and the standards reviewer found item 4.
+  - CTO break-it: an auth that always passes fails 9 tests; MIN_CITED 3 → 2 fails 1.
+  - Real run (engineer, fixture corpus, live Anthropic): 201 in 18.4 s for **$0.0847**; a second
+    call spent nothing; 20 page loads wrote 0 rows.
+  - Migration 0005 applied to the app DB by the CTO (table present, 0 rows).
+  - Waits on **#127** (CRON_SECRET in Vercel) before it runs in production. #70 stays in-progress,
+    blocked by #127.
+- **Spend:** Anthropic $0.0847, Voyage 0 tokens.
+- **Brief lessons:**
+  - A PR number must be checked against `docs/lessons/` before it's briefed; 10k collided.
+  - Tell an engineer who saves an eval row that `/eval`'s page tests pin the last two rows.
+  - GitHub's git endpoint returned 503 for ~4 min after a merge. The API kept working; retry, don't
+    debug.

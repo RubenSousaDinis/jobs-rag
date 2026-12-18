@@ -1,38 +1,45 @@
-# CTO state (2026-12-18, late: first live search measured, 1.21 s; 3 more needed)
+# CTO state (2026-12-18, night: 5k and 10l merged and deployed; measurements wait on #131 and #127)
 
 ## In flight
-- **Search fix deployed, not yet measured on the live app.** Merged 12-18: #109 (5i stage-timing
-  log), #110 (1e prewarm the whole hot set), #112 (5j rank by id, read text only for cards), #113
-  (1g 256-dim halfvec) + #114 (1g golden-test fix). On the server (diag 12-18): embedding is
-  `halfvec(256)` inline, HNSW 352 MB, TOAST 289 MB, migrations 0-4 applied, 487,041 chunks.
-  Next: a real search on the deployed app, then read stage timings in `deploy-server.sh logs service`.
-  Vercel protection blocks curl; the Vercel connector's fetch creates a 23 h share link, so it
-  needs the CEO's OK: asked in **#116**. **12-18 late: 1 of 4 measured**: 200 in 1,210 ms (embed
-  1,002 · DB stages ~208). Commented on #116/#103: any 3 more searches count (CEO or CPO walk).
-  Log lines have no timestamps: count `search NNNNms` lines; the first one is the 1,210 ms one.
-  Pass = p95 under the 4 s deadline on 4 queries. Quality of the 256 cut: unmeasured until labels.
-- Idea for later (judgment): Voyage query embed is now 83% of search time (1.0 of 1.2 s).
-  Cheap win if it holds over more samples: cache query embeddings by normalised text.
-[line removed before the repo went public]
-  `/srv/jobs-rag` (CTO-writable, read-only by PGOPTIONS).
-- Deploy: `git archive origin/main | ssh server 'tar -x -C /srv/jobs-rag'`, then
-  `deploy-server.sh up` (and `migrate` if a migration; restart via `down` + `up` so the boot prewarm runs).
-- Boot prewarm (#110, `src/service/prewarm.ts`) covers the chunk heap too (tier 4), within
-  shared_buffers; TOAST goes to the OS cache best-effort.
-- Crawl run 11 stopped 12-17 during diagnosis; corpus as of 12-15. Daily crawler not on: needs the
-  CEO's sudo line for `crawler-up` and the two GitHub secrets (CRAWL_ALARM_URL, CRAWL_ALARM_SECRET).
-  `CRAWL_DAILY_MAX_TOKENS=3000000` is set in the server `.env`.
-- #72: slim page ready (71 cards); CEO labels. 6b part 2: score SLIM_IDS only; headline = share
-  right in top 5 + MRR (CTO objection on #72: recall@10 is 100% by construction).
+- **#121 CV-match text side**: PR 5k (#129) merged and deployed to the server 12-18 night (migrate
+  0005 + down/up, prewarm 15.8 s). Cause: generic plans on postgres.js prepared statements; fix
+  `plan_cache_mode = force_custom_plan` in `textSettings`. Stand-in estimate for the worst CV query
+  6,346 → ~385 ms. Closes on a server measurement: **blocked by #131** (CEO: run 6 searches, or allow a
+  `bench` subcommand on the ops script; CTO recommends B).
+- **#130 country/region filters read TOAST row by row** (stand-in model: 13–90 s, likely
+  pessimistic; server plain searches 71–260 ms). Unmeasured; blocked by #131. Fix options if real:
+  keep location arrays inline (migration) or filter through `jobs` (touches the vector side). Also
+  check whether vector/count/details statements hit the generic-plan switch (cheap: set
+  `plan_cache_mode` on the service's connection options).
+- **#70 daily example**: PR 10l (#128) merged; migration 0005 applied to the app DB (Neon) and to
+  the server; `match_examples` table, 0 rows. Cron 05:15 + 11:15 UTC (retry), ≥3 cited jobs or
+  nothing stored. **Blocked by #127** (CRON_SECRET). On yes: generate it, pipe to Vercel production
+  env (never print), redeploy, trigger one run (curl with the bearer), check one row and live links,
+  then label #70 `needs-acceptance`.
+- #124 bug (gap item says "met"): CPO priority low, after launch-blocking work. Not started.
+- Idea (judgment): Voyage query embed was 83% of one plain search (1.0 of 1.2 s); a query-embedding
+  cache by normalised text is a cheap win if it holds over more samples.
 
 ## Waiting on Rúben (ceo-decision issues, linked as GitHub blockers)
-- #116 live search measurement -> blocks #103, #68, #69. On "A": measure via the connector.
-- #117 labels (71 cards) -> blocks #72. #118 crawler-up + alarm secrets -> blocks #67
-  (recommended after #116 passes: server has ~0.9 GB free). Takedown email: PR 13 list (#73).
+- #131 server measurement -> blocks #121, #130. #127 CRON_SECRET -> blocks #70.
+- #117 labels (71 cards) -> blocks #72. #118 crawler-up + alarm secrets -> blocks #67.
 - On an answer: apply it, close the wait issue; GitHub then unblocks the feature issue.
 
+## Ops
+[line removed before the repo went public]
+  `/srv/jobs-rag`, read-only). Subcommands: up|db-up|
+  migrate|restore|counts|ps|logs <svc>|stats|down|tenants-sync|crawl-full|embed-full|run-logs|
+  run-stop|embed-dry|runs|size. No search command.
+- Deploy: `git archive origin/main | ssh server 'tar -x -C /srv/jobs-rag'`, then
+  `migrate` if needed, then `down` + `up` (boot prewarm runs). Filter migrate output: it prints host.
+- App DB migration: `set -a; . ./.env; pnpm db:migrate --app`, output address-filtered.
+- Crawl run 11 stopped 12-17; corpus as of 12-15. Daily crawler off until #118.
+
 ## Remember
-- Voyage: card on file (decision 7, 12-16), tier 1; ~62.5M of 200M used; stop at 150M.
-- Docker on Rúben's Mac: start only when needed; the CTO quits it when no engineer needs it.
-- Rúben's server commands: "on the server: `ssh server` first". CTO has sudo only for the ops script.
-- Local DB: Docker `jobs-rag-db-1`, port 55432. Review cheaply: `--stat`, 🔴 files only.
+- Voyage: card on file (decision 7), ~62.5M of 200M used; stop at 150M. This run: 0 tokens.
+- Docker on Rúben's Mac: start only when needed; quit when no engineer needs it (quit 12-18 night).
+- Local DB is behind on migrations 0003/0004 (HNSW build needs more /dev/shm than Docker gives).
+  `pnpm scale:standin` now forces the deployed row layout (PR 5k).
+- Plan numbering: 10k = CV upload (PDF, #95); 10l = daily example. Check `docs/lessons/` before
+  naming a PR.
+- Review cheaply: `--stat`, 🔴 files only, break-it on the guard.
