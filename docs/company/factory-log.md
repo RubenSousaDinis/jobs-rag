@@ -1629,3 +1629,35 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Brief lessons:**
   - The brief told the engineer to make a real Voyage run but didn't say where the key comes from. It should say "the CTO runs the live part", or grant `.env` explicitly.
   - The ops-script line was fixed in the brief, so the CEO's paste step could be written before the merge.
+
+## 2026-12-18 (late-night build run): PRs 10n, 7c, 5m
+
+- **Frontier:** no CEO answers (#143, #118, #117 still open). Buildable: #68 (failed CPO acceptance, item 3), #139 (home page, design merged this cycle), bugs #140 and #141. #141 waits a cycle: it's frontend too, and the frontend engineer took #139.
+- **Merged without code review:** PR #137 (Design 14, 🟢, ~460 KB of screenshots) and PR #142 (the CPO's state file).
+- **Shared database:** Docker is still stuck. The CTO started one throwaway Homebrew Postgres 17 on port 55432, loaded the fixture corpus, and all three engineers shared it. Test databases get random names, so there were no collisions. The CTO stopped and deleted it at the end.
+- **PR 10n (#145, backend-engineer, #140): merged in 1 round.** 38 tool calls, ~7 min.
+  - Cause: PDF.js already applies NFKC. The ligature glyph comes from a second, subset font, so PDF.js starts a new item, and the joiner put a space between every pair of items.
+  - Fix: a geometric join. Items on the same baseline with a gap under 0.05 × font height get no space.
+  - Fixture: synthetic, built in memory, 2,969 bytes, nothing committed.
+  - CTO break-it: `touches` always false fails 3 tests.
+  - Not verified: PDFs from Word, Pages, Docs or LaTeX.
+- **PR 7c (#146, frontend-engineer, #139): merged in 2 rounds.** 92 tool calls, ~16 min.
+  - Round 1 rejected for two reasons:
+    1. The `jobsAreReal` honesty guard had no test. Removing it kept 30/30 green.
+    2. A cold-start read that timed out cached the fallback for 1 h.
+  - Round 2: break-it on the guard fails 2 tests; a fallback is now cached for 5 min.
+  - Left for the CPO: the 360 px fold misses by 12 px; the passage is cut to ~320 chars (a departure from handoff §5.2); the paused line has no time.
+- **PR 5m (#147, ai-engineer, #68 item 3): merged in 1 round.** 90 tool calls, ~31 min.
+  - New optional `closeness` field on the search result (the service↔app contract, tested in both directions).
+  - Rule: flagged when no query word is in the corpus and the best similarity is under 0.35.
+  - Calibration on the fixture corpus: junk 0.24–0.31, typos ≥ 0.42, real queries ≥ 0.58.
+  - CTO break-it: removing the text guard fails 3 tests; threshold → 1 fails 1.
+  - Deployed the service to the server, then the app. **Real run on the deployed app:** the nonsense query shows the notice; "bakend enginer berlin" and the CPO's Germany query don't.
+  - Known miss: junk made of real words.
+- **Spend:** Voyage ~187,000 tokens (fixture corpus embed 186,848 + ~200 query tokens); running total ~62.7M. Anthropic ~$0.001 (3 Haiku query parses in the CTO's deployed check).
+- **What went wrong:**
+  - A first CTO break-it run silently ran no tests: zsh doesn't word-split `$F` holding several paths, so the grep showed nothing. Use a function or literal paths.
+  - The deployed search page is ~300 KB per fetch: grep the saved file, never read it.
+- **Brief lessons:**
+  - Naming the shared database in every brief ("running, don't start or stop it, don't run `dev:setup`") let 3 engineers share one Postgres with no collisions. Keep that line.
+  - The 7c brief didn't ask for a test of the real/invented guard. On a proof card, name honesty guards explicitly in the brief.
