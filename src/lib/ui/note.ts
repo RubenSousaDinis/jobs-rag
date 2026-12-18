@@ -6,6 +6,7 @@
 
 import "server-only";
 import type { JobCard, SearchResult } from "../rag/search-schema";
+import { functionFromTitle } from "../normalise/function";
 import { expandLocationFilter } from "../normalise/regions";
 import type { Region } from "../normalise/enums";
 import { RRF_K, SEARCH_DEPTH } from "./constants";
@@ -80,6 +81,15 @@ function rankLine(
 
 const sectionLabel = (s: string) => (s === "" ? "top of the ad" : `“${s}”`);
 
+// The title decides a job's function before the department does (normalise/function.ts), so the
+// note says "from the department" only when the title decided nothing. Compared with the stored
+// function, not assumed: a job crawled under older rules may hold one the title no longer gives.
+function functionWhy(card: JobCard): string {
+  if (functionFromTitle(card.title) === card.function) return `function: ${card.function}, read from the title`;
+  if (card.department) return `function: ${card.function}, from the department “${card.department}”`;
+  return `function: ${card.function}`;
+}
+
 function checks(card: JobCard, r: SearchResult, now: Date): CheckRow[] {
   const f = r.filters;
   const out: CheckRow[] = [];
@@ -124,7 +134,7 @@ function checks(card: JobCard, r: SearchResult, now: Date): CheckRow[] {
   if (f.functions.length > 0) {
     out.push({
       label: f.functions.map(functionLabel).join(", "),
-      why: card.department ? `function: ${card.function}, from the department “${card.department}”` : `function: ${card.function}`,
+      why: functionWhy(card),
     });
   }
   if (f.seniority.length > 0) {

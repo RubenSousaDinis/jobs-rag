@@ -186,6 +186,15 @@ describe("the machine's note", () => {
     expect(lv.passages).toHaveLength(1);
   });
 
+  it("the function check names where the function was read: the title first, the department only when the title decides nothing (PR 5n)", () => {
+    const f = withFilters({ functions: ["engineering"] });
+    const why = (over: Parameters<typeof makeCard>[0]) => noteView(makeCard(over), 1, makeResult({ filters: f }), NOW).checks[0]!.why;
+    // Shaped like the #68 results: an engineering title under a department that also says engineering.
+    expect(why({ title: "Full-Stack Developer - Code Reviewer (Remote)", department: "Software Engineering" })).toBe("function: engineering, read from the title");
+    expect(why({ title: "Ledger Specialist", department: "Platform Engineering" })).toBe("function: engineering, from the department “Platform Engineering”");
+    expect(why({ title: "Ledger Specialist", department: null })).toBe("function: engineering");
+  });
+
   it("filter checks say what each filter matched on", () => {
     const f = withFilters({ workplace: ["remote"], regions: ["EU"], salaryMinEur: 100_000, functions: ["engineering"], seniority: ["senior"], postedWithinDays: 30, employmentTypes: ["FullTime"], companies: ["quarrylane"] });
     const v = noteView(makeCard(), 1, makeResult({ filters: f }), NOW);
@@ -193,7 +202,7 @@ describe("the machine's note", () => {
       { label: "Remote", why: "workplace: Remote" },
       { label: "EU", why: "region tag: EU" },
       { label: "€100k+", why: "top of the range €130k ≥ €100k" },
-      { label: "Engineering", why: "function: engineering, from the department “Engineering”" },
+      { label: "Engineering", why: "function: engineering, read from the title" },
       { label: "Senior", why: "seniority: senior, read from the title" },
       { label: "Last 30 days", why: "posted 11 days ago" },
       { label: "Full-time", why: "employment type: Full-time" },

@@ -184,6 +184,14 @@ describe("states on the page", () => {
     expect(document.querySelector(".notice")!.compareDocumentPosition(document.querySelector(".teach")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("a job that passed a location filter through a secondary location says so on its facts line (PR 5n, #68)", () => {
+    // Shaped like a real ad: primary location one country, the filter's country only a secondary location.
+    const card = makeCard({ location: "Poland", countries: ["DE", "IE", "PL", "PT"], regions: [] });
+    show(result(makeResult({ jobs: [card], filters: withFilters({ countries: ["DE"] }) })), parseAddress({ q: "x", f: "c:DE" }));
+    const li = screen.getByRole("listitem", { name: /^1st:/ });
+    expect(li.querySelector(".facts")!.textContent).toContain("Poland · also Germany");
+  });
+
   it("12 · copies: n locations, one View ad and Apply per copy", async () => {
     const user = userEvent.setup();
     const id = "00000000-0000-4000-8000-0000000000aa";

@@ -12,6 +12,7 @@ import { excerpt, markSegments, passageText, type Segment } from "@/lib/ui/excer
 import { ageText, count, daysSince, euroLine, ordinal, safeHref } from "@/lib/ui/format";
 import { WORKPLACE_LABELS } from "@/lib/ui/labels";
 import { FACTS_ONLY, quotedPassage } from "@/lib/ui/job-facts";
+import { locationLine } from "@/lib/ui/location-line";
 import { noteView, type NoteView } from "@/lib/ui/note";
 import { ArrowOut } from "./icons";
 import { CardItem, CopiesToggle, NoteToggle } from "./results-client";
@@ -168,7 +169,7 @@ export function ResultCard({ card, index, r, stems, now }: { card: JobCard; inde
         <p className="facts">
           <b>{card.company.name}</b>
           <span className="sep" />
-          {copies ? `${count(copies.length)} locations` : card.location}{" "}
+          {copies ? `${count(copies.length)} locations` : locationLine(card, r.filters)}{" "}
           {card.workplace ? <span className="tag">{WORKPLACE_LABELS[card.workplace]}</span> : <span className="tag tag-none">Workplace not stated</span>}
         </p>
         <p className="facts">

@@ -73,5 +73,10 @@ export interface FunctionInput {
 }
 
 export function normaliseFunction(input: FunctionInput): JobFunction {
-  return classify(input.title) ?? classify(input.department) ?? classify(input.team) ?? "other";
+  return functionFromTitle(input.title) ?? classify(input.department) ?? classify(input.team) ?? "other";
+}
+
+/** The function the title alone decides, or null: lets the results note say where a function came from. */
+export function functionFromTitle(title: string): JobFunction | null {
+  return classify(title);
 }
