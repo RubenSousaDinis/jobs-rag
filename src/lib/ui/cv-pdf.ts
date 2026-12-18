@@ -43,30 +43,70 @@ export async function checkPdfFile(file: File): Promise<FileRefusal | null> {
   return null;
 }
 
-/** What PDF.js's getTextContent gives per item; marked-content items have no `str`. */
+/**
+ * What PDF.js's getTextContent gives per item; marked-content items have no `str`. `transform` is
+ * the item's text matrix in page space (x at [4], the baseline at [5]) and `width` its advance, so
+ * an item ends at transform[4] + width.
+ */
 export interface TextItemLike {
   str?: string;
   hasEOL?: boolean;
+  width?: number;
+  height?: number;
+  transform?: readonly number[];
 }
 
 /**
- * One page's text: items joined with a space within a line, a newline where PDF.js says a line
- * ends (`hasEOL`). Blank items are not joined: PDF.js emits " " for a gap and "" to carry a line
- * end, and joining those with spaces would put runs of spaces in the box. Their `hasEOL` still
- * counts.
+ * How close, as a share of the font's height, the next item must start to where the previous one
+ * ended to count as the same word. Helvetica's space is 0.278 of the size and PDF.js itself only
+ * starts calling a gap a space at about 0.1 (its spaceInFlowMin), so 0.05 keeps every real gap and
+ * absorbs rounding in the writer's positions.
+ */
+const TOUCH = 0.05;
+
+/**
+ * Whether `next` starts where `prev` ends on the same baseline: one word split across items. A word
+ * processor draws a ligature glyph (fi, fl, ff, ffi, ffl) from a second font when its first font's
+ * 8-bit encoding has no room for it, and PDF.js starts a new item on every such font change (#140).
+ * Items without geometry (fakes, marked content) never touch, which keeps the old space.
+ */
+function touches(prev: TextItemLike, next: TextItemLike): boolean {
+  const a = prev.transform;
+  const b = next.transform;
+  if (!a || !b || prev.width === undefined) return false;
+  const size = next.height || Math.hypot(b[2] ?? 0, b[3] ?? 0);
+  if (!size) return false;
+  const sameLine = Math.abs((b[5] ?? 0) - (a[5] ?? 0)) < size * 0.5;
+  return sameLine && Math.abs((b[4] ?? 0) - ((a[4] ?? 0) + prev.width)) < size * TOUCH;
+}
+
+/**
+ * One page's text: items joined within a line, a newline where PDF.js says a line ends (`hasEOL`).
+ * Two items are joined with nothing when they touch (see `touches`) and with one space otherwise.
+ * Blank items are not joined: PDF.js emits " " for a gap and "" to carry a line end, and joining
+ * those would put runs of spaces in the box. A " " still marks a gap, and its `hasEOL` still counts.
  */
 export function pageText(items: readonly TextItemLike[]): string {
   const lines: string[] = [];
-  let line: string[] = [];
+  let line = "";
+  let prev: TextItemLike | null = null;
+  let gap = false;
   for (const item of items) {
     if (typeof item.str !== "string") continue;
-    if (item.str.trim()) line.push(item.str);
+    if (item.str.trim()) {
+      if (prev) line += !gap && touches(prev, item) ? "" : " ";
+      line += item.str;
+      prev = item;
+      gap = false;
+    } else if (prev) gap = true;
     if (item.hasEOL) {
-      lines.push(line.join(" "));
-      line = [];
+      lines.push(line);
+      line = "";
+      prev = null;
+      gap = false;
     }
   }
-  lines.push(line.join(" "));
+  lines.push(line);
   return lines.join("\n");
 }
 

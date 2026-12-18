@@ -144,6 +144,12 @@ async function main() {
   const two = await box.inputValue();
   check(two.includes("Competências") && two.includes("Figma"), `two columns: filled (${two.length} chars), the note shown`);
   console.log(`     first lines: ${JSON.stringify(two.split("\n").slice(2, 5))}`);
+
+  // Ligatures drawn as their own items (#140): plain letters, no spaces inserted, real gaps kept.
+  await input.setInputFiles(file("cv-ligatures.pdf"));
+  await page.locator("#cv-source b", { hasText: "cv-ligatures.pdf" }).waitFor();
+  const lig = await box.inputValue();
+  check(lig.startsWith("Profile\nSenior fintech engineer, payments certification.\nEnglish (fluent),") && lig.includes("Staff engineer: efficient offline sync"), `ligatures: ${JSON.stringify(lig.split("\n").slice(0, 4))}`);
   await box.fill(two + "\nFixed by hand.");
   check((await page.locator("#cv-source").count()) === 0, "editing the filled text removes the source line");
 

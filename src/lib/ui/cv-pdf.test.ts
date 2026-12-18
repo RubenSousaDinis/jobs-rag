@@ -52,6 +52,22 @@ describe("the text, built exactly as 11.3 says", () => {
     expect(pageText([{ str: "Perfil", hasEOL: false }, { str: " ", hasEOL: false }, { str: "WCAG", hasEOL: false }, { str: "", hasEOL: true }, {}, { str: "React", hasEOL: true }])).toBe("Perfil WCAG\nReact\n");
   });
 
+  // Bug #140: a ligature glyph drawn from a second font arrives as its own item, touching its
+  // neighbours. Items that touch (one ends where the next starts) are one word; a gap is a space.
+  const at = (str: string, x: number, width: number, hasEOL = false, y = 800) => ({ str, hasEOL, width, height: 10, transform: [10, 0, 0, 10, x, y] });
+
+  it("items that touch are one word: no space around a ligature's item", () => {
+    expect(pageText([at("Pro", 50, 15.56), at("fi", 65.56, 5), at("le", 70.56, 7.78)])).toBe("Profile");
+  });
+
+  it("a real gap between items stays a space, with or without PDF.js's blank item", () => {
+    expect(pageText([at("Senior", 50, 28.9), at(" ", 78.9, 2.78), at("fi", 81.68, 5), at("ntech", 86.68, 25)])).toBe("Senior fintech");
+    expect(pageText([at("Senior", 50, 28.9), at("fintech", 81.68, 30)])).toBe("Senior fintech");
+    // Two columns on one baseline, and an item on another line without hasEOL, are never glued.
+    expect(pageText([at("Designer", 40, 40), at("Skills", 330, 25)])).toBe("Designer Skills");
+    expect(pageText([at("Ana", 50, 15), at("Silva", 65, 20, false, 786)])).toBe("Ana Silva");
+  });
+
   it("a blank line between pages, then trim(); nothing else changes", () => {
     expect(documentText(["  page one\nline  ", "page two\n"])).toBe("page one\nline  \n\npage two");
   });
@@ -94,6 +110,15 @@ describe("readPdf, with the real PDF.js over synthetic PDFs", () => {
     const text = (out as { text: string }).text;
     expect(text.length).toBeGreaterThan(15_000);
     expect(text).toContain("\n\n");
+  });
+
+  it("ligatures (fi, fl, ff, ffi, ffl), as their own items, come out as plain letters with no spaces inserted (#140)", async () => {
+    const out = await readPdf(asFile("cv-ligatures.pdf"), { load: nodePdfjs });
+    expect(out).toEqual({
+      ok: true,
+      pages: 1,
+      text: ["Profile", "Senior fintech engineer, payments certification.", "English (fluent), Portuguese (native)", "Staff engineer: efficient offline sync", "Profile", "English (fluent)"].join("\n"),
+    });
   });
 
   it("a scan whose only text is page numbers: no text", async () => {

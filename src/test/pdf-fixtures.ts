@@ -20,6 +20,13 @@ export interface Run {
   y: number;
   text: string;
   size?: number;
+  /**
+   * How U+FB00–FB04 in `text` are drawn: as a ligature glyph from a second font, switched to and
+   * back mid-word inside one text object, which is what a word processor does when the glyph is
+   * not in the first font's 8-bit encoding. The font's ToUnicode maps the glyph to the ligature code
+   * point (`unicode`) or to its plain letters (`plain`). Default: `unicode`.
+   */
+  ligatures?: "unicode" | "plain";
 }
 
 /** A page: text runs in the order the content stream draws them, and an optional full-page image. */
@@ -29,6 +36,50 @@ export interface Page {
 }
 
 const latin1 = (s: string) => Buffer.from(s, "latin1");
+
+/** The Latin ligatures, their glyph names in the Adobe Glyph List, and Helvetica's advance widths. */
+const LIGATURES = [
+  { ch: "\uFB00", glyph: "ff", plain: "ff", width: 556 },
+  { ch: "\uFB01", glyph: "fi", plain: "fi", width: 500 },
+  { ch: "\uFB02", glyph: "fl", plain: "fl", width: 500 },
+  { ch: "\uFB03", glyph: "ffi", plain: "ffi", width: 778 },
+  { ch: "\uFB04", glyph: "ffl", plain: "ffl", width: 778 },
+] as const;
+
+/** A ToUnicode CMap for the ligature font: codes 1–5 to the ligature code points or to plain letters. */
+function ligatureCmap(to: "unicode" | "plain"): string {
+  const hex = (s: string) => [...s].map((c) => c.codePointAt(0)!.toString(16).padStart(4, "0").toUpperCase()).join("");
+  const lines = LIGATURES.map((l, i) => `<${(i + 1).toString(16).padStart(2, "0")}> <${hex(to === "unicode" ? l.ch : l.plain)}>`);
+  return [
+    "/CIDInit /ProcSet findresource begin 12 dict begin begincmap",
+    "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def",
+    "/CMapName /Adobe-Identity-UCS def /CMapType 2 def",
+    "1 begincodespacerange <00> <FF> endcodespacerange",
+    `${lines.length} beginbfchar`,
+    ...lines,
+    "endbfchar endcmap CMapName currentdict /CMap defineresource pop end end",
+  ].join("\n");
+}
+
+/** A run's text as show operators: plain text in /F1, each ligature glyph in its own font, back to /F1. */
+function showRun(r: Run): string {
+  const size = r.size ?? 10;
+  const font = r.ligatures === "plain" ? "/F3" : "/F2";
+  let ops = "";
+  let plain = "";
+  for (const ch of r.text) {
+    const lig = LIGATURES.findIndex((l) => l.ch === ch);
+    if (lig < 0) {
+      plain += ch;
+      continue;
+    }
+    if (plain) ops += `${pdfString(plain)} Tj `;
+    plain = "";
+    ops += `${font} ${size} Tf <${(lig + 1).toString(16).padStart(2, "0")}> Tj /F1 ${size} Tf `;
+  }
+  if (plain) ops += `${pdfString(plain)} Tj `;
+  return ops;
+}
 
 /** A PDF literal string in WinAnsi: parens and backslashes escaped, anything past ASCII as octal. */
 function pdfString(s: string): string {
@@ -95,14 +146,22 @@ export function makePdf(pages: Page[], opts: { password?: string } = {}): Uint8A
   add("<< /Type /Catalog /Pages 2 0 R >>");
   add("PAGES");
   const font = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+  const ligFont = (to: "unicode" | "plain") => {
+    const cmap = stream("<< >>", latin1(ligatureCmap(to)));
+    const names = LIGATURES.map((l) => `/${l.glyph}`).join(" ");
+    const widths = LIGATURES.map((l) => l.width).join(" ");
+    return add(`<< /Type /Font /Subtype /Type1 /BaseFont /BCDFEE+Helvetica /Encoding << /Type /Encoding /Differences [1 ${names}] >> /FirstChar 1 /LastChar ${LIGATURES.length} /Widths [${widths}] /ToUnicode ${cmap} 0 R >>`);
+  };
+  const ligUnicode = ligFont("unicode");
+  const ligPlain = ligFont("plain");
   // A 2 × 2 grey image: what a scanner's page is to a text reader, pixels and no text layer.
   const image = stream("<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8 >>", Buffer.from([40, 200, 200, 40]));
   const kids: number[] = [];
   for (const page of pages) {
     let ops = page.image ? "q 595 0 0 842 0 0 cm /Im1 Do Q\n" : "";
-    for (const r of page.runs) ops += `BT /F1 ${r.size ?? 10} Tf 1 0 0 1 ${r.x} ${r.y} Tm ${pdfString(r.text)} Tj ET\n`;
+    for (const r of page.runs) ops += `BT /F1 ${r.size ?? 10} Tf 1 0 0 1 ${r.x} ${r.y} Tm ${showRun(r)}ET\n`;
     const contents = stream("<< >>", latin1(ops));
-    kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${font} 0 R >> /XObject << /Im1 ${image} 0 R >> >> /Contents ${contents} 0 R >>`));
+    kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${font} 0 R /F2 ${ligUnicode} 0 R /F3 ${ligPlain} 0 R >> /XObject << /Im1 ${image} 0 R >> >> /Contents ${contents} 0 R >>`));
   }
   objects[1] = latin1(`<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${kids.length} >>`);
   const encNum = enc ? add(enc.dict) : null;
@@ -153,6 +212,16 @@ function wrap(lines: string[], width: number): string[] {
 
 const cvLines = (name: string) => fixtureCv(name).trimEnd().split("\n");
 
+/** The ligature CV's lines (synthetic), with U+FB00–FB04 where the word processor drew a ligature. */
+export const LIGATURE_LINES: { text: string; to: "unicode" | "plain" }[] = [
+  { text: "Pro\uFB01le", to: "unicode" },
+  { text: "Senior \uFB01ntech engineer, payments certi\uFB01cation.", to: "unicode" },
+  { text: "English (\uFB02uent), Portuguese (native)", to: "unicode" },
+  { text: "Sta\uFB00 engineer: e\uFB03cient o\uFB04ine sync", to: "unicode" },
+  { text: "Pro\uFB01le", to: "plain" },
+  { text: "English (\uFB02uent)", to: "plain" },
+];
+
 /** Every PDF the tests use, by the name the visitor would see. */
 export function cvPdfs() {
   const one = cvLines("backend-payments.txt");
@@ -177,6 +246,10 @@ export function cvPdfs() {
     "backend-payments-long.pdf": makePdf(columnPages(long)),
     // A .docx is a zip: "PK", whatever its name says.
     "cv-2026.docx.pdf": new Uint8Array(Buffer.concat([latin1("PK\x03\x04\x14\x00\x06\x00"), Buffer.alloc(200)])),
+    // A word processor's ligatures (bug #140): each fi/fl/ff/ffi/ffl glyph drawn from a second font in
+    // mid-word, so PDF.js hands it over as an item of its own. The last two lines' font maps the glyph
+    // to plain "fi"/"fl" rather than to U+FB01/U+FB02.
+    "cv-ligatures.pdf": makePdf([{ runs: LIGATURE_LINES.map((l, k) => ({ x: 50, y: TOP - k * LEAD, text: l.text, ligatures: l.to })) }]),
     "broken-cv.pdf": new Uint8Array(latin1("%PDF-1.7\nthis is not the rest of a PDF\n")),
   } as const;
 }
