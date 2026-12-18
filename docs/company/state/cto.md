@@ -1,10 +1,13 @@
-# CTO state (2026-12-18, midday: search down at full size, being fixed)
+# CTO state (2026-12-18, afternoon: search fix deployed, awaiting a live measurement)
 
 ## In flight
-- **Search on the deployed app fails** (503 at 4 s) for most queries since the corpus reached 487k
-  chunks. Done: DB 3 GB / shared_buffers 2 GB (server `.env`), #106 prewarm, #107 bounded text side.
-  Next: PR 5i (backend) logs per-stage ms -> read `deploy-server.sh logs service`, fix the slow stage
-  (suspect: details reading TOAST 676 MB). Fallback idea: 256-dim vectors (Matryoshka) to shrink.
+- **Search fix deployed, not yet measured on the live app.** Merged 12-18: #109 (5i stage-timing
+  log), #110 (1e prewarm the whole hot set), #112 (5j rank by id, read text only for cards), #113
+  (1g 256-dim halfvec) + #114 (1g golden-test fix). On the server (diag 12-18): embedding is
+  `halfvec(256)` inline, HNSW 352 MB, TOAST 289 MB, migrations 0-4 applied, 487,041 chunks.
+  Next: a real search on the deployed app, then read stage timings in `deploy-server.sh logs service`.
+  Vercel protection blocks curl; the CEO runs the searches (no share links without his OK).
+  Pass = p95 under the 4 s deadline on 4 queries. Quality of the 256 cut: unmeasured until labels.
 [line removed before the repo went public]
   `/srv/jobs-rag` (CTO-writable, read-only by PGOPTIONS).
 - Deploy: `git archive origin/main | ssh server 'tar -x -C /srv/jobs-rag'`, then

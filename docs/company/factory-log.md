@@ -1519,3 +1519,12 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - Lesson for briefs: PRs 5–5g were tuned on a 33k-chunk pilot on a laptop SSD; nothing measured
   the 15× corpus on the target disks before it went live. Full-size measurements belong before the
   embed run finishes, not after.
+
+## 2026-12-18: search fix series merged and deployed
+
+- **Merged (all #68):** #109 5i stage timings, #110 1e prewarm hot set, #112 5j late text fetch,
+  #113 1g 256-dim vectors (Matryoshka cut of Voyage 512, halfvec inline), #114 1g fix (golden
+  fingerprint ignored id order inside RRF ties; flaky 2 of 5 before, 5 of 5 after).
+- server after migration 0004: HNSW 577 -> 352 MB, TOAST 676 -> 289 MB, embeddings inline.
+- Not yet measured: live search latency and the quality cost of the 256 cut (needs #72 labels).
+- Log gap: review rounds for these five PRs were not recorded before a context clear; see each PR.
