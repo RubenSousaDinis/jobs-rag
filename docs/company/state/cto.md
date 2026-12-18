@@ -1,4 +1,4 @@
-# CTO state (2026-12-18, night: 5k and 10l merged and deployed; measurements wait on #131 and #127)
+# CTO state (2026-12-18, late: 10m merged; every launch item waits on a CEO decision)
 
 ## In flight
 - **#121 CV-match text side**: PR 5k (#129) merged and deployed to the server 12-18 night (migrate
@@ -16,7 +16,8 @@
   nothing stored. **Blocked by #127** (CRON_SECRET). On yes: generate it, pipe to Vercel production
   env (never print), redeploy, trigger one run (curl with the bearer), check one row and live links,
   then label #70 `needs-acceptance`.
-- #124 bug (gap item says "met"): CPO priority low, after launch-blocking work. Not started.
+- #124: PR 10m (#133) merged (prompt: 0–2 gaps; Vercel deploys on merge, no server step); `needs-acceptance`.
+  Watch: no-fit lines uncited 6/6 after vs 2/5 before (one sample).
 - Idea (judgment): Voyage query embed was 83% of one plain search (1.0 of 1.2 s); a query-embedding
   cache by normalised text is a cheap win if it holds over more samples.
 

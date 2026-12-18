@@ -1592,3 +1592,18 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
   - Tell an engineer who saves an eval row that `/eval`'s page tests pin the last two rows.
   - GitHub's git endpoint returned 503 for ~4 min after a merge. The API kept working; retry, don't
     debug.
+
+## 2026-12-18 (late build run): PR 10m
+
+- **Frontier:** only #124 was open. Every launch item (#121, #130, #70, #72, #67) waits on a CEO decision (#131, #127, #117, #118), and none of those had an answer.
+- **PR 10m (#133, ai-engineer, issue #124): merged in 1 round.** 59 tool calls, ~9 min.
+  - Cause: the prompt asked for "1 or 2" gap lines on every fitting job, so the model had to write one even when the CV covered everything. Before the change, all 8 fitting jobs had a gap and one of them was padding.
+  - Fix: 0 to 2 gaps. A requirement the CV shows is never a gap. No gaps means no "Gaps:" line. The parser, schema and UI already handled empty gaps; tests now pin that.
+  - Replay fixture re-recorded (48.9 → 25.5 KB). Fallback example regenerated deterministically; its heading moves from 6 to 5 of 8 jobs fit.
+  - Real run on 3 synthetic CVs, before and after: gap lines 15 → 11, fitting jobs with no gaps 0 → 1, met-gaps 0 → 0. The original case didn't reproduce on the fixture corpus, so the CPO's acceptance on the deployed app is the real re-check.
+  - Review: the standards reviewer flagged a real-ad fragment quoted in the lesson and the PR body; the CTO paraphrased both. The spec reviewer found nothing missing; the fix is proven on format, not on rate.
+  - CTO break-it: restoring the old "1 or 2" wording fails 4 tests, including the byte-exact replay.
+  - To watch, one sample: the gameplay CV's no-fit lines were uncited 6/6 after the change, against 2/5 before.
+- **Spend:** Anthropic $0.4665 (6 Opus matches; the cap was $1.50). Voyage 0 tokens.
+- **Docker:** started by the engineer, quit by the CTO at the end.
+- **Brief lesson:** the brief guessed that the parser and UI needed changes; they didn't. A minute's grep before briefing would have trimmed the brief to the prompt plus tests.
