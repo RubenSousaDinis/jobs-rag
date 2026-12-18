@@ -15,7 +15,7 @@ import { connect } from "../lib/db/client";
 import { resolveDatabaseUrl } from "../lib/db/config";
 import { optionalHealthSecret, requireSearchServiceSecret, SearchConfigError } from "../lib/search/config";
 import { queryEmbedderFromEnv } from "../lib/search/embedder";
-import { prewarmSearchIndexes, warmOnBoot, type Prewarm } from "./prewarm";
+import { prewarmSearchRelations, warmOnBoot, type Prewarm } from "./prewarm";
 import { createSearchService, DEFAULT_LIMITS, errorKind, type ServiceLimits } from "./server";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -42,7 +42,7 @@ export async function startService(
     log?: (line: string) => void;
     limits?: Partial<ServiceLimits>;
     applicationName?: string;
-    /** The boot warm-up of the search indexes (PR 1d); default the real one. Tests pass a slow or failing one. */
+    /** The boot warm-up of what a search reads (PR 1d, 1e); default the real one. Tests pass a slow or failing one. */
     prewarm?: Prewarm;
   } = {},
 ): Promise<RunningService> {
@@ -82,7 +82,7 @@ export async function startService(
 
   // In the background, once listening: health and searches answer while it reads (slowly, from
   // disk, until it is done), and its failure is a log line, never a failed start. PR 1d.
-  void warmOnBoot(handle.sql, { prewarm: options.prewarm ?? prewarmSearchIndexes, log });
+  void warmOnBoot(handle.sql, { prewarm: options.prewarm ?? prewarmSearchRelations(), log });
 
   let stopping: Promise<void> | null = null;
   return {

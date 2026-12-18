@@ -42,10 +42,16 @@ index pages, so a cold one took 8-9 s, past the service's 4 s deadline, and warm
 searching would take ~74k random reads (~12 min) of failed searches. Two things keep them in
 `shared_buffers` instead:
 
-- **The service warms on boot.** Once listening, it runs `pg_prewarm` on both indexes, in the
-  background, and logs one line: `prewarm: <pages> pages (<MB> MB) in <ms> ms: ...`, or
-  `prewarm failed: <code>; ...` (42883: the extension is missing, run `pnpm db:migrate`). Health
-  and searches answer meanwhile; it never stops the service.
+- **The service warms on boot.** Once listening, it runs `pg_prewarm` in the background on
+  everything a search reads (PR 1e): the heaps of `chunks`, `jobs`, `term_stats` and
+  `corpus_stats` and every index on them, found in the catalog, into `shared_buffers` in priority
+  order (HNSW, full-text, jobs, term statistics, chunk heap, other indexes), stopping at the first
+  one that would pass `shared_buffers`. Then it reads the chunk text's TOAST relation into the OS
+  page cache, best-effort. One log line: `prewarm: <pages> pages (<MB> MB) into shared buffers,
+  chunk text <pages> pages (<MB> MB) into the OS cache, in <ms> ms; skipped ...; <relation> <pages>, ...`,
+  or `prewarm failed: <code>; ...` (42883: the extension is missing, run `pnpm db:migrate`).
+  Anything after "skipped past" did not fit: raise `DB_SHARED_BUFFERS`. Health and searches answer
+  meanwhile; it never stops the service.
 - **The database reloads its cache after a restart.** `compose.yaml` preloads `pg_prewarm` with
   `autoprewarm` on: Postgres saves the list of cached pages every 5 minutes and reads them back at
   start. Changing those settings needs `docker compose up -d db` (a restart).

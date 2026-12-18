@@ -38,7 +38,9 @@ async function start(
   const logs: string[] = [];
   const service = await startService(
     { DATABASE_URL: db.url, SEARCH_SERVICE_SECRET: secret, SEARCH_SERVICE_PORT: "0" },
-    { log: (l) => logs.push(l), limits, applicationName },
+    // No warm-up: since PR 1e it reads `jobs` too, so it would wait on lockJobs() below and log a
+    // line mid-test. Its own tests are in prewarm.test.ts.
+    { log: (l) => logs.push(l), limits, applicationName, prewarm: async () => ({ loaded: [], skipped: [], budgetPages: 0, toast: null }) },
   );
   running.push(service);
   return { service, port: service.port, logs };
