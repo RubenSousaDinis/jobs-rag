@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design 14, direction B: one box, two modes, an annotated ad · jobs-rag mock</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+/* ===== 1. Margin tokens: src/app/tokens.css, unchanged (plus the mock's forced-theme switch) ===== */
+:root {
+  --c-bg: #FFFFFF; --c-surface: #F5F6F8; --c-tint: #EEF2FF; --c-ink: #111318; --c-ink-hover: #2B2F38;
+  --c-muted: #555B66; --c-line: #E1E4E9; --c-control: #7B8491; --c-machine: #1F45D8; --c-focus: #1F45D8;
+  --c-on-ink: #FFFFFF; --c-skeleton: #E7E9ED;
+  --font-sans: 'Schibsted Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: 'Newsreader', Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --text-note: 12px; --text-sm: 13px; --text-base: 15px; --text-input: 16px; --text-quote: 17px;
+  --text-title: 20px; --text-title-wide: 22px; --text-h1: 28px; --text-display-narrow: 30px; --text-display: 44px;
+  --leading-tight: 1.15; --leading: 1.5; --leading-field: 1.4; --track-tight: -0.02em; --track-display: -0.03em;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 72px;
+  --radius-sm: 4px; --radius: 8px; --rule: 1px; --rule-strong: 3px;
+  --tap: 44px; --chip-h: 32px; --field-h: 48px;
+  --col-main: 640px; --col-margin: 380px; --gutter: 40px; --pad: 16px;
+  --dur-fast: 90ms; --dur: 140ms; --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+@media (min-width: 1180px) { :root { --pad: 56px; } }
+@media (min-width: 1280px) { :root { --pad: 72px; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --c-bg: #121317; --c-surface: #1A1C22; --c-tint: #181D30; --c-ink: #ECEDF0; --c-ink-hover: #FFFFFF; --c-muted: #A3A9B5;
+  --c-line: #2A2D35; --c-control: #767E8C; --c-machine: #9DB4FF; --c-focus: #9DB4FF; --c-on-ink: #121317; --c-skeleton: #22252C; } }
+:root[data-theme="dark"] {
+  --c-bg: #121317; --c-surface: #1A1C22; --c-tint: #181D30; --c-ink: #ECEDF0; --c-ink-hover: #FFFFFF; --c-muted: #A3A9B5;
+  --c-line: #2A2D35; --c-control: #767E8C; --c-machine: #9DB4FF; --c-focus: #9DB4FF; --c-on-ink: #121317; --c-skeleton: #22252C; color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
+html { color-scheme: light dark; -webkit-text-size-adjust: 100%; }
+
+/* ===== 2. globals.css, the parts this screen uses, unchanged ===== */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--c-bg); color: var(--c-ink); font: 400 var(--text-base)/var(--leading) var(--font-sans); }
+h1, h2, h3, h4, p, ul, ol, dl, dd, blockquote, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button, input, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.machine { font-family: var(--font-mono); font-size: var(--text-note); line-height: 1.55; color: var(--c-machine); }
+.muted { color: var(--c-muted); }
+.frame { padding: 0 var(--pad); }
+.top { display: flex; align-items: center; justify-content: space-between; min-height: 52px; }
+.wordmark { font: 600 var(--text-input)/1 var(--font-mono); letter-spacing: -0.01em; text-decoration: none; min-height: var(--tap); display: inline-flex; align-items: center; }
+.wordmark i { font-style: normal; color: var(--c-machine); }
+.nav { display: flex; gap: var(--space-5); }
+.nav a { min-height: var(--tap); min-width: var(--tap); display: inline-flex; align-items: center; justify-content: center; font-weight: 500; font-size: var(--text-sm); text-underline-offset: 4px; }
+.search { display: flex; gap: var(--space-2); max-width: var(--col-main); }
+.search-field { --field-pad: calc((var(--field-h) - 2 * var(--rule) - var(--text-input) * var(--leading-field)) / 2); flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--field-pad) var(--space-3) var(--field-pad) var(--space-4); border: var(--rule) solid var(--c-control); border-radius: var(--radius); background: var(--c-bg); cursor: text; }
+.search-field:focus-within { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.search textarea { flex: 1; min-width: 0; display: block; border: 0; outline: 0; background: none; resize: none; margin: 0; padding: 0; font-size: var(--text-input); line-height: var(--leading-field); height: calc(var(--text-input) * var(--leading-field)); overflow: hidden; }
+.search textarea::placeholder { color: var(--c-muted); opacity: 1; }
+.key { display: none; font: 500 var(--text-note)/1 var(--font-mono); color: var(--c-muted); border: var(--rule) solid var(--c-control); border-radius: var(--radius-sm); padding: 3px 6px; margin-top: 1px; }
+.btn { min-height: var(--tap); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); padding: 0 var(--space-4); border-radius: var(--radius); font-weight: 600; font-size: var(--text-base); text-decoration: none; white-space: nowrap; transition: background var(--dur-fast) var(--ease); }
+.btn-solid { background: var(--c-ink); color: var(--c-on-ink); height: var(--field-h); }
+.btn-solid:hover { background: var(--c-ink-hover); }
+.btn-line { border: var(--rule) solid var(--c-control); }
+.btn-line:hover { background: var(--c-surface); }
+.search .btn-solid { width: var(--field-h); padding: 0; flex: none; }
+.search .btn-solid span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.link { min-height: var(--tap); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: var(--text-base); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.link:hover { text-decoration-thickness: 2px; }
+.arrow { flex: none; }
+.examples { max-width: var(--col-main); }
+.examples h2 { font: 500 var(--text-sm)/1.4 var(--font-sans); color: var(--c-muted); }
+.examples a { width: 100%; min-height: var(--tap); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); border-bottom: var(--rule) solid var(--c-line); font-size: var(--text-base); padding: var(--space-2) 0; text-decoration: none; transition: padding var(--dur-fast) var(--ease); }
+.examples a:hover { padding-left: var(--space-2); }
+.examples small { font: 400 var(--text-note)/1.3 var(--font-mono); color: var(--c-machine); white-space: nowrap; }
+mark { background: none; color: inherit; text-decoration: underline; text-decoration-color: var(--c-machine); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.cn { display: inline-block; font: 600 var(--text-note)/1 var(--font-mono); color: var(--c-machine); border: var(--rule) solid var(--c-machine); border-radius: var(--radius-sm); padding: 2px var(--space-1); margin-left: var(--space-1); vertical-align: 1px; white-space: nowrap; }
+.pair { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-3); }
+.pair dt { font: 600 var(--text-sm)/22.5px var(--font-sans); color: var(--c-muted); }
+.verdict { display: inline-block; font: 600 var(--text-note)/1 var(--font-sans); padding: var(--space-1) 6px; border: var(--rule) solid var(--c-ink); border-radius: var(--radius-sm); white-space: nowrap; }
+.verdict-strong { background: var(--c-ink); color: var(--c-on-ink); }
+.src-btn { width: 100%; min-height: var(--tap); display: flex; align-items: center; gap: var(--space-2); text-align: left; }
+.src-btn .cn { margin-left: 0; flex: none; }
+.chev { flex: none; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; rotate: 45deg; translate: 0 -2px; transition: rotate var(--dur) var(--ease); }
+[aria-expanded="true"] > .chev { rotate: 225deg; translate: 0 2px; }
+.cited { margin: 0 0 var(--space-2); padding-left: var(--space-4); border-left: var(--rule) solid var(--c-control); }
+.cited p { font: 400 var(--text-base)/1.45 var(--font-serif); overflow-wrap: anywhere; }
+.cited cite { display: block; margin-top: 2px; font: 400 var(--text-sm)/1.4 var(--font-sans); font-style: normal; color: var(--c-muted); }
+.cited mark { background: var(--c-tint); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.note-lines { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--space-3); }
+.note-lines dd { color: var(--c-ink); min-width: 0; overflow-wrap: anywhere; }
+.note-lines .sum { grid-column: 1 / -1; padding: 6px 0; margin: 4px 0; border-top: var(--rule) solid var(--c-machine); border-bottom: var(--rule) solid var(--c-machine); color: var(--c-machine); }
+.quote { margin-top: var(--space-3); font: 400 var(--text-input)/1.5 var(--font-serif); padding-left: var(--space-4); border-left: var(--rule) solid var(--c-control); }
+.foot { margin-top: var(--space-7); padding: var(--space-4) 0 var(--space-5); border-top: var(--rule) solid var(--c-line); font-size: var(--text-sm); color: var(--c-muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-5); }
+.foot nav { display: flex; gap: var(--space-4); }
+.foot a { min-height: var(--tap); display: inline-flex; align-items: center; }
+@media (min-width: 600px) {
+  .search .btn-solid { width: auto; padding: 0 var(--space-4); }
+  .search .btn-solid span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .frame { max-width: calc(var(--col-main) + 2 * var(--pad)); margin-inline: auto; }
+}
+@media (min-width: 1180px) {
+  .frame { max-width: calc(var(--pad) * 2 + var(--col-main) + var(--gutter) + var(--col-margin)); margin-inline: auto; }
+  .search .key { display: block; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; } }
+
+/* ===== 3. NEW IN DESIGN 14 (shared by every direction) ===== */
+/* Placeholder copy: the CMO's words replace every [data-ph] string (#122, due 12-19). */
+[data-ph] { box-shadow: inset 0 -1px 0 0 transparent; }
+.show-ph [data-ph] { outline: 1px dashed var(--c-control); outline-offset: 2px; }
+/* A disclosure that holds the old "why it ranked" note, one tap away. */
+.why-ranked { max-width: var(--col-main); border-top: var(--rule) solid var(--c-line); border-bottom: var(--rule) solid var(--c-line); }
+.why-ranked summary { list-style: none; min-height: var(--tap); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); cursor: pointer; font-weight: 600; }
+.why-ranked summary::-webkit-details-marker { display: none; }
+.why-ranked summary small { font: 400 var(--text-note)/1.3 var(--font-mono); color: var(--c-machine); }
+.why-ranked[open] summary .chev { rotate: 225deg; translate: 0 2px; }
+.why-ranked .inner { padding: 0 0 var(--space-4); }
+.why-ranked .inner > p { font-size: var(--text-sm); color: var(--c-muted); max-width: 60ch; }
+.why-ranked .title { font: 600 var(--text-quote)/1.3 var(--font-sans); letter-spacing: var(--track-tight); margin-top: var(--space-3); }
+.why-ranked .note-lines { margin-top: var(--space-3); }
+/* State switch (mock only): elements with [data-only] get `hidden` unless the state is listed. */
+[hidden] { display: none !important; }
+
+/* ===== Mock chrome, not product ===== */
+.mockbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 6px 10px; background: #111318; color: #FFFFFF; font: 500 12px/1.3 var(--font-mono); }
+.mockbar button { color: #FFFFFF; padding: 4px 6px; border-radius: 4px; border: 1px solid #555B66; }
+.mockbar button[aria-pressed="true"] { background: #FFFFFF; color: #111318; }
+.mockbar b { font-weight: 600; }
+body.shot .mockbar { display: none; }
+.mocknote { margin-top: var(--space-2); font: 400 12px/1.4 var(--font-mono); color: var(--c-muted); border: 1px dashed var(--c-control); border-radius: 4px; padding: 6px 8px; max-width: var(--col-main); }
+body.shot .mocknote { display: none; }
+
+/* ===== 4. Direction B: one box with two modes, and the ad itself, annotated, as the picture ===== */
+.hero { padding-top: var(--space-5); }
+.hero h1 { font: 600 var(--text-display-narrow)/1.12 var(--font-sans); letter-spacing: var(--track-display); max-width: 18ch; }
+.hero .sub { margin-top: var(--space-2); color: var(--c-muted); max-width: 56ch; }
+.hero .sub strong { color: var(--c-ink); font-weight: 600; }
+.modes { margin-top: var(--space-4); display: inline-flex; padding: 2px; border: var(--rule) solid var(--c-control); border-radius: var(--radius); gap: 2px; }
+.modes button { min-height: var(--tap); padding: 0 var(--space-4); border-radius: 6px; font-size: var(--text-sm); font-weight: 600; color: var(--c-muted); display: inline-flex; align-items: center; gap: 6px; }
+.modes button[aria-selected="true"] { background: var(--c-ink); color: var(--c-on-ink); }
+.modes button:not([aria-selected="true"]):hover { background: var(--c-surface); color: var(--c-ink); }
+.box { margin-top: var(--space-2); max-width: var(--col-main); }
+.cvdoor { display: flex; gap: var(--space-2); }
+.cvdoor .drop { flex: 1; min-height: var(--field-h); display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-4); border: var(--rule) dashed var(--c-control); border-radius: var(--radius); color: var(--c-muted); text-decoration: none; font-size: var(--text-input); }
+.cvdoor .drop:hover { background: var(--c-surface); color: var(--c-ink); }
+.claims { margin-top: var(--space-2); font-size: var(--text-sm); color: var(--c-muted); }
+.claims a { text-underline-offset: 3px; }
+/* The annotated ad: the employer's words in serif on the left, the margin note on the right. */
+.annot { margin-top: var(--space-4); max-width: 1060px; }
+.annot-cap { font-size: var(--text-note); color: var(--c-muted); display: flex; flex-wrap: wrap; gap: 0 var(--space-2); align-items: baseline; margin-bottom: var(--space-2); }
+.annot-cap b { color: var(--c-ink); font-weight: 600; font-size: var(--text-sm); }
+.sheet { display: grid; grid-template-columns: minmax(0, 1fr); border-top: var(--rule) solid var(--c-ink); }
+.ad { padding: var(--space-2) 0; font: 400 var(--text-input)/1.5 var(--font-serif); color: var(--c-muted); }
+.ad mark { color: var(--c-ink); background: var(--c-tint); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.ad .fade { display: none; }
+.margin-note { padding: var(--space-2) 0 0 var(--space-4); border-left: var(--rule-strong) solid var(--c-machine); }
+.margin-note .pair dd { font-size: var(--text-base); }
+.margin-note .checked { margin-top: 0; display: flex; align-items: center; gap: 6px; }
+.margin-note .checked a { min-height: var(--tap); display: inline-flex; align-items: center; text-underline-offset: 3px; }
+.paused-line { margin-top: var(--space-2); font-size: var(--text-sm); }
+.below { margin-top: var(--space-7); display: grid; gap: var(--space-5); max-width: var(--col-main); }
+@media (min-width: 1180px) {
+  .hero { padding-top: var(--space-7); }
+  .hero h1 { font-size: var(--text-display); max-width: 20ch; }
+  .hero .sub { font-size: var(--text-quote); margin-top: var(--space-3); }
+  .modes { margin-top: var(--space-5); }
+  .annot { margin-top: var(--space-6); }
+  .sheet { grid-template-columns: var(--col-main) var(--col-margin); column-gap: var(--gutter); }
+  .ad { padding: var(--space-4) 0; font-size: var(--text-quote); }
+  .ad .fade { display: inline; }
+  .margin-note { margin: var(--space-4) 0; padding-block: 0; }
+}
+</style>
+</head>
+<body>
+<header class="frame top">
+  <a class="wordmark" href="#" aria-label="jobs-rag, home">jobs<i>-</i>rag</a>
+  <nav class="nav" aria-label="Site"><a href="#match">Match my CV</a></nav>
+</header>
+<main class="frame" id="main">
+  <div class="hero">
+    <h1 data-ph>Find the job, and the exact line that says you fit.</h1>
+    <p class="sub" data-fold="edge ashby" data-ph>Paste your CV: every reason quotes the ad’s own sentence, <strong>checked against the ad</strong>. Or search <span data-only="today fallback paused">57,638</span> jobs from companies on Ashby.</p>
+    <div class="modes" role="tablist" aria-label="How to start">
+      <button role="tab" id="t-s" aria-selected="true" aria-controls="p-s" type="button">Describe a job</button>
+      <button role="tab" id="t-c" aria-selected="false" aria-controls="p-c" data-fold="cv" type="button">Paste a CV</button>
+    </div>
+    <div class="box">
+      <div role="tabpanel" id="p-s" aria-labelledby="t-s">
+        <form class="search" data-fold="search" role="search" action="#">
+          <label class="search-field"><span class="vh">Describe the job you want</span>
+            <textarea rows="1" name="q" placeholder="remote backend job, EU, €100k+"></textarea><kbd class="key">/</kbd></label>
+          <button class="btn btn-solid" type="submit"><svg class="arrow" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Search</span></button>
+        </form>
+        <p class="claims" data-ph><span data-only="today fallback paused">Updated today, 06:10 UTC · </span>Free · no sign-up</p>
+      </div>
+      <div role="tabpanel" id="p-c" aria-labelledby="t-c" hidden>
+        <div class="cvdoor" data-only="today fallback nocorpus">
+          <a class="drop" href="#match">Paste your CV, or drop a PDF</a>
+          <a class="btn btn-solid" href="#match">Match</a>
+        </div>
+        <p class="claims" data-only="today fallback nocorpus" data-ph>Free · no sign-up · <a href="#about-data">your CV isn’t stored</a></p>
+        <p class="paused-line" data-only="paused" data-ph><b>CV matching is paused until 00:00 UTC.</b> <a class="link" href="#example">See the whole example match</a></p>
+      </div>
+    </div>
+
+    <figure class="annot" aria-label="An example: one reason from the example match, on the ad it quotes">
+      <figcaption class="annot-cap"><b>Senior Backend Engineer, Ledger · Quarrylane</b><span data-only="today paused nocorpus">Example: an invented CV, today’s open ad.</span><span data-only="fallback">Example on invented jobs: CV and ad are made up.</span></figcaption>
+      <div class="sheet">
+        <p class="ad"><span class="fade">Six or more years of backend engineering, mostly in Python, with real production experience of Django. </span><mark>A working understanding of double-entry bookkeeping.</mark> You don’t need to be an accountant<span class="fade">, but you should know why a debit on one account is a credit on another, and why we never update a posting</span>.</p>
+        <div class="margin-note" data-fold="example">
+          <dl class="pair"><dt>CV</dt><dd>Owned the ledger’s PostgreSQL schema with double-entry tables.</dd><dt>Job</dt><dd>Asks for double-entry bookkeeping.<span class="cn">1</span></dd></dl>
+          <p class="checked machine"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>quote checked against the ad<span data-only="today paused nocorpus"> · <a href="#ad">view the ad</a></span></p>
+        </div>
+      </div>
+    </figure>
+  </div>
+
+  <div class="below">
+    <div class="examples">
+      <h2>Try one</h2>
+      <a href="#s1"><span>backend engineer, Python</span><small>with 4 filters →</small></a>
+      <a href="#s2"><span>making video games accessible to blind players</span><small>by meaning →</small></a>
+      <a href="#s3"><span>OCaml</span><small>exact word →</small></a>
+      <a href="#s4"><span>delivery driver, cargo bike</span><small>copies collapse →</small></a>
+    </div>
+    <details class="why-ranked">
+      <summary>Why each result ranked where it did <small>every result carries a note</small><span class="chev"></span></summary>
+      <div class="inner">
+        <p>Two searches run on your sentence, one by meaning and one by words. Each result’s note says where it came in each, and how the two were combined.</p>
+        <p class="title">Compiler Engineer, Workflow DSL</p>
+        <blockquote class="quote"><p>Most people write Wickframe workflows in Go, TypeScript or <mark>Python</mark> using our SDKs.</p></blockquote>
+        <dl class="note-lines machine"><dt>meaning</dt><dd>passage #10 of 13</dd><dt>words</dt><dd>passage #5 of 5</dd><dd class="sum">1/(60+10) + 1/(60+5) = 0.0297 → 3rd</dd></dl>
+      </div>
+    </details>
+    <p class="mocknote">Mock data: Quarrylane and its ad are the committed fallback’s (invented). The tabs are a real tablist: arrow keys move between them. Copy marked [data-ph] is placeholder until the CMO’s words land (#122).</p>
+  </div>
+</main>
+<footer class="frame"><div class="foot"><nav aria-label="Footer"><a href="#about">About</a><a href="#eval">How well it works</a></nav><p>Jobs come from public job boards hosted on Ashby. Not affiliated with or endorsed by Ashby.</p></div></footer>
+<script>
+// Mock only. The address picks a state and theme, e.g. #state=fallback&theme=dark (add &shot to hide this bar).
+(function () {
+  const STATES = { today: 'today’s example', fallback: 'example missing → fixed fallback', paused: 'CV match paused', nocorpus: 'no corpus numbers' };
+  const p = new URLSearchParams(location.hash.slice(1));
+  const set = (state, theme) => {
+    document.body.dataset.state = state;
+    document.querySelectorAll('[data-only]').forEach((el) => { el.hidden = !el.dataset.only.split(' ').includes(state); });
+    if (theme === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
+    document.querySelectorAll('.mockbar [data-s]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.s === state)));
+    document.querySelectorAll('.mockbar [data-t]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === theme)));
+    cur = { state, theme };
+  };
+  let cur = { state: p.get('state') || 'today', theme: p.get('theme') || 'auto' };
+  if (p.has('shot')) document.body.classList.add('shot');
+  const bar = document.createElement('div');
+  bar.className = 'mockbar';
+  bar.setAttribute('aria-label', 'Mock controls (not part of the design)');
+  bar.innerHTML = '<b>MOCK</b>' + Object.entries(STATES).map(([k, v]) => `<button type="button" data-s="${k}">${v}</button>`).join('') +
+    ['auto', 'light', 'dark'].map((t) => `<button type="button" data-t="${t}">${t}</button>`).join('') +
+    '<button type="button" data-ph-toggle>mark placeholder copy</button>';
+  document.body.append(bar);
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.s) set(b.dataset.s, cur.theme);
+    if (b.dataset.t) set(cur.state, b.dataset.t);
+    if (b.hasAttribute('data-ph-toggle')) b.setAttribute('aria-pressed', String(document.body.classList.toggle('show-ph')));
+  });
+  set(cur.state, cur.theme);
+  // The source line opens and closes its passage (same behaviour as the match page's .src-btn).
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[aria-controls][aria-expanded]');
+    if (!b) return;
+    const open = b.getAttribute('aria-expanded') !== 'true';
+    b.setAttribute('aria-expanded', String(open));
+    document.getElementById(b.getAttribute('aria-controls')).hidden = !open;
+  });
+  document.querySelectorAll('form').forEach((f) => f.addEventListener('submit', (e) => e.preventDefault()));
+})();
+
+(function () {
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  const pick = (t) => { tabs.forEach((x) => { const on = x === t; x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; document.getElementById(x.getAttribute('aria-controls')).hidden = !on; }); };
+  tabs.forEach((t) => { t.addEventListener('click', () => pick(t)); t.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = tabs[(tabs.indexOf(t) + 1) % 2]; pick(n); n.focus(); } }); });
+  pick(tabs[0]);
+})();
+</script>
+</body>
+</html>

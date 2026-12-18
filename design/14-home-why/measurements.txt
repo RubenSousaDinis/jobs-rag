@@ -1,0 +1,62 @@
+Design 14 measurements, 2026-12-18T22:34:08.343Z
+fold = bottom edge in px of each required element (viewport height: 740 at 360 px, 800 at 1280 px); null = not shown in that state
+
+## direction-a (23364 bytes, plus fonts.css)
+360 light today    fold {"search":294,"cv":681,"edge":393,"example":629,"ashby":230} all-above=true · overflow=false · min contrast 6.83
+360 light fallback fold {"search":294,"cv":681,"edge":393,"example":629,"ashby":230} all-above=true · overflow=false · min contrast 6.83
+360 light paused   fold {"search":294,"cv":700,"edge":393,"example":629,"ashby":230} all-above=true · overflow=false · min contrast 6.83
+360 light nocorpus fold {"search":294,"cv":681,"edge":393,"example":629,"ashby":230} all-above=true · overflow=false · min contrast 6.83
+360 dark  today    fold {"search":294,"cv":681,"edge":393,"example":629,"ashby":230} all-above=true · overflow=false · min contrast 7.87
+360 dark  fallback fold {"search":294,"cv":681,"edge":393,"example":629,"ashby":230} all-above=true · overflow=false · min contrast 7.87
+360 dark  paused   fold {"search":294,"cv":700,"edge":393,"example":629,"ashby":230} all-above=true · overflow=false · min contrast 7.87
+360 dark  nocorpus fold {"search":294,"cv":681,"edge":393,"example":629,"ashby":230} all-above=true · overflow=false · min contrast 7.87
+1280 light today    fold {"search":383,"cv":608,"edge":191,"example":427,"ashby":311} all-above=true · overflow=false · min contrast 6.83
+1280 light fallback fold {"search":383,"cv":608,"edge":191,"example":427,"ashby":311} all-above=true · overflow=false · min contrast 6.83
+1280 light paused   fold {"search":383,"cv":628,"edge":191,"example":427,"ashby":311} all-above=true · overflow=false · min contrast 6.83
+1280 light nocorpus fold {"search":357,"cv":608,"edge":191,"example":427,"ashby":285} all-above=true · overflow=false · min contrast 6.83
+1280 dark  today    fold {"search":383,"cv":608,"edge":191,"example":427,"ashby":311} all-above=true · overflow=false · min contrast 7.87
+1280 dark  fallback fold {"search":383,"cv":608,"edge":191,"example":427,"ashby":311} all-above=true · overflow=false · min contrast 7.87
+1280 dark  paused   fold {"search":383,"cv":628,"edge":191,"example":427,"ashby":311} all-above=true · overflow=false · min contrast 7.87
+1280 dark  nocorpus fold {"search":357,"cv":608,"edge":191,"example":427,"ashby":285} all-above=true · overflow=false · min contrast 7.87
+
+## direction-b (24497 bytes, plus fonts.css)
+360 light today    fold {"search":374,"cv":315,"edge":252,"example":694,"ashby":252} all-above=true · overflow=false · min contrast 6.83
+360 light fallback fold {"search":374,"cv":315,"edge":252,"example":650,"ashby":252} all-above=true · overflow=false · min contrast 6.83
+360 light paused   fold {"search":374,"cv":315,"edge":252,"example":694,"ashby":252} all-above=true · overflow=false · min contrast 6.83
+360 light nocorpus fold {"search":374,"cv":315,"edge":252,"example":694,"ashby":252} all-above=true · overflow=false · min contrast 6.83
+360 dark  today    fold {"search":374,"cv":315,"edge":252,"example":694,"ashby":252} all-above=true · overflow=false · min contrast 7.87
+360 dark  fallback fold {"search":374,"cv":315,"edge":252,"example":650,"ashby":252} all-above=true · overflow=false · min contrast 7.87
+360 dark  paused   fold {"search":374,"cv":315,"edge":252,"example":694,"ashby":252} all-above=true · overflow=false · min contrast 7.87
+360 dark  nocorpus fold {"search":374,"cv":315,"edge":252,"example":694,"ashby":252} all-above=true · overflow=false · min contrast 7.87
+1280 light today    fold {"search":392,"cv":333,"edge":262,"example":611,"ashby":262} all-above=true · overflow=false · min contrast 6.83
+1280 light fallback fold {"search":392,"cv":333,"edge":262,"example":598,"ashby":262} all-above=true · overflow=false · min contrast 6.83
+1280 light paused   fold {"search":392,"cv":333,"edge":262,"example":611,"ashby":262} all-above=true · overflow=false · min contrast 6.83
+1280 light nocorpus fold {"search":392,"cv":333,"edge":262,"example":611,"ashby":262} all-above=true · overflow=false · min contrast 6.83
+1280 dark  today    fold {"search":392,"cv":333,"edge":262,"example":611,"ashby":262} all-above=true · overflow=false · min contrast 7.87
+1280 dark  fallback fold {"search":392,"cv":333,"edge":262,"example":598,"ashby":262} all-above=true · overflow=false · min contrast 7.87
+1280 dark  paused   fold {"search":392,"cv":333,"edge":262,"example":611,"ashby":262} all-above=true · overflow=false · min contrast 7.87
+1280 dark  nocorpus fold {"search":392,"cv":333,"edge":262,"example":611,"ashby":262} all-above=true · overflow=false · min contrast 7.87
+
+## direction-c (22600 bytes, plus fonts.css)
+360 light today    fold {"search":679,"cv":384,"edge":275,"example":592,"ashby":275} all-above=true · overflow=false · min contrast 6.83
+360 light fallback fold {"search":679,"cv":384,"edge":275,"example":592,"ashby":275} all-above=true · overflow=false · min contrast 6.83
+360 light paused   fold {"search":698,"cv":403,"edge":275,"example":611,"ashby":275} all-above=true · overflow=false · min contrast 6.83
+360 light nocorpus fold {"search":679,"cv":384,"edge":275,"example":592,"ashby":275} all-above=true · overflow=false · min contrast 6.83
+360 dark  today    fold {"search":679,"cv":384,"edge":275,"example":592,"ashby":275} all-above=true · overflow=false · min contrast 7.87
+360 dark  fallback fold {"search":679,"cv":384,"edge":275,"example":592,"ashby":275} all-above=true · overflow=false · min contrast 7.87
+360 dark  paused   fold {"search":698,"cv":403,"edge":275,"example":611,"ashby":275} all-above=true · overflow=false · min contrast 7.87
+360 dark  nocorpus fold {"search":679,"cv":384,"edge":275,"example":592,"ashby":275} all-above=true · overflow=false · min contrast 7.87
+1280 light today    fold {"search":564,"cv":476,"edge":332,"example":539,"ashby":332} all-above=true · overflow=false · min contrast 6.83
+1280 light fallback fold {"search":564,"cv":476,"edge":332,"example":539,"ashby":332} all-above=true · overflow=false · min contrast 6.83
+1280 light paused   fold {"search":528,"cv":441,"edge":332,"example":503,"ashby":332} all-above=true · overflow=false · min contrast 6.83
+1280 light nocorpus fold {"search":564,"cv":476,"edge":332,"example":539,"ashby":332} all-above=true · overflow=false · min contrast 6.83
+1280 dark  today    fold {"search":564,"cv":476,"edge":332,"example":539,"ashby":332} all-above=true · overflow=false · min contrast 7.87
+1280 dark  fallback fold {"search":564,"cv":476,"edge":332,"example":539,"ashby":332} all-above=true · overflow=false · min contrast 7.87
+1280 dark  paused   fold {"search":528,"cv":441,"edge":332,"example":503,"ashby":332} all-above=true · overflow=false · min contrast 7.87
+1280 dark  nocorpus fold {"search":564,"cv":476,"edge":332,"example":539,"ashby":332} all-above=true · overflow=false · min contrast 7.87
+
+
+## Keyboard, 360 px, state today: the first 9 Tab stops (every one shows the 2 px focus ring; checked by scratch script, not part of screenshot.cjs)
+a: jobs-rag | Match my CV | search box | Search | [1] Checked · show it in the ad | Match my CV | your CV isn't stored | example 1 | example 2
+b: jobs-rag | Match my CV | Describe a job (tab; arrows switch) | search box | Search | view the ad | example 1 | example 2 | example 3
+c: jobs-rag | Search | Paste your CV, or drop a PDF | [1] Checked · … | search box | Search | example 1 | example 2 | example 3
