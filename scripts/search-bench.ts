@@ -1,5 +1,9 @@
 // `pnpm search:bench`: latency of the search, for the PR 5 evidence and lessons 04–05.
 //
+//   pnpm search:bench --live      the service's search (Voyage embed + vector + text + count +
+//                                 details) on the database at DATABASE_URL, read-only, with stage
+//                                 timings and query plans: scripts/search-bench-live.ts. PR 5l. The
+//                                 only mode that calls Voyage (~1k tokens a run).
 //   pnpm search:bench --text      text mode over the database at DATABASE_URL (default: the local
 //                                 one): p50/p95 over 50 queries, and EXPLAIN ANALYZE of one filtered
 //                                 text query. Read-only: no embedder, so nothing is cached or written.
@@ -23,12 +27,11 @@ import { andFilters, parseSearchRequest, type Filters, type SearchRequestInput }
 import type { QueryEmbedder } from "../src/lib/rag/query-cache";
 import { countCandidates, explainTextSide, explainVectorSide, search, SEARCH_DEPTH, vectorSide } from "../src/lib/rag/search";
 import { fillStandInVectors, standInVector } from "../src/lib/rag/test-support/corpus";
+import { queryEmbedderFromEnv } from "../src/lib/search/embedder";
+import { errorKind } from "../src/lib/search/error-kind";
+import { openBenchConnection, pct, runLiveBench } from "./search-bench-live";
 import { BENCH_QUERIES } from "./search-bench-queries";
 
-const pct = (xs: number[], p: number) => {
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.max(0, Math.ceil(p * s.length) - 1)] ?? NaN;
-};
 const summary = (xs: number[]) => `p50 ${pct(xs, 0.5).toFixed(1)} ms · p95 ${pct(xs, 0.95).toFixed(1)} ms · max ${Math.max(...xs).toFixed(1)} ms (n=${xs.length})`;
 const filtersOf = (f: NonNullable<SearchRequestInput["filters"]>): Filters => parseSearchRequest({ query: "x", filters: f }).request.filters;
 
@@ -268,10 +271,24 @@ async function scratchBench(keep: boolean): Promise<void> {
   }
 }
 
+async function liveBench(): Promise<void> {
+  const handle = openBenchConnection(resolveDatabaseUrl(process.env));
+  try {
+    await runLiveBench({ sql: handle.sql, embedder: queryEmbedderFromEnv(process.env), log: (line) => console.log(line) });
+  } catch (err) {
+    // The kind only: a connection error's message names the host, a Postgres one can quote the query.
+    console.error(`live bench failed: ${errorKind(err)}`);
+    process.exitCode = 1;
+  } finally {
+    await handle.close();
+  }
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  if (args.includes("--live")) return liveBench();
   if (args.includes("--scratch")) return scratchBench(args.includes("--keep"));
-  if (!args.includes("--text")) throw new Error("usage: pnpm search:bench (--text | --scratch [--keep])");
+  if (!args.includes("--text")) throw new Error("usage: pnpm search:bench (--live | --text | --scratch [--keep])");
   const handle = connect(resolveDatabaseUrl(process.env), { max: 4 });
   try {
     await textBench(handle.sql);

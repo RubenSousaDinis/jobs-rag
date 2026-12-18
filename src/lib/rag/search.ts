@@ -663,17 +663,28 @@ export interface JobCounts {
  * has. At ~70× the pilot that is a full scan per company-filtered search; measure it there (PR 5e).
  */
 export async function countJobs(sql: Sql, f: Filters, now: Date): Promise<JobCounts> {
+  const askNoSalary = f.salaryMinEur !== null && !f.includeNoSalary;
+  const [row] = await sql<{ total: number; passing: number; no_salary: number | null }[]>`${countJobsQuery(sql, f, now)}`;
+  return { total: row?.total ?? 0, passing: row?.passing ?? 0, noSalary: askNoSalary ? (row?.no_salary ?? 0) : null };
+}
+
+/** `EXPLAIN (ANALYZE, BUFFERS)` of the count stage's statement, as text lines (PR 5l, issue #130). */
+export async function explainCountJobs(sql: Sql, f: Filters, now: Date): Promise<string[]> {
+  const rows = await sql<{ "QUERY PLAN": string }[]>`explain (analyze, buffers) ${countJobsQuery(sql, f, now)}`;
+  return rows.map((r) => r["QUERY PLAN"]);
+}
+
+function countJobsQuery(sql: Sql, f: Filters, now: Date) {
   const all = (conditions: ReturnType<typeof filterConditions>) =>
     conditions.length === 0 ? sql`true` : sql`${sql` and `.join(conditions)}`;
   const askNoSalary = f.salaryMinEur !== null && !f.includeNoSalary;
   const passing = filterConditions(sql, f, "j", "jobs", now);
   const others = filterConditions(sql, { ...f, salaryMinEur: null }, "j", "jobs", now);
-  const [row] = await sql<{ total: number; passing: number; no_salary: number | null }[]>`
+  return sql`
     select count(*)::int as total,
            count(*) filter (where ${all(passing)})::int as passing,
            ${askNoSalary ? sql`count(*) filter (where ${all(others)} and j.salary_max_eur is null)::int` : sql`null::int`} as no_salary
     from jobs j`;
-  return { total: row?.total ?? 0, passing: row?.passing ?? 0, noSalary: askNoSalary ? (row?.no_salary ?? 0) : null };
 }
 
 /**

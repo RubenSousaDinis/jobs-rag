@@ -36,6 +36,12 @@ export interface ConnectOptions {
    * and pgvector's types (in public) still resolve. Unset: the server's default.
    */
   searchPath?: string;
+  /**
+   * Postgres' `default_transaction_read_only`, sent at connection start (PR 5l): every statement on
+   * this connection runs in a read-only transaction, so a write fails in the server (SQLSTATE 25006)
+   * whatever the code above it does. For tools pointed at the production corpus, like the live bench.
+   */
+  readOnly?: boolean;
 }
 
 export function connect(url: string, options: ConnectOptions = {}): DbHandle {
@@ -43,6 +49,7 @@ export function connect(url: string, options: ConnectOptions = {}): DbHandle {
   if (options.statementTimeoutMs !== undefined) connection.statement_timeout = String(options.statementTimeoutMs);
   if (options.applicationName !== undefined) connection.application_name = options.applicationName;
   if (options.searchPath !== undefined) connection.search_path = options.searchPath;
+  if (options.readOnly) connection.default_transaction_read_only = "on";
   // onnotice silenced: "relation already exists, skipping" notices from migrations are noise.
   const sql = postgres(url, {
     max: options.max ?? 10,

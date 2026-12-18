@@ -11,7 +11,7 @@
 //   SEARCH_SERVICE_PORT    default 8080
 
 import type { AddressInfo } from "node:net";
-import { connect } from "../lib/db/client";
+import { connect, type DbHandle } from "../lib/db/client";
 import { resolveDatabaseUrl } from "../lib/db/config";
 import { optionalHealthSecret, requireSearchServiceSecret, SearchConfigError } from "../lib/search/config";
 import { queryEmbedderFromEnv } from "../lib/search/embedder";
@@ -36,6 +36,26 @@ function parsePort(raw: string | undefined): number {
   return port;
 }
 
+/**
+ * The service's database pool. Exported for `pnpm search:bench --live` (PR 5l), which must measure
+ * the search on the connection the service uses, only with a longer limit and read-only.
+ */
+export function connectLikeService(
+  databaseUrl: string,
+  options: { statementTimeoutMs: number; applicationName: string; readOnly?: boolean },
+): DbHandle {
+  return connect(databaseUrl, {
+    max: 10,
+    // The request's time limit, enforced by Postgres itself: a statement still running when the
+    // caller has had its 503 is cancelled by the server, not left to finish.
+    statementTimeoutMs: options.statementTimeoutMs,
+    queueTimeoutSeconds: Math.ceil(options.statementTimeoutMs / 1000),
+    connectTimeoutSeconds: 3,
+    applicationName: options.applicationName,
+    ...(options.readOnly ? { readOnly: true } : {}),
+  });
+}
+
 export async function startService(
   env: Env,
   options: {
@@ -55,13 +75,8 @@ export async function startService(
   const log = options.log ?? ((line: string) => console.log(line));
   const limits = { ...DEFAULT_LIMITS, ...options.limits };
 
-  const handle = connect(databaseUrl, {
-    max: 10,
-    // The request's time limit, enforced by Postgres itself: a statement still running when the
-    // caller has had its 503 is cancelled by the server, not left to finish.
+  const handle = connectLikeService(databaseUrl, {
     statementTimeoutMs: limits.requestTimeoutMs,
-    queueTimeoutSeconds: Math.ceil(limits.requestTimeoutMs / 1000),
-    connectTimeoutSeconds: 3,
     applicationName: options.applicationName ?? APPLICATION_NAME,
   });
   const embedder = queryEmbedderFromEnv(env);
