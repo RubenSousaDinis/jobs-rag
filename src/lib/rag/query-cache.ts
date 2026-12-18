@@ -10,7 +10,7 @@
 
 import { createHash } from "node:crypto";
 import type { Sql } from "postgres";
-import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL_LABEL } from "../embedding-config";
+import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL_LABEL, EMBEDDING_REQUEST_DIMENSIONS, toStoredVector } from "../embedding-config";
 import { embed, VoyageError, type EmbedOptions } from "./voyage";
 
 /** One query's embedding (`input_type: "query"`), and the tokens it cost. */
@@ -41,9 +41,13 @@ export class BadEmbeddingError extends Error {
   }
 }
 
-/** The pgvector text form, after checking every value is a finite number and the length is right. */
-export function vectorLiteral(v: readonly number[]): string {
-  if (v.length !== EMBEDDING_DIMENSIONS) throw new BadEmbeddingError(`query embedding has ${v.length} dimensions, expected ${EMBEDDING_DIMENSIONS}`);
+/**
+ * The pgvector text form, after checking every value is a finite number and the length is right:
+ * EMBEDDING_DIMENSIONS for a vector searched against chunks, EMBEDDING_REQUEST_DIMENSIONS for
+ * Voyage's own answer as query_cache keeps it (PR 1g).
+ */
+export function vectorLiteral(v: readonly number[], dimensions = EMBEDDING_DIMENSIONS): string {
+  if (v.length !== dimensions) throw new BadEmbeddingError(`query embedding has ${v.length} dimensions, expected ${dimensions}`);
   for (const x of v) if (!Number.isFinite(x)) throw new BadEmbeddingError("query embedding holds a non-finite value");
   return `[${v.join(",")}]`;
 }
@@ -89,25 +93,28 @@ export async function embedQuery(
   const normalised = normaliseQuery(text);
   const model = options.model ?? EMBEDDING_MODEL_LABEL;
 
+  // The embedder answers in Voyage's dimension, and that is what the cache keeps; search gets the
+  // stored dimension's cut (toStoredVector, PR 1g), the same cut every chunk went through.
+  const cut = (raw: number[]) => toStoredVector(raw);
   if (options.noCache) {
     const { embedding, tokens } = await embedder(normalised);
-    vectorLiteral(embedding);
-    return { embedding, source: "embedder", tokens };
+    vectorLiteral(embedding, EMBEDDING_REQUEST_DIMENSIONS);
+    return { embedding: cut(embedding), source: "embedder", tokens };
   }
 
   const hash = queryHash(normalised, model);
   const [hit] = await sql<{ embedding: string }[]>`
     select embedding::text as embedding from query_cache where hash = ${hash} and embedding is not null`;
-  if (hit) return { embedding: JSON.parse(hit.embedding) as number[], source: "cache", tokens: 0 };
+  if (hit) return { embedding: cut(JSON.parse(hit.embedding) as number[]), source: "cache", tokens: 0 };
 
   const { embedding, tokens } = await embedder(normalised);
   // Two requests asking the same new query at once both miss and both embed; the second write is a
   // no-op (same input, same vector). A row holding only a parse gets its embedding added.
   await sql`
     insert into query_cache (hash, model, text, embedding)
-    values (${hash}, ${model}, ${normalised}, ${vectorLiteral(embedding)}::halfvec)
+    values (${hash}, ${model}, ${normalised}, ${vectorLiteral(embedding, EMBEDDING_REQUEST_DIMENSIONS)}::halfvec)
     on conflict (hash) do update set embedding = excluded.embedding where query_cache.embedding is null`;
-  return { embedding, source: "embedder", tokens };
+  return { embedding: cut(embedding), source: "embedder", tokens };
 }
 
 /** A `QueryEmbedder` over Voyage. Only constructed when a key is present; never in tests. */

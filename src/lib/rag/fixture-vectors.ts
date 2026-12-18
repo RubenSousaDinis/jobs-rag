@@ -10,7 +10,8 @@
 //
 // Why this shape:
 //   - float16 is what the database stores (`halfvec`), so the file loses nothing the database
-//     keeps: export, load and export again gives the same bytes. 1,402 × 512 × 2 B = 1.37 MiB.
+//     keeps: export, load and export again gives the same bytes. 1,402 × 256 × 2 B = 0.68 MiB
+//     (PR 1g: the stored, cut dimension, under the label of the vector's source, voyage-4@512).
 //   - Rejected: JSON numbers (~5× bigger, and decimal round-trips need care); int8 or binary
 //     quantisation (Voyage offers both; 4× or 32× smaller, but loses precision the database keeps,
 //     so fixture search would rank differently from the same search on a real run); gzip (random

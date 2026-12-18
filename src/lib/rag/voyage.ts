@@ -10,7 +10,7 @@
 // `fetch` is passed in, so tests run against a fake and nothing here reads a key from the
 // environment: the caller does.
 
-import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL } from "../embedding-config";
+import { EMBEDDING_MODEL, EMBEDDING_REQUEST_DIMENSIONS } from "../embedding-config";
 
 export type InputType = "document" | "query";
 
@@ -29,7 +29,7 @@ export type EmbedOptions = {
   batchSize?: number;
   retryDelays?: number[];
   sleep?: (ms: number) => Promise<void>;
-  /** Defaults to EMBEDDING_DIMENSIONS; only the dimension experiment of spec §0 should change it. */
+  /** Defaults to EMBEDDING_REQUEST_DIMENSIONS; only the dimension experiment of spec §0 should change it. */
   dimensions?: number;
 };
 
@@ -64,7 +64,7 @@ export class VoyageError extends Error {
 
 export async function embed(texts: string[], inputType: InputType, options: EmbedOptions): Promise<EmbedResult> {
   const batchSize = options.batchSize ?? BATCH_SIZE;
-  const dimensions = options.dimensions ?? EMBEDDING_DIMENSIONS;
+  const dimensions = options.dimensions ?? EMBEDDING_REQUEST_DIMENSIONS;
   const embeddings: number[][] = [];
   let tokens = 0;
   for (let i = 0; i < texts.length; i += batchSize) {

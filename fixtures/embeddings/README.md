@@ -18,7 +18,8 @@ embedding with a key (PR 4c or 6b). Until both pairs exist, the eval runs text m
 
 A vector is keyed by chunk hash (sha256 of the exact embedded input) and model label, never by a
 row id, so it fits any database that crawled the same corpus. float16 is what the database stores
-(`halfvec`), so export → load → export gives the same bytes. Sizes at 1,402 vectors × 512
-dimensions: 1,435,648 bytes of vectors plus a ~98 KB manifest. The loader refuses a file of
+(`halfvec`), so export → load → export gives the same bytes. Since PR 1g the files hold the stored
+256-d cut (`toStoredVector`) under the label of its source, `voyage-4@512`. Sizes at 1,402 vectors × 256
+dimensions: 717,824 bytes of vectors plus a ~98 KB manifest. The loader refuses a file of
 another model, another dimension, or one whose bytes don't match the manifest's sha256. Code:
 `src/lib/rag/fixture-vectors.ts`.

@@ -88,16 +88,16 @@ describe("encode / decode", () => {
     flipped[10] = flipped[10]! ^ 1;
     expect(() => decodeFixtureVectors(flipped, manifest)).toThrow(/sha256/);
     expect(() => decodeFixtureVectors(vectors, manifest, "voyage-4@1024")).toThrow(/voyage-4@512 vectors, this build uses voyage-4@1024/);
-    expect(() => decodeFixtureVectors(vectors, manifest, EMBEDDING_MODEL_LABEL, 256)).toThrow(/512 dimensions, expected 256/);
+    expect(() => decodeFixtureVectors(vectors, manifest, EMBEDDING_MODEL_LABEL, 512)).toThrow(/256 dimensions, expected 512/);
     expect(() => decodeFixtureVectors(vectors.subarray(2), manifest)).toThrow(/bytes, expected/);
     expect(() => encodeFixtureVectors([entries[0]!, entries[0]!])).toThrow(/duplicate/);
     expect(() => encodeFixtureVectors([{ hash: "a", vector: [1, 2] }])).toThrow(/2 dimensions/);
   });
 
-  it("sizes: 1,402 vectors at 512 dimensions fit the 2 MB target", () => {
+  it("sizes: 1,402 vectors at the stored 256 dimensions fit the 2 MB target (PR 1g: the files hold what chunks store)", () => {
     const many = Array.from({ length: 1_402 }, (_, i) => ({ hash: hashOf(i), vector: fakeVector(i) }));
     const { vectors, manifest } = encodeFixtureVectors(many);
-    expect(vectors.length).toBe(1_435_648);
+    expect(vectors.length).toBe(717_824);
     expect(vectors.length + Buffer.byteLength(manifest)).toBeLessThan(2_000_000);
   });
 });

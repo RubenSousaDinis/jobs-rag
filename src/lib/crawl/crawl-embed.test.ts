@@ -76,10 +76,10 @@ describe("crawl with an embedder (PR 4b)", () => {
   it("a vector of another length is rejected before the board is written; its tokens are still counted", async () => {
     await addCompanies("acme");
     ashby.boards.set("acme", board([job({ id: uuid(1) })]));
-    const embed: Embedder = async (inputs) => ({ embeddings: inputs.map(() => new Array(511).fill(0.1)), tokens: 42 });
+    const embed: Embedder = async (inputs) => ({ embeddings: inputs.map(() => new Array(255).fill(0.1)), tokens: 42 });
     const summary = await crawl({ embed });
     expect(summary.boards[0]?.action).toBe("embed_failed");
-    expect(summary.boards[0]?.error).toMatch(/511 dimensions, expected 512; board not written/);
+    expect(summary.boards[0]?.error).toMatch(/255 dimensions, expected 256; board not written/);
     expect(summary.counters.embedTokens).toBe(42);
     expect(await count("jobs")).toBe(0);
     const [run] = await db.sql<{ embed_tokens: number }[]>`select embed_tokens from crawl_runs where id = ${summary.runId}`;

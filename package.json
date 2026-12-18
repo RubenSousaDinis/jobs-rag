@@ -34,6 +34,8 @@
     "text:bench": "tsx scripts/text-bench.ts",
     "text:compare": "tsx scripts/text-compare.ts",
     "text:sql": "tsx scripts/text-sql.ts",
+    "toast:bench": "tsx scripts/toast-bench.ts",
+    "eval:dims": "tsx scripts/eval-dims.ts",
     "service": "tsx scripts/service.ts",
     "dev:setup": "tsx scripts/dev-setup.ts",
     "measure:chunks": "tsx scripts/measure-chunks.ts",

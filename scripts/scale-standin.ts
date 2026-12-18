@@ -16,13 +16,23 @@
 
 import { connect } from "../src/lib/db/client";
 import { resolveDatabaseUrl } from "../src/lib/db/config";
+import { EMBEDDING_DIMENSIONS } from "../src/lib/embedding-config";
 import { rebuildTermStats } from "../src/lib/rag/term-stats";
 
 const SCHEMA = "scale";
 
 async function main(): Promise<void> {
   const copies = Number(process.argv[2] ?? 15);
-  if (!Number.isInteger(copies) || copies < 1 || copies > 40) throw new Error("copies: an integer from 1 to 40");
+  // 400: the fixture corpus (1,561 chunks, PR 1f) needs ~312 copies to reach production's size.
+  if (!Number.isInteger(copies) || copies < 1 || copies > 400) throw new Error("copies: an integer from 1 to 400");
+  // --random-vectors (PR 1f): every copy gets its own random unit vector, so an HNSW index over the
+  // stand-in is a graph of distinct points, not hundreds of copies of each one.
+  const randomVectors = process.argv.includes("--random-vectors");
+  // --dims 512 (PR 1g): random vectors of another dimension, to stand in for the corpus as it was
+  // before migration 0004 and time that migration at full size.
+  const dimsAt = process.argv.indexOf("--dims");
+  const dims = dimsAt >= 0 ? Number(process.argv[dimsAt + 1]) : EMBEDDING_DIMENSIONS;
+  if (dims !== EMBEDDING_DIMENSIONS && !randomVectors) throw new Error("--dims needs --random-vectors");
   const handle = connect(resolveDatabaseUrl(process.env), { max: 1 });
   const { sql } = handle;
   try {
@@ -33,16 +43,32 @@ async function main(): Promise<void> {
     // the same lexemes as to_tsvector would give, without recomputing 500k of them. No defaults:
     // ids are written explicitly, so public's id sequence is never touched.
     await sql.unsafe(`create table ${SCHEMA}.chunks (like public.chunks)`);
+    if (dims !== EMBEDDING_DIMENSIONS) await sql.unsafe(`alter table ${SCHEMA}.chunks alter column embedding type halfvec(${dims})`);
+    // Each copy's jobs too (PR 5j), with the ids the copied chunks carry and a dedupe key of their
+    // own, so a whole search() builds its cards from the stand-in and not from public's few jobs.
+    await sql.unsafe(`create table ${SCHEMA}.jobs (like public.jobs)`);
     await sql.unsafe(`create table ${SCHEMA}.term_stats (like public.term_stats including all)`);
     await sql.unsafe(`create table ${SCHEMA}.corpus_stats (like public.corpus_stats including all)`);
     await sql.unsafe(`insert into ${SCHEMA}.corpus_stats (id, chunk_count) values (1, 0)`);
     await sql.unsafe(`
       insert into ${SCHEMA}.chunks
-      select c.id + k * 100000000, case when k = 0 then c.job_id else md5(c.job_id::text || k)::uuid end,
-             c.position, c.heading, c.text, c.hash, c.model, c.embedding, c.tsv, c.function, c.seniority,
+      select c.id + k::bigint * 100000000, case when k = 0 then c.job_id else md5(c.job_id::text || k)::uuid end,
+             c.position, c.heading, c.text, c.hash, c.model,
+             ${randomVectors ? `l2_normalize((select array_agg(random() - 0.5) from generate_series(1, ${dims}) where c.id + k is not null)::vector)::halfvec` : "c.embedding"},
+             c.tsv, c.function, c.seniority,
              c.workplace, c.countries, c.regions, c.salary_max_eur, c.published_at
       from generate_series(0, ${copies - 1}) as k, public.chunks c
       order by k, c.id`);
+    const [cols] = await sql<{ list: string }[]>`
+      select string_agg(case attname when 'id' then 'case when k = 0 then j.id else md5(j.id::text || k)::uuid end'
+                                     when 'dedupe_key' then 'j.dedupe_key || ''#'' || k'
+                                     else 'j.' || quote_ident(attname) end, ', ' order by attnum) as list
+      from pg_attribute where attrelid = 'public.jobs'::regclass and attnum > 0 and not attisdropped`;
+    await sql.unsafe(`insert into ${SCHEMA}.jobs select ${cols!.list} from generate_series(0, ${copies - 1}) k, public.jobs j`);
+    await sql.unsafe(`alter table ${SCHEMA}.jobs add primary key (id)`);
+    await sql.unsafe(`create index on ${SCHEMA}.jobs (dedupe_key)`);
+    await sql.unsafe(`create index on ${SCHEMA}.jobs (company_slug)`);
+    await sql.unsafe(`analyze ${SCHEMA}.jobs`);
     await sql.unsafe(`alter table ${SCHEMA}.chunks add primary key (id)`);
     await sql.unsafe(`create unique index on ${SCHEMA}.chunks (job_id, hash)`);
     await sql.unsafe(`create index on ${SCHEMA}.chunks using gin (tsv)`);

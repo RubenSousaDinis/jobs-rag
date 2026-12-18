@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL } from "../embedding-config";
+import { EMBEDDING_MODEL, EMBEDDING_REQUEST_DIMENSIONS as EMBEDDING_DIMENSIONS } from "../embedding-config";
 import { embed, EMBEDDINGS_URL, VoyageError } from "./voyage";
 
 type Call = { url: string; auth: string | null; body: { input: string[]; input_type: string; model: string; output_dimension: number; truncation: boolean } };

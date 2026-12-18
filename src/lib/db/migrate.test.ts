@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 import postgres, { type Sql } from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL_LABEL } from "../embedding-config";
+import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL_LABEL, EMBEDDING_REQUEST_DIMENSIONS } from "../embedding-config";
 import { resolveDatabaseUrl } from "./config";
 import { runMigrations } from "./migrate";
 
@@ -115,14 +115,14 @@ describe("migration 0000_init on an empty database", () => {
     expect(row.type).toBe(`halfvec(${EMBEDDING_DIMENSIONS})`);
   });
 
-  it("query_cache.embedding has the same dimension as chunks", async () => {
+  it("query_cache.embedding holds Voyage's answer, EMBEDDING_REQUEST_DIMENSIONS (PR 1g)", async () => {
     const row = first(
       await sql<{ type: string }[]>`
         select format_type(atttypid, atttypmod) as type from pg_attribute
         where attrelid = 'public.query_cache'::regclass and attname = 'embedding'`,
       "query_cache.embedding",
     );
-    expect(row.type).toBe(`halfvec(${EMBEDDING_DIMENSIONS})`);
+    expect(row.type).toBe(`halfvec(${EMBEDDING_REQUEST_DIMENSIONS})`);
   });
 
   it.each(EXPECTED_INDEXES)("%s has index %s", async (table, name, fragment) => {

@@ -327,7 +327,7 @@ describe("the panel", () => {
   it("timings: the stages present, in order, with their notes and widths against the slowest", () => {
     const rows = timingRows(makeResult());
     expect(rows.map((r) => r.stage)).toEqual(["embed", "terms", "count", "vector", "text", "fuse", "details"]);
-    expect(rows[0]).toEqual({ stage: "embed", ms: 338, note: "voyage-4, 512 dimensions · 6 tokens", width: 1 });
+    expect(rows[0]).toEqual({ stage: "embed", ms: 338, note: "voyage-4, 256 dimensions · 6 tokens", width: 1 });
     expect(rows.find((r) => r.stage === "vector")!.note).toBe("HNSW index, top 200 passages");
     expect(rows.find((r) => r.stage === "details")!.note).toBe("loads the 1 cards and their copies");
     const exact = timingRows(makeResult({ vector: { path: "exact", candidates: 812, hits: 200 }, timings: { candidates: 1.1, total: 3 } }));

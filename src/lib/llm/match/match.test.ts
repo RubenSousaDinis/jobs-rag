@@ -5,6 +5,7 @@
 // The search runs in-process (createSearchClient with no SEARCH_SERVICE_URL), the same code the
 // search service runs, so the query-cache claims are proven against the real query_cache table.
 
+import { EMBEDDING_REQUEST_DIMENSIONS } from "../../embedding-config";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../../db/test-support/db";
 import { isFactsPassage } from "../../rag/facts";
@@ -270,7 +271,7 @@ describe("CV-derived queries bypass the query cache (spec §11)", () => {
   it("reads no query_cache row: a poisoned entry for a derived query is never used", async () => {
     // A cached embedding for the exact query, pointing somewhere else entirely. If the cache were
     // read, the embedder would not be called for this query.
-    const poisoned = `[${standInVector(424242).join(",")}]`;
+    const poisoned = `[${standInVector(424242, EMBEDDING_REQUEST_DIMENSIONS).join(",")}]`;
     await tdb.sql`insert into query_cache (hash, model, text, embedding) values (${queryHash(QUERIES[0]!)}, 'voyage', ${QUERIES[0]!}, ${poisoned}::halfvec)`;
     const embedded: string[] = [];
     const counting: QueryEmbedder = async (t) => (embedded.push(t), embedder(t));

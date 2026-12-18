@@ -220,7 +220,7 @@ describe("pnpm embed (backfill)", () => {
     const short: Embedder = async (inputs) => ({ embeddings: inputs.map(() => new Array(EMBEDDING_DIMENSIONS - 1).fill(0.1)), tokens: 50 });
     const r = await backfill(short);
     expect(r.status).toBe("failed");
-    expect(r.error).toMatch(/has 511 dimensions, expected 512; nothing written/);
+    expect(r.error).toMatch(/has 255 dimensions, expected 256; nothing written/);
     expect((await counts()).pending).toBe(12);
     expect(r.tokens).toBe(50);
 

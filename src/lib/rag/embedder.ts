@@ -13,7 +13,7 @@
 //     records them instead of losing them.
 
 import type { Embedder } from "../crawl/crawl";
-import { EMBEDDING_DIMENSIONS } from "../embedding-config";
+import { EMBEDDING_REQUEST_DIMENSIONS, toStoredVector } from "../embedding-config";
 import { charsOf, TokenEstimator } from "./embed-budget";
 import { BATCH_SIZE, embed, type EmbedOptions } from "./voyage";
 
@@ -128,7 +128,7 @@ export const maxRequestTokens = (limits: RateLimits) => Math.floor(limits.tpm * 
 
 /**
  * An `Embedder` (document side) over Voyage: batched, paced, and checked for dimension in
- * `voyage.ts` before anything is returned.
+ * `voyage.ts` before anything is returned. Returns vectors cut to EMBEDDING_DIMENSIONS.
  */
 export function voyageEmbedder(options: VoyageEmbedderOptions): Embedder {
   const limits = options.limits ?? NO_CARD_LIMITS;
@@ -138,7 +138,7 @@ export function voyageEmbedder(options: VoyageEmbedderOptions): Embedder {
   const voyage: EmbedOptions = {
     apiKey: options.apiKey,
     fetch: options.fetch,
-    dimensions: options.dimensions ?? EMBEDDING_DIMENSIONS,
+    dimensions: options.dimensions ?? EMBEDDING_REQUEST_DIMENSIONS,
     retryDelays: options.retryDelays,
     sleep: clock.sleep,
   };
@@ -160,7 +160,8 @@ export function voyageEmbedder(options: VoyageEmbedderOptions): Embedder {
       window.record(out.tokens);
       estimator.observe(chars, out.tokens);
       tokens += out.tokens;
-      embeddings.push(...out.embeddings);
+      // Stored and searched at 256 (PR 1g): the same cut as every query and the migrated rows.
+      embeddings.push(...out.embeddings.map(toStoredVector));
     }
     return { embeddings, tokens };
   };

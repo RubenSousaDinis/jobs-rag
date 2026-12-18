@@ -11,6 +11,7 @@ import { resolveDatabaseUrl } from "../src/lib/db/config";
 import type { TestDatabase } from "../src/lib/db/test-support/db";
 import { exportFixtureVectors } from "../src/lib/rag/fixture-vectors";
 import { queryHash } from "../src/lib/rag/query-cache";
+import { EMBEDDING_REQUEST_DIMENSIONS } from "../src/lib/embedding-config";
 import { CORPUS_DIR, fillStandInVectors, standInVector } from "../src/lib/rag/test-support/corpus";
 import { GOLD_FIXTURE } from "./gold-fixture";
 import { metricsFromRanks } from "./results";
@@ -229,7 +230,7 @@ describe("vector and hybrid modes, the day fixture vectors are committed (stand-
     // the database's vectors, so prepareVectors has to load them from the files.
     await fillStandInVectors(db.sql);
     await exportFixtureVectors(db.sql, dir, await fixtureSlugs(CORPUS_DIR));
-    const { vectors, manifest } = encodeQueryVectors(GOLD_FIXTURE.map((q) => ({ query: q.query, vector: standInVector(parseInt(queryHash(q.query).slice(0, 8), 16)) })));
+    const { vectors, manifest } = encodeQueryVectors(GOLD_FIXTURE.map((q) => ({ query: q.query, vector: standInVector(parseInt(queryHash(q.query).slice(0, 8), 16), EMBEDDING_REQUEST_DIMENSIONS) })));
     const files = queryVectorPaths(dir);
     await writeFile(files.vectors, vectors);
     await writeFile(files.manifest, manifest);

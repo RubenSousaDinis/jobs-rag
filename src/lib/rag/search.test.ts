@@ -44,7 +44,7 @@ import {
   type SearchResult,
 } from "./search";
 import { searchRequestSchema, searchResultSchema } from "./search-schema";
-import { chunkVector, fillStandInVectors, loadFixtureCorpus, near } from "./test-support/corpus";
+import { chunkVector, fillStandInVectors, loadFixtureCorpus, near, voyageAnswer } from "./test-support/corpus";
 
 let db: TestDatabase;
 const now = () => new Date(CORPUS_DATE);
@@ -715,7 +715,7 @@ describe("vector side, on stand-in vectors", () => {
 
   const pointing = (v: number[], calls: string[] = []): QueryEmbedder => async (text) => {
     calls.push(text);
-    return { embedding: v, tokens: 7 };
+    return { embedding: voyageAnswer(v), tokens: 7 };
   };
 
   it("vector mode puts the chunk nearest to the query embedding first", async () => {

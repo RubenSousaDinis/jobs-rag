@@ -8,6 +8,7 @@ import { FACTS_SECTION, factsText } from "../../rag/facts";
 import type { QueryEmbedder } from "../../rag/query-cache";
 import type { JobCard } from "../../rag/search-schema";
 import { searchResultSchema, type SearchResult } from "../../rag/search-schema";
+import { EMBEDDING_REQUEST_DIMENSIONS } from "../../embedding-config";
 import { standInVector } from "../../rag/test-support/corpus";
 import { createSearchClient, type SearchClient } from "../../search/client";
 import type { LlmRequestOptions } from "../budget";
@@ -164,7 +165,7 @@ export const TEST_IP_SECRET = "test-ip-hash-secret-0123456789abcdef0123456789";
 export const TEST_IP = "203.0.113.7";
 
 /** A query embedder that turns any text into a stand-in vector: meaningless, but deterministic. */
-export const standInEmbedder: QueryEmbedder = async (text) => ({ embedding: standInVector([...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)), tokens: 5 });
+export const standInEmbedder: QueryEmbedder = async (text) => ({ embedding: standInVector([...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7), EMBEDDING_REQUEST_DIMENSIONS), tokens: 5 });
 
 /** The search the service runs, in this process, against `sql` (no SEARCH_SERVICE_URL). */
 export function inProcessSearch(sql: Sql, embedder: QueryEmbedder | null = standInEmbedder, onError: (e: unknown) => void = () => {}): SearchClient {

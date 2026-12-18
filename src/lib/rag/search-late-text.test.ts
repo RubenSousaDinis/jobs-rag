@@ -1,7 +1,8 @@
 // PR 5j (#68): the two sides rank by id only and search() reads heading and text for the cards'
 // chunks after fusion. The cards must not change. The golden fingerprints below were written by
 // this test against the code before 5j (`UPDATE_GOLDEN=1`, commit on origin/main 3bb86bb), so the
-// expected values come from the old implementation, not from the new one.
+// expected values come from the old implementation, not from the new one. PR 1g (256 dimensions)
+// rewrote the 5 vector and hybrid entries, as it must; the 5 text entries did not change.
 //
 // Deterministic by construction: vectors are seeded from each chunk's (job id, hash), not from its
 // id, since chunk ids differ between builds (the crawl's two workers, PR 10f); chunk ids are left
@@ -15,6 +16,7 @@ import { CORPUS_DATE } from "../../../scripts/corpus/generate";
 import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
 import type { SearchRequestInput } from "./filters";
 import { search, type SearchResult } from "./search";
+import { EMBEDDING_REQUEST_DIMENSIONS } from "../embedding-config";
 import { loadFixtureCorpus, standInVector } from "./test-support/corpus";
 
 const GOLDEN = path.join(import.meta.dirname, "test-support", "late-text-golden.json");
@@ -60,7 +62,7 @@ function fingerprint(r: SearchResult): string {
 
 describe("search() cards with the late text fetch (PR 5j)", () => {
   it("are identical to the cards before it, query by query", async () => {
-    const embedder = async (text: string) => ({ embedding: standInVector(seedOf(text)), tokens: 1 });
+    const embedder = async (text: string) => ({ embedding: standInVector(seedOf(text), EMBEDDING_REQUEST_DIMENSIONS), tokens: 1 });
     const now = () => new Date(CORPUS_DATE);
     const got: Record<string, string> = {};
     for (const q of QUERIES) {
@@ -73,7 +75,7 @@ describe("search() cards with the late text fetch (PR 5j)", () => {
   }, 120_000);
 
   it("returns each card's chunks with the heading and text stored for them", async () => {
-    const embedder = async (text: string) => ({ embedding: standInVector(seedOf(text)), tokens: 1 });
+    const embedder = async (text: string) => ({ embedding: standInVector(seedOf(text), EMBEDDING_REQUEST_DIMENSIONS), tokens: 1 });
     const r = await search({ sql: db.sql, embedder, now: () => new Date(CORPUS_DATE) }, { query: "backend engineer payments" });
     const chunks = r.jobs.flatMap((j) => [j.bestChunk, ...(j.matchedChunks ?? [])]);
     const stored = await db.sql<{ id: string; heading: string; text: string }[]>`

@@ -26,7 +26,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import { EMBEDDING_DIMENSIONS } from "../embedding-config";
+import { EMBEDDING_DIMENSIONS, EMBEDDING_REQUEST_DIMENSIONS } from "../embedding-config";
 
 /** Postgres `tsvector`. drizzle has no built-in type for it; the column is only written by Postgres. */
 const tsvector = customType<{ data: string }>({
@@ -198,8 +198,9 @@ export const queryCache = pgTable("query_cache", {
   hash: text("hash").primaryKey(),
   model: text("model").notNull(),
   text: text("text").notNull(),
-  // Null when the entry holds only a parse (e.g. text-only mode, no Voyage key).
-  embedding: halfvec("embedding", { dimensions: EMBEDDING_DIMENSIONS }),
+  // Null when the entry holds only a parse (e.g. text-only mode, no Voyage key). Voyage's own
+  // 512-d answer, not the stored cut (PR 1g): the cache outlives a change of stored dimension.
+  embedding: halfvec("embedding", { dimensions: EMBEDDING_REQUEST_DIMENSIONS }),
   parsed: jsonb("parsed"),
   // A date, not a timestamp: spec §11 promises no timestamp finer than a day next to a query.
   createdAt: date("created_at").notNull().default(sql`current_date`),

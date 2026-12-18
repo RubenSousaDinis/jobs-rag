@@ -7,7 +7,7 @@ import { connect, type DbHandle } from "../src/lib/db/client";
 import { createTestDatabase, snapshot, type TestDatabase } from "../src/lib/db/test-support/db";
 import { embedQuery, type QueryEmbedder } from "../src/lib/rag/query-cache";
 import { search, type SearchResult } from "../src/lib/rag/search";
-import { chunkVector, fillStandInVectors, loadFixtureCorpus } from "../src/lib/rag/test-support/corpus";
+import { chunkVector, fillStandInVectors, loadFixtureCorpus, voyageAnswer } from "../src/lib/rag/test-support/corpus";
 import type { RealGoldQuery } from "./gold-real";
 import { cacheOnlyEmbedder, missingQueryVectors, scorableGold, searchedText, snapshotCorpusStats, snapshotNow, unjudgedInTop } from "./real";
 import { assertSavable, parseResultRows } from "./results";
@@ -94,12 +94,15 @@ describe("freezeSnapshot", () => {
     const queries = ["senior backend engineer kubernetes", "reduce food waste in supermarkets", "data engineer remote"];
     const plain = (r: SearchResult) => r.jobs.map((j) => [j.jobId, j.score, (j.matchedChunks ?? []).map((c) => c.id)]);
     const anyChunk = (await db.sql<{ id: string }[]>`select id from chunks order by id limit 1`)[0]!.id;
-    const v = await chunkVector(db.sql, Number(anyChunk));
+    const v = voyageAnswer(await chunkVector(db.sql, Number(anyChunk)));
     const embedder: QueryEmbedder = async () => ({ embedding: v, tokens: 0 });
     for (const query of queries) {
       for (const mode of ["text", "hybrid"] as const) {
-        const live = await search({ sql: db.sql, embedder, now }, { query, mode, noCache: true });
-        const frozen = await search({ sql: evalDb.sql, embedder, now }, { query, mode, noCache: true });
+        // The exact vector path (PR 1g): HNSW is approximate and the two tables' graphs are built
+        // in different orders, so at 256 dimensions on random stand-in vectors they returned
+        // different neighbours. Exact runs the same statement and compares the data, not the graphs.
+        const live = await search({ sql: db.sql, embedder, now }, { query, mode, noCache: true, vectorPath: "exact" });
+        const frozen = await search({ sql: evalDb.sql, embedder, now }, { query, mode, noCache: true, vectorPath: "exact" });
         expect(frozen.mode.used).toBe(mode);
         expect(plain(frozen)).toEqual(plain(live));
       }
@@ -107,7 +110,7 @@ describe("freezeSnapshot", () => {
   });
 
   it("caches query vectors in eval.query_cache, never in the live one", async () => {
-    const embedder: QueryEmbedder = async () => ({ embedding: await chunkVector(db.sql, 1), tokens: 7 });
+    const embedder: QueryEmbedder = async () => ({ embedding: voyageAnswer(await chunkVector(db.sql, 1)), tokens: 7 });
     const first = await embedQuery(evalDb.sql, embedder, "a query only the eval asks");
     const second = await embedQuery(evalDb.sql, embedder, "a query only the eval asks");
     expect([first.source, second.source]).toEqual(["embedder", "cache"]);
@@ -129,7 +132,7 @@ describe("scoring the real gold set on the snapshot", () => {
     const scorable = await scorableGold(evalDb.sql, gold, new Map([["E01", [labelled[0]!.id]], ["M01", [labelled[1]!.id]]]));
     await expect(runGoldEval(evalDb.sql, scorable, "hybrid", cacheOnlyEmbedder, { now: snapshotNow("2026-12-15"), noCache: false })).rejects.toThrow(/asked for hybrid, search ran text/);
     // Seeded (as pnpm eval:seed-queries does, here with a stand-in vector): the same run goes through, keyless.
-    const v = await chunkVector(db.sql, 1);
+    const v = voyageAnswer(await chunkVector(db.sql, 1));
     for (const q of gold) await embedQuery(evalDb.sql, async () => ({ embedding: v, tokens: 0 }), searchedText(q));
     expect(await missingQueryVectors(evalDb.sql, gold)).toEqual([]);
     const run = await runGoldEval(evalDb.sql, scorable, "hybrid", cacheOnlyEmbedder, { now: snapshotNow("2026-12-15"), noCache: false });

@@ -41,13 +41,15 @@ function fakeVoyage(clock: PacingClock, opts: { dims?: number; fail?: Record<num
 const text = (n: number, chars = 400) => `${n}:`.padEnd(chars, "x");
 
 describe("voyageEmbedder", () => {
-  it("asks for 512 dimensions, document input type, voyage-4", async () => {
+  it("asks for 512 dimensions, document input type, voyage-4, and returns the stored 256-d cut (PR 1g)", async () => {
     const clock = virtualClock();
     const voyage = fakeVoyage(clock);
     const out = await voyageEmbedder({ apiKey: "test", fetch: voyage.fetch, clock })([text(1), text(2)]);
     expect(voyage.bodies[0]).toMatchObject({ output_dimension: 512, input_type: "document", model: "voyage-4" });
     expect(out.embeddings).toHaveLength(2);
     expect(out.embeddings[0]).toHaveLength(EMBEDDING_DIMENSIONS);
+    // 512 × 0.25 from the fake: the first 256 renormalised are each 0.25 / (0.25 × √256) = 1/16.
+    expect(out.embeddings[0]!.every((x) => Math.abs(x - 1 / 16) < 1e-12)).toBe(true);
     expect(out.tokens).toBe(200);
   });
 

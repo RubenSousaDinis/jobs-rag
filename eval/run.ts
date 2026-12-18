@@ -18,7 +18,7 @@ import path from "node:path";
 import type { Sql } from "postgres";
 import { CORPUS_DATE } from "../scripts/corpus/generate";
 import { createTestDatabase, type TestDatabase } from "../src/lib/db/test-support/db";
-import { EMBEDDING_MODEL_LABEL } from "../src/lib/embedding-config";
+import { EMBEDDING_MODEL_LABEL, EMBEDDING_REQUEST_DIMENSIONS } from "../src/lib/embedding-config";
 import { andFilters, parseSearchRequest } from "../src/lib/rag/filters";
 import { decodeFixtureVectors, encodeFixtureVectors, fixtureVectorPaths, loadFixtureVectors, type VectorEntry } from "../src/lib/rag/fixture-vectors";
 import { queryHash, type QueryEmbedder } from "../src/lib/rag/query-cache";
@@ -88,9 +88,13 @@ export function queryVectorPaths(dir: string, model = EMBEDDING_MODEL_LABEL) {
   };
 }
 
-/** The query file's two contents: one vector per query, keyed by `queryHash(query)`. Pure. */
+/**
+ * The query file's two contents: one vector per query, keyed by `queryHash(query)`. Pure. The
+ * vectors are Voyage's answers (EMBEDDING_REQUEST_DIMENSIONS), as query_cache keeps them: the file
+ * replays the embedder, and embedQuery cuts them like any query (PR 1g).
+ */
 export function encodeQueryVectors(entries: readonly { query: string; vector: number[] }[], model = EMBEDDING_MODEL_LABEL) {
-  return encodeFixtureVectors(entries.map((e) => ({ hash: queryHash(e.query, model), vector: e.vector })), model);
+  return encodeFixtureVectors(entries.map((e) => ({ hash: queryHash(e.query, model), vector: e.vector })), model, EMBEDDING_REQUEST_DIMENSIONS);
 }
 
 export type VectorsReady =
@@ -109,7 +113,7 @@ export async function prepareVectors(sql: Sql, gold: readonly GoldQuery[], dir =
   let querySha: string;
   try {
     const [bytes, manifest] = await Promise.all([readFile(queryFiles.vectors), readFile(queryFiles.manifest, "utf8")]);
-    queryEntries = decodeFixtureVectors(bytes, manifest, model);
+    queryEntries = decodeFixtureVectors(bytes, manifest, model, EMBEDDING_REQUEST_DIMENSIONS);
     querySha = (JSON.parse(manifest) as { sha256: string }).sha256;
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;

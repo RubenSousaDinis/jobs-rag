@@ -11,7 +11,7 @@ import type { Sql } from "postgres";
 import { systemClock } from "../../ashby/client";
 import { runCrawl } from "../../crawl/crawl";
 import { createFileFetch, fixtureSlugs } from "../../crawl/file-fetch";
-import { EMBEDDING_DIMENSIONS } from "../../embedding-config";
+import { EMBEDDING_DIMENSIONS, EMBEDDING_REQUEST_DIMENSIONS } from "../../embedding-config";
 import { rebuildTermStats } from "../term-stats";
 
 export const CORPUS_DIR = path.join(process.cwd(), "fixtures", "corpus");
@@ -50,6 +50,15 @@ export function near(base: readonly number[], seed: number): number[] {
   const v = base.map((x, i) => x + 0.1 * noise[i]!);
   const norm = Math.hypot(...v);
   return v.map((x) => x / norm);
+}
+
+/**
+ * A stored-dimension vector as Voyage would answer it: padded with zeros to 512. toStoredVector
+ * keeps the first 256 values and renormalises, so the query searched is `stored`'s direction
+ * exactly (PR 1g). For test embedders that point at a chunk's stored vector.
+ */
+export function voyageAnswer(stored: readonly number[]): number[] {
+  return [...stored, ...new Array<number>(EMBEDDING_REQUEST_DIMENSIONS - stored.length).fill(0)];
 }
 
 /** Writes a stand-in vector into every chunk without one. Refuses the shared `jobsrag` database. */
