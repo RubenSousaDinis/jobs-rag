@@ -6,6 +6,7 @@
 // which may paraphrase: the card promises the ad's words.
 
 import "server-only";
+import { LEADING_MARK } from "../../ui/excerpt";
 import { safeHref } from "../../ui/format";
 import { validMarks, type Mark } from "../../ui/match-view";
 import { outcomeOf, parseExample, type ExampleFile } from "./example";
@@ -20,9 +21,11 @@ export interface HomeReason {
   jobId: string;
   title: string;
   company: string;
+  /** The picked job's verdict: the card's label reads from it, never a constant (CPO, #139). */
+  verdict: PickedVerdict;
   /** The CV side, as the model wrote it. */
   cv: string;
-  /** The cited sentence: `passage.slice(mark.start, mark.end)`. */
+  /** The cited sentence: `passage.slice(mark.start, mark.end)`, without a leading list marker. */
   sentence: string;
   /** The part of the cited passage shown: the sentence's paragraph and the ones after it (cutPassage). */
   passage: string;
@@ -35,15 +38,29 @@ export interface HomeReason {
   jobUrl: string | null;
 }
 
+/** The verdicts the card may show, in the order the pick prefers them. Never "stretch". */
+const PICK_ORDER = ["strong", "possible"] as const;
+export type PickedVerdict = (typeof PICK_ORDER)[number];
+
 /**
- * Handoff 5.2: the first strong fit's first CV / Job reason whose Job side cites a sentence of this
- * job's own ad (no facts sentence, no other job's ad) that /match would mark. Null when none does.
+ * Handoff 5.2 as the CPO amended it (#139, 2026-12-18): the first strong fit's first CV / Job reason
+ * whose Job side cites a sentence of this job's own ad (no facts sentence, no other job's ad) that
+ * /match would mark; when no strong fit has one, the first possible fit's. The quote is checked at
+ * any verdict, and the card says which one. Null when no job qualifies.
  */
 export function pickReason(e: ExampleFile): HomeReason | null {
+  for (const verdict of PICK_ORDER) {
+    const r = pickAt(e, verdict);
+    if (r) return r;
+  }
+  return null;
+}
+
+function pickAt(e: ExampleFile, verdict: PickedVerdict): HomeReason | null {
   const real = e.kind === "today" && e.jobsAreReal;
   for (const j of outcomeOf(e).jobs) {
     const a = j.assessment;
-    if (a?.parsed !== true || a.verdict !== "strong") continue;
+    if (a?.parsed !== true || a.verdict !== verdict) continue;
     for (const line of a.reasons) {
       if (line.pair === null) continue;
       for (const span of line.pair.job.spans) {
@@ -64,8 +81,10 @@ export function pickReason(e: ExampleFile): HomeReason | null {
               jobId: j.job.jobId,
               title: j.job.title,
               company: j.job.company.name,
+              verdict,
               cv: line.pair.cv.text,
-              sentence,
+              // From the shown passage, so a list marker the sentence began with is gone from both.
+              sentence: shown.text.slice(shown.mark.start, shown.mark.end),
               passage: shown.text,
               mark: shown.mark,
               cut: shown.cut,
@@ -105,7 +124,28 @@ export function cutPassage(text: string, mark: Mark): { text: string; mark: Mark
     if (end - from > PASSAGE_CHARS) break;
     to = end;
   }
-  return { text: text.slice(from, to), mark: { start: mark.start - from, end: mark.end - from }, cut: { before: from > 0, after: to < text.length } };
+  const shown = dropMarkers(text.slice(from, to), { start: mark.start - from, end: mark.end - from });
+  return { ...shown, cut: { before: from > 0, after: to < text.length } };
+}
+
+/**
+ * The ad's markdown list and heading markers ("- ", "1. ", "## ") at line starts, dropped, as search
+ * results drop them (excerpt.ts cleanLines): on the card they read as stray punctuation (CPO, #139).
+ * Line breaks stay, so each item keeps its own line. The mark moves with the text it covers.
+ */
+function dropMarkers(text: string, mark: Mark): { text: string; mark: Mark } {
+  const cuts: { at: number; len: number }[] = [];
+  let at = 0;
+  for (const line of text.split("\n")) {
+    const m = LEADING_MARK.exec(line);
+    if (m) cuts.push({ at, len: m[0].length });
+    at += line.length + 1;
+  }
+  // An offset inside a dropped marker lands where the marker was.
+  const shift = (o: number) => o - cuts.reduce((n, c) => n + Math.max(0, Math.min(c.len, o - c.at)), 0);
+  let out = text;
+  for (const c of [...cuts].reverse()) out = out.slice(0, c.at) + out.slice(c.at + c.len);
+  return { text: out, mark: { start: shift(mark.start), end: shift(mark.end) } };
 }
 
 /** Handoff 5.3: today's reason, else the fallback's. The fallback must yield one (home-reason.test.ts). */

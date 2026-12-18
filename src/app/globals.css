@@ -232,12 +232,20 @@ mark { background: none; color: inherit; text-decoration: underline; text-decora
 .ex-job .co { display: block; font-weight: 400; color: var(--c-muted); line-height: 1.4; }
 .ex .pair { margin-top: var(--space-2); font-size: var(--text-base); }
 .ex .pair dd.job { font-family: var(--font-serif); font-size: var(--text-quote); line-height: 1.32; }
+/* Two lines each, as the mock's reason (PR 7d, #139): a real reason runs longer, and three lines each
+   pushed Match my CV under the fold at 360 x 740. The whole sentence is one tap away, marked in the
+   passage; a screen reader still reads every word. */
+.ex .pair dd:not(.job), .ex .pair dd.job .ex-quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+/* The citation number stays in sight when the quote is cut: at the end of the last line shown. */
+.ex .pair dd.job { position: relative; padding-right: var(--space-5); }
+.ex .pair dd.job .cn { position: absolute; right: 0; bottom: 7px; margin: 0; }
 .ex .src-btn svg { flex: none; }
 .ex .cited { margin-bottom: var(--space-2); }
 .proof-go { margin-top: var(--space-2); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 .proof-go .btn { flex: 1 1 auto; }
 .claims { font-size: var(--text-sm); color: var(--c-muted); }
-.claims a { text-underline-offset: 3px; }
+/* 44 px tall, as every other link on the page (PR 7d, #139): it was the 16 px of its text. */
+.claims a { display: inline-flex; align-items: center; min-height: var(--tap); text-underline-offset: 3px; }
 .paused-line { font-size: var(--text-sm); }
 .below { margin-top: var(--space-6); display: grid; align-content: start; gap: var(--space-5); max-width: var(--col-main); }
 .below .examples { margin-top: 0; }

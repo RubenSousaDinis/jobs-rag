@@ -30,7 +30,7 @@ describe("pickReason on the committed fallback", () => {
 
   it("the passage shown is the sentence's paragraph and the ones after it, up to PASSAGE_CHARS, cut at blank lines only", () => {
     expect(r!.passage).toBe(
-      "- Six or more years of backend engineering, mostly in Python, with real production experience of Django\n\n- To have built or run something where being wrong cost money: a billing system, a payments flow, a ledger, a wallet, an exchange. Tell us what went wrong and what you changed",
+      "Six or more years of backend engineering, mostly in Python, with real production experience of Django\n\nTo have built or run something where being wrong cost money: a billing system, a payments flow, a ledger, a wallet, an exchange. Tell us what went wrong and what you changed",
     );
     expect(r!.cut).toEqual({ before: false, after: true });
   });
@@ -43,6 +43,14 @@ describe("pickReason on the committed fallback", () => {
     expect(c.text).toBe(`before. ${long} the sentence.`);
     expect(c.text.slice(c.mark.start, c.mark.end)).toBe("the sentence.");
     expect(c.cut).toEqual({ before: true, after: true });
+  });
+
+  it("cutPassage drops the ad's list and heading markers at line starts, and the mark still covers the same words", () => {
+    const text = "## You'll need\n- Python, in production.\n* A ledger you ran.\n1. Kotlin is a plus.\nA - inside stays.";
+    const start = text.indexOf("A ledger you ran.");
+    const c = cutPassage(text, { start, end: start + "A ledger you ran.".length });
+    expect(c.text).toBe("You'll need\nPython, in production.\nA ledger you ran.\nKotlin is a plus.\nA - inside stays.");
+    expect(c.text.slice(c.mark.start, c.mark.end)).toBe("A ledger you ran.");
   });
 
   it("comes from a citation of this job's own ad, without the site's facts sentence", () => {
@@ -61,10 +69,36 @@ describe("pickReason on the committed fallback", () => {
   });
 });
 
-describe("pickReason's rule", () => {
-  it("skips a job that is not a strong fit", () => {
-    const jobs = outcome.jobs.map((j) => (j.assessment?.parsed === true ? { ...j, assessment: { ...j.assessment, verdict: "possible" as const } } : j));
-    expect(pickReason(withJobs(jobs))).toBeNull();
+type Job = Outcome["jobs"][number];
+const byTitle = (t: string): Job => outcome.jobs.find((j) => j.job.title === t)!;
+// Three jobs of the committed fallback whose reasons all qualify (checked in the first test below).
+const LEDGER = byTitle("Senior Backend Engineer, Ledger"); // strong
+const FEEDS = byTitle("Backend Engineer, Bank Feeds"); // strong
+const PLATFORM = byTitle("Senior Platform Engineer"); // possible
+const as = (j: Job, verdict: "strong" | "possible" | "stretch"): Job => (j.assessment?.parsed === true ? { ...j, assessment: { ...j.assessment, verdict } } : j);
+const unpaired = (j: Job): Job => (j.assessment?.parsed === true ? { ...j, assessment: { ...j.assessment, reasons: j.assessment.reasons.map((l) => ({ ...l, pair: null })) } } : j);
+
+describe("pickReason's rule: the first strong fit with a cited reason, else the first possible one (CPO, #139)", () => {
+  it("the fixtures: each of the three jobs yields a reason on its own, with its own verdict", () => {
+    expect(pickReason(withJobs([LEDGER]))).toMatchObject({ jobId: LEDGER.job.jobId, verdict: "strong" });
+    expect(pickReason(withJobs([FEEDS]))).toMatchObject({ jobId: FEEDS.job.jobId, verdict: "strong" });
+    expect(pickReason(withJobs([PLATFORM]))).toMatchObject({ jobId: PLATFORM.job.jobId, verdict: "possible" });
+  });
+
+  it("a strong fit wins over a possible one listed before it", () => {
+    expect(pickReason(withJobs([PLATFORM, FEEDS]))).toMatchObject({ jobId: FEEDS.job.jobId, verdict: "strong" });
+  });
+
+  it("when no strong fit has a qualifying reason, the first possible one that has", () => {
+    expect(pickReason(withJobs([unpaired(LEDGER), PLATFORM, as(FEEDS, "possible")]))).toMatchObject({ jobId: PLATFORM.job.jobId, verdict: "possible", title: "Senior Platform Engineer" });
+  });
+
+  it("skips a possible fit without a qualifying reason", () => {
+    expect(pickReason(withJobs([unpaired(PLATFORM), as(LEDGER, "possible")]))).toMatchObject({ jobId: LEDGER.job.jobId, verdict: "possible" });
+  });
+
+  it("never a stretch, however well cited", () => {
+    expect(pickReason(withJobs([as(LEDGER, "stretch"), as(FEEDS, "stretch")]))).toBeNull();
   });
 
   it("skips a reason without a CV / Job pair", () => {
@@ -109,11 +143,16 @@ describe("homeReason: today first, else the fallback", () => {
     expect(r.real).toBe(true);
   });
 
-  it("today with no strong fit: the fallback's reason, as the fallback", async () => {
-    const jobs = outcome.jobs.map((j) => (j.assessment?.parsed === true ? { ...j, assessment: { ...j.assessment, verdict: "possible" as const } } : j));
-    const r = await homeReason(NOW, async () => withJobs(jobs));
+  it("today with only a possible fit: today's reason, labelled possible", async () => {
+    const r = await homeReason(NOW, async () => withJobs([unpaired(LEDGER), PLATFORM]));
+    expect(r).toMatchObject({ real: true, source: "today", jobId: PLATFORM.job.jobId, verdict: "possible" });
+  });
+
+  it("today with no strong or possible fit that qualifies: the fallback's reason, as the fallback", async () => {
+    const r = await homeReason(NOW, async () => withJobs([as(LEDGER, "stretch"), unpaired(PLATFORM), unpaired(FEEDS)]));
     expect(r).toEqual(pickReason(committed));
     expect(r.real).toBe(false);
+    expect(r.verdict).toBe("strong");
   });
 
   it("today with no pair: the fallback", async () => {

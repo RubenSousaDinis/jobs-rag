@@ -20,7 +20,7 @@ export type Segment = string | { mark: string };
 
 const WORD = /[\p{L}\p{N}]+/gu;
 // "- ", "* ", "• ", "1. ", "12) " or "#", "##" …, with the spaces after them.
-const LEADING_MARK = /^(?:[-*•]\s+|\d{1,3}[.)]\s+|#+\s*)/u;
+export const LEADING_MARK = /^(?:[-*•]\s+|\d{1,3}[.)]\s+|#+\s*)/u;
 
 /** Stems a passage is underlined with: three letters or more, lower-cased, longest first. */
 export function underlineStems(stems: readonly string[]): string[] {

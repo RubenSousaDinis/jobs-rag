@@ -107,8 +107,9 @@ describe("layout and semantics (handoff 4)", () => {
     expect(document.activeElement).toBe(button);
     expect(passage.querySelector("mark")!.textContent).toBe("Six or more years of backend engineering, mostly in Python, with real production experience of Django");
     expect(passage.querySelector("cite")!.textContent).toBe("From the ad, under “You'll need”");
-    // Part of the passage, cut at a blank line, with the cut shown.
-    expect(passage.querySelector("p")!.textContent).toMatch(/^- Six or more years[^]*what you changed …$/);
+    // Part of the passage, cut at a blank line, with the cut shown, and without the ad's "- " markers.
+    expect(passage.querySelector("p")!.textContent).toMatch(/^Six or more years[^]*what you changed …$/);
+    expect(passage.querySelector("p")!.textContent).not.toMatch(/(^|\n)- /);
   });
 
   it("opens the passage from 1180 px (handoff 5.4)", async () => {
@@ -130,6 +131,28 @@ describe("layout and semantics (handoff 4)", () => {
     expect(d.open).toBe(false);
     expect(d.querySelector("summary")!.textContent).toContain("Why each result ranked where it did");
     expect(d.querySelector(".note-lines")).not.toBeNull();
+  });
+});
+
+describe("the verdict label follows the picked job (CPO, #139: an honesty guard)", () => {
+  type Job = Outcome["jobs"][number];
+  const verdictAs = (j: Job, verdict: "strong" | "possible" | "stretch"): Job => (j.assessment?.parsed === true ? { ...j, assessment: { ...j.assessment, verdict } } : j);
+  const label = (c: HTMLElement) => c.querySelector(".ex-job .verdict")!;
+
+  it("a strong fit reads Strong fit", async () => {
+    stored.today = todayFile();
+    const { container } = await renderHome();
+    expect(label(container).textContent).toBe("Strong fit");
+    expect(label(container).className).toBe("verdict verdict-strong");
+  });
+
+  it("when only a possible fit qualifies, the card shows it and reads Possible fit, never Strong fit", async () => {
+    const jobs = outcome.jobs.map((j) => verdictAs(j, j.job.title === "Senior Platform Engineer" ? "possible" : "stretch"));
+    stored.today = { ...todayFile(), outcome: { ...outcome, jobs } };
+    const { container } = await renderHome();
+    expect(container.querySelector(".ex-job")!.textContent).toMatch(/^Possible fitSenior Platform Engineer/);
+    expect(label(container).className).toBe("verdict verdict-possible");
+    expect(container.textContent).not.toContain("Strong fit");
   });
 });
 

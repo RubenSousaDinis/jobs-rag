@@ -11,6 +11,7 @@
 import { useId, useState, useSyncExternalStore } from "react";
 import type { HomeReason } from "@/lib/match/example/home-reason";
 import { HOME_WORDS as W } from "@/lib/ui/home-words";
+import { VERDICT_WORDS } from "@/lib/ui/match-view";
 import { Marked } from "./match/marked";
 
 const WIDE = "(min-width: 1180px)";
@@ -42,7 +43,8 @@ export function ExampleReason({ r }: { r: HomeReason }) {
     <figure className="ex" aria-label={W.figureLabel}>
       <figcaption className="ex-cap">{r.real ? W.captionToday : W.captionFallback}</figcaption>
       <p className="ex-job">
-        <span className="verdict verdict-strong">Strong fit</span>
+        {/* The picked job's own verdict (CPO, #139): a possible fit never reads as strong. */}
+        <span className={`verdict verdict-${r.verdict}`}>{VERDICT_WORDS[r.verdict]}</span>
         {r.title}
         <span className="co">{r.company}</span>
       </p>
@@ -51,7 +53,7 @@ export function ExampleReason({ r }: { r: HomeReason }) {
         <dd>{r.cv}</dd>
         <dt>Job</dt>
         <dd className="job">
-          “{r.sentence}”
+          <span className="ex-quote">{`“${r.sentence}”`}</span>
           <span className="cn" aria-hidden="true">
             1
           </span>
