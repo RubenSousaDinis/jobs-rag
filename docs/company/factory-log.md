@@ -1528,3 +1528,14 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - server after migration 0004: HNSW 577 -> 352 MB, TOAST 676 -> 289 MB, embeddings inline.
 - Not yet measured: live search latency and the quality cost of the 256 cut (needs #72 labels).
 - Log gap: review rounds for these five PRs were not recorded before a context clear; see each PR.
+
+## 2026-12-18 evening: build run, nothing buildable
+
+- No open PRs; every in-progress issue (#67, #68, #69, #72) and bug #103 waited on the CEO, with no
+  wait issue recorded, so `factory-run` counted them as buildable. Opened **#116** (measure the
+  search fix: share-link OK or the CEO runs 4 searches), **#117** (71 labels), **#118** (daily
+  crawler + alarm secrets) and linked them as GitHub blockers. Spend $0; no engineers started.
+- Service log since the 12-18 deploy: health and corpus requests only, no search, so the fix is
+  still unmeasured. Not used: the Vercel connector's fetch, because it creates a share link.
+- State file corrected: the chunk heap has been in the boot prewarm since #110.
+- Brief/process lesson: open the wait issue in the same cycle that hands a step to the CEO.
