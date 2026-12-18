@@ -1,46 +1,43 @@
-# CTO state (2026-12-18, late: 10m merged; every launch item waits on a CEO decision)
+# CTO state (2026-12-18, night: 5l merged, daily example live; launch items wait on the CEO)
 
 ## In flight
-- **#121 CV-match text side**: PR 5k (#129) merged and deployed to the server 12-18 night (migrate
-  0005 + down/up, prewarm 15.8 s). Cause: generic plans on postgres.js prepared statements; fix
-  `plan_cache_mode = force_custom_plan` in `textSettings`. Stand-in estimate for the worst CV query
-  6,346 → ~385 ms. Closes on a server measurement: **blocked by #131** (CEO: run 6 searches, or allow a
-  `bench` subcommand on the ops script; CTO recommends B).
-- **#130 country/region filters read TOAST row by row** (stand-in model: 13–90 s, likely
-  pessimistic; server plain searches 71–260 ms). Unmeasured; blocked by #131. Fix options if real:
-  keep location arrays inline (migration) or filter through `jobs` (touches the vector side). Also
-  check whether vector/count/details statements hit the generic-plan switch (cheap: set
-  `plan_cache_mode` on the service's connection options).
-- **#70 daily example**: PR 10l (#128) merged; migration 0005 applied to the app DB (Neon) and to
-  the server; `match_examples` table, 0 rows. Cron 05:15 + 11:15 UTC (retry), ≥3 cited jobs or
-  nothing stored. **Blocked by #127** (CRON_SECRET). On yes: generate it, pipe to Vercel production
-  env (never print), redeploy, trigger one run (curl with the bearer), check one row and live links,
-  then label #70 `needs-acceptance`.
-- #124: PR 10m (#133) merged (prompt: 0–2 gaps; Vercel deploys on merge, no server step); `needs-acceptance`.
-  Watch: no-fit lines uncited 6/6 after vs 2/5 before (one sample).
-- Idea (judgment): Voyage query embed was 83% of one plain search (1.0 of 1.2 s); a query-embedding
-  cache by normalised text is a cheap win if it holds over more samples.
+- **#121 CV-match text side** and **#130 country/region filters**: PR 5l (#138) merged and
+  deployed to the server (prewarm 11 s). `pnpm search:bench --live` = 27 synthetic searches,
+  read-only, stage timings, EXPLAIN of the slowest geo query, ~700 Voyage tokens a run.
+  **Blocked by #143** (CEO pastes the `bench)` line into the ops script). On "done": run
+  `deploy-server.sh bench`, log the Voyage tokens, close #121 if CV text side p95 is well under the
+  4 s deadline, size #130 from the EXPLAIN (fix options: location arrays inline, or filter
+  through `jobs`). Also cheap: check vector/count/details statements for the generic-plan switch.
+- **#70 daily example**: live. CRON_SECRET set (12-18 22:07), one run triggered: matched, 8 jobs
+  of 57,638, $0.1001. Labelled `needs-acceptance` (CPO). The page revalidates hourly.
+- **#135 home "updated 15 Dec"**: diagnosed, not a code bug: the date is crawl run 7's finish;
+  nothing has crawled since. Blocked by #118. Crawl run 11's row still says `running` (stopped
+  12-17): clean it when the crawler comes back.
+- #124: `needs-acceptance` (CPO).
+- PRD 001 amendment (home page "why us", #136) merged; build waits on the CMO's copy (#122).
+  Its "real quoted reason" can come from the newest `match_examples` row.
 
 ## Waiting on Rúben (ceo-decision issues, linked as GitHub blockers)
-- #131 server measurement -> blocks #121, #130. #127 CRON_SECRET -> blocks #70.
-- #117 labels (71 cards) -> blocks #72. #118 crawler-up + alarm secrets -> blocks #67.
+- #143 bench line -> blocks #121, #130. #117 labels (71 cards) -> blocks #72.
+- #118 crawler-up + alarm secrets -> blocks #67, #135.
 - On an answer: apply it, close the wait issue; GitHub then unblocks the feature issue.
 
 ## Ops
 [line removed before the repo went public]
-  `/srv/jobs-rag`, read-only). Subcommands: up|db-up|
-  migrate|restore|counts|ps|logs <svc>|stats|down|tenants-sync|crawl-full|embed-full|run-logs|
-  run-stop|embed-dry|runs|size. No search command.
+  db-up|migrate|restore|counts|ps|logs <svc>|stats|down|tenants-sync|crawl-full|embed-full|
+  run-logs|run-stop|embed-dry|runs|size (+ bench once #143 is done). In zsh, wrap it in a
+  function, not a variable.
 - Deploy: `git archive origin/main | ssh server 'tar -x -C /srv/jobs-rag'`, then
-  `migrate` if needed, then `down` + `up` (boot prewarm runs). Filter migrate output: it prints host.
+  `migrate` if needed, then `down` + `up` (boot prewarm runs). Filter output: it prints hosts.
+- Vercel CLI: `export ASDF_NODEJS_VERSION=23.10.0` first. `vercel crons run <path>` triggers a
+  cron with the secret. Protected pages: the Vercel MCP's web fetch.
 - App DB migration: `set -a; . ./.env; pnpm db:migrate --app`, output address-filtered.
-- Crawl run 11 stopped 12-17; corpus as of 12-15. Daily crawler off until #118.
 
 ## Remember
-- Voyage: card on file (decision 7), ~62.5M of 200M used; stop at 150M. This run: 0 tokens.
-- Docker on Rúben's Mac: start only when needed; quit when no engineer needs it (quit 12-18 night).
-- Local DB is behind on migrations 0003/0004 (HNSW build needs more /dev/shm than Docker gives).
-  `pnpm scale:standin` now forces the deployed row layout (PR 5k).
-- Plan numbering: 10k = CV upload (PDF, #95); 10l = daily example. Check `docs/lessons/` before
-  naming a PR.
+- Voyage: ~62.5M of 200M used; stop at 150M. This cycle: 670 tokens (CTO's 5l real run).
+- Docker Desktop on the Mac is **stuck** (reports stopped, `docker ps` hangs). Not restarted:
+  ask Rúben if a task needs it. Stand-in: throwaway Homebrew Postgres 17 on port 55432
+  (`initdb` in /tmp, `pg_ctl -o "-p 55432"`, `pnpm dev:setup`), stopped and deleted after.
+  Rúben's own Postgres 17 runs on 5432: never touch it.
+- Plan numbering: next free in the 5 series is 5m; check `docs/lessons/` before naming a PR.
 - Review cheaply: `--stat`, 🔴 files only, break-it on the guard.

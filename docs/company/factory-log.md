@@ -1607,3 +1607,25 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic $0.4665 (6 Opus matches; the cap was $1.50). Voyage 0 tokens.
 - **Docker:** started by the engineer, quit by the CTO at the end.
 - **Brief lesson:** the brief guessed that the parser and UI needed changes; they didn't. A minute's grep before briefing would have trimmed the brief to the prompt plus tests.
+
+## 2026-12-18 (night build run): CEO answers applied, PR 5l
+
+- **CEO answers:** #127 yes, #131 B. Both applied and closed.
+- **#127 / #70 daily example, by the CTO:** `CRON_SECRET` generated and piped to Vercel production (never printed), production redeployed, one run triggered with `vercel crons run`.
+  - Result: `matched`, 8 jobs of 57,638 searched, real Ashby links (3 checked, all 200).
+  - Cost **$0.1001** (Haiku $0.0003 + Opus $0.0997), above the $0.08 estimate: ~$3/month of the $40 cap.
+  - `/match/example` revalidates hourly, so it still showed the fallback right after the run. #70 → `needs-acceptance`.
+- **PR 5l (#138, ai-engineer, issues #121 #130): merged in 1 round.** 67 tool calls, ~17 min.
+  - What: `pnpm search:bench --live` times the service's own search (27 synthetic searches: plain, CV-style, country/region) on a read-only connection, with stage timings and the EXPLAIN of the slowest filtered query. The service's pool settings moved into `connectLikeService`, shared by both.
+  - Engineer's evidence: 3090/3090 tests on a throwaway Homebrew Postgres; no Voyage run (no key in its environment, and it rightly didn't load `.env`).
+  - CTO review: the service refactor is option-for-option identical. Break-it: removing the read-only parameter fails the write test. CTO real run with Voyage on the fixture corpus: plain p50 235 ms, CV p50 331, geo p50 225, **670 Voyage tokens**, no host in the output.
+  - Deployed to the server (prewarm 11 s). The run inside the server container waits on **#143** (CEO pastes the `bench)` line), now the blocker of #121 and #130.
+- **#135 (home page "updated 15 Dec"):** diagnosed. It's not a code bug: the date is the last crawl's finish (run 7). Nothing has crawled since, because the crawler waits on #118. Linked as blocked by #118. Crawl run 11's row still says `running`.
+- **PR #136 (CPO, PRD 001 amendment, docs):** merged.
+- **Spend:** Anthropic $0.1001. Voyage 670 tokens.
+- **What went wrong:**
+  - Docker Desktop on the Mac is stuck (it says stopped, and `docker ps` hangs). The engineer and the CTO each used a throwaway Homebrew Postgres on port 55432. Without a database on that port, `pnpm test` reports 39 failing files on ECONNREFUSED and can hang.
+  - The CTO's first ops call failed: zsh won't run a command stored in a variable. Use a function.
+- **Brief lessons:**
+  - The brief told the engineer to make a real Voyage run but didn't say where the key comes from. It should say "the CTO runs the live part", or grant `.env` explicitly.
+  - The ops-script line was fixed in the brief, so the CEO's paste step could be written before the merge.
