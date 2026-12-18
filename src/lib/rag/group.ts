@@ -13,11 +13,14 @@
 
 import { rrf } from "./fuse";
 
+/**
+ * A ranked chunk: its id and job only. Heading and text are read after fusion, for the chunks the
+ * cards show (search.ts, PR 5j): the 200 rows per side never need them, and each one read can be a
+ * random TOAST read.
+ */
 export interface ChunkHit {
   id: number;
   jobId: string;
-  heading: string;
-  text: string;
 }
 
 export interface FusedChunk extends ChunkHit {

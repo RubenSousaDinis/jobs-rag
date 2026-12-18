@@ -144,13 +144,11 @@ const elapsed = (start: number) => Math.round((performance.now() - start) * 10) 
 interface ChunkRow {
   id: string;
   job_id: string;
-  heading: string;
-  text: string;
 }
 interface TextRow extends ChunkRow {
   rare: boolean;
 }
-const toHit = (r: ChunkRow): ChunkHit => ({ id: Number(r.id), jobId: r.job_id, heading: r.heading, text: r.text });
+const toHit = (r: ChunkRow): ChunkHit => ({ id: Number(r.id), jobId: r.job_id });
 
 /** The query's stemmed terms with their document frequency, split by MAX_DF. */
 export async function queryTerms(sql: Sql, query: string): Promise<SearchResult["terms"]> {
@@ -578,7 +576,7 @@ function textQuery(sql: Sql, terms: readonly TextTerm[], plan: readonly TierPlan
   // No tier at all (every word in no chunk): one tier that matches nothing keeps the SQL valid.
   const tiers = (plan.length > 0 ? plan : [{ tsquery: candidateTiers(terms)[0]!, slice: 1 }]).map(
     (tier) => sql`(
-      select c.id, c.job_id, c.heading, c.text, c.position, c.hash, c.tsv from chunks c
+      select c.id, c.job_id, c.position, c.hash, c.tsv from chunks c
       where c.tsv @@ to_tsquery('simple', ${tier.tsquery}) ${andFilters(sql, filters, "c", "chunks", now)}
       ${tier.slice < 1 ? sql`and c.job_id < ${jobIdBelow(tier.slice)}::uuid` : sql``}
       ${requireAll ? sql`and c.job_id in (${allTermsJobs(sql)})` : sql``})`,
@@ -593,7 +591,7 @@ function textQuery(sql: Sql, terms: readonly TextTerm[], plan: readonly TierPlan
       select * from (${tiers.reduce((a, b) => sql`${a} union all ${b}`)}) u
       limit ${candidates}
     )
-    select c.id, c.job_id, c.heading, c.text,
+    select c.id, c.job_id,
            exists (select 1 from t where t.rare and c.tsv @@ t.term) as rare
     from cand c, q
     order by (select sum(t.wt * (1 + ln(ts_rank_cd('{0.1, 0.2, 1, 1}', c.tsv, t.term))))
@@ -721,7 +719,7 @@ function vectorQuery(sql: Sql, embedding: readonly number[], filters: Filters, n
   // The path is part of the statement text on purpose (see vectorSettings): one prepared statement
   // per path, never one plan shared by both.
   return sql`
-    select /* vector:${sql.unsafe(path === "hnsw" ? "hnsw" : "exact")} */ c.id, c.job_id, c.heading, c.text
+    select /* vector:${sql.unsafe(path === "hnsw" ? "hnsw" : "exact")} */ c.id, c.job_id
     from chunks c
     where c.embedding is not null ${andFilters(sql, filters, "c", "chunks", now)}
     order by c.embedding <=> ${vectorLiteral(embedding)}::halfvec
@@ -898,7 +896,12 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
     const keys = [...new Set(top.map((c) => byId.get(c.hit.jobId)?.dedupe_key).filter((k): k is string => !!k))];
     // In parallel with the copies: every chunk of each card's job, filters or not, since "4 of 9
     // matched" counts the whole ad. One grouped query for the cards returned (PR 5c).
-    const [copyRows, totalRows] = await Promise.all([
+    // The heading and text of the chunks the cards show (PR 5j): at most MATCHED_CHUNKS_MAX per card,
+    // where each side used to return them for all its 200 rows. On the server each value the toaster
+    // moved out of line is a random TOAST read; 200 per side cost ~1.5–2 s cold.
+    const shown = top.map(({ hit }) => topChunks(hit, MATCHED_CHUNKS_MAX));
+    const shownIds = [...new Set(top.flatMap(({ hit }, i) => [hit.best.id, ...shown[i]!.map((c) => c.id)]))];
+    const [copyRows, totalRows, textRows] = await Promise.all([
       keys.length
         ? sql<{ id: string; location: string; job_url: string; apply_url: string; published_at: Date | string | null; dedupe_key: string }[]>`
             select j.id, j.location, j.job_url, j.apply_url, j.published_at, j.dedupe_key from jobs j
@@ -911,13 +914,20 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
             where c.job_id = any(${top.map((c) => c.hit.jobId)}::uuid[])
             group by c.job_id`
         : [],
+      shownIds.length
+        ? sql<{ id: string; heading: string; text: string }[]>`
+            select c.id, c.heading, c.text from chunks c where c.id = any(${shownIds}::int8[])`
+        : [],
     ]);
     const chunksTotal = new Map(totalRows.map((t) => [t.job_id, t.n]));
+    const texts = new Map(textRows.map((t) => [Number(t.id), t]));
 
     const out: JobCard[] = [];
-    for (const { hit } of top) {
+    for (const [i, { hit }] of top.entries()) {
       const r = byId.get(hit.jobId);
-      if (!r) continue; // deleted by a crawl between the two queries
+      const best = texts.get(hit.best.id);
+      // Deleted by a crawl between the queries (a job's chunks go with it).
+      if (!r || !best) continue;
       const others = copyRows.filter((c) => c.dedupe_key === r.dedupe_key && c.id !== r.id);
       out.push({
         jobId: r.id,
@@ -946,17 +956,20 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
         regions: r.regions,
         bestChunk: {
           id: hit.best.id,
-          section: sectionOf(hit.best.heading),
-          heading: hit.best.heading,
-          text: hit.best.text,
+          section: sectionOf(best.heading),
+          heading: best.heading,
+          text: best.text,
           vectorRank: hit.best.vectorRank,
           textRank: hit.best.textRank,
         },
-        matchedChunks: topChunks(hit, MATCHED_CHUNKS_MAX).map((c) => ({
+        matchedChunks: shown[i]!.flatMap((c) => {
+          const t = texts.get(c.id);
+          return t ? [{ c, t }] : [];
+        }).map(({ c, t }) => ({
           id: c.id,
-          section: sectionOf(c.heading),
-          heading: c.heading,
-          text: c.text,
+          section: sectionOf(t.heading),
+          heading: t.heading,
+          text: t.text,
           vectorRank: c.vectorRank,
           textRank: c.textRank,
           score: c.score,

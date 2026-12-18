@@ -570,7 +570,7 @@ describe("shouldRetryDropped", () => {
   });
 
   it("appendNew keeps the first list's order, skips repeats, and stops at the depth", () => {
-    const hit = (id: number): ChunkHit => ({ id, jobId: `j${id}`, heading: "", text: "" });
+    const hit = (id: number): ChunkHit => ({ id, jobId: `j${id}` });
     expect(appendNew([hit(3), hit(1)], [hit(1), hit(2), hit(3), hit(4)]).map((h) => h.id)).toEqual([3, 1, 2, 4]);
     const many = Array.from({ length: 250 }, (_, i) => hit(i + 1));
     expect(appendNew([hit(1000)], many)).toHaveLength(200);

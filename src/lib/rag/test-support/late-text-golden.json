@@ -1,0 +1,12 @@
+{
+  "{\"query\":\"backend engineer payments\",\"mode\":\"hybrid\",\"vectorPath\":\"exact\"}": "c91e3e923b32337edc4a03bbcf93d72eecb87c0c462a05efda554b46a9bb5807",
+  "{\"query\":\"remote data scientist python\",\"mode\":\"hybrid\",\"vectorPath\":\"exact\"}": "d29324c0d64e12701465e2fa157fd4ce8fe51830d25bf41dd60ef81b93b5301f",
+  "{\"query\":\"Kotlin backend\",\"mode\":\"hybrid\",\"vectorPath\":\"exact\",\"filters\":{\"regions\":[\"EU\"]}}": "335073d8b7716e0ada83b5960ef0ab71e212d909dbe85f8a472a8aece5f87b71",
+  "{\"query\":\"nurse night shifts\",\"mode\":\"hybrid\",\"vectorPath\":\"exact\"}": "6a1f8b413d1740b9d6fe19b43512bcf8aa26cee055c5bb9507677cd47e8d3bff",
+  "{\"query\":\"product manager\",\"mode\":\"vector\",\"vectorPath\":\"exact\"}": "b5abc7a2ffd0c38a90eca98d12a96d08c545af5ea99d8e59d3ad4a563d621814",
+  "{\"query\":\"OCaml compiler\",\"mode\":\"text\"}": "876868e6ccbe03c2aee183f3b6b46ea41aab2b4aca893a5981f8c3d5ccb17386",
+  "{\"query\":\"hub shift lead\",\"mode\":\"text\",\"filters\":{\"postedWithinDays\":60}}": "2995feed721c93a90f9d9c3dd5ab485dfb8872d0fe58ca69c470375aeac4495c",
+  "{\"query\":\"Customer Support Associate\",\"mode\":\"text\",\"filters\":{\"companies\":[\"trundlepike\"]}}": "23b477bf14ff4ec165a46bbdd0a9217584996635f16244d90ba6c0b89e083757",
+  "{\"query\":\"delivery driver cargo bike van\",\"mode\":\"text\"}": "bf9e71ec82fc08bb2f3bc677df83ec4954f06abe323d1efa1573e91bdfc1bc53",
+  "{\"query\":\"experience\",\"mode\":\"text\"}": "9c5cf2ae5d2951d786b9a3e1a37e393e183f2c371349bf1dda642eba7a6faeaa"
+}

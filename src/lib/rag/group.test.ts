@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { collapseCopies, fuseChunks, groupByJob, sectionOf, topChunks, type ChunkHit } from "./group";
 
-const chunk = (id: number, jobId: string): ChunkHit => ({ id, jobId, heading: `Acme — Role › S${id}`, text: `t${id}` });
+const chunk = (id: number, jobId: string): ChunkHit => ({ id, jobId });
 
 describe("groupByJob", () => {
   it("keeps one entry per job, scored by its best chunk, in fused order", () => {
