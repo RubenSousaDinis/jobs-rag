@@ -254,14 +254,17 @@ describe("answers", () => {
     await request(port, { path: `/v1/health?q=${marker}` });
     await request(port, { path: `/${marker}` });
     await sleep(50); // the line is written on the response's close event
-    expect(logs).toHaveLength(6);
+    // Plus one stage line for the one search that ran (PR 5i; its own tests below).
+    const requests = logs.filter((l) => !l.startsWith("search "));
+    expect(logs.length - requests.length).toBe(1);
+    expect(requests).toHaveLength(6);
     for (const line of logs) {
-      expect(line).toMatch(/^(GET|POST) (\/v1\/search|\/v1\/health|other) \d{3} \d+ms$/);
       expect(line).not.toContain(marker);
       expect(line).not.toContain(secret);
       expect(line).not.toContain("127.0.0.1");
     }
-    expect(logs.map((l) => l.split(" ").slice(0, 3).join(" "))).toEqual([
+    for (const line of requests) expect(line).toMatch(/^(GET|POST) (\/v1\/search|\/v1\/health|other) \d{3} \d+ms$/);
+    expect(requests.map((l) => l.split(" ").slice(0, 3).join(" "))).toEqual([
       "POST /v1/search 200",
       "POST /v1/search 400",
       "POST /v1/search 400",
@@ -290,7 +293,10 @@ describe("a database error", () => {
       expect(health.body).toBe('{"database":"unreachable"}');
       await sleep(50);
       // The kind of error, for whoever reads the logs; not its message.
-      expect(logs[0]).toMatch(/^POST \/v1\/search 503 \d+ms error=[A-Za-z0-9_]+$/);
+      const requests = logs.filter((l) => l.startsWith("POST "));
+      expect(requests[0]).toMatch(/^POST \/v1\/search 503 \d+ms error=[A-Za-z0-9_]+$/);
+      // And the stage line (PR 5i) says the search failed, after which stages.
+      expect(logs.filter((l) => l.startsWith("search "))[0]).toMatch(/^search error \d+ms: terms \d+(\+ \(running\))? · count \d+(\+ \(running\))?$/);
       for (const line of logs) expect(line).not.toContain("MARKER");
     } finally {
       await service.close(1_000);
@@ -365,6 +371,59 @@ describe("the time limit, for work that isn't SQL", () => {
       expect(await within(conn.firstLine, 1_500, "503")).toBe("HTTP/1.1 503 Service Unavailable");
       await within(conn.closed, 2_000, "close after 503");
       expect(service.inFlight()).toBe(0);
+    } finally {
+      await service.close(1_000);
+    }
+  });
+});
+
+// PR 5i (issue #68): which step of a slow search is slow, read from the service's log.
+describe("the stage timings line", () => {
+  const MARKER = "MARKER-stage-5i3c";
+  const stageLines = (logs: string[]) => logs.filter((l) => l.startsWith("search "));
+
+  it("a search logs one line with each stage's milliseconds, in the order they started, and no query", async () => {
+    const { port, logs } = await start();
+    const res = await postSearch(port, { query: `${MARKER} OCaml`, mode: "text" }, secret);
+    expect(res.status).toBe(200);
+    await sleep(50);
+    const lines = stageLines(logs);
+    expect(lines).toHaveLength(1);
+    // Text mode: no embed, no vector side.
+    expect(lines[0]).toMatch(/^search \d+ms: terms \d+ · count \d+ · text \d+ · fuse \d+ · details \d+$/);
+    expect(lines[0]).not.toContain(MARKER);
+    expect(lines[0]).not.toContain("OCaml");
+  });
+
+  it("a search that hits the deadline logs, at the deadline, the stages that finished and the one still running", async () => {
+    let embedderDone!: () => void;
+    const settled = new Promise<void>((r) => (embedderDone = r));
+    const embedder = async () => {
+      await sleep(1_000);
+      embedderDone();
+      return { embedding: Array.from({ length: 512 }, () => 0.01), tokens: 1 };
+    };
+    const logs: string[] = [];
+    const service = createSearchService({ sql: db.sql, embedder, secret, log: (l) => logs.push(l), limits: { requestTimeoutMs: 300 } });
+    await new Promise<void>((r) => service.server.listen(0, "127.0.0.1", r));
+    const port = (service.server.address() as { port: number }).port;
+    try {
+      const res = await postSearch(port, { query: `${MARKER} OCaml`, noCache: true }, secret);
+      expect(res.status).toBe(503);
+      // Written at the deadline, while search() still waits on the embedder.
+      expect(service.inFlight()).toBe(1);
+      const lines = stageLines(logs);
+      expect(lines).toHaveLength(1);
+      // The embedder started first and is still running; terms and count finished meanwhile.
+      expect(lines[0]).toMatch(/^search deadline \d+ms: embed \d+\+ \(running\) · terms \d+ · count \d+$/);
+      const [, total] = /^search deadline (\d+)ms/.exec(lines[0]!)!;
+      expect(Number(total)).toBeGreaterThanOrEqual(290);
+      expect(lines[0]).not.toContain(MARKER);
+      expect(lines[0]).not.toContain("OCaml");
+      // search() stopping later adds no second line.
+      await settled;
+      await until(async () => service.inFlight() === 0, 2_000, "slot released");
+      expect(stageLines(logs)).toHaveLength(1);
     } finally {
       await service.close(1_000);
     }

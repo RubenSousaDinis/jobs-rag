@@ -39,6 +39,7 @@ import { SearchInputError } from "../lib/rag/filters";
 import type { QueryEmbedder } from "../lib/rag/query-cache";
 import { search } from "../lib/rag/search";
 import type { Corpus } from "../lib/rag/search-schema";
+import { formatStageLine, StageClock } from "../lib/rag/stage-clock";
 import { errorKind } from "../lib/search/error-kind";
 import { bearerChecker } from "./auth";
 
@@ -124,7 +125,7 @@ export interface ServiceDeps {
    * Null or absent: details are never served. Must differ from `secret` (main.ts checks).
    */
   healthSecret?: string | null;
-  /** One line per request: method, route, status, milliseconds. */
+  /** One line per request: method, route, status, milliseconds; and one per search, its stages (PR 5i). */
   log: (line: string) => void;
   limits?: Partial<ServiceLimits>;
   /** Health's probe; default `readLastCrawl(sql)`. Tests pass a slow or counting one. */
@@ -272,15 +273,26 @@ export function createSearchService(deps: ServiceDeps): SearchService {
       // A fixed message: JSON.parse's own quotes the body.
       return { status: 400, body: { error: "invalid_request", issues: [{ path: [], message: "the body is not valid JSON" }] } };
     }
+    // One line per search with each stage's milliseconds (PR 5i). At the deadline the caller is
+    // answered and the result will be discarded, so the line is written then, from what the clock
+    // has seen so far, naming the stages still running.
+    const clock = new StageClock();
+    const stageLine = (outcome: "ok" | "deadline" | "error") => deps.log(formatStageLine(outcome, clock.elapsed(), clock.read()));
+    const onDeadline = () => stageLine("deadline");
+    signal.addEventListener("abort", onDeadline, { once: true });
     try {
-      const result = await search({ sql: deps.sql, embedder: deps.embedder, signal }, input);
+      const result = await search({ sql: deps.sql, embedder: deps.embedder, signal, clock }, input);
+      if (!signal.aborted) stageLine("ok");
       return { status: 200, body: result };
     } catch (err) {
       if (err instanceof SearchInputError) {
         const issues = err.issues.map((i) => ({ path: i.path, message: i.message }));
         return { status: 400, body: { error: "invalid_request", issues } };
       }
+      if (!signal.aborted) stageLine("error");
       return { status: 503, body: UNAVAILABLE, errorKind: errorKind(err) };
+    } finally {
+      signal.removeEventListener("abort", onDeadline);
     }
   }
 

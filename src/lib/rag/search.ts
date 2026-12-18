@@ -22,7 +22,8 @@ import type { Sql } from "postgres";
 import { andFilters, filterConditions, hasFilters, parseSearchRequest, type Filters } from "./filters";
 import { collapseCopies, fuseChunks, groupByJob, sectionOf, topChunks, type ChunkHit, type Grouping } from "./group";
 import { embedFailureKind, embedQuery, vectorLiteral, type QueryEmbedder } from "./query-cache";
-import type { JobCard, SearchResult, TermInfo } from "./search-schema";
+import type { JobCard, SearchResult, Stage, TermInfo } from "./search-schema";
+import { StageClock } from "./stage-clock";
 
 /**
  * Chunks each side returns before fusion. Deep enough that a job whose best chunk is 150th on one
@@ -122,6 +123,11 @@ export interface SearchDeps {
    * `statement_timeout`, not here.
    */
   signal?: AbortSignal;
+  /**
+   * Records each stage's start and end as they happen (PR 5i), so the service can log the stages of
+   * a search it gave up on. Absent: search() keeps its own; the result's `timings` are the same.
+   */
+  clock?: StageClock;
 }
 
 export type ModeUsed = SearchResult["mode"]["used"];
@@ -785,12 +791,13 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
   const now = deps.now?.() ?? new Date();
   const f = request.filters;
   const timings: SearchResult["timings"] = {};
-  const timed = async <T>(stage: keyof SearchResult["timings"], fn: () => Promise<T>): Promise<T> => {
-    const t0 = performance.now();
+  const clock = deps.clock ?? new StageClock();
+  const timed = async <T>(stage: Stage, fn: () => Promise<T>): Promise<T> => {
+    clock.start(stage);
     try {
       return await fn();
     } finally {
-      timings[stage] = elapsed(t0);
+      timings[stage] = clock.end(stage);
     }
   };
 
@@ -870,9 +877,9 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
   const [byVector, byText, jobCounts] = await Promise.all([vectorPromise, textPromise, countPromise]);
   deps.signal?.throwIfAborted();
 
-  const t0 = performance.now();
+  clock.start("fuse");
   const hits = groupByJob(fuseChunks(byVector, byText, rareTextList(byVector, byText)), deps.variant?.grouping);
-  timings.fuse = elapsed(t0);
+  timings.fuse = clock.end("fuse");
 
   const jobs = await timed("details", async () => {
     if (hits.length === 0) return { cards: 0, jobs: [] as JobCard[] };
