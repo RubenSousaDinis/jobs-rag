@@ -3,7 +3,7 @@
 // `search`; there is no HTTP route here.
 //
 //   query ─┬─ embed (query cache, then Voyage) ─→ vector side: top 200 chunks by cosine ─┐
-//          └─ terms minus the very common ones ─→ text side:   top 200 chunks by ts_rank ─┤
+//          └─ terms minus the very common ones ─→ text side:   top 200 of ≤ 2,000 chunks ─┤
 //                                                                                          ▼
 //               RRF (k = 60) → group by job (best chunk) → collapse dedupe_key → top 20 cards
 //
@@ -253,11 +253,218 @@ export type TextHit = ChunkHit & { rare: boolean };
 /** Whether a term is rare (RARE_DF). An unknown df is not: such a word matches no chunk anyway. */
 export const isRare = (t: TextTerm) => t.df !== null && t.df < RARE_DF;
 
-/** Text side: an OR of the terms over `tsv`, ranked by IDF-weighted matches (textQuery), top SEARCH_DEPTH. */
-export async function textSide(sql: Sql, terms: readonly TextTerm[], filters: Filters, now: Date, requireAll = false): Promise<TextHit[]> {
+/** How the text side runs. Absent fields are the defaults, which are what the app runs. */
+export interface TextOptions {
+  /** TextVariant `all-then-any`'s first pass: only chunks of jobs whose ad holds every term. */
+  requireAll?: boolean;
+  /** The most chunks the statement reads and scores (TEXT_CANDIDATES). Tests set a small one. */
+  candidates?: number;
+  /**
+   * The share of chunks the filters pass, for sizing the slice of a tier the cap cuts (planTiers).
+   * The jobs' share stands in for it. Absent: 1, as with no filters.
+   */
+  passFraction?: number;
+}
+
+/** Text side: the chunks holding any of the terms, ranked by IDF-weighted matches (textQuery), top SEARCH_DEPTH. */
+export async function textSide(sql: Sql, terms: readonly TextTerm[], filters: Filters, now: Date, opts: TextOptions = {}): Promise<TextHit[]> {
   if (terms.length === 0) return [];
-  const rows = await sql<TextRow[]>`${textQuery(sql, terms, filters, now, requireAll)}`;
+  const rows = await sql.begin(async (tx) => {
+    const t = tx as unknown as Sql;
+    await textSettings(t);
+    const plan = await candidatePlan(t, terms, opts);
+    const first = await t<TextRow[]>`${textQuery(sql, terms, plan, filters, now, opts)}`;
+    // A slice sized from the jobs' pass rate can come out nearly empty when the filters and the
+    // words go together less than that rate says: read the tiers whole then, in table order.
+    const enough = Math.min(SEARCH_DEPTH, (opts.candidates ?? TEXT_CANDIDATES) / 2);
+    if (first.length >= enough || plan.every((p) => p.slice >= 1)) return first;
+    return t<TextRow[]>`${textQuery(sql, terms, plan.map((p) => ({ ...p, slice: 1 })), filters, now, opts)}`;
+  });
   return rows.map((r) => ({ ...toHit(r), rare: r.rare }));
+}
+
+/**
+ * The tiers to read for `terms`, and how much of each (candidateTiers, tierSize, planTiers). Sized
+ * one at a time from the top, and only until they hold more than the cap: the lower tiers are the
+ * costly ones for the index (every chunk holding any word, against the largest tsquery), and the
+ * plan never reads past the first tier that overflows.
+ */
+async function candidatePlan(t: Sql, terms: readonly TextTerm[], opts: TextOptions): Promise<TierPlan[]> {
+  const tiers = candidateTiers(terms);
+  const cap = opts.candidates ?? TEXT_CANDIDATES;
+  const passFraction = opts.passFraction ?? 1;
+  const sizes: number[] = [];
+  let expected = 0;
+  for (const tier of tiers) {
+    const size = await tierSize(t, tier);
+    // No size (a planner change): read the tiers whole, in table order, as with no slicing.
+    if (size === null) return tiers.map((tsquery) => ({ tsquery, slice: 1 }));
+    sizes.push(size);
+    expected += size * passFraction;
+    if (expected > cap) break;
+  }
+  return planTiers(tiers.slice(0, sizes.length), sizes, cap, passFraction);
+}
+
+/**
+ * How many chunks a tier holds, from the GIN index alone. Postgres has no function for this: a
+ * count(*) reads every matching row from the table, which is the cost being avoided. But a bitmap
+ * scan builds its whole bitmap from the index before it reads a row, and EXPLAIN ANALYZE reports the
+ * bitmap's size; with `limit 1` the table is read for one row. The index's entries include rows
+ * deleted or updated since the last vacuum, so this can count high, never low. Null when the plan
+ * has no single bitmap index scan (a planner change).
+ */
+export async function tierSize(t: Sql, tier: string): Promise<number | null> {
+  // Inside the caller's transaction; the bitmap scan this reads needs the text side's settings.
+  await textSettings(t);
+  const rows = await t<{ "QUERY PLAN": unknown }[]>`
+    explain (analyze, timing off, summary off, format json)
+    select 1 from chunks c where c.tsv @@ to_tsquery('simple', ${tier}) limit 1`;
+  const sizes: number[] = [];
+  const walk = (node: unknown): void => {
+    if (typeof node !== "object" || node === null) return;
+    const n = node as { "Node Type"?: string; "Actual Rows"?: number; Plans?: unknown[]; Plan?: unknown };
+    if (n["Node Type"] === "Bitmap Index Scan" && typeof n["Actual Rows"] === "number") sizes.push(n["Actual Rows"]);
+    if (n.Plan) walk(n.Plan);
+    for (const child of n.Plans ?? []) walk(child);
+  };
+  const plan = rows[0]?.["QUERY PLAN"];
+  for (const top of Array.isArray(plan) ? plan : []) walk(top);
+  return sizes.length === 1 ? sizes[0]! : null;
+}
+
+/** A tier to read, and the share of job-id space read from it (1: all of it). */
+export interface TierPlan {
+  tsquery: string;
+  slice: number;
+}
+
+/**
+ * The share of the cap a slice aims at. A slice of the job-id space holds about its share of a
+ * tier's chunks, not exactly; aiming a little under the cap leaves room, so the Limit, which would
+ * cut in table order, rarely has to.
+ */
+export const SLICE_HEADROOM = 0.8;
+
+/**
+ * Which tiers to read, best first, and how much of each. Tiers that fit the cap together are read
+ * whole. The first that doesn't is read only for the chunks of jobs whose id falls in the lowest
+ * `slice` of the id space, sized to fill what is left of the cap; the tiers after it are not read.
+ *
+ * Why a slice of job ids and not the Limit alone: the Limit takes rows in the order the table holds
+ * them, which is the order the crawl wrote the boards, so a common word's 2,000 candidates out of
+ * 70,000 would all come from the first boards crawled, and a rebuild would change them. Job ids are
+ * random UUIDs: the slice is a sample spread over every company, and the same in every build.
+ */
+export function planTiers(tiers: readonly string[], sizes: readonly number[], cap: number, passFraction = 1): TierPlan[] {
+  const plan: TierPlan[] = [];
+  let used = 0;
+  for (let i = 0; i < tiers.length; i++) {
+    const expected = sizes[i]! * passFraction;
+    if (expected === 0) continue;
+    if (used + expected <= cap) {
+      plan.push({ tsquery: tiers[i]!, slice: 1 });
+      used += expected;
+      continue;
+    }
+    plan.push({ tsquery: tiers[i]!, slice: Math.max(0, ((cap - used) * SLICE_HEADROOM) / expected) });
+    break;
+  }
+  return plan;
+}
+
+/** The job id under which a slice of the id space lies: the lowest `slice` of 2^32 leading values. */
+export function jobIdBelow(slice: number): string {
+  const top = Math.min(2 ** 32 - 1, Math.floor(slice * 2 ** 32));
+  return `${top.toString(16).padStart(8, "0")}-0000-0000-0000-000000000000`;
+}
+
+/**
+ * The text side's planner settings, `SET LOCAL` as for the vector side (vectorSettings). No
+ * sequential scan: under the candidate Limit the planner prices a sequential scan by how soon it
+ * expects to find enough rows, and its guess for a tier's tsquery is blind (1 row, or a third of the
+ * table). On the fixture it chose one for every tier; at full size a sequential scan of a tier few
+ * chunks hold reads the whole table. The tiers' only other plan is a bitmap scan of the GIN index,
+ * which reads the candidates and nothing else.
+ *
+ * No plain index scan either: for a sliced tier (planTiers) the planner may walk the job-id index
+ * over the slice and test every chunk in it, all chunks of those jobs and not only the tier's (seen
+ * on the fixture). Without it, the slice is either a second bitmap ANDed with the tier's, or a
+ * filter on the tier's rows.
+ *
+ * No parallel workers: a Parallel Append runs the tiers at once, in workers, so the Limit takes
+ * whichever rows come first instead of the best tier's first. Seen on the fixture: the same
+ * statement read 60 rows in one run and 106 in the next, from a different mix of tiers.
+ */
+async function textSettings(t: Sql): Promise<void> {
+  await t`select set_config('enable_seqscan', 'off', true), set_config('enable_indexscan', 'off', true),
+                 set_config('max_parallel_workers_per_gather', '0', true)`;
+}
+
+/** `EXPLAIN (ANALYZE, BUFFERS)` of the text side's statement for these terms, as text lines. */
+export async function explainTextTerms(sql: Sql, terms: readonly TextTerm[], filters: Filters, now: Date, opts: TextOptions = {}): Promise<string[]> {
+  const rows = await sql.begin(async (tx) => {
+    const t = tx as unknown as Sql;
+    await textSettings(t);
+    const plan = await candidatePlan(t, terms, opts);
+    return t<{ "QUERY PLAN": string }[]>`explain (analyze, buffers) ${textQuery(sql, terms, plan, filters, now, opts)}`;
+  });
+  return rows.map((r) => r["QUERY PLAN"]);
+}
+
+/**
+ * The most chunks the text side reads and scores for one search (PR 5h). Before, it scored every
+ * chunk holding any kept word: ~50k chunks for "backend engineer payments" at full size (487k
+ * chunks), 92.7 s on the server with "engineer" kept and ~10 s without, against the service's 4 s
+ * deadline. Now it reads at most this many, chosen by candidateTiers, so a search costs the same
+ * whatever the corpus size. A query whose words match fewer chunks than this in total is ranked
+ * exactly as before.
+ *
+ * Measured on a 504k-chunk stand-in (`pnpm scale:standin`, `pnpm text:bench`, local SSD): the
+ * ranked read takes 150–310 ms cold and 24–73 ms warm, against 3.8–25 s and 0.8–5.3 s before for common words. Not
+ * free: past the cap the order is no longer exactly the old one (`pnpm text:compare`). 5,000 kept
+ * more of it (median overlap of the 200 text chunks with the old ones 93% against 75%) at about
+ * twice the cold time; 2,000 because the server reads a row about 3× slower than the stand-in.
+ */
+export const TEXT_CANDIDATES = 2_000;
+
+/**
+ * The most query words the candidate tiers count matches over (candidateTiers). Tier m of k words
+ * is an OR of C(k, m) ANDs: 20 clauses for 3 of 6, 126 for 5 of 9 words, evaluated by the GIN index
+ * for every chunk holding any word. The rarest 6 decide the tiers; the others still score.
+ */
+export const TIER_MAX_WORDS = 6;
+
+/** A word as a quoted tsquery operand: a quote or backslash in it can't become an operator. */
+const operand = (w: string) => `'${w.replace(/\\/g, "\\\\").replace(/'/g, "''")}'`;
+
+function combinations<T>(xs: readonly T[], m: number): T[][] {
+  if (m === 0) return [[]];
+  if (xs.length < m) return [];
+  const [head, ...rest] = xs;
+  return [...combinations(rest, m - 1).map((c) => [head!, ...c]), ...combinations(rest, m)];
+}
+
+/**
+ * The text side's candidate tiers, best first, as tsquery texts for `to_tsquery('simple', …)`:
+ * the chunks holding all of the (at most TIER_MAX_WORDS rarest) words, then those holding all but
+ * one, and so on down to those holding any word. Disjoint, and together exactly the chunks holding
+ * any word, so when they fit TEXT_CANDIDATES nothing changes. When they don't, the cap is filled
+ * from the top tier down and only the last tier it reaches is cut: a chunk with more of the query's
+ * words is never left out for one with fewer.
+ *
+ * The tiers come from the GIN index alone (AND, OR and NOT of posting lists), so choosing the
+ * candidates reads no table row: the heap is read for the candidates only.
+ */
+export function candidateTiers(terms: readonly TextTerm[]): string[] {
+  const byRarity = [...terms].sort((a, b) => (a.df ?? 0) - (b.df ?? 0) || a.word.localeCompare(b.word));
+  const ladder = byRarity.slice(0, TIER_MAX_WORDS).map((t) => operand(t.word));
+  const any = `(${byRarity.map((t) => operand(t.word)).join(" | ")})`;
+  const atLeast = (m: number) => `(${combinations(ladder, m).map((c) => `(${c.join(" & ")})`).join(" | ")})`;
+  const tiers: string[] = [];
+  for (let m = ladder.length; m >= 2; m--) tiers.push(m === ladder.length ? atLeast(m) : `${atLeast(m)} & !${atLeast(m + 1)}`);
+  tiers.push(ladder.length >= 2 ? `${any} & !${atLeast(2)}` : any);
+  return tiers;
 }
 
 /**
@@ -266,10 +473,10 @@ export async function textSide(sql: Sql, terms: readonly TextTerm[], filters: Fi
  * Per job and not per chunk: a chunk holding every word of "senior product designer" is rare, an ad
  * holding them all is the point.
  */
-export async function textSideAllThenAny(sql: Sql, all: readonly TextTerm[], kept: readonly TextTerm[], filters: Filters, now: Date): Promise<TextHit[]> {
-  const first = await textSide(sql, all, filters, now, true);
+export async function textSideAllThenAny(sql: Sql, all: readonly TextTerm[], kept: readonly TextTerm[], filters: Filters, now: Date, opts: TextOptions = {}): Promise<TextHit[]> {
+  const first = await textSide(sql, all, filters, now, { ...opts, requireAll: true });
   if (first.length >= SEARCH_DEPTH) return first;
-  return appendNew(first, await textSide(sql, kept, filters, now));
+  return appendNew(first, await textSide(sql, kept, filters, now, opts));
 }
 
 /**
@@ -324,7 +531,8 @@ export function appendNew<T extends ChunkHit>(first: readonly T[], second: reado
   return [...first, ...second.filter((h) => !seen.has(h.id))].slice(0, SEARCH_DEPTH);
 }
 
-function textQuery(sql: Sql, terms: readonly TextTerm[], filters: Filters, now: Date, requireAll = false) {
+function textQuery(sql: Sql, terms: readonly TextTerm[], plan: readonly TierPlan[], filters: Filters, now: Date, opts: TextOptions = {}) {
+  const { requireAll = false, candidates = TEXT_CANDIDATES } = opts;
   const words = terms.map((t) => t.word);
   const weights = terms.map((t) => termWeight(t.df));
   const rare = terms.map(isRare);
@@ -356,18 +564,32 @@ function textQuery(sql: Sql, terms: readonly TextTerm[], filters: Filters, now: 
   // early chunks before any job's later ones, so it reaches more jobs (on the fixture gold set,
   // 1,642 jobs in the queries' top 200s against 1,596; 6 of the 7 queries that differ gain, C05
   // loses 5), and with the job first needle E6 lost its place in search.test.ts.
+  //
+  // Candidates (PR 5h): the statement scores at most `candidates` chunks, read tier by tier
+  // (candidateTiers) from the GIN index. A Limit over an Append of the tiers' scans stops pulling
+  // rows once it has enough, and a tier it never reaches never runs. Inside the last tier read, the
+  // rows come in heap order: see TEXT_CANDIDATES for what that costs the 5f guarantee.
+  // No tier at all (every word in no chunk): one tier that matches nothing keeps the SQL valid.
+  const tiers = (plan.length > 0 ? plan : [{ tsquery: candidateTiers(terms)[0]!, slice: 1 }]).map(
+    (tier) => sql`(
+      select c.id, c.job_id, c.heading, c.text, c.position, c.hash, c.tsv from chunks c
+      where c.tsv @@ to_tsquery('simple', ${tier.tsquery}) ${andFilters(sql, filters, "c", "chunks", now)}
+      ${tier.slice < 1 ? sql`and c.job_id < ${jobIdBelow(tier.slice)}::uuid` : sql``}
+      ${requireAll ? sql`and c.job_id in (${allTermsJobs(sql)})` : sql``})`,
+  );
   return sql`
     with t as (
       select w, to_tsquery('simple', quote_literal(w)) as term, wt, rare
       from unnest(${words}::text[], ${weights}::float8[], ${rare}::bool[]) as x(w, wt, rare)
     ), q as (
       select to_tsquery('simple', string_agg(quote_literal(w), ' | ')) as query from t
+    ), cand as (
+      select * from (${tiers.reduce((a, b) => sql`${a} union all ${b}`)}) u
+      limit ${candidates}
     )
     select c.id, c.job_id, c.heading, c.text,
            exists (select 1 from t where t.rare and c.tsv @@ t.term) as rare
-    from chunks c, q
-    where c.tsv @@ q.query ${andFilters(sql, filters, "c", "chunks", now)}
-    ${requireAll ? sql`and c.job_id in (${allTermsJobs(sql)})` : sql``}
+    from cand c, q
     order by (select sum(t.wt * (1 + ln(ts_rank_cd('{0.1, 0.2, 1, 1}', c.tsv, t.term))))
               from t where c.tsv @@ t.term) desc,
              ts_rank_cd(c.tsv, q.query) desc, c.position, c.job_id, c.hash
@@ -486,8 +708,7 @@ export async function explainVectorSide(
 export async function explainTextSide(sql: Sql, query: string, filters: Filters, now: Date, words: "kept" | "all" = "kept"): Promise<string[]> {
   const terms = await queryTerms(sql, query);
   const chosen = words === "all" ? [...terms.kept, ...terms.dropped] : terms.kept;
-  const rows = await sql<{ "QUERY PLAN": string }[]>`explain (analyze, buffers) ${textQuery(sql, chosen, filters, now)}`;
-  return rows.map((r) => r["QUERY PLAN"]);
+  return explainTextTerms(sql, chosen, filters, now);
 }
 
 function vectorQuery(sql: Sql, embedding: readonly number[], filters: Filters, now: Date, path: "hnsw" | "exact") {
@@ -621,10 +842,14 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
     used === "vector"
       ? Promise.resolve([] as TextHit[])
       : timed("text", async () => {
+          // With filters, the share of jobs they pass sizes the candidate slice (planTiers). The
+          // count runs alongside the terms, so this rarely waits; unfiltered searches don't.
+          const counted = hasFilters(f) ? await countPromise : null;
+          const opts: TextOptions = counted && counted.total > 0 ? { passFraction: counted.passing / counted.total } : {};
           const first =
             textVariant === "all-then-any"
-              ? await textSideAllThenAny(sql, [...terms.kept, ...terms.dropped], terms.kept, f, now)
-              : await textSide(sql, terms.kept, f, now);
+              ? await textSideAllThenAny(sql, [...terms.kept, ...terms.dropped], terms.kept, f, now, opts)
+              : await textSide(sql, terms.kept, f, now, opts);
           // The job count is only awaited when a retry is possible, so other searches wait for
           // nothing new (it runs alongside the terms anyway).
           if (used !== "text" || !hasFilters(f) || terms.dropped.length === 0) return first;
@@ -637,7 +862,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
             firstPassJobs: new Set(first.map((h) => h.jobId)).size,
           };
           if (!shouldRetryDropped(x)) return first;
-          const all = await textSide(sql, [...terms.kept, ...terms.dropped], f, now);
+          const all = await textSide(sql, [...terms.kept, ...terms.dropped], f, now, opts);
           retried = { firstPassHits: x.firstPassHits, firstPassJobs: x.firstPassJobs, jobsPassingFilters: x.jobsPassingFilters };
           return appendNew(first, all);
         });

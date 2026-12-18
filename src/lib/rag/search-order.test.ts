@@ -10,7 +10,8 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { CORPUS_DATE } from "../../../scripts/corpus/generate";
 import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
-import { search, type SearchResult } from "./search";
+import { parseSearchRequest } from "./filters";
+import { search, textSide, type SearchResult, type TextTerm } from "./search";
 import { loadFixtureCorpus } from "./test-support/corpus";
 
 let db: TestDatabase;
@@ -47,3 +48,34 @@ it("reversing every chunk id changes no ranking and no matched passage", async (
 
   for (let i = 0; i < QUERIES.length; i++) expect(shape(after[i]!), QUERIES[i]).toEqual(shape(before[i]!));
 });
+
+// PR 5h: when the candidate cap binds, which chunks of the last tier are read must not depend on
+// where the rows sit in the table either. The crawl writes boards one after another, so "the first
+// rows the scan meets" would be the first boards crawled: every card from a few companies.
+it("with the candidate cap binding, rewriting the table in another physical order changes no text hit", async () => {
+  const filters = parseSearchRequest({ query: "x" }).request.filters;
+  const terms: TextTerm[] = [{ word: "engin", df: 0.3 }, { word: "python", df: 0.02 }];
+  const CAP = 60;
+  // The test above left a dead copy of every row, and the index sizes tiers by its entries, dead
+  // ones included (tierSize): start from a clean table, as the rewrite below ends with one.
+  await db.sql.unsafe(`vacuum analyze chunks`);
+  const [n] = await db.sql<{ n: number }[]>`select count(*)::int as n from chunks where tsv @@ to_tsquery('simple', 'engin & !python')`;
+  expect(n!.n).toBeGreaterThan(3 * CAP); // the cap binds inside the last tier
+  const key = async () => {
+    const hits = await textSide(db.sql, terms, filters, now(), { candidates: CAP });
+    const rows = await db.sql<{ id: string; k: string }[]>`select id::text, job_id::text || hash as k from chunks where id = any(${hits.map((h) => h.id)}::bigint[])`;
+    const byId = new Map(rows.map((r) => [Number(r.id), r.k]));
+    return hits.map((h) => byId.get(h.id));
+  };
+  const before = await key();
+  expect(before.length).toBeGreaterThan(CAP / 2);
+  // The same rows, written back in the reverse of their (job, hash) order: every row moves.
+  const cols = sql_cols;
+  await db.sql.unsafe(`create temp table moved as select ${cols} from chunks order by job_id desc, hash desc`);
+  await db.sql.unsafe(`delete from chunks`);
+  await db.sql.unsafe(`insert into chunks (${cols}) select ${cols} from moved`);
+  await db.sql.unsafe(`vacuum analyze chunks`);
+  expect(await key()).toEqual(before);
+});
+
+const sql_cols = "id, job_id, position, heading, text, hash, model, embedding, function, seniority, workplace, countries, regions, salary_max_eur, published_at";

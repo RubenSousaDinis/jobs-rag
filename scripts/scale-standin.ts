@@ -1,0 +1,74 @@
+// `pnpm scale:standin [copies]`: a full-size stand-in for timing the text side (PR 5h).
+//
+// The local database holds the pilot (~33.6k chunks); production holds ~487k, and the text side's
+// cost grew with the number of matching chunks (lesson 05h). This copies the pilot's chunks
+// `copies` times (default 15, ~504k rows) into schema `scale`, with term_stats and corpus_stats
+// rebuilt there, so `scripts/text-bench.ts` can time a query at full size with `search_path`
+// "scale, public".
+//
+// Only ever schema `scale`: never public's tables, never the eval schema. Copy k > 0 gets a job id
+// derived from (job id, k), so each job is k distinct jobs with the same text: every word's chunk
+// count is `copies` times the pilot's, and its share (df) is the pilot's, so MAX_DF keeps and drops
+// the same words. Copies are written one after another, so a word's chunks are spread across the
+// whole heap, as a crawl spreads them. No HNSW index: the vector side is out of scope here.
+//
+// Text only: reads no key, calls no API.
+
+import { connect } from "../src/lib/db/client";
+import { resolveDatabaseUrl } from "../src/lib/db/config";
+import { rebuildTermStats } from "../src/lib/rag/term-stats";
+
+const SCHEMA = "scale";
+
+async function main(): Promise<void> {
+  const copies = Number(process.argv[2] ?? 15);
+  if (!Number.isInteger(copies) || copies < 1 || copies > 40) throw new Error("copies: an integer from 1 to 40");
+  const handle = connect(resolveDatabaseUrl(process.env), { max: 1 });
+  const { sql } = handle;
+  try {
+    const started = Date.now();
+    await sql.unsafe(`drop schema if exists ${SCHEMA} cascade`);
+    await sql.unsafe(`create schema ${SCHEMA}`);
+    // LIKE without INCLUDING GENERATED makes tsv a plain column, filled with the pilot's own values:
+    // the same lexemes as to_tsvector would give, without recomputing 500k of them. No defaults:
+    // ids are written explicitly, so public's id sequence is never touched.
+    await sql.unsafe(`create table ${SCHEMA}.chunks (like public.chunks)`);
+    await sql.unsafe(`create table ${SCHEMA}.term_stats (like public.term_stats including all)`);
+    await sql.unsafe(`create table ${SCHEMA}.corpus_stats (like public.corpus_stats including all)`);
+    await sql.unsafe(`insert into ${SCHEMA}.corpus_stats (id, chunk_count) values (1, 0)`);
+    await sql.unsafe(`
+      insert into ${SCHEMA}.chunks
+      select c.id + k * 100000000, case when k = 0 then c.job_id else md5(c.job_id::text || k)::uuid end,
+             c.position, c.heading, c.text, c.hash, c.model, c.embedding, c.tsv, c.function, c.seniority,
+             c.workplace, c.countries, c.regions, c.salary_max_eur, c.published_at
+      from generate_series(0, ${copies - 1}) as k, public.chunks c
+      order by k, c.id`);
+    await sql.unsafe(`alter table ${SCHEMA}.chunks add primary key (id)`);
+    await sql.unsafe(`create unique index on ${SCHEMA}.chunks (job_id, hash)`);
+    await sql.unsafe(`create index on ${SCHEMA}.chunks using gin (tsv)`);
+    await sql.unsafe(`vacuum analyze ${SCHEMA}.chunks`);
+    console.log(`chunks copied ×${copies} and indexed in ${Date.now() - started} ms`);
+  } finally {
+    await handle.close();
+  }
+  // A second connection with the stand-in first on the path, so the rebuild reads scale.chunks.
+  const scaled = connect(resolveDatabaseUrl(process.env), { max: 1, searchPath: `${SCHEMA}, public` });
+  try {
+    const r = await rebuildTermStats(scaled.sql);
+    const [size] = await scaled.sql<{ heap: string; total: string; gin: string }[]>`
+      select pg_size_pretty(pg_relation_size('scale.chunks')) as heap,
+             pg_size_pretty(pg_total_relation_size('scale.chunks')) as total,
+             pg_size_pretty(pg_relation_size(
+               (select indexrelid from pg_index where indrelid = 'scale.chunks'::regclass
+                and indexrelid::regclass::text like '%tsv%'))) as gin`;
+    console.log(`term_stats: ${r.terms} terms over ${r.chunkCount} chunks in ${r.ms} ms`);
+    console.log(`scale.chunks: heap ${size?.heap}, total ${size?.total}, GIN tsv ${size?.gin}`);
+  } finally {
+    await scaled.close();
+  }
+}
+
+main().catch((err: unknown) => {
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+});

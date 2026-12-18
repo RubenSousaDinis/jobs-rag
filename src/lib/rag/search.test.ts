@@ -18,6 +18,13 @@ import type { ChunkHit } from "./group";
 import {
   appendNew,
   countCandidates,
+  candidateTiers,
+  explainTextTerms,
+  jobIdBelow,
+  planTiers,
+  SLICE_HEADROOM,
+  TIER_MAX_WORDS,
+  tierSize,
   explainVectorSide,
   MATCHED_CHUNKS_MAX,
   queryTerms,
@@ -160,6 +167,120 @@ describe("text side: a rare word weighs more than a common one (PR 5g)", () => {
     expect(twiceB.length).toBeGreaterThan(0);
     expect(onceA.length).toBeGreaterThan(0);
     expect(Math.max(...twiceB)).toBeLessThan(Math.min(...onceA));
+  });
+});
+
+describe("text side: its cost is bounded by a candidate cap, not by how many chunks match (PR 5h)", () => {
+  const filters = parseSearchRequest({ query: "x" }).request.filters;
+  // "engin" is in a large share of the fixture's chunks, "python" and "kubernet" in a few: asserted
+  // below, so a corpus change can't make these tests vacuous.
+  const COMMON: TextTerm = { word: "engin", df: 0.05 };
+  const MID: TextTerm = { word: "python", df: 0.02 };
+  const RARE: TextTerm = { word: "kubernet", df: 0.005 };
+  const CAP = 60;
+
+  const matching = async (tsquery: string) =>
+    (await db.sql<{ n: number }[]>`select count(*)::int as n from chunks where tsv @@ to_tsquery('simple', ${tsquery})`)[0]!.n;
+
+  /** Rows the statement read from the heap: every Bitmap Heap Scan's rows, plus the ones its recheck threw away. */
+  function heapRows(plan: readonly string[]): number {
+    let n = 0;
+    for (let i = 0; i < plan.length; i++) {
+      const m = /Bitmap Heap Scan on chunks.*actual time=[\d.]+\.\.[\d.]+ rows=(\d+) loops=(\d+)/.exec(plan[i]!);
+      if (!m) continue;
+      n += Number(m[1]) * Number(m[2]);
+      for (let j = i + 1; j < plan.length && !plan[j]!.includes("->"); j++) {
+        const removed = /Rows Removed by (?:Index Recheck|Filter): (\d+)/.exec(plan[j]!);
+        if (removed) n += Number(removed[1]);
+      }
+    }
+    return n;
+  }
+
+  it("reads at most `candidates` chunks from the heap however many match", async () => {
+    const terms = [COMMON, MID, RARE];
+    expect(await matching("engin | python | kubernet")).toBeGreaterThan(3 * CAP);
+    const plan = await explainTextTerms(db.sql, terms, filters, now(), { candidates: CAP });
+    // A sequential scan would read every chunk until the cap fills: on a tier few chunks hold, the whole table.
+    expect(plan.some((l) => l.includes("Seq Scan on chunks"))).toBe(false);
+    expect(heapRows(plan)).toBeGreaterThan(0);
+    expect(heapRows(plan)).toBeLessThanOrEqual(CAP);
+    expect(await textSide(db.sql, terms, filters, now(), { candidates: CAP })).toHaveLength(CAP);
+  });
+
+  it("when the cap binds, chunks holding more of the query's words are taken first", async () => {
+    const terms = [COMMON, MID, RARE];
+    const both = await matching("engin & python");
+    expect(both).toBeGreaterThan(0);
+    expect(both).toBeLessThan(CAP);
+    const hits = await textSide(db.sql, terms, filters, now(), { candidates: CAP });
+    const [withBoth] = await db.sql<{ n: number }[]>`
+      select count(*)::int as n from chunks
+      where id = any(${hits.map((h) => h.id)}::bigint[]) and tsv @@ to_tsquery('simple', 'engin & python')`;
+    // Every chunk holding two of the three words made the cut, though "engin" alone fills it many times over.
+    expect(withBoth!.n).toBe(both);
+  });
+
+  it("below the cap, the result is exactly the uncapped one", async () => {
+    const terms = [MID, RARE];
+    const n = await matching("python | kubernet");
+    expect(n).toBeGreaterThan(0);
+    const exact = await textSide(db.sql, terms, filters, now(), { candidates: n });
+    const generous = await textSide(db.sql, terms, filters, now(), { candidates: 100_000 });
+    expect(exact.map((h) => h.id)).toEqual(generous.map((h) => h.id));
+  });
+});
+
+describe("candidate tiers and their plan (PR 5h)", () => {
+  const T = (word: string, df: number | null): TextTerm => ({ word, df });
+
+  it("tiers go from every word to any word, rarest words deciding, and match exactly the chunks holding any word", async () => {
+    const tiers = candidateTiers([T("engin", 0.05), T("kubernet", 0.005), T("python", 0.02)]);
+    expect(tiers).toHaveLength(3);
+    const counts = async (q: string) =>
+      (await db.sql<{ n: number }[]>`select count(*)::int as n from chunks where tsv @@ to_tsquery('simple', ${q})`)[0]!.n;
+    const sizes = await Promise.all(tiers.map(counts));
+    // Disjoint and covering: the tiers add up to the OR of the words.
+    expect(sizes.reduce((a, b) => a + b, 0)).toBe(await counts("engin | kubernet | python"));
+    expect(sizes[0]).toBe(await counts("engin & kubernet & python"));
+    // And the index alone sizes them the same.
+    const fromIndex = await db.sql.begin((t) => Promise.all(tiers.map((tier) => tierSize(t as unknown as typeof db.sql, tier))));
+    expect(fromIndex).toEqual(sizes);
+  });
+
+  it("past TIER_MAX_WORDS words, the rarest decide the tiers and every word still makes a chunk a candidate", async () => {
+    const terms = Array.from({ length: TIER_MAX_WORDS + 2 }, (_, i) => T(`w${i}`, (i + 1) / 100));
+    const tiers = candidateTiers(terms);
+    expect(tiers).toHaveLength(TIER_MAX_WORDS);
+    expect(tiers[0]).not.toContain("'w7'");
+    expect(tiers.at(-1)).toContain("'w7'");
+  });
+
+  it("a quote or backslash in a word stays inside its operand", async () => {
+    // The same tsquery as each word through quote_literal, the escaping the text side used before.
+    const [row] = await db.sql<{ ours: string; theirs: string }[]>`
+      select to_tsquery('simple', ${candidateTiers([T("it's", 0.01), T("a | !b", 0.02)])[0]!})::text as ours,
+             to_tsquery('simple', quote_literal(${"it's"}) || ' & ' || quote_literal(${"a | !b"}))::text as theirs`;
+    expect(row!.ours).toBe(row!.theirs);
+    expect(row!.ours).not.toMatch(/[|!]/);
+  });
+
+  it("plan: tiers that fit are read whole, the first that doesn't is sliced to fill the cap, the rest unread", () => {
+    expect(planTiers(["a", "b", "c"], [10, 20, 30], 100).map((p) => p.slice)).toEqual([1, 1, 1]);
+    const plan = planTiers(["a", "b", "c", "d"], [10, 0, 1_000, 5_000], 100);
+    expect(plan.map((p) => p.tsquery)).toEqual(["a", "c"]);
+    expect(plan[1]!.slice).toBeCloseTo((90 * SLICE_HEADROOM) / 1_000, 9);
+  });
+
+  it("plan: the filters' pass rate shrinks what each tier is expected to hold", () => {
+    expect(planTiers(["a", "b"], [100, 800], 100, 0.1).map((p) => p.slice)).toEqual([1, 1]);
+    expect(planTiers(["a", "b"], [100, 1_000], 100, 0.5)[1]!.slice).toBeCloseTo((50 * SLICE_HEADROOM) / 500, 9);
+  });
+
+  it("jobIdBelow: the lowest share of the id space", () => {
+    expect(jobIdBelow(0)).toBe("00000000-0000-0000-0000-000000000000");
+    expect(jobIdBelow(0.5)).toBe("80000000-0000-0000-0000-000000000000");
+    expect(jobIdBelow(1)).toBe("ffffffff-0000-0000-0000-000000000000");
   });
 });
 
