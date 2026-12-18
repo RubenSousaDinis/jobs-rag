@@ -43,7 +43,19 @@ async function main(): Promise<void> {
     // the same lexemes as to_tsvector would give, without recomputing 500k of them. No defaults:
     // ids are written explicitly, so public's id sequence is never touched.
     await sql.unsafe(`create table ${SCHEMA}.chunks (like public.chunks)`);
-    if (dims !== EMBEDDING_DIMENSIONS) await sql.unsafe(`alter table ${SCHEMA}.chunks alter column embedding type halfvec(${dims})`);
+    // The deployed row layout, whatever migrations public has had (PR 5k): LIKE copies public's
+    // column storage and type, and a local database behind on migrations gave a stand-in with the
+    // pre-1f layout, every long chunk's tsv in TOAST, which the server no longer has. Same storage as
+    // migration 0003 (embedding PLAIN, tsv MAIN), same dimension as 0004 (or --dims). In one ALTER
+    // TABLE, because a type change resets the column's storage (see 0004).
+    await sql.unsafe(
+      `alter table ${SCHEMA}.chunks alter column embedding type halfvec(${dims}), alter column embedding set storage plain, alter column tsv set storage main`,
+    );
+    const [pub] = await sql<{ dims: number }[]>`
+      select atttypmod as dims from pg_attribute where attrelid = 'public.chunks'::regclass and attname = 'embedding'`;
+    if (!randomVectors && pub!.dims < dims) throw new Error(`public.chunks has ${pub!.dims}-d vectors, fewer than ${dims}: use --random-vectors`);
+    // Public's vectors cut to the stand-in's dimension as 0004 cuts them (a no-op at equal size).
+    const copied = `l2_normalize(subvector(c.embedding, 1, ${dims}))::halfvec(${dims})`;
     // Each copy's jobs too (PR 5j), with the ids the copied chunks carry and a dedupe key of their
     // own, so a whole search() builds its cards from the stand-in and not from public's few jobs.
     await sql.unsafe(`create table ${SCHEMA}.jobs (like public.jobs)`);
@@ -54,7 +66,7 @@ async function main(): Promise<void> {
       insert into ${SCHEMA}.chunks
       select c.id + k::bigint * 100000000, case when k = 0 then c.job_id else md5(c.job_id::text || k)::uuid end,
              c.position, c.heading, c.text, c.hash, c.model,
-             ${randomVectors ? `l2_normalize((select array_agg(random() - 0.5) from generate_series(1, ${dims}) where c.id + k is not null)::vector)::halfvec` : "c.embedding"},
+             ${randomVectors ? `l2_normalize((select array_agg(random() - 0.5) from generate_series(1, ${dims}) where c.id + k is not null)::vector)::halfvec` : copied},
              c.tsv, c.function, c.seniority,
              c.workplace, c.countries, c.regions, c.salary_max_eur, c.published_at
       from generate_series(0, ${copies - 1}) as k, public.chunks c

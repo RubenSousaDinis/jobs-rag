@@ -33,6 +33,7 @@
     "scale:standin": "tsx scripts/scale-standin.ts",
     "text:bench": "tsx scripts/text-bench.ts",
     "text:compare": "tsx scripts/text-compare.ts",
+    "text:cv-bench": "tsx scripts/text-cv-bench.ts",
     "text:sql": "tsx scripts/text-sql.ts",
     "toast:bench": "tsx scripts/toast-bench.ts",
     "eval:dims": "tsx scripts/eval-dims.ts",

@@ -399,10 +399,19 @@ export function jobIdBelow(slice: number): string {
  * No parallel workers: a Parallel Append runs the tiers at once, in workers, so the Limit takes
  * whichever rows come first instead of the best tier's first. Seen on the fixture: the same
  * statement read 60 rows in one run and 106 in the next, from a different mix of tiers.
+ *
+ * Always a plan made for the values (PR 5k). postgres.js prepares every statement, and after five
+ * runs of one SQL text on a connection Postgres may keep a generic plan, priced without the tsquery
+ * (every tier guessed at 0.5% of the chunks) or the slice's bound (a third of them). For a sliced
+ * tier that plan drops the job-id bitmap and filters the whole tier's rows instead: on the 504k
+ * stand-in, a 13-word CV query read 147k chunks (76k heap pages) to keep 640, 8 s against 0.3 s.
+ * A query's SQL text depends only on its tier count, so a pooled service connection gets there by
+ * itself; EXPLAIN plans with the values and never shows it. Planning each statement costs ~2 ms.
  */
 async function textSettings(t: Sql): Promise<void> {
   await t`select set_config('enable_seqscan', 'off', true), set_config('enable_indexscan', 'off', true),
-                 set_config('max_parallel_workers_per_gather', '0', true)`;
+                 set_config('max_parallel_workers_per_gather', '0', true),
+                 set_config('plan_cache_mode', 'force_custom_plan', true)`;
 }
 
 /** `EXPLAIN (ANALYZE, BUFFERS)` of the text side's statement for these terms, as text lines. */

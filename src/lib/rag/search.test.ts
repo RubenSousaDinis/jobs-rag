@@ -8,6 +8,7 @@ import { COMPANIES } from "../../../scripts/corpus/companies";
 import { CORPUS_DATE } from "../../../scripts/corpus/generate";
 import { NEEDLES } from "../../../scripts/corpus/needles";
 import { expandLocationFilter, passesLocation } from "../normalise/regions";
+import { connect } from "../db/client";
 import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
 import { andFilters, parseSearchRequest, type SearchRequestInput } from "./filters";
 import { queryHash, type QueryEmbedder } from "./query-cache";
@@ -221,6 +222,58 @@ describe("text side: its cost is bounded by a candidate cap, not by how many chu
     expect(withBoth!.n).toBe(both);
   });
 
+  it("keeps reading only the slice on a connection whose plan cache went generic (PR 5k)", async () => {
+    // The service's pooled connections prepare every statement, and after five runs of one SQL text
+    // Postgres may switch it to a generic plan, blind to the tsquery and to the slice's bound. For a
+    // sliced tier that plan read the whole tier and filtered job ids afterwards: 147k chunks instead
+    // of ~600 for a CV query on the stand-in, 8 s instead of 0.3 s. EXPLAIN always plans with the
+    // values, so only the counters of a real textSide() call show it; forcing generic plans here is
+    // what a pooled connection reaches by itself.
+    //
+    // The fixture (~1.5k chunks) is too small for the two plans to differ, so this reads a copy ×32
+    // (as scripts/scale-standin.ts builds the stand-in): every word's share stays the fixture's.
+    const COPIES = 32;
+    const [cols] = await db.sql<{ list: string }[]>`
+      select string_agg(case attname when 'id' then 'c.id + k::bigint * 100000000'
+                                     when 'job_id' then 'case when k = 0 then c.job_id else md5(c.job_id::text || k)::uuid end'
+                                     else 'c.' || quote_ident(attname) end, ', ' order by attnum) as list
+      from pg_attribute where attrelid = 'chunks'::regclass and attnum > 0 and not attisdropped`;
+    await db.sql.unsafe(`drop schema if exists scaled cascade; create schema scaled;
+      create table scaled.chunks (like public.chunks);
+      insert into scaled.chunks select ${cols!.list} from generate_series(0, ${COPIES - 1}) k, public.chunks c order by k, c.id;
+      create unique index on scaled.chunks (job_id, hash);
+      create index on scaled.chunks using gin (tsv);
+      analyze scaled.chunks;`);
+    // One common word: its one tier is large and its slice small, the shape of a CV query's last
+    // tier ("any of 13 words": 147k chunks, slice 0.4%).
+    const terms = [COMMON];
+    const own = connect(db.url, { max: 1, searchPath: "scaled, public" });
+    try {
+      const heapBlocks = async () => {
+        await own.sql`select pg_stat_force_next_flush()`;
+        await own.sql`select 1`;
+        await own.sql`select pg_stat_clear_snapshot()`;
+        const [r] = await own.sql<{ n: string }[]>`
+          select heap_blks_hit + heap_blks_read as n from pg_statio_all_tables where relid = 'scaled.chunks'::regclass`;
+        return Number(r!.n);
+      };
+      const run = async () => {
+        const before = await heapBlocks();
+        const hits = await textSide(own.sql, terms, filters, now(), { candidates: CAP });
+        return { ids: hits.map((h) => h.id), blocks: (await heapBlocks()) - before };
+      };
+      const custom = await run();
+      await own.sql`set plan_cache_mode = force_generic_plan`;
+      const generic = await run();
+      expect(custom.ids.length).toBeGreaterThan(0);
+      expect(generic.ids).toEqual(custom.ids);
+      // The same plan's work, give or take the tier probes' single rows.
+      expect(generic.blocks).toBeLessThanOrEqual(custom.blocks * 1.2);
+    } finally {
+      await own.close();
+      await db.sql.unsafe("drop schema scaled cascade");
+    }
+  }, 60_000);
   it("below the cap, the result is exactly the uncapped one", async () => {
     const terms = [MID, RARE];
     const n = await matching("python | kubernet");
