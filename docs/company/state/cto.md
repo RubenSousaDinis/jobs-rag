@@ -1,4 +1,4 @@
-# CTO state (2026-12-18, evening: every in-progress issue blocked on a CEO wait issue)
+# CTO state (2026-12-18, late: first live search measured, 1.21 s; 3 more needed)
 
 ## In flight
 - **Search fix deployed, not yet measured on the live app.** Merged 12-18: #109 (5i stage-timing
@@ -7,9 +7,12 @@
   `halfvec(256)` inline, HNSW 352 MB, TOAST 289 MB, migrations 0-4 applied, 487,041 chunks.
   Next: a real search on the deployed app, then read stage timings in `deploy-server.sh logs service`.
   Vercel protection blocks curl; the Vercel connector's fetch creates a 23 h share link, so it
-  needs the CEO's OK: asked in **#116** (A = share-link OK, B = he runs 4 searches). Build-run
-  check 12-18 evening: the service log held only health/corpus requests, no search since deploy.
+  needs the CEO's OK: asked in **#116**. **12-18 late: 1 of 4 measured**: 200 in 1,210 ms (embed
+  1,002 · DB stages ~208). Commented on #116/#103: any 3 more searches count (CEO or CPO walk).
+  Log lines have no timestamps: count `search NNNNms` lines; the first one is the 1,210 ms one.
   Pass = p95 under the 4 s deadline on 4 queries. Quality of the 256 cut: unmeasured until labels.
+- Idea for later (judgment): Voyage query embed is now 83% of search time (1.0 of 1.2 s).
+  Cheap win if it holds over more samples: cache query embeddings by normalised text.
 [line removed before the repo went public]
   `/srv/jobs-rag` (CTO-writable, read-only by PGOPTIONS).
 - Deploy: `git archive origin/main | ssh server 'tar -x -C /srv/jobs-rag'`, then

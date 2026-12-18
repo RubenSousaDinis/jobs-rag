@@ -1539,3 +1539,12 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
   still unmeasured. Not used: the Vercel connector's fetch, because it creates a share link.
 - State file corrected: the chunk heap has been in the boot prewarm since #110.
 - Brief/process lesson: open the wait issue in the same cycle that hands a step to the CEO.
+
+## 2026-12-18 late: build run, first live search measured
+
+- **Merged #105** (CPO research note on job-search MCP servers; docs only, 🟢, CI green).
+- **First real search on the deployed app since the fix: 200 in 1,210 ms** (embed 1,002 · terms 89
+  · count 94 · candidates 149 · text 133 · vector 35 · fuse 2 · details 22). Database stages ~0.2 s,
+  down from 8–90 s. 1 of the 4 searches the #116 bar needs; asked for 3 more on #116, any source.
+- Still blocked on the CEO: #116 (3 searches) -> #68, #69, #103; #117 labels -> #72; #118 -> #67.
+- No engineers started; spend $0.
