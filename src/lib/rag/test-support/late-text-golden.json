@@ -1,8 +1,8 @@
 {
-  "{\"query\":\"backend engineer payments\",\"mode\":\"hybrid\",\"vectorPath\":\"exact\"}": "7e007636f3c88fbd8f95175fa1171d7208482f0350faa502adce0e40392d0f4e",
+  "{\"query\":\"backend engineer payments\",\"mode\":\"hybrid\",\"vectorPath\":\"exact\"}": "4aa7679010376406bd6a1e7c91af4318c28ddc6b36d09b0b4f90888200f4b555",
   "{\"query\":\"remote data scientist python\",\"mode\":\"hybrid\",\"vectorPath\":\"exact\"}": "4c13d17275c083e3ff55de0596279292ec1ef4d0d397660b277dbef17a741ead",
   "{\"query\":\"Kotlin backend\",\"mode\":\"hybrid\",\"vectorPath\":\"exact\",\"filters\":{\"regions\":[\"EU\"]}}": "bd61b7cf2b89ab9ff13ad81c7a6fa66afcead488d03d5e50fb159f64c259d1be",
-  "{\"query\":\"nurse night shifts\",\"mode\":\"hybrid\",\"vectorPath\":\"exact\"}": "9e155c72b812f547f012062de2e152cc58e5c199aafe4d924b6fe239171ee001",
+  "{\"query\":\"nurse night shifts\",\"mode\":\"hybrid\",\"vectorPath\":\"exact\"}": "8009547aeff9edcbccd6227763bd26b986556ef7bd66881ad9af52f3fc61d2bf",
   "{\"query\":\"product manager\",\"mode\":\"vector\",\"vectorPath\":\"exact\"}": "8ae92718114bf4c58ec1233e13f02b9683855e9babbda6fd5139f867be2e8913",
   "{\"query\":\"OCaml compiler\",\"mode\":\"text\"}": "876868e6ccbe03c2aee183f3b6b46ea41aab2b4aca893a5981f8c3d5ccb17386",
   "{\"query\":\"hub shift lead\",\"mode\":\"text\",\"filters\":{\"postedWithinDays\":60}}": "2995feed721c93a90f9d9c3dd5ab485dfb8872d0fe58ca69c470375aeac4495c",

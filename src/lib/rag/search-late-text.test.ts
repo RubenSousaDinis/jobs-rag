@@ -53,10 +53,23 @@ afterAll(async () => {
   await db?.drop();
 });
 
-/** Everything a card shows, chunk ids aside; timings and corpus-wide counts aside. */
+// Reciprocal rank fusion ties often (vector rank 4 alone scores exactly what text rank 4 alone
+// does), and fuse() breaks a tie that also has the same best rank by chunk id. Chunk ids differ
+// between builds, so tied cards swapped places from one build to the next (CI run 50305093319;
+// three local builds swapped cards 5 and 6 of "backend engineer payments"). Within such a tie the
+// fingerprint orders cards by job id and chunks by their text: any other change still shows.
+type Ranked = { score: number; vectorRank: number | null; textRank: number | null };
+const bestRank = (x: Ranked) => Math.min(x.vectorRank ?? Infinity, x.textRank ?? Infinity);
+const tieOrder = <T extends Ranked>(key: (x: T) => string) => (a: T, b: T) =>
+  b.score - a.score || bestRank(a) - bestRank(b) || key(a).localeCompare(key(b));
+
+/** Everything a card shows, chunk ids and the id-dependent order inside exact ties aside. */
 function fingerprint(r: SearchResult): string {
   const strip = <T extends { id: number }>(c: T) => ({ ...c, id: undefined });
-  const jobs = r.jobs.map((j) => ({ ...j, bestChunk: strip(j.bestChunk), matchedChunks: (j.matchedChunks ?? []).map(strip) }));
+  const byText = tieOrder<{ heading: string; text: string } & Ranked>((c) => `${c.heading}\n${c.text}`);
+  const jobs = [...r.jobs]
+    .sort(tieOrder((j) => j.jobId))
+    .map((j) => ({ ...j, bestChunk: strip(j.bestChunk), matchedChunks: [...(j.matchedChunks ?? [])].sort(byText).map(strip) }));
   return createHash("sha256").update(JSON.stringify({ mode: r.mode, counts: r.counts, jobs })).digest("hex");
 }
 
