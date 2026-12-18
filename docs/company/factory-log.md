@@ -1497,3 +1497,25 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - Voyage running total in `crawl_runs`: **62,506,156** (+ unrecorded query embeddings), of the
   150M stop and 200M free. Spend $0.
 - Not yet done: the daily crawler (the corpus is as of 12-15), the full-size latency measurements.
+
+## 2026-12-17/18: search down at full size; slim eval round; memory and prewarm
+
+- **Merged:** #101 (CPO, slim gold set), #102 (12d, /eval question count, frontend, 1 round),
+  #104 (6c, `eval:pool --slim`: **71 cards**, grades carry over, ai, 1 round), #106 (1d, pg_prewarm
+  on boot + autoprewarm, backend, 1 round), #107 (5h, text side capped at 2,000 candidates in
+  GIN-only tiers, ai, 1 round; reported loss: broad queries keep 1–4% of the old 200 chunks).
+- **Incident: every search on the deployed app failed (503 at the 4 s deadline) once the corpus
+  reached 487k chunks.** Found 12-17 23:47 by the CTO when the CEO asked to query. Measured through
+  a read-only `deploy-server.sh diag` (installed by the CEO; runs `deploy/self-hosted/diag.sql` on the
+  server, not in git): spinning-disk RAID1, ~10 ms a random read; hot set = HNSW 577 MB + GIN 131 MB +
+  heap 825 MB + TOAST 676 MB vs 512 MB shared_buffers. Vector search 8–9 s cold; old text side 92.7 s.
+- **Fixes so far:** DB memory 2 → 2.5 → **3 GB, shared_buffers 2 GB** (CEO OK, `.env` on the server);
+  prewarm (#106): 709 MB in 145–183 s at boot; heap loaded with `pg_prewarm(buffer)` by hand.
+  Measured warm: vector search ~18 ms, text ranked read ~90 ms. **Still: 3 of 4 app searches hit the
+  deadline** (one 2,385 ms). PR 5i (stage-timing log line) briefed to find the slow stage; suspect
+  the details stage reading TOAST.
+[line removed before the repo went public]
+- The by-hand crawl (run 11, 12-17 23:35) was stopped during the diagnosis; corpus still as of 12-15.
+- Lesson for briefs: PRs 5–5g were tuned on a 33k-chunk pilot on a laptop SSD; nothing measured
+  the 15× corpus on the target disks before it went live. Full-size measurements belong before the
+  embed run finishes, not after.

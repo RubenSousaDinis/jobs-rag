@@ -1,30 +1,27 @@
-# CTO state (2026-12-15, afternoon: full corpus crawled, embedding)
+# CTO state (2026-12-18, midday: search down at full size, being fixed)
 
 ## In flight
-- **11c embed done** 12-17 13:31 UTC: 486,137 chunks with vectors, 48.5M tokens (run 10); Voyage
-  total in crawl_runs 62.5M. DB 2,502 MB on disk. Ops script: `ssh server sudo -n
+- **Search on the deployed app fails** (503 at 4 s) for most queries since the corpus reached 487k
+  chunks. Done: DB 3 GB / shared_buffers 2 GB (server `.env`), #106 prewarm, #107 bounded text side.
+  Next: PR 5i (backend) logs per-stage ms -> read `deploy-server.sh logs service`, fix the slow stage
+  (suspect: details reading TOAST 676 MB). Fallback idea: 256-dim vectors (Matryoshka) to shrink.
 [line removed before the repo went public]
-- **PR 10k** merged 12-15 (#95); #91 is needs-acceptance (CPO, two phones).
-- **6b labelling:** Rúben has the page (`fixtures/real/eval-labelling.html`, 650 judgements, two
-  sittings). On his export → `eval/gold-real-labels.json` → 6b part 2: score text/vector/hybrid and
-  the variants, pick the common-word rule, save rows (needs `/eval` to tell variant rows apart).
-
-## Next, after the embed ends
-- Log the run's real tokens (Voyage running total; stop at 150 M).
-- Turn on the daily crawler (`--profile schedule`; needs `CRAWL_DAILY_MAX_TOKENS` in the server `.env`
-  and a `crawler-up` subcommand in the ops script, which Rúben installs) and the GitHub alarm.
-- 11c measurements at full size: p95 of the 31 gold queries at the service and from Vercel; the
-  count stage; a read of country tags on a sample; spec §13–14 numbers.
-- Automate the server code deploy (`git archive main | ssh server tar -x …`, then `up`).
+  `/srv/jobs-rag` (CTO-writable, read-only by PGOPTIONS).
+- Deploy: `git archive origin/main | ssh server 'tar -x -C /srv/jobs-rag'`, then
+  `deploy-server.sh up` (and `migrate` if a migration; restart via `down` + `up` so the boot prewarm runs).
+- Heap is NOT in the boot prewarm: after a DB restart, load it (`pg_prewarm('chunks','buffer')` in diag)
+  until code adds it.
+- Crawl run 11 stopped 12-17 during diagnosis; corpus as of 12-15. Daily crawler not on: needs the
+  CEO's sudo line for `crawler-up` and the two GitHub secrets (CRAWL_ALARM_URL, CRAWL_ALARM_SECRET).
+  `CRAWL_DAILY_MAX_TOKENS=3000000` is set in the server `.env`.
+- #72: slim page ready (71 cards); CEO labels. 6b part 2: score SLIM_IDS only; headline = share
+  right in top 5 + MRR (CTO objection on #72: recall@10 is 100% by construction).
 
 ## Waiting on Rúben
-- Labelling (~2.7–3.6 h). The Ashby note about a week before launch (decision 1).
+- Labels (71 cards, ~20 min). Takedown email for /about. The crawler sudo line + alarm secrets.
 
 ## Remember
-- Rúben's server commands: always say "on the server: `ssh server` first" (he ran one on his Mac once).
-- Sourcing `.env` for a key-bearing command: Rúben approved it in chat on 12-15; the classifier
-  refuses without that.
-- The CPO/designer worktree `../jobs-rag-91-design` is theirs; leave it.
-- Local DB: Docker `jobs-rag-db-1`, port 55432; never touch `jobsrag`'s public tables in tests.
-- Watch: flaky `redact.test.ts` / `search/client.test.ts` under load.
-- Review cheaply: `gh pr diff --stat`, 🔴 files only; break a guard, confirm a test fails.
+- Voyage: card on file (decision 7, 12-16), tier 1; ~62.5M of 200M used; stop at 150M.
+- Docker on Rúben's Mac: start only when needed; the CTO quits it when no engineer needs it.
+- Rúben's server commands: "on the server: `ssh server` first". CTO has sudo only for the ops script.
+- Local DB: Docker `jobs-rag-db-1`, port 55432. Review cheaply: `--stat`, 🔴 files only.
