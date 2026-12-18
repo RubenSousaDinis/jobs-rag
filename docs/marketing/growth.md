@@ -3,7 +3,7 @@
 Seeded by the CMO on 2026-12-15. No revenue (CLAUDE.md), so the funnel ends in **return use** and,
 for the real goal, **interviews**.
 
-**Today: none yet.** The app isn't deployed (plan, PR 1b: the deployment waits on the CEO).
+**Today: none yet.** The app is deployed (private), but searches aren't counted for growth yet and there are no outside testers.
 
 ## The north-star number
 
@@ -17,7 +17,7 @@ by hand by the CEO. Target: not set; judgment says even 1 is the win.
 
 | Stage | Definition | How measured | Number |
 |---|---|---|---|
-| Visit | Loads any page | **Not tracked yet.** No analytics by design (spec §11: no cookies, no third-party scripts) | — |
+| Visit | Loads any page, by path and referrer host | **Not tracked yet.** Server-side daily count, no IP, no cookie: #148 | — |
 | Try: search | Distinct daily rate-limit keys that searched | Rate-limit counters (Postgres) | not live |
 | Try: match | Distinct daily keys that ran a CV match | `llm_usage` rows of kind match | not live |
 | Come back | Same person another day | **Can't be measured**: the salt rotates daily, by design. Accepted | — |
@@ -27,8 +27,8 @@ by hand by the CEO. Target: not set; judgment says even 1 is the win.
 
 **Gap that matters:** with no visit count we can't tell "nobody came" from "they came and didn't
 search". Cheapest privacy-respecting fix: a daily count of page loads by path, server-side, no IP,
-no cookie (same shape as `query_cache`). Proposed to the CPO as a `feature` issue, not yet opened,
-pending the CEO's OK on reopening spec §11.
+no cookie (same shape as `query_cache`). The CEO approved reopening spec §11 (2026-12-18). Issue #148
+asks the CPO for it, by referrer host too, live before 01-08 so testers give a baseline.
 
 ## Weekly targets
 
