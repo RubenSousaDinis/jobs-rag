@@ -53,6 +53,14 @@ services:
       - max_parallel_maintenance_workers=${DB_MAX_PARALLEL_MAINTENANCE_WORKERS:-1}
       - -c
       - work_mem=${DB_WORK_MEM:-16MB}
+      # Warm search indexes (PR 1d). On spinning disks a cold vector search took 8-9 s, past the
+      # service's 4 s deadline. autoprewarm saves the list of cached pages every 5 minutes and reads
+      # them back, sequentially, when Postgres starts; the service also warms the two search
+      # indexes on boot (src/service/prewarm.ts). Changing these needs a database restart.
+      - -c
+      - shared_preload_libraries=pg_prewarm
+      - -c
+      - pg_prewarm.autoprewarm=on
     # A parallel HNSW build keeps its graph in shared memory (up to maintenance_work_mem); Docker's
     # default 64 MB /dev/shm made the build fail on this project. /dev/shm pages count against
     # mem_limit too.

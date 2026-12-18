@@ -34,6 +34,25 @@ parallel maintenance worker, `work_mem` 16MB. Change them together in `.env` (`D
 `DB_MAX_PARALLEL_MAINTENANCE_WORKERS`, `DB_WORK_MEM`, `DB_SHM_SIZE`). The service and the batch
 commands share `SERVICE_MEMORY_LIMIT` (768 MB by default).
 
+## Warm indexes (PR 1d)
+
+The disks are spinning (~10 ms a random read). The HNSW index `chunks_embedding_hnsw_idx` is 577 MB
+and the full-text index `chunks_tsv_idx` 131 MB (2026-12-18); a vector search touches ~800-1,400
+index pages, so a cold one took 8-9 s, past the service's 4 s deadline, and warming them by
+searching would take ~74k random reads (~12 min) of failed searches. Two things keep them in
+`shared_buffers` instead:
+
+- **The service warms on boot.** Once listening, it runs `pg_prewarm` on both indexes, in the
+  background, and logs one line: `prewarm: <pages> pages (<MB> MB) in <ms> ms: ...`, or
+  `prewarm failed: <code>; ...` (42883: the extension is missing, run `pnpm db:migrate`). Health
+  and searches answer meanwhile; it never stops the service.
+- **The database reloads its cache after a restart.** `compose.yaml` preloads `pg_prewarm` with
+  `autoprewarm` on: Postgres saves the list of cached pages every 5 minutes and reads them back at
+  start. Changing those settings needs `docker compose up -d db` (a restart).
+
+`shared_buffers` must be larger than both indexes together (708 MB), or the warm-up evicts its own
+pages. The extension comes from migration `0002_pg_prewarm`.
+
 ## Deploy order
 
 The service and the Vercel app deploy separately, and the app parses the service's answer with

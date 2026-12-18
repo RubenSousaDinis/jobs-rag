@@ -139,6 +139,12 @@ export const jobs = pgTable(
   ],
 );
 
+// The two indexes every search reads (spec §4). Named here because the search service warms them
+// into shared buffers on boot (PR 1d, src/service/prewarm.ts): a cold HNSW read on spinning disks
+// took 8-9 s, past the 4 s deadline.
+export const CHUNKS_EMBEDDING_INDEX = "chunks_embedding_hnsw_idx";
+export const CHUNKS_TSV_INDEX = "chunks_tsv_idx";
+
 export const chunks = pgTable(
   "chunks",
   {
@@ -149,8 +155,8 @@ export const chunks = pgTable(
   },
   (t) => [
     unique("chunks_job_id_hash_key").on(t.jobId, t.hash),
-    index("chunks_embedding_hnsw_idx").using("hnsw", t.embedding.op("halfvec_cosine_ops")),
-    index("chunks_tsv_idx").using("gin", t.tsv),
+    index(CHUNKS_EMBEDDING_INDEX).using("hnsw", t.embedding.op("halfvec_cosine_ops")),
+    index(CHUNKS_TSV_INDEX).using("gin", t.tsv),
     index("chunks_job_id_idx").on(t.jobId),
     index("chunks_published_at_idx").on(t.publishedAt),
     index("chunks_salary_max_eur_idx").on(t.salaryMaxEur),
