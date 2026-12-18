@@ -48,3 +48,29 @@ eval (6b), the deployment (1b). Spec §3.1. Design: `design/07-search/handoff.md
   under 20% of searches on a sample day end with zero results (measured from the service's logs, which
   keep counts only; the CTO confirms that count exists or adds it).
 - **Issue:** #68
+
+## Amendment 2026-12-18: the home page says why us (CEO's OK)
+
+- **Problem:** the first screen explains how the ranking works ("see why each result ranked where it
+  did", plus a score formula) but not why a job seeker would use this instead of career-ops, Jobright or
+  LinkedIn. The CV match, where the edge is, is one link under the search box, below the fold at 360 px.
+  Ashby is named only in the footer. Evidence: `docs/research/2026-12-18-how-competitors-match-cvs.md`.
+- **What the first screen must say** (the wording is the CMO's, #122):
+  1. What: every open job at companies hiring on Ashby, searchable in plain words, by meaning.
+  2. The edge: paste your CV, and every reason quotes the exact sentence of the ad, checked against
+     the ad and one tap from it. (career-ops also pairs quotes with CV lines but never checks them, so
+     the word "checked" carries the claim.)
+  3. No sign-up, free, and your CV isn't stored. Only claim what /about already states.
+- **Acceptance criteria** (deployed app, 360 and 1280 px, light and dark):
+  - [ ] At 360 × 740, without scrolling: the search box, the way into the CV match, and the line naming
+        the edge are all visible.
+  - [ ] The CV match entry shows a real example of a quoted reason (from the example match, never an
+        invented quote presented as real).
+  - [ ] "Ashby" appears on the first screen as the data source, worded so it doesn't suggest a
+        partnership.
+  - [ ] The score formula is not on the first screen; the "why it ranked" note stays one tap away.
+  - [ ] Every claim on the first screen is true on the deployed app that day (free, no sign-up, the CV
+        isn't stored, the corpus count and the "updated" time).
+  - [ ] A 5-second test with 5 people (CEO-run, after the build): at least 4 can say what it is and
+        one reason to use it over what they use now. Measured, not a gate on shipping.
+- **Out of scope:** the results and match pages, a new brand, and any claim about competitors on the page.
