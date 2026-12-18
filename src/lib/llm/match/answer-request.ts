@@ -30,6 +30,11 @@
 //     timeout is set, and the match client always sets one (PR 10b, client-from-env.test.ts). The
 //     12 real answers used 935 to 2,356 output tokens; whether to lower it is the CTO's decision
 //     (PR 10b's description).
+//
+// PR 10m (#124): Gaps were "1 or 2 lines" for every fitting job, so when the CV met every
+// requirement the model had to write one anyway, and once wrote a gap that said the requirement
+// was met. A format that demands N items makes the model invent them; now 0 to 2, and no gaps is
+// written as no "Gaps:" line (parse-answer.ts reads a missing or empty heading as `gaps: []`).
 
 import type { LlmParams } from "../budget";
 import { FALLBACK_TARGETS } from "../budget";
@@ -71,7 +76,7 @@ Verdict: strong, Verdict: possible or Verdict: stretch, on its own line.
 Reasons:
 - 2 to 4 lines, each written as "CV: <one fact from the CV> Job: <the requirement of the ad it meets>". Cite the ad for the requirement, after "Job:". Keep the words "CV:" and "Job:" in English.
 Gaps:
-- 1 or 2 lines, each a requirement of the ad that the CV does not show. Cite the ad.
+- 0 to 2 lines, each a requirement of the ad that the CV does not show. Cite the ad. A requirement the CV shows is never a gap: it belongs in Reasons, or nowhere. If the CV shows everything you would list, leave out the "Gaps:" line and write no gap lines; never write a placeholder such as "none".
 
 For a job that does not fit, the section has "Verdict: no fit" and one line saying why.
 

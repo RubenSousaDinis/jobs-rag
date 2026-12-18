@@ -156,3 +156,18 @@ describe("PR 10h: one block per sentence, and labelled reasons", () => {
     expect(ANSWER_SYSTEM_PROMPT).toContain('Keep the words "CV:" and "Job:" in English.');
   });
 });
+
+describe("PR 10m (#124): gaps are optional, and a met requirement is never one", () => {
+  it("allows 0 to 2 gap lines, never a fixed count", () => {
+    expect(ANSWER_SYSTEM_PROMPT).toContain("- 0 to 2 lines, each a requirement of the ad that the CV does not show.");
+    expect(ANSWER_SYSTEM_PROMPT).not.toContain("1 or 2 lines");
+  });
+
+  it("says a requirement the CV shows is never a gap, and where it goes instead", () => {
+    expect(ANSWER_SYSTEM_PROMPT).toContain("A requirement the CV shows is never a gap: it belongs in Reasons, or nowhere.");
+  });
+
+  it("says how to write no gaps: leave the heading out, no placeholder line", () => {
+    expect(ANSWER_SYSTEM_PROMPT).toContain('If the CV shows everything you would list, leave out the "Gaps:" line and write no gap lines; never write a placeholder such as "none".');
+  });
+});

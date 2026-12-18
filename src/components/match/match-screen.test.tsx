@@ -475,6 +475,18 @@ describe("the result", () => {
     }
   });
 
+  it("PR 10m (#124): a fitting job with no gaps shows its reasons and no gaps heading; one with gaps keeps it", async () => {
+    await run("result");
+    const GAPS = "What the job asks for that your CV does not show";
+    const card = (words: string) => screen.getAllByRole("listitem").find((li) => li.classList.contains("fit") && li.textContent!.includes(words))!;
+    const noGaps = within(card("Python and PostgreSQL in production for years") as HTMLElement);
+    expect(noGaps.getByRole("heading", { name: "Why it fits" })).toBeTruthy();
+    expect(noGaps.queryByRole("heading", { name: GAPS })).toBeNull();
+    expect(noGaps.queryByRole("heading", { name: "The model also wrote" })).toBeNull();
+    const withGaps = within(card("The job is hybrid in Lisbon; the CV says Porto.") as HTMLElement);
+    expect(withGaps.getByRole("heading", { name: GAPS })).toBeTruthy();
+  });
+
   it("16 · one job", async () => {
     await run("one");
     expect(h1().textContent).toBe("The one job found fits your CV");

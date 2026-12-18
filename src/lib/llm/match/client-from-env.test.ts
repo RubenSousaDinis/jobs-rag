@@ -253,7 +253,8 @@ describe("matchCv with the page's client", () => {
 
   it("replay: the recorded match (fixtures/cv/backend-payments.txt) answers on this fresh build of the fixture corpus, with no network", async () => {
     // Recorded by scripts/match-measure.ts after PR 5f's tie order, words-only search at the corpus
-    // date, as here. A request that differs by one byte from the recorded one would miss.
+    // date, as here; re-recorded by PR 10m for its prompt. A request that differs by one byte from
+    // the recorded one would miss.
     const cv = readFileSync(path.join(process.cwd(), "fixtures", "cv", "backend-payments.txt"), "utf8");
     const client = matchClientFromEnv({ LLM_MODE: "replay" })!;
     const o = await matchCv({ ...depsWith(client), onError: () => {} }, { cv, ip: TEST_IP });
@@ -280,6 +281,10 @@ describe("matchCv with the page's client", () => {
       expect(m!.end - m!.start).toBeLessThan(b.text.length);
     }
     expect(ads.filter((b) => b.kind === "ad" && b.cited.kind === "sentences").length).toBeGreaterThan(0);
+    // PR 10m's recording (#124): gaps are 0 to 2, and a fitting job may have none (here, one does).
+    const fits = o.jobs.flatMap((j) => (j.assessment?.parsed && j.assessment.verdict !== "no_fit" ? [j.assessment] : []));
+    expect(fits.every((a) => a.gaps.length <= 2 && a.reasons.length > 0)).toBe(true);
+    expect(fits.some((a) => a.gaps.length === 0)).toBe(true);
   });
 
   describe("nothing logs the key or the CV, on either call", () => {

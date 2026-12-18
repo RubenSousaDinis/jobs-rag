@@ -235,6 +235,18 @@ describe("the cited sentence and the pair (PR 10h, the contract PR 10i renders)"
   });
 });
 
+describe("PR 10m (#124): a fitting job with no gaps", () => {
+  it("a strong verdict with reasons and `gaps: []` crosses the wire unchanged; a missing `gaps` does not", () => {
+    const o = JSON.parse(JSON.stringify(outcomeLine(VARIANTS.matched[0]!.outcome)));
+    o.outcome.jobs[0].assessment.gaps = [];
+    const back = outcomeLineSchema.parse(o) as typeof o;
+    expect(back.outcome.jobs[0].assessment).toMatchObject({ parsed: true, verdict: "strong", gaps: [] });
+    expect(back.outcome.jobs[0].assessment.reasons).toHaveLength(1);
+    delete o.outcome.jobs[0].assessment.gaps;
+    expect(outcomeLineSchema.safeParse(o).success).toBe(false);
+  });
+});
+
 describe("counted: did this attempt use one of the day's matches?", () => {
   it.each(cases)("%s", (_name, c) => {
     expect(countedOf(c.outcome)).toBe(c.counted);

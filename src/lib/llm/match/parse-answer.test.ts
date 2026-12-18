@@ -326,3 +326,33 @@ describe("reasons labelled CV: / Job: become pairs; anything else stays a paragr
     expect([...a.gaps, ...a.notes].map((l) => l.pair)).toEqual([null, null]);
   });
 });
+
+describe("PR 10m (#124): a fitting job with no gaps", () => {
+  const reason = (i: number) => [textBlock("\n- CV: Eight years of Go. Job: "), textBlock("payment APIs in Go", [cite(jobs, i, 1)])];
+
+  it("no Gaps heading (the prompt's form): the verdict and reasons, gaps empty, nothing in notes", () => {
+    const a = parsed([textBlock(`### job:${id(0)}\nVerdict: strong\nReasons:`), ...reason(0), textBlock(`\n\n### job:${id(1)}\nVerdict: no fit\nA frontend role.\n`)]);
+    const first = assessed(a.assessments[0]!);
+    expect(first.verdict).toBe("strong");
+    expect(first.reasons.map((r) => r.text)).toEqual(["CV: Eight years of Go. Job: payment APIs in Go"]);
+    expect(first.gaps).toEqual([]);
+    expect(first.notes).toEqual([]);
+    expect(assessed(a.assessments[1]!).verdict).toBe("no_fit");
+  });
+
+  it("an empty Gaps heading, at the end of a section or of the answer: gaps empty, the heading is not a note", () => {
+    const a = parsed([
+      textBlock(`### job:${id(0)}\nVerdict: possible\nReasons:`),
+      ...reason(0),
+      textBlock(`\nGaps:\n\n### job:${id(1)}\nVerdict: stretch\nReasons:`),
+      ...reason(1),
+      textBlock("\nGaps:\n"),
+    ]);
+    for (const x of a.assessments.slice(0, 2)) {
+      const s = assessed(x);
+      expect(s.reasons).toHaveLength(1);
+      expect(s.gaps).toEqual([]);
+      expect(s.notes).toEqual([]);
+    }
+  });
+});

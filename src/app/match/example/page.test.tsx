@@ -116,7 +116,8 @@ describe("what the page shows with no daily example stored (the fallback)", asyn
   const doc = new DOMParser().parseFromString(html, "text/html");
 
   it("says it is an example on invented jobs, with its date, and that the CV is invented", () => {
-    expect(doc.querySelector("h1")!.textContent).toBe("6 of 8 jobs fit the invented CV");
+    // PR 10m re-recorded the fallback with the new prompt; that answer fits 5 of its 8 jobs.
+    expect(doc.querySelector("h1")!.textContent).toBe("5 of 8 jobs fit the invented CV");
     expect(doc.querySelector(".notice strong")!.textContent).toBe("An example on invented jobs.");
     expect(doc.querySelector(".notice")!.textContent).toContain("The CV is invented, and so are the jobs");
     expect(doc.querySelector(".notice")!.textContent).toContain("made 10 Dec 2026, 00:00 UTC · opening it uses none of your matches");
