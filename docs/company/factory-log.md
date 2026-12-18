@@ -1661,3 +1661,38 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Brief lessons:**
   - Naming the shared database in every brief ("running, don't start or stop it, don't run `dev:setup`") let 3 engineers share one Postgres with no collisions. Keep that line.
   - The 7c brief didn't ask for a test of the real/invented guard. On a proof card, name honesty guards explicitly in the brief.
+
+## 2026-12-19 (early build run): PRs 5n, 7d
+
+- **Frontier:** no CEO answers (#143, #118, #117 still open). Buildable: #139 (CPO acceptance failed on 7c), #68 item 2, bug #141. #141 waits again: it's frontend, and the frontend engineer took #139.
+- **Merged without code review:** PR #149 (CMO docs, 🟢: decision row, changelog, growth, CMO state).
+- **PR 5n (#151, ai-engineer, #68 item 2): merged in 1 round.** 52 tool calls, ~7 min.
+  - Diagnosis on the real data: one deployed search and 3 Ashby requests. No filter was wrong.
+    - The "Poland" Attio job has Germany as an Ashby secondary location, so it carries the DE tag.
+    - The function filter is hard SQL, and the "AI Trainer" titles really are engineering. They rank high because "backend" isn't a filter.
+  - Fix, display only:
+    - The card adds "· also Germany" when its text doesn't show why it passed. It uses the same `expandLocationFilter`/`passesLocation` as the filter.
+    - The note says "read from the title" when the title decided the function.
+  - CTO break-it: removing the matched-country filter fails 4 tests; removing the "text already explains it" return fails 1.
+  - The CTO swapped one real ad title in a test for a synthetic one.
+  - Deployed check on main: "Poland · also Germany", "United States · also EU" and "Remote · also Worldwide" all render.
+  - Two product questions went to the CPO on #68.
+- **PR 7d (#152, frontend-engineer, #139): merged in 1 round.** 100 tool calls, ~11 min.
+  - Pick: strong, else possible. The label comes from the picked verdict.
+  - CV and Job lines clamped to 2. Bullets stripped, and the mark offsets shift with them.
+  - The CV-not-stored link has a 44 px hit area.
+  - "Match my CV" ends at 685 px at 360×740 (it was 752).
+  - CTO break-it, each caught: order flipped (9 fail), label hard-coded (1), verdict check removed (8), offset shift removed (3).
+  - The CPO's "bordered source button" turned out to be the mock's own `.src-btn` (no border). The overflow came from the CV and Job lines.
+- **Reviews:** `code-review` Standards and Spec subagents on sonnet, ~50–60k tokens each, under 35 s. They found no hard violations. Useful catches: the real title in a test (5n), and the clamp breaking "Job line matches the sentence exactly" (7d, flagged to the CPO).
+- **Spend:**
+  - Anthropic: ~$0.002 (two deployed searches).
+  - Voyage: ≤ ~134k tokens (a fixture-corpus embed stopped at 126,292, plus at most one in-flight batch). Running total ~62.8M.
+- **What went wrong:**
+  - The CTO loaded the fixture corpus out of habit, and neither engineer needed it. That was ~126k Voyage tokens and ~15 min of the Mac's time, wasted.
+  - `pnpm embed` failed first without `VOYAGE_TOKEN_CEILING`.
+  - Flaky DB-backed tests on the shared Postgres (`prewarm`, a `search` case, `eval/snapshot`). Each passes alone.
+- **Brief lessons:**
+  - "Diagnose first; if the cause is a product question, don't decide it" worked. The engineer fixed the display, not a filter that was correct.
+  - Tell the engineer which data sources stand in for the production DB (deployed fetch, Ashby API).
+  - Only load the fixture corpus when a brief asks for a local search run.
