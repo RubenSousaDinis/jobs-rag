@@ -51,6 +51,29 @@ describe("states on the page", () => {
     expect(document.querySelector(".searchnote")!.textContent).toContain("too common for the word search: “engineer”");
   });
 
+  it("2 · nothing close (PR 5m): a notice above the list, the list labelled as the closest, the results kept", () => {
+    const closeness = { nothingClose: true, bestSimilarity: 0.21, textMatched: false };
+    show(result(makeResult({ closeness })), parseAddress({ q: "zxqv flurb glorp wibblequat" }));
+    const note = screen.getByText("Nothing in the open jobs is close to these words.").closest(".notice")!;
+    expect(note.getAttribute("role")).toBe("status");
+    expect(note.textContent).toBe("Nothing in the open jobs is close to these words.These are the nearest anyway; try other words.");
+    const list = screen.getByRole("list", { name: "The closest jobs, though none is close" });
+    // Above the list: the notice comes first in document order.
+    expect(note.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(document.querySelector(".count")!.textContent).toBe("1 closest job of 199 jobs. No filters on.");
+  });
+
+  it("2 · no notice when something is close, or when the service sends no closeness (older service)", () => {
+    show(result(makeResult({ closeness: { nothingClose: false, bestSimilarity: 0.71, textMatched: true } })));
+    expect(text()).not.toContain("is close to these words");
+    expect(screen.getByRole("list", { name: "Results, best first" })).toBeTruthy();
+    cleanup();
+    show(result(makeResult()));
+    expect(text()).not.toContain("is close to these words");
+    expect(document.querySelector(".count")!.textContent).toBe("1 best match of 199 jobs. No filters on.");
+  });
+
   it("2 · a card without the optional fields, workplace or pay", () => {
     const card = makeCard({ workplace: null, salary: { published: null, minEur: null, maxEur: null }, publishedAt: null });
     show(result(asLegacy(makeResult({ jobs: [card] }))));

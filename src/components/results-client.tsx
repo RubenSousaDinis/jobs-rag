@@ -19,7 +19,7 @@ interface ListState {
 }
 const ListContext = createContext<ListState | null>(null);
 
-export function ResultList({ children }: { children: ReactNode }) {
+export function ResultList({ children, label = "Results, best first" }: { children: ReactNode; label?: string }) {
   const ref = useRef<HTMLOListElement>(null);
   const [selected, setSelected] = useState(0);
   const select = (index: number, focus: boolean) => {
@@ -36,7 +36,7 @@ export function ResultList({ children }: { children: ReactNode }) {
   };
   return (
     <ListContext value={{ selected, select }}>
-      <ol ref={ref} className="results" aria-label="Results, best first">
+      <ol ref={ref} className="results" aria-label={label}>
         {children}
       </ol>
     </ListContext>

@@ -28,6 +28,7 @@ import {
   tierSize,
   explainVectorSide,
   MATCHED_CHUNKS_MAX,
+  NOTHING_CLOSE_SIMILARITY,
   queryTerms,
   RETRY_MAX_FILTERED_JOBS,
   search,
@@ -45,7 +46,7 @@ import {
   type SearchResult,
 } from "./search";
 import { searchRequestSchema, searchResultSchema } from "./search-schema";
-import { chunkVector, fillStandInVectors, loadFixtureCorpus, near, voyageAnswer } from "./test-support/corpus";
+import { chunkVector, fillStandInVectors, loadFixtureCorpus, near, standInVector, voyageAnswer } from "./test-support/corpus";
 
 let db: TestDatabase;
 const now = () => new Date(CORPUS_DATE);
@@ -903,7 +904,7 @@ describe("vector side, on stand-in vectors", () => {
     const terms = await queryTerms(db.sql, request.query);
     const byText = await textSide(db.sql, terms.kept, request.filters, now());
     const byVector = request.mode === "text" ? [] : await vectorSide(db.sql, embedding, request.filters, now(), "exact");
-    const jobsInOrder = [...new Set(rrf([byVector, byText]).map((f) => f.item.jobId))];
+    const jobsInOrder = [...new Set(rrf<ChunkHit>([byVector, byText]).map((f) => f.item.jobId))];
     const keys = await db.sql<{ id: string; dedupe_key: string }[]>`select id, dedupe_key from jobs where id = any(${jobsInOrder}::uuid[])`;
     const keyOf = new Map(keys.map((k) => [k.id, k.dedupe_key]));
     const seen = new Set<string>();
@@ -920,6 +921,53 @@ describe("vector side, on stand-in vectors", () => {
     expect(r.text.hits).toBe(0);
     expect(r.vector.path).toBe("exact");
     expect(r.jobs.length).toBe(2);
+  });
+
+  describe("closeness: is anything close to the words? (PR 5m, issue #68)", () => {
+    // A random direction: on stand-in vectors (random too) its best cosine is a few σ of 1/√256 ≈ 0.06.
+    const far = standInVector(987_654);
+    const NONSENSE = "zxqv flurb glorp wibblequat";
+    const cosine = (a: readonly number[], b: readonly number[]) =>
+      a.reduce((s, x, i) => s + x * b[i]!, 0) / (Math.hypot(...a) * Math.hypot(...b));
+
+    it("flags a query whose words are in no chunk and whose nearest chunk is far", async () => {
+      const r = await run({ query: NONSENSE, noCache: true }, pointing(far));
+      expect(r.text.hits).toBe(0);
+      expect(r.closeness!.bestSimilarity!).toBeLessThan(NOTHING_CLOSE_SIMILARITY);
+      expect(r.closeness).toMatchObject({ nothingClose: true, textMatched: false });
+      // Results stay: a false positive must never hide the jobs.
+      expect(r.jobs.length).toBeGreaterThan(0);
+    });
+
+    it("bestSimilarity is the cosine similarity of the nearest chunk to the query", async () => {
+      const q = near(target.vector, 11);
+      const r = await run({ query: NONSENSE, noCache: true, vectorPath: "exact" }, pointing(q));
+      // Stored vectors are float16: close, not equal.
+      expect(r.closeness!.bestSimilarity!).toBeCloseTo(cosine(q, target.vector), 2);
+      expect(r.closeness!.bestSimilarity!).toBeGreaterThan(0.9);
+      expect(r.closeness!.nothingClose).toBe(false);
+    });
+
+    it("does not flag a typo'd query when one of its words is in the corpus, however far the vector", async () => {
+      const r = await run({ query: "bakend enginer berlin", noCache: true }, pointing(far));
+      expect(r.closeness!.bestSimilarity!).toBeLessThan(NOTHING_CLOSE_SIMILARITY);
+      expect(r.closeness).toMatchObject({ nothingClose: false, textMatched: true });
+    });
+
+    it("counts a word the filters hide as matched: the words are in the corpus, the filters chose the jobs", async () => {
+      // The PR 5d case above: the kept words find none of the filtered jobs.
+      const r = await run({ query: "senior software engineer", noCache: true, filters: FILTER_REQUESTS.F1 }, pointing(far));
+      expect(r.text.hits).toBe(0);
+      expect(r.closeness).toMatchObject({ nothingClose: false, textMatched: true });
+    });
+
+    it("never flags without a vector (text mode) or without words (stop words only)", async () => {
+      const text = await run({ query: NONSENSE, mode: "text" });
+      expect(text.closeness).toEqual({ nothingClose: false, bestSimilarity: null, textMatched: false });
+      const stop = await run({ query: "the of and", noCache: true }, pointing(far));
+      expect(stop.terms.kept.length + stop.terms.dropped.length).toBe(0);
+      expect(stop.closeness!.nothingClose).toBe(false);
+    });
   });
 
   it("auto picks the exact scan below the candidate threshold and HNSW without filters", async () => {
@@ -1188,6 +1236,22 @@ describe("the result contract across separate deploys (PR 5b)", () => {
     expect(parsed.terms.kept[0]!.typed).toBeUndefined();
     expect(parsed.jobs[0]!.copies[0]!.applyUrl).toBeUndefined();
     expect(parsed.jobs[0]!.copies[0]!.jobUrl).toBe(r.jobs[0]!.copies[0]!.jobUrl);
+  });
+
+  it("closeness (PR 5m): an old service's result parses in a new app, a new result parses in an old app", async () => {
+    const r = await run({ query: "zxqv flurb glorp wibblequat", mode: "text" });
+    expect(r.closeness).toBeDefined();
+    const wire = JSON.parse(JSON.stringify(r)) as Record<string, unknown>;
+    expect(searchResultSchema.parse(wire)).toEqual(r);
+    // Old service, new app: no closeness at all.
+    const old = { ...wire };
+    delete old.closeness;
+    expect(searchResultSchema.parse(old).closeness).toBeUndefined();
+    // New service, old app: the app's schema has no closeness and strips it.
+    const oldApp = searchResultSchema.omit({ closeness: true });
+    const parsed = oldApp.parse(wire);
+    expect("closeness" in parsed).toBe(false);
+    expect(parsed.jobs).toEqual(r.jobs);
   });
 });
 

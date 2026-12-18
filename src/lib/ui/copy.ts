@@ -43,7 +43,9 @@ export function countLine(r: SearchResult): CountLine {
   if (!hasFilters(r.filters)) {
     if (shown === 0) return { strong: "No matches", rest: ` in ${count(passing)} jobs. No filters on.`, noSalary: null };
     // No " Showing the best n." here: "20 best matches" already says it (the mock agrees; PR 7 decision).
-    return { strong: `${count(shown)} best ${shown === 1 ? "match" : "matches"}`, rest: ` of ${count(passing)} jobs. No filters on.`, noSalary };
+    // Nothing close (PR 5m): they are the nearest, not matches.
+    const what = nothingClose(r) ? `closest ${shown === 1 ? "job" : "jobs"}` : `best ${shown === 1 ? "match" : "matches"}`;
+    return { strong: `${count(shown)} ${what}`, rest: ` of ${count(passing)} jobs. No filters on.`, noSalary };
   }
   const total = r.corpus?.jobs;
   const strong = total !== undefined ? `${count(passing)} of ${count(total)} jobs` : passing === 1 ? "1 job" : `${count(passing)} jobs`;
@@ -51,6 +53,16 @@ export function countLine(r: SearchResult): CountLine {
   const found = r.mode.used === "text" && retrieved > 0 && retrieved < passing ? `; the word search found ${count(retrieved)}` : "";
   return { strong, rest: ` ${passing === 1 ? "passes" : "pass"} your filters${found}.${showing}`, noSalary };
 }
+
+/** The service found nothing close to the words (PR 5m). False when an older service sends no closeness. */
+export const nothingClose = (r: SearchResult): boolean => r.closeness?.nothingClose === true;
+
+/** Above the list when nothing is close (PR 5m, issue #68). The CPO may change the words at acceptance. */
+export const NOTHING_CLOSE_WORDS = {
+  heading: "Nothing in the open jobs is close to these words.",
+  sentence: "These are the nearest anyway; try other words.",
+  listLabel: "The closest jobs, though none is close",
+} as const;
 
 export function noSalaryToggleLabel(r: SearchResult): string {
   const n = r.counts.jobsNoSalary;

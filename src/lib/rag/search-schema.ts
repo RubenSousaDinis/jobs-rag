@@ -26,7 +26,8 @@
 // `matchedChunks`, `chunksTotal`, `department`, `countries`, `regions`. The service always sends
 // them; a follow-up makes them required once the app that reads them is out. Added in PR 5d, on the
 // same terms: `terms.retried`. Added in PR 5e, on the same terms: `corpus`, `counts.jobsNoSalary`,
-// `chunks` and `typed` on each term, `publishedAt` and `applyUrl` on each copy.
+// `chunks` and `typed` on each term, `publishedAt` and `applyUrl` on each copy. Added in PR 5m, on
+// the same terms: `closeness`.
 
 import { z } from "zod";
 import { EMPLOYMENT_TYPES, FUNCTIONS, REGIONS, SENIORITIES, WORKPLACES } from "../normalise/enums";
@@ -186,6 +187,22 @@ export const searchResultSchema = z.object({
    * the live chunk table by one crawl. PR 5e.
    */
   corpus: z.object({ jobs: z.number().int().min(0), chunks: z.number().int().min(0) }).optional(),
+  /**
+   * Whether anything in the corpus is close to the query's words (PR 5m, issue #68), so the page can
+   * say "nothing is close" instead of showing unrelated jobs as if they matched. `nothingClose`: no
+   * query word is in the corpus AND the nearest chunk's cosine similarity is below
+   * NOTHING_CLOSE_SIMILARITY (search.ts); false whenever either signal is missing. `bestSimilarity`:
+   * that nearest chunk's cosine similarity (−1 to 1), null when the vector side didn't run.
+   * `textMatched`: some query word is in at least one chunk of the corpus, filters or not.
+   * Optional: the service and the app deploy separately (the rule at the top of this file).
+   */
+  closeness: z
+    .object({
+      nothingClose: z.boolean(),
+      bestSimilarity: z.number().min(-1).max(1).nullable(),
+      textMatched: z.boolean(),
+    })
+    .optional(),
   /** Milliseconds per stage; a stage that did not run is absent. Embed, terms and count overlap. */
   // An object of optional fields, not a record keyed by the stage enum: a record rejects a stage it
   // doesn't know, so a service with a new stage would break every older app (PR 5b review).

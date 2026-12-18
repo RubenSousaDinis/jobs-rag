@@ -4,6 +4,10 @@
 //                                 details) on the database at DATABASE_URL, read-only, with stage
 //                                 timings and query plans: scripts/search-bench-live.ts. PR 5l. The
 //                                 only mode that calls Voyage (~1k tokens a run).
+//   pnpm search:bench --closeness the "nothing close" rule's inputs (best similarity, a word in the
+//                                 corpus) for real, misspelt and junk queries, on the database at
+//                                 DATABASE_URL, read-only: scripts/search-bench-closeness.ts. PR 5m.
+//                                 Calls Voyage once per query (26 queries, a few hundred tokens).
 //   pnpm search:bench --text      text mode over the database at DATABASE_URL (default: the local
 //                                 one): p50/p95 over 50 queries, and EXPLAIN ANALYZE of one filtered
 //                                 text query. Read-only: no embedder, so nothing is cached or written.
@@ -29,6 +33,7 @@ import { countCandidates, explainTextSide, explainVectorSide, search, SEARCH_DEP
 import { fillStandInVectors, standInVector } from "../src/lib/rag/test-support/corpus";
 import { queryEmbedderFromEnv } from "../src/lib/search/embedder";
 import { errorKind } from "../src/lib/search/error-kind";
+import { runClosenessBench } from "./search-bench-closeness";
 import { openBenchConnection, pct, runLiveBench } from "./search-bench-live";
 import { BENCH_QUERIES } from "./search-bench-queries";
 
@@ -271,10 +276,11 @@ async function scratchBench(keep: boolean): Promise<void> {
   }
 }
 
-async function liveBench(): Promise<void> {
+async function liveBench(which: "live" | "closeness"): Promise<void> {
   const handle = openBenchConnection(resolveDatabaseUrl(process.env));
   try {
-    await runLiveBench({ sql: handle.sql, embedder: queryEmbedderFromEnv(process.env), log: (line) => console.log(line) });
+    const deps = { sql: handle.sql, embedder: queryEmbedderFromEnv(process.env), log: (line: string) => console.log(line) };
+    await (which === "live" ? runLiveBench(deps) : runClosenessBench(deps));
   } catch (err) {
     // The kind only: a connection error's message names the host, a Postgres one can quote the query.
     console.error(`live bench failed: ${errorKind(err)}`);
@@ -286,9 +292,10 @@ async function liveBench(): Promise<void> {
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
-  if (args.includes("--live")) return liveBench();
+  if (args.includes("--live")) return liveBench("live");
+  if (args.includes("--closeness")) return liveBench("closeness");
   if (args.includes("--scratch")) return scratchBench(args.includes("--keep"));
-  if (!args.includes("--text")) throw new Error("usage: pnpm search:bench (--live | --text | --scratch [--keep])");
+  if (!args.includes("--text")) throw new Error("usage: pnpm search:bench (--live | --closeness | --text | --scratch [--keep])");
   const handle = connect(resolveDatabaseUrl(process.env), { max: 4 });
   try {
     await textBench(handle.sql);

@@ -86,6 +86,35 @@ export const EXACT_SCAN_MAX_CANDIDATES = 5_000;
 export const MATCHED_CHUNKS_MAX = 5;
 
 /**
+ * Below this cosine similarity, the nearest chunk is not close to the query (PR 5m, issue #68). Only
+ * one half of the "nothing close" rule (closenessOf): a query flagged must also have no word in the
+ * corpus, so a typo'd query with one real word ("bakend enginer berlin") never is.
+ *
+ * Measured with `pnpm search:bench --closeness` on the fixture corpus (199 jobs, 1,561 chunks,
+ * voyage-4@512 stored at 256 dimensions; PR 5m, lesson 5m). Among queries with no word in the corpus, the
+ * misspelt real ones scored 0.420 to 0.571 and the junk 0.239 to 0.312; real queries 0.577 to 0.753.
+ * 0.35 sits in that gap, nearer the junk: a misspelt query keeps 0.07 of headroom, junk 0.04.
+ * Which way it errs: a bigger corpus has a nearer neighbour for everything, so in production (~57k
+ * jobs, ~70× the fixture) junk scores higher and can climb past 0.35, unflagged. That is the safe
+ * direction: a missed warning shows the list as before; a false one would doubt good results.
+ * Re-measure on the deployed corpus before raising it.
+ */
+export const NOTHING_CLOSE_SIMILARITY = 0.35;
+
+/**
+ * The page's "nothing is close" signal. Flagged only when both signals say so: no query word is in
+ * the corpus (`textMatched`, from term_stats or a text hit, whatever the filters: a word the filters
+ * hide is still a real word) and the nearest chunk is under NOTHING_CLOSE_SIMILARITY. Never flagged
+ * when a signal is missing: no vector (text mode, a failed embedder), or no word at all (a query of
+ * stop words only, which has nothing to judge).
+ */
+export function closenessOf(x: { words: readonly TermInfo[]; textHits: number; bestSimilarity: number | null }): NonNullable<SearchResult["closeness"]> {
+  const textMatched = x.textHits > 0 || x.words.some((t) => (t.chunks ?? 0) > 0);
+  const nothingClose = x.words.length > 0 && !textMatched && x.bestSimilarity !== null && x.bestSimilarity < NOTHING_CLOSE_SIMILARITY;
+  return { nothingClose, bestSimilarity: x.bestSimilarity, textMatched };
+}
+
+/**
  * How the text side treats common words (PR 6b, plan "The common-word rule does not fit job
  * titles"). Eval variants only: the default is today's rule, and nothing in the app asks for another.
  *
@@ -700,13 +729,19 @@ export async function vectorSide(
   filters: Filters,
   now: Date,
   path: "hnsw" | "exact",
-): Promise<ChunkHit[]> {
+): Promise<VectorHit[]> {
   const rows = await sql.begin(async (tx) => {
     const t = tx as unknown as Sql;
     await vectorSettings(t, path);
-    return t<ChunkRow[]>`${vectorQuery(sql, embedding, filters, now, path)}`;
+    return t<(ChunkRow & { similarity: number })[]>`${vectorQuery(sql, embedding, filters, now, path)}`;
   });
-  return rows.map(toHit);
+  // Clamped: float16 storage can put a self-match a hair past 1.
+  return rows.map((r) => ({ ...toHit(r), similarity: Math.max(-1, Math.min(1, Number(r.similarity))) }));
+}
+
+/** A vector-side hit with its cosine similarity to the query (PR 5m): the first one's feeds closenessOf. */
+export interface VectorHit extends ChunkHit {
+  similarity: number;
 }
 
 /** `EXPLAIN (ANALYZE, BUFFERS)` of the vector side's query, under the same settings, as text lines. */
@@ -739,7 +774,8 @@ function vectorQuery(sql: Sql, embedding: readonly number[], filters: Filters, n
   // The path is part of the statement text on purpose (see vectorSettings): one prepared statement
   // per path, never one plan shared by both.
   return sql`
-    select /* vector:${sql.unsafe(path === "hnsw" ? "hnsw" : "exact")} */ c.id, c.job_id
+    select /* vector:${sql.unsafe(path === "hnsw" ? "hnsw" : "exact")} */ c.id, c.job_id,
+           1 - (c.embedding <=> ${vectorLiteral(embedding)}::halfvec) as similarity
     from chunks c
     where c.embedding is not null ${andFilters(sql, filters, "c", "chunks", now)}
     order by c.embedding <=> ${vectorLiteral(embedding)}::halfvec
@@ -861,7 +897,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
         }
         return timed("vector", () => vectorSide(sql, embedded.embedding, f, now, path!));
       })()
-    : Promise.resolve([] as ChunkHit[]);
+    : Promise.resolve([] as VectorHit[]);
   let retried: SearchResult["terms"]["retried"] = null;
   const textPromise =
     used === "vector"
@@ -1018,6 +1054,11 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
     text: { hits: byText.length },
     counts: { jobsPassingFilters: jobCounts.passing, jobsRetrieved: hits.length, cards: jobs.cards, jobsNoSalary: jobCounts.noSalary },
     corpus: { jobs: jobCounts.total, chunks: corpusChunks },
+    closeness: closenessOf({
+      words: [...terms.kept, ...terms.dropped],
+      textHits: byText.length,
+      bestSimilarity: embedded ? (byVector[0]?.similarity ?? null) : null,
+    }),
     timings,
     jobs: jobs.jobs,
   };

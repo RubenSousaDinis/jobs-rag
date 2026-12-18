@@ -10,7 +10,18 @@ import "server-only";
 import type { Refusal } from "@/lib/limits/refusal";
 import type { SearchResult } from "@/lib/rag/search-schema";
 import type { Address } from "@/lib/ui/address";
-import { countLine, emptyState, INVALID_WORDS, machineLines, noSalaryToggleLabel, notice, searchNoteLines, UNAVAILABLE_WORDS } from "@/lib/ui/copy";
+import {
+  countLine,
+  emptyState,
+  INVALID_WORDS,
+  machineLines,
+  noSalaryToggleLabel,
+  NOTHING_CLOSE_WORDS,
+  notice,
+  nothingClose,
+  searchNoteLines,
+  UNAVAILABLE_WORDS,
+} from "@/lib/ui/copy";
 import { underlineStems } from "@/lib/ui/excerpt";
 import { ms } from "@/lib/ui/format";
 import { pageNotice, parseTiming, readingView, type ReadingView } from "@/lib/ui/reading";
@@ -124,9 +135,18 @@ function Body({ r, now }: { r: SearchResult; now: Date }) {
   }
   // M6: the stems the word search ran with (the dropped ones too when it searched them anyway).
   const stems = underlineStems([...r.terms.kept.map((t) => t.word), ...(r.terms.retried ? r.terms.dropped.map((t) => t.word) : [])]);
+  // Nothing close (PR 5m): say so above the list, and keep the list, since a false alarm must not
+  // hide good jobs.
+  const far = nothingClose(r);
   return (
     <>
-      <ResultList>
+      {far ? (
+        <div className="notice" role="status">
+          <strong>{NOTHING_CLOSE_WORDS.heading}</strong>
+          {NOTHING_CLOSE_WORDS.sentence}
+        </div>
+      ) : null}
+      <ResultList {...(far ? { label: NOTHING_CLOSE_WORDS.listLabel } : {})}>
         {r.jobs.map((card, i) => (
           <ResultCard key={card.jobId} card={card} index={i} r={r} stems={stems} now={now} />
         ))}
