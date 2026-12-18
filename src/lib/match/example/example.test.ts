@@ -1,13 +1,11 @@
 // The committed example and which example is shown (PRD 006, issue #70). PR 10j.
 
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { jobView, layout } from "../../ui/match-view";
 import { isFresh, outcomeOf, packStrings, parseExample, pickExample, unpackStrings, type ExampleFile, type Packed } from "./example";
 import fallback from "./fallback.json";
-import { jsonOrNull, loadExample } from "./load";
 
 const FALLBACK_FILE = path.join(__dirname, "fallback.json");
 const committed = parseExample(fallback)!;
@@ -101,30 +99,5 @@ describe("pickExample: today's when fresh, else the fallback", () => {
     ["not an object", "today"],
   ])("%s → the fallback", (_name, today) => {
     expect(pickExample(today, fallback, NOW)).toEqual(committed);
-  });
-});
-
-describe("load.ts", () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "match-example-"));
-
-  const readJson = (file: string) => jsonOrNull(() => readFileSync(file, "utf8"));
-
-  it("jsonOrNull: null when the file is missing or not JSON, the JSON otherwise", () => {
-    expect(readJson(path.join(dir, "none.json"))).toBeNull();
-    const bad = path.join(dir, "bad.json");
-    writeFileSync(bad, "{ not json");
-    expect(readJson(bad)).toBeNull();
-    const good = path.join(dir, "good.json");
-    writeFileSync(good, JSON.stringify(todayFile("2026-12-15T06:10:00.000Z")));
-    expect(readJson(good)).toMatchObject({ kind: "today" });
-  });
-
-  it("loadExample: today's file from disk when fresh, the fallback when it is not there", () => {
-    const good = path.join(dir, "today.json");
-    writeFileSync(good, JSON.stringify(todayFile("2026-12-15T06:10:00.000Z")));
-    expect(loadExample(NOW, () => readJson(good)).kind).toBe("today");
-    expect(loadExample(NOW, () => readJson(path.join(dir, "absent.json"))).kind).toBe("fallback");
-    // The default path holds no file in this repo: the fallback.
-    expect(loadExample(NOW).kind).toBe("fallback");
   });
 });

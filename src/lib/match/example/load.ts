@@ -1,32 +1,54 @@
-// Reads the example /match/example shows (example.ts says which one). PR 10j.
+// Reads the example /match/example shows (example.ts says which one). PR 10j; PR 10l reads
+// "today" from the app database instead of a file.
 //
 // The fallback is a static import, so the build bundles it and a missing or broken one fails the
-// build. Today's file is read from disk if present: the daily run (PRD 006 option b, a later PR)
-// writes it there, or replaces `readToday` with its own store.
+// build. Today's example is the newest row of match_examples (store.ts), written once a UTC day by
+// the cron route. Any failure to read it (no URL, the database down, a broken row) shows the
+// fallback: the page never fails because the daily run did. Loading reads one row and writes
+// nothing; it calls no model.
 
 import "server-only";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { pickExample, type ExampleFile } from "./example";
 import fallback from "./fallback.json";
+import { exampleSql, readNewestExample } from "./store";
 
-/** The JSON `read` returns, or null when it throws (a missing file) or is not JSON. */
-export function jsonOrNull(read: () => string): unknown {
-  try {
-    return JSON.parse(read()) as unknown;
-  } catch {
-    return null;
-  }
+/** The newest stored example on the app database (APP_DATABASE_URL), as stored. Throws on error. */
+export function readTodayFromAppDb(): Promise<unknown> {
+  return readNewestExample(exampleSql(process.env));
 }
 
 /**
- * Today's example, where the daily run will put it (data/match-example/today.json), or null.
- * One static path expression, so the build traces this file only, not the whole project.
+ * /match's cap on the read (CTO review, round 1). /match renders per request and reads the example
+ * only to word its link, so a slow or down database must not hold the page: past this, the link
+ * names the fallback. /match/example keeps the pool's own limits (2 s connect, 2 s statement): it
+ * is revalidated hourly, and a cold database answering in 1 s should still put today's example up.
  */
-export function readTodayFile(): unknown {
-  return jsonOrNull(() => readFileSync(path.join(process.cwd(), "data", "match-example", "today.json"), "utf8"));
+export const MATCH_LINK_READ_MS = 300;
+
+export interface LoadOptions {
+  /** Give up on the read after this long and show the fallback. The read itself is not cancelled. */
+  timeoutMs?: number;
 }
 
-export function loadExample(now: Date, readToday: () => unknown = readTodayFile): ExampleFile {
-  return pickExample(readToday(), fallback, now);
+export async function loadExample(now: Date, readToday: () => Promise<unknown> = readTodayFromAppDb, opts: LoadOptions = {}): Promise<ExampleFile> {
+  let today: unknown = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const read = Promise.resolve().then(readToday);
+    if (opts.timeoutMs === undefined) today = await read;
+    else {
+      // The losing read keeps running until the pool's own timeouts end it; its result is ignored.
+      read.catch(() => {});
+      const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new DOMException(`over ${opts.timeoutMs} ms`, "TimeoutError")), opts.timeoutMs);
+      });
+      today = await Promise.race([read, late]);
+    }
+  } catch (error) {
+    // Kind only: a connection error's message can carry the database's host.
+    console.error(`match example: read failed ${error instanceof Error ? error.name : typeof error}`);
+  } finally {
+    clearTimeout(timer);
+  }
+  return pickExample(today, fallback, now);
 }

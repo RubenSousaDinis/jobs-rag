@@ -223,6 +223,18 @@ export const llmUsage = pgTable("llm_usage", {
   ipHash: text("ip_hash"),
 });
 
+// The daily example match (PRD 006 option b, PR 10l): one row per UTC day, written by the cron
+// route (/api/cron/match-example), read by /match/example. App database only. A row is a matched
+// outcome with an answer, never a failure: the page falls back to the committed example instead.
+// `day` is unique so two overlapping runs can store at most one row for a day.
+export const matchExamples = pgTable("match_examples", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  madeAt: timestamptz("made_at").notNull(),
+  day: date("day").notNull().unique("match_examples_day_key"),
+  // An ExampleFile (src/lib/match/example/example.ts), packed: parseExample checks it on read.
+  body: jsonb("body").notNull(),
+});
+
 export const rateLimits = pgTable(
   "rate_limits",
   {

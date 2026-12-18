@@ -2,8 +2,9 @@
 //
 // Two sources, one shape (ExampleFile):
 //
-//   "today"     a synthetic CV matched once a day against the real corpus (PRD 006 option b). Not
-//               built yet: a later PR writes it. Real jobs, so its View ad and Apply links are live.
+//   "today"     a synthetic CV matched once a day against the real corpus (PRD 006 option b): the
+//               cron route (daily.ts, PR 10l) stores it in the app database (store.ts). Real jobs,
+//               so its View ad and Apply links are live.
 //   "fallback"  the committed recording (fallback.json), made by scripts/match-example.ts from the
 //               replay of fixtures/cv/backend-payments.txt on the synthetic fixture corpus. Invented
 //               jobs, so its links go nowhere and the page shows none.

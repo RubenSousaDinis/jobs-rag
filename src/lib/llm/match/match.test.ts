@@ -354,6 +354,30 @@ describe("limits: 3 per address per day, 30 for the site, through PR 8's limiter
   });
 });
 
+describe("a scheduled run's own window (the daily example, PR 10l)", () => {
+  const own = { max: 1, used: 1, resetsAt: new Date(Date.UTC(2026, 11, 14)) };
+
+  it("takes no visitor slot: no rate_limits row, ledger rows tied to no address, the outcome carries its own window", async () => {
+    const { client } = fake();
+    const o = matched(await matchCv(deps(client, { env: {}, ownWindow: own }), { cv: CV, ip: null }));
+    expect(o.answer.ok).toBe(true);
+    expect(o.limit).toEqual(own);
+    expect(await limitRows()).toEqual([]);
+    expect((await usageRows()).map((r) => [r.kind, r.ip_hash])).toEqual([
+      ["cv_profile", null],
+      ["cv_answer", null],
+    ]);
+  });
+
+  it("still runs inside the day's budget: a spent day refuses before any call", async () => {
+    const { client, calls } = fake();
+    await tdb.sql`insert into llm_usage (at, kind, model, cost_usd, outcome) values (${new Date(nowMs).toISOString()}::timestamptz, 'cv_answer', 'claude-opus-5-5', '1.999000', 'ok')`;
+    const o = await matchCv(deps(client, { env: {}, ownWindow: own }), { cv: CV, ip: null });
+    expect(o).toMatchObject({ status: "refused", refusal: { reason: "budget_exhausted" }, counted: false });
+    expect(calls.length).toBe(0);
+  });
+});
+
 describe("the budget: checked before each call, through callClaude", () => {
   async function spentToday(usd: string) {
     await tdb.sql`insert into llm_usage (at, kind, model, cost_usd, outcome) values (${new Date(nowMs).toISOString()}::timestamptz, 'cv_answer', 'claude-opus-5-5', ${usd}, 'ok')`;

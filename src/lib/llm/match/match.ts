@@ -109,6 +109,13 @@ export interface MatchDeps {
    * route can't set it (MatchRouteDeps has no such field), so the app always runs on BUDGET_CAPS.
    */
   caps?: BudgetCaps;
+  /**
+   * Scheduled runs only (the daily example, PR 10l): the window this run counts against, in place
+   * of a visitor's cv_match slot. With it the limiter is not called, so the run takes none of the
+   * site's 30 daily matches, and its ledger rows carry no address hash. The budget still applies.
+   * The route can't set it (MatchRouteDeps has no such field).
+   */
+  ownWindow?: MatchLimit;
 }
 
 export interface MatchInput {
@@ -275,7 +282,7 @@ async function budgetedCall(
   deps: BudgetDeps<MatchRequest, MatchResponse>,
   kind: MatchCall["kind"],
   params: MatchRequest,
-  ipHash: string,
+  ipHash: string | null,
   timeoutMs: number,
   log: (e: MatchErrorEvent) => void,
 ): Promise<CallResult> {
@@ -401,18 +408,27 @@ async function run(
   if (!budgetRead.ok) return refused(budgetRead, null);
 
   // 4. The day's match (3 per address, 30 for the site): taken here, kept on failure (header).
-  const slot = await limitRequest(
-    { sql: deps.sql, clock: deps.clock, env: deps.env, onError: (e) => log({ step: "limit", kind: errorKind(e) }) },
-    { action: "cv_match", ip: input.ip },
-  );
-  if (!slot.ok) {
-    // A full address window is still a known window: the page can say when it opens again.
-    const full = slot.reason === "rate_limited" && slot.scope === "ip" ? { max: MATCHES_PER_DAY, used: MATCHES_PER_DAY, resetsAt: slot.retryAt } : null;
-    return { ...refused(slot, null), ...(full ? { limit: full } : {}) };
+  // A scheduled run brings its own window instead and takes no visitor's slot.
+  let limit: MatchLimit;
+  let ipHash: string | null;
+  if (deps.ownWindow) {
+    limit = deps.ownWindow;
+    ipHash = null;
+  } else {
+    const slot = await limitRequest(
+      { sql: deps.sql, clock: deps.clock, env: deps.env, onError: (e) => log({ step: "limit", kind: errorKind(e) }) },
+      { action: "cv_match", ip: input.ip },
+    );
+    if (!slot.ok) {
+      // A full address window is still a known window: the page can say when it opens again.
+      const full = slot.reason === "rate_limited" && slot.scope === "ip" ? { max: MATCHES_PER_DAY, used: MATCHES_PER_DAY, resetsAt: slot.retryAt } : null;
+      return { ...refused(slot, null), ...(full ? { limit: full } : {}) };
+    }
+    const window = slot.windows.find((w) => w.scope === "ip");
+    if (!window) throw new Error("LIMITS.cv_match has no per-address rule");
+    limit = { max: window.max, used: window.used, resetsAt: window.resetsAt };
+    ipHash = slot.ipHash;
   }
-  const window = slot.windows.find((w) => w.scope === "ip");
-  if (!window) throw new Error("LIMITS.cv_match has no per-address rule");
-  const limit: MatchLimit = { max: window.max, used: window.used, resetsAt: window.resetsAt };
   state.limit = limit;
 
   const budget: BudgetDeps<MatchRequest, MatchResponse> = {
@@ -426,7 +442,7 @@ async function run(
 
   // 5. Profile.
   const endProfile = begin("profile");
-  const profiled = await budgetedCall(budget, "cv_profile", profileRequest, slot.ipHash, deps.timeouts?.profileMs ?? PROFILE_TIMEOUT_MS, log);
+  const profiled = await budgetedCall(budget, "cv_profile", profileRequest, ipHash, deps.timeouts?.profileMs ?? PROFILE_TIMEOUT_MS, log);
   if (!profiled.ok) {
     endProfile("failed");
     // A budget refusal at the first call is a refusal: nothing was sent and nothing spent. The slot
@@ -477,7 +493,7 @@ async function run(
     budget,
     "cv_answer",
     buildAnswerRequest(found.jobs, cv, answerModel),
-    slot.ipHash,
+    ipHash,
     deps.timeouts?.answerMs ?? ANSWER_TIMEOUT_MS,
     log,
   );

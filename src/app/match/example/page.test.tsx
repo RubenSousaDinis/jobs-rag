@@ -2,9 +2,11 @@
 // `/match/example` (PRD 006, issue #70). PR 10j.
 //
 // Viewing the example must not touch a visitor's matches, the model or the ledger. Two proofs: the
-// page's import graph reaches no limiter, ledger, database, model client or request API (so the
-// build can't wire one in by accident), and a render with the network fenced and those modules
-// replaced by throwing fakes calls none of them.
+// page's import graph reaches no limiter, ledger, model client or request API (so the build can't
+// wire one in by accident), and a render with the network fenced and those modules replaced by
+// throwing fakes calls none of them. PR 10l: its one database module is the example store, read
+// only (load.test.ts proves 20 loads write no row against a real Postgres); here it is a fake that
+// serves "no row" or a "today" example.
 
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
@@ -22,6 +24,16 @@ vi.mock("@/lib/llm/match/client-from-env", () => ({ matchClientFromEnv: trap("ma
 vi.mock("@/lib/ui/server/match-availability", () => ({ matchAvailability: trap("matchAvailability") }));
 vi.mock("next/headers", () => ({ headers: trap("headers"), cookies: trap("cookies") }));
 vi.mock("next/server", () => ({ connection: trap("connection") }));
+const stored = vi.hoisted(() => ({ today: null as unknown, reads: 0 }));
+vi.mock("@/lib/match/example/store", () => ({
+  exampleSql: () => ({}),
+  readNewestExample: async () => {
+    stored.reads += 1;
+    return stored.today;
+  },
+  saveExample: trap("saveExample"),
+  storedExampleFor: trap("storedExampleFor"),
+}));
 
 const page = await import("./page");
 const { default: MatchExamplePage, metadata } = page;
@@ -74,9 +86,12 @@ describe("/match/example uses nothing of a visitor's matches, the model or the l
   it("imports no limiter, ledger, database, search, model client or request API", () => {
     // limits/rules.ts and llm/budget-rules.ts are allowed: constants with no import (the "3 a day"
     // and "$2 a day" of the words), which the match page's browser code loads too.
-    const banned = [/^lib\/limits\/(?!rules\.ts$)/, /^lib\/db\//, /^lib\/search\//, /^lib\/llm\/(budget\.ts|anthropic|replay|mode)/, /^lib\/llm\/match\/(match|client-from-env|profile|answer-request|retrieve)\.ts$/, /^lib\/ui\/server\//];
+    // lib/db/client, config and schema come in through the example store (PR 10l): a connection,
+    // never the limiter or the ledger, which stay banned below.
+    const banned = [/^lib\/limits\/(?!rules\.ts$)/, /^lib\/db\/(?!(client|config|schema)\.ts$)/, /^lib\/match\/example\/daily/, /^lib\/search\//, /^lib\/llm\/(budget\.ts|anthropic|replay|mode)/, /^lib\/llm\/match\/(match|client-from-env|profile|answer-request|retrieve)\.ts$/, /^lib\/ui\/server\//];
     expect(files.filter((f) => banned.some((b) => b.test(f)))).toEqual([]);
-    for (const p of ["postgres", "drizzle-orm", "@anthropic-ai/sdk", "next/headers", "next/server"]) expect(packages.has(p)).toBe(false);
+    for (const p of ["@anthropic-ai/sdk", "next/headers", "next/server"]) expect(packages.has(p)).toBe(false);
+    expect(files).toContain("lib/match/example/store.ts");
     // The walk did reach what it should: the result component and the committed example.
     expect(files).toContain("components/match/match-result.tsx");
     expect(files).toContain("lib/match/example/fallback.json");
@@ -87,15 +102,17 @@ describe("/match/example uses nothing of a visitor's matches, the model or the l
     expect(metadata).not.toHaveProperty("robots");
   });
 
-  it("renders with nothing called: no fetch, no limiter, no ledger, no model client, no request API", () => {
-    renderToStaticMarkup(MatchExamplePage());
+  it("renders with nothing called but one read of the newest example: no fetch, no limiter, no ledger, no model client, no write", async () => {
+    const before = stored.reads;
+    renderToStaticMarkup(await MatchExamplePage());
     expect(forbidden.calls).toEqual([]);
     expect(fetched).toBe(0);
+    expect(stored.reads - before).toBe(1);
   });
 });
 
-describe("what the page shows", () => {
-  const html = renderToStaticMarkup(MatchExamplePage());
+describe("what the page shows with no daily example stored (the fallback)", async () => {
+  const html = renderToStaticMarkup(await MatchExamplePage());
   const doc = new DOMParser().parseFromString(html, "text/html");
 
   it("says it is an example on invented jobs, with its date, and that the CV is invented", () => {
@@ -129,8 +146,8 @@ describe("what the page shows", () => {
   });
 });
 
-describe("words that would be wrong on an example", () => {
-  const html = renderToStaticMarkup(MatchExamplePage());
+describe("words that would be wrong on an example", async () => {
+  const html = renderToStaticMarkup(await MatchExamplePage());
 
   it("says 'the invented CV', never 'your CV', in the heading, lead and margin", () => {
     const doc = new DOMParser().parseFromString(html, "text/html");
@@ -142,5 +159,33 @@ describe("words that would be wrong on an example", () => {
   it("does not describe this deployment's embedder as the example's (no words-only notice)", () => {
     expect(html).not.toContain("No embedding provider is set up on this deployment");
     expect(html).toContain("words only");
+  });
+});
+
+describe("what the page shows with a fresh daily example stored (PR 10l)", async () => {
+  const { parseExample } = await import("@/lib/match/example/example");
+  const fallbackJson = (await import("@/lib/match/example/fallback.json")).default;
+  const base = parseExample(fallbackJson)!;
+  // Synthetic: the fallback's invented jobs, re-addressed as if they were live ads.
+  const real = (u: string) => u.replace("https://jobs.example.com/", "https://jobs.ashbyhq.test/");
+  const outcome = base.outcome.status === "matched" ? { ...base.outcome, jobs: base.outcome.jobs.map((j) => ({ ...j, job: { ...j.job, jobUrl: real(j.job.jobUrl), applyUrl: real(j.job.applyUrl) } })) } : base.outcome;
+  const madeAt = new Date(Date.now() - 60_000).toISOString();
+  stored.today = { ...base, kind: "today", jobsAreReal: true, madeAt, outcome };
+  const html = renderToStaticMarkup(await MatchExamplePage());
+  stored.today = null;
+  const doc = new DOMParser().parseFromString(html, "text/html");
+
+  it("says the jobs are today's real open ads, with today's date", () => {
+    expect(doc.querySelector(".notice strong")!.textContent).toBe("An example match on today’s open jobs.");
+    expect(doc.querySelector(".notice")!.textContent).toContain("The jobs are real open ads, and their links open them.");
+    const d = new Date(madeAt);
+    expect(doc.querySelector(".notice")!.textContent).toContain(`made ${d.getUTCDate()} `);
+  });
+
+  it("has View ad and Apply links to the jobs' own addresses", () => {
+    const links = [...doc.querySelectorAll("a")];
+    expect(links.filter((a) => /View ad/.test(a.textContent ?? "")).length).toBeGreaterThan(0);
+    expect(links.filter((a) => /Apply/.test(a.textContent ?? "")).length).toBeGreaterThan(0);
+    expect(links.some((a) => (a.getAttribute("href") ?? "").startsWith("https://jobs.ashbyhq.test/"))).toBe(true);
   });
 });
