@@ -717,6 +717,7 @@ None checked for trademarks or domain availability.
 - **Q9.** May the lessons quote the vagas findings (a private repo)? They are Rúben's own
   measurements; the default is yes, as numbers and conclusions, with no job-search content.
 - **Q7.** Stale ads (12% are older than 180 days): rank them down, or leave freshness to the chip?
+  *Resolved 2026-12-19 by PRD 008: rank down past 180 days, label past 90 days, add a Newest sort.*
 
 ## 20. Goal 3: the repository as a learning resource
 
