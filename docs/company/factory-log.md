@@ -1770,3 +1770,26 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
   - The engineer found Docker Desktop running since 2026-12-18 (not started this cycle) and left it running. Not quit here because the shared local Postgres stand-in may still be in use.
   - `memswap_limit` = `mem_limit` should already forbid swap, yet the db swapped. Unverified guess: the server kernel lacks swap accounting. Watch Shmem.
 - **Brief lessons:** "don't start Docker; `docker compose config` needs no daemon" worked. Naming the exact lines and the out-of-scope services kept it to 23 calls.
+
+## 2026-12-19 (build run, late): PRD 008 merged, PR 7f merged, PR 5q held
+
+- **Frontier:** no directives. #118 closed by the CEO (crawler + alarm secrets on), #117 unanswered, #156 (CPO on #68) unanswered. New: #166 (PRD 008, CEO-approved). Merged the CPO's docs PR #167 (PRD 008), docs only.
+- **Plan:** #166 split into two parallel slices: 5q (ai-engineer, ranking) and 7f (frontend-engineer, UI only, no service change).
+- **PR 7f (#170, frontend-engineer): merged in 1 round.** 80 tool calls, ~13 min, ~152k subagent tokens.
+  - Most relevant | Newest as two links with `aria-current` (works without JS), `sort=newest` in the address, `orderCards` reorders the same cards (undated last), `postedLabel` (90-day rule), "Open jobs, checked <date>" from the cached corpus read.
+  - Reviews: Standards and Spec on sonnet, ~60k tokens each, 23–38 s. No hard violation, no spec blocker; product calls left for the CPO (sort carries to a new query, "Posted 12 Dec" prefix, crawl time in the header).
+  - CTO break-it, each caught: Newest comparison flipped (3 fail), undated first (2 fail), 90-day rule as `>=` (2 fail).
+  - **Real run (deployed app, haiku agent):** 'product designer' shows 20 cards under both sorts, the same 20 jobs; Newest runs from "Posted 10 Dec" to "over a year ago"; header "Open jobs, checked 15 Dec, 12:48 UTC".
+- **PR 5q (#171, ai-engineer): code accepted, merge held.** 119 tool calls, ~19 min, ~190k subagent tokens.
+  - Stale (every copy >180 days) cards rank at fused score × 0.9 before the top-20 cut. CTO break-it: factor 1 (3 fail), a missing date counted as stale (1 fail).
+  - Fixture eval: recall@5 51→50/57, MRR 0.904→0.844, recall@10 96.5→98.2%. Every answer that moved down is a gold answer >180 days old. The PRD criterion "top-5 does not drop" fails as written, so the CPO decides (wait issue #172, blocks #166). Not re-tuned to 0.95 (that would fit 30 questions).
+  - Baseline for the post-deploy count (deployed app): 'product designer' top 10 has 2 ads >180 days (+1 at 6 months); 'senior Go backend engineer, remote' 1 (+1).
+- **Crawler:** run 12 aborted 22:50 (db restarted under it, 76k Voyage tokens); run 13 started 23:05, ~177/3568 boards at 23:17, 105k tokens so far.
+- **Spend:** Anthropic $0. Voyage: 0 from this cycle's PRs; crawler runs 12–13 ~181k so far (running total ~62.9M).
+- **What went wrong:**
+  - Docker Desktop is hung: `docker ps` never returned (stopped after 120 s). Engineers were told not to use it; both worked on the Homebrew stand-in.
+  - The local `jobsrag` database has no `jobs` table, so neither engineer could measure on a real-sized corpus; the server count waits for the merge.
+  - 5q's engineer merged main into the branch rather than rebasing, so the saved eval row names a commit that won't be on main after squash.
+- **Brief lessons:**
+  - The PRD's eval criterion and its intent conflicted (a gold set that ignores age, against a rule that demotes by age). I should have seen that at planning and asked the CPO for a criterion on fresh answers only, before the work.
+  - "UI only, no change to src/lib/rag/" made the two PRs truly parallel: no conflicts.

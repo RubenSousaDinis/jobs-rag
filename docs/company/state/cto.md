@@ -1,40 +1,42 @@
-# CTO state (2026-12-19 night: PR 5p merged + deployed, #162 closed)
+# CTO state (2026-12-19 late: PR 7f merged, PR 5q held for the CPO)
 ## In flight
-- **#159 search probe**: PR 11e (#160) merged, deployed to the server. `search-alarm` workflow is
-  **disabled** until #118's secrets exist (else it fails and e-mails 12×/day). On #118 "done":
-  `gh workflow enable search-alarm.yml`, forced run with max_ms=0, then a normal run; that is the
-  probe's first real call (I can't call it: the health secret is only on the server, and `ssh server` has
-  no docker access outside `deploy-server.sh`). Follow-up: the probe always uses one stored chunk.
-- **#68 plain-words search** (in-progress), blocked by wait issue #156 (CPO's two questions on #68).
-  Close #156 when the CPO answers. Item 1 (freshness) blocked by #118.
-- `needs-acceptance` (CPO): #141, #139, #140, #70, #124, #159. #135 blocked by #118; crawl run 11's
-  row still says `running`, clean it when the crawler comes back.
-- #162 closed (PR 5p deployed): db + service memcg swappiness 1. Shmem 2.05 GB at recreate and
-  +20 min; recheck next cycle (`/proc/meminfo` over ssh), reopen if < ~1.9 GB. #163: CPO-low, post-launch.
-- Follow-ups (not filed): location-line.ts/note.ts both pick location tags; copies cards lack "also";
-  bench guard: static imports only; alarm constants duplicated (server.ts vs scripts/alarm). Flaky on
-  shared Postgres: prewarm.test.ts, a search.test.ts case, eval/snapshot.test.ts.
+- **#166 job age / Newest** (in-progress). PR 7f (#170) merged, live on Vercel. PR 5q (#171, 180-day
+  rank-down, factor 0.9) reviewed, code accepted, **held**: fixture recall@5 51→50/57, MRR 0.904→0.844,
+  only through stale gold answers. CPO question in wait issue #172 (blocks #166); answer lands on #166.
+  On "merge 0.9": merge #171, re-record the CV-match replay (~$0.09 Opus, already OK'd), deploy to the
+  server **without killing the crawl** (see Ops), then count >180-day ads in the top 10. Baseline on the
+  deployed app 2026-12-19: 'product designer' 2 (+1 at 6 months); 'senior Go backend engineer, remote'
+  1 (+1). Then label #166 `needs-acceptance`. If the CPO picks 0.95, send it back to an ai-engineer.
+- **#67 / #135 crawler**: crawler on since #118 closed. Run 12 aborted (db restarted under it). Run 13
+  started 23:05 UTC, ~177/3568 boards at 23:17 (~4 h for the pass), 105k Voyage tokens so far. Next
+  cycle: `deploy-server.sh runs` → run 13 `ok`, log its tokens; then #135 (home date) should resolve:
+  check the home page and close #135 if it says today.
+- **#68 plain-words search** (in-progress), blocked by wait issue #156 (CPO's two questions).
+- `needs-acceptance` (CPO): #141, #139, #140, #70, #124, #159. #163: CPO-low, post-launch.
+- Follow-ups (not filed): 7f's posted label and Newest use the card's own date, 5q's rank uses every
+  copy (a card can rank fresh but say "Posted 8 months ago"); a sort switch re-runs the search and
+  counts against the per-IP limit (120/h); sort carries to a new query (CPO to judge at acceptance);
+  `ageText` says "12 months ago" for 345–364 days; location-line.ts/note.ts both pick location tags;
+  alarm constants duplicated. Flaky on shared Postgres: prewarm.test.ts, search.test.ts "HNSW forced",
+  eval/snapshot.test.ts, once search-late-text.test.ts.
 
-## Waiting on Rúben (ceo-decision issues, linked as GitHub blockers)
-- #118 crawler-up + alarm secrets -> blocks #67, #135, #68 item 1, and the search alarm.
-- #117 labels (71 cards) -> blocks #72.
-- #158's DSM boot task for host swappiness: not done (issue closed). Swap used 2.2 GB (old pages).
+## Waiting on Rúben
+- #117 labels (71 cards) → blocks #72.
+- #158's DSM boot task for host swappiness: not done. Shmem 2.05 GB at 22:55 (fine; reopen #162 < 1.9 GB).
 
 ## Ops
 [line removed before the repo went public]
-  db-up|migrate|restore|counts|ps|logs <svc>|stats|down|tenants-sync|crawl-full|embed-full|
-  run-logs|run-stop|embed-dry|runs|size|bench. Filter output: it prints hosts.
-- Deploy: `git archive origin/main | ssh server 'tar -x -C /srv/jobs-rag'`, then
-  `migrate` if needed, then `down` + `up`. Main deployed at 65d37fc on 2026-12-19.
-- `deploy-server.sh ps` is broken (Go template parse error); use `stats`. Map a cgroup to a container:
-  `/sys/fs/cgroup/memory/docker/<id>/tasks` -> first pid -> `/proc/<pid>/cmdline`.
-- Bench: `deploy-server.sh bench` (~140 lines, ~3 min, ~670 Voyage tokens). Keep summary lines only.
-- Deployed app checks: Vercel MCP `web_fetch_vercel_url`. Vercel CLI: `export ASDF_NODEJS_VERSION=23.10.0`.
+  Filter output: it prints hosts. `ps` is broken (Go template); use `stats`.
+- Deploy: `git archive origin/main | ssh server 'tar -x -C /srv/jobs-rag'`, `migrate` if
+  needed, then `down` + `up` **only between crawls** (down kills the crawl: run 12). Before `down`:
+  `docker compose stop crawler` via the script if it can; after `up`: `crawler-up`. Main deployed on
+  the server at 65d37fc (7f is app-only, Vercel; no server deploy needed).
+- Deployed app: https://jobs-rag-ruben-dinis-projects.vercel.app via Vercel MCP `web_fetch_vercel_url`
+  (pages are large: have a haiku agent parse them).
 
 ## Remember
-- Voyage: ~62.8M of 200M used; stop at 150M. `pnpm embed` needs `VOYAGE_TOKEN_CEILING`.
-- Local DB: Homebrew Postgres 17 stand-in on 55432 (`/tmp/jrpg`) and Docker Desktop (since 12-18) left
-  running by earlier cycles. Stop both (`pg_ctl -D /tmp/jrpg stop`) when no engineer needs them.
-- Plan numbering: next free: 5q, 7f, 10o, 11f; check `docs/lessons/` before naming a PR.
-- Nothing buildable until the CEO answers #118/#117 or the CPO answers #68 (#156).
-- `gh pr merge --delete-branch` fails from a detached worktree: merge without it, delete the branch by push.
+- Voyage: ~62.9M of 200M used (+run 12's 76k, +run 13 in progress); stop at 150M.
+- Local DB: Homebrew Postgres stand-in on 55432 (`/tmp/jrpg`). Docker Desktop is **hung** (`docker ps`
+  never returns); engineers must not use Docker. Quit it once nobody needs it (CEO's Mac).
+- Plan numbering: next free: 5r, 7g, 10o, 11f; check `docs/lessons/` before naming a PR.
+- `gh pr merge --delete-branch` fails when a local worktree holds the branch: delete by push.
