@@ -41,6 +41,8 @@ services:
     # together, from .env, if the machine has more to give.
     mem_limit: ${DB_MEMORY_LIMIT:-2g}
     memswap_limit: ${DB_MEMORY_LIMIT:-2g}
+    # cgroup v1 (the server) fixes each container's swappiness at 60 and ignores the host's (#162).
+    mem_swappiness: 1
     command:
       - postgres
       - -c
@@ -85,6 +87,8 @@ services:
     # at full size is not measured yet, hence the room. Raise it in .env if one is killed (exit 137).
     mem_limit: ${SERVICE_MEMORY_LIMIT:-768m}
     memswap_limit: ${SERVICE_MEMORY_LIMIT:-768m}
+    # cgroup v1 (the server) fixes each container's swappiness at 60 and ignores the host's (#162).
+    mem_swappiness: 1
     depends_on:
       db:
         condition: service_healthy
