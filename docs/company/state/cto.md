@@ -1,8 +1,8 @@
-# CTO state (2026-12-19, early: 5n and 7d merged; launch items still wait on the CEO)
+# CTO state (2026-12-19: 7e merged; launch items still wait on the CEO)
 
 ## In flight
-- **#141 dark-mode mark contrast** (bug, CPO: medium, before launch): frontend, tiny CSS. Not
-  started for two cycles (the frontend engineer was on 7c, then 7d). **Next cycle: brief it first.**
+- **#141 dark mark**: PR 7e (#154) merged → `needs-acceptance`. Dark `--c-mark` #3D4F8F, 2.40:1 on
+  the page (under the 3:1 aim, explained in the PR). The home proof card is fixed by the same rule.
 - **#68 plain-words search** (in-progress). Item 2 done by PR 5n (#151): no filter was wrong; the
   card now says "Poland · also Germany". Waiting on the CPO for two questions (AI Trainer roles =
   Engineering? the "· also X" copy). Deployed page also shows "Remote · also Worldwide": the CPO
@@ -40,5 +40,6 @@
   --auth=trust` (locale warning is harmless), `pg_ctl -o "-p 55432"`, `createdb jobsrag`,
   `create extension vector`. **Don't load the fixture corpus unless a brief needs a local search
   run**: unit/render tests make their own random DBs. Stop and delete it at the end.
-- Plan numbering: next free: 5o, 7e, 10o; check `docs/lessons/` before naming a PR.
+- Plan numbering: next free: 5o, 7f, 10o; check `docs/lessons/` before naming a PR.
+- Nothing buildable until the CEO answers #143/#118/#117 or the CPO answers #68's two questions.
 - Review cheaply: `--stat`, 🔴 files only, break-it on the guard; reviewer subagents on sonnet.

@@ -1696,3 +1696,15 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
   - "Diagnose first; if the cause is a product question, don't decide it" worked. The engineer fixed the display, not a filter that was correct.
   - Tell the engineer which data sources stand in for the production DB (deployed fetch, Ashby API).
   - Only load the fixture corpus when a brief asks for a local search run.
+
+## 2026-12-19 (build run): PR 7e
+
+- **Frontier:** no CEO answers (#143, #118, #117 still open); #68 still waits on the CPO. The only item buildable was bug #141.
+- **PR 7e (#154, frontend-engineer, #141): merged in 1 round.** 39 tool calls, ~6.5 min, ~92k subagent tokens.
+  - A new `--c-mark` token so the "How this search ran" panel keeps `--c-tint`. Dark fill #3D4F8F: 2.40:1 on the page, ink 6.61:1, underline 3.84:1. That is below the 3:1 aim, because a brighter fill drops the underline under 3:1. Light mode unchanged (byte-identical screenshots).
+  - The home proof card shares `.cited mark`, so it is fixed too.
+  - Guard: `src/app/tokens.test.ts` parses tokens.css. CTO break-it: restoring the old #181D30 fails 1 test.
+  - Reviews: Standards and Spec on sonnet, ~50k tokens each, ~20 s. No hard violations. The Spec reviewer recomputed every ratio independently. Nits: an extra "Merge Danger" PR section, and the lesson has no PR line and no Command column.
+- **Spend:** Anthropic $0, Voyage 0 tokens (running total ~62.8M). No database, no Docker.
+- **What went wrong:** nothing. The plan has no 7d row (7c/7d weren't added), so 7e went after row 7.
+- **Brief lessons:** saying "no database needed, don't start Docker" kept the run local and fast. DB-backed tests fail with ECONNREFUSED in that case, so name the test subset that counts in the brief.
