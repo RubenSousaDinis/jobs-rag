@@ -1715,3 +1715,41 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Fix:** `factory-run --dry-run` counted #68 as buildable (1 issue), so runs kept starting with nothing to do. I opened wait issue #156 ("CPO answers #68") and linked it as #68's blocker. Dry-run now shows 0.
 - **Spend:** Anthropic $0, Voyage 0 tokens (running total ~62.8M). No engineers, no database.
 - **What went wrong:** the last cycle left #68 `in-progress` with no blocker while it waited on the CPO. Any wait on the CPO needs a wait issue too, not only waits on the CEO.
+
+## 2026-12-19 (build run): PR 11e, PR 5o, server bench
+
+- **Frontier:**
+  - The CEO answered #143 (bench line) and #158 (swappiness=1).
+  - Open: PR 160 (11e, #159) and bug #161 (bench fails inside the image).
+  - Closed #143 and #158. I checked #158 on the server: swappiness 1, shmem 1.87 GB resident, diag queries 9–146 ms.
+  - Relinked #121 and #130 to be blocked by #161.
+- **PR 11e (#160, #159): merged in 1 round.** It was opened by an earlier session; I reviewed it here.
+  - 156 tests passed against a real local Postgres.
+  - CTO break-it, each caught: probe before the secret check (2 fail), limit loosened to 10x (3 fail), a good second ask ignored (1 fail).
+  - Spec reviewer: "twice in a row" means two asks 35 s apart in one run, not two runs 2 h apart. Accepted.
+  - The probe always uses one stored chunk. Follow-up.
+  - After merge I disabled the `search-alarm` workflow until #118's secrets exist. Without them it would e-mail 12 failures a day, as crawl-alarm already does twice a day. Its first real call waits on #118: I can't reach the health secret.
+- **PR 5o (#164, backend-engineer, #161): merged in 1 round.** 50 tool calls, ~14.5 min, ~100k subagent tokens.
+  - A dynamic import of test-support in the stand-in path only, plus `--help`.
+  - A guard test walks the static imports against the dockerignore rules and `dependencies`. CTO break-it: restoring the static import fails it.
+  - Known limits: static imports only, and the guard ignores the order of dockerignore rules.
+  - **Real run:** I deployed main to the server and ran `deploy-server.sh bench`. Exit 0, 54 searches.
+- **Measurements (server, 57,638 jobs / 486,137 chunks):**
+
+  | Searches | n | Total p50 | Total p95 | Text p95 |
+  |---|---|---|---|---|
+  | CV | 15 | 892 ms | 1,573 ms | 1,361 ms |
+  | plain | 6 | 327 ms | 688 ms | — |
+  | geo | 6 | 390 ms | 812 ms | — |
+
+  - Closed #121: the text side was 2.0 s.
+  - Closed #130: the estimate was 13–90 s. The geo count stage measured 56–101 ms.
+- **Reviews:** Standards and Spec on sonnet, 55–67k tokens each, 16–36 s. No hard violations on either PR.
+- **Spend:** Anthropic $0. Voyage 670 tokens (bench), running total ~62.8M.
+- **What went wrong:**
+  - `gh pr merge --delete-branch` failed from my detached review worktree. The merge itself went through; I deleted the branch by push.
+  - The server `ssh` user has no docker, so the new probe can't be called by hand.
+  - The engineer's worktree had stale node_modules (`pdfjs-dist` missing).
+- **Brief lessons:**
+  - "Don't start Docker; rebuild the image's file set in a temp dir" gave usable evidence fast. The server bench is the run that settles it.
+  - Name the plan row to follow: the plan's 5-series table stops at 5b.
