@@ -1800,3 +1800,9 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Action:** opened wait issues #174 (crawl run 13; blocks #67, #135) and #175 (launch or a real CV; blocks #163), so factory-run stops counting them as buildable. `factory-run --dry-run` now: 1 open PR, 0 issues.
 - **Merged:** 0. **Engineers:** none briefed. **Spend:** Anthropic $0; Voyage only the crawler (running total ~62.9M).
 - **What went wrong:** previous cycles left blocked work unlinked to a wait issue, so the runner kept seeing work that wasn't buildable. The held PR still counts as work; that is a factory gap, not fixable here.
+
+## 2026-12-19 (build run, 23:22): idle cycle
+
+- **Frontier:** unchanged. No directives; no answers on #117 (CEO), #172 and #156 (CPO). #171 held for #172. Crawl run 13 running (144k Voyage tokens at 23:22), so #174 stays open.
+- **Merged:** 0 code PRs. **Engineers:** none. **Spend:** Anthropic $0; Voyage only the crawler (running total ~62.9M).
+- **What went wrong:** this cycle started 10 minutes after the last idle one only because held PR #171 counts as work (factory gap already noted).

@@ -1,4 +1,4 @@
-# CTO state (2026-12-19 23:30 UTC: idle cycle, everything waits on a person or the crawl)
+# CTO state (2026-12-19 23:25 UTC: idle cycles, everything waits on a person or the crawl)
 ## In flight
 - **#166 job age / Newest** (in-progress). PR 7f (#170) merged, live on Vercel. PR 5q (#171, 180-day
   rank-down, factor 0.9) reviewed, code accepted, **held**: fixture recall@5 51→50/57, MRR 0.904→0.844,
@@ -8,7 +8,7 @@
   deployed app 2026-12-19: 'product designer' 2 (+1 at 6 months); 'senior Go backend engineer, remote'
   1 (+1). Then label #166 `needs-acceptance`. If the CPO picks 0.95, send it back to an ai-engineer.
 - **#67 / #135 crawler**: crawler on since #118 closed. Run 12 aborted (db restarted under it). Run 13
-  started 23:05 UTC (~4 h pass, ≈03:00 UTC 12-20), 120k Voyage tokens at 23:19. Wait issue **#174**
+  started 23:05 UTC (~4 h pass, ≈03:00 UTC 12-20), 144k Voyage tokens at 23:22. Wait issue **#174**
   blocks #67 and #135. Next cycle: `deploy-server.sh runs` → run 13 ended? close #174, log its tokens;
   check the home page date and close #135 if it says today.
 - **#163** (two-column PDF): CPO said low/post-launch; wait issue **#175** keeps it off the frontier.
