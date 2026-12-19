@@ -1,4 +1,5 @@
-// The address of a search: `/search?q=<query>&f=<filters>`. PR 7; handoff section 4, "The address".
+// The address of a search: `/search?q=<query>&f=<filters>[&sort=newest]`. PR 7; handoff section 4,
+// "The address". PR 7f adds `sort` (PRD 008): absent means Most relevant, so older links still read.
 //
 // The address is the only place a search's state lives: a results page loaded from it, with or
 // without JavaScript, runs the same search. So the format is fixed and written by hand:
@@ -20,6 +21,7 @@
 // Pure, no server imports: the chips and the search box (client components) build addresses too.
 
 import { COUNTRY_NAMES, EMPLOYMENT_TYPES, FUNCTIONS, REGIONS, SENIORITIES, WORKPLACES } from "./labels";
+import type { SortOrder } from "./order";
 
 export interface AddressFilters {
   workplace: string[];
@@ -40,6 +42,8 @@ export interface Address {
   /** Trimmed, whitespace collapsed; "" when the address has none. */
   q: string;
   filters: AddressFilters;
+  /** The order the cards are shown in; the search itself is the same either way. */
+  sort: SortOrder;
 }
 
 export const EMPTY_FILTERS: AddressFilters = Object.freeze({
@@ -133,7 +137,12 @@ export function parseFilters(f: string | undefined): AddressFilters {
 }
 
 export function parseAddress(params: Readonly<Record<string, string | string[] | undefined>>): Address {
-  return { q: normaliseQueryText(first(params.q) ?? ""), filters: parseFilters(first(params.f)) };
+  return { q: normaliseQueryText(first(params.q) ?? ""), filters: parseFilters(first(params.f)), sort: parseSort(first(params.sort)) };
+}
+
+/** Only `newest` is a sort; anything else, or nothing, is Most relevant. */
+export function parseSort(raw: string | undefined): SortOrder {
+  return raw === "newest" ? "newest" : "relevant";
 }
 
 // Characters that would end a value or the parameter, or be read as a space; nothing else is touched,
@@ -165,15 +174,24 @@ export function formatFilters(filters: AddressFilters): string {
  * (`byHand`: `f=`): without it, switching the last chip off would read the sentence again and switch
  * it back on. PR 7's rule (no `f` when no filter is on) holds where no sentence is read.
  */
-export function searchHref(q: string, filters: AddressFilters = EMPTY_FILTERS, opts: { byHand?: boolean } = {}): string {
+export function searchHref(q: string, filters: AddressFilters = EMPTY_FILTERS, opts: { byHand?: boolean; sort?: SortOrder } = {}): string {
   const query = new URLSearchParams({ q: normaliseQueryText(q) }).toString();
   const f = formatFilters(filters);
-  return `/search?${query}${f || opts.byHand ? `&f=${f}` : ""}`;
+  return `/search?${query}${f || opts.byHand ? `&f=${f}` : ""}${opts.sort === "newest" ? "&sort=newest" : ""}`;
 }
 
-/** A sentence to read: the address with `q` alone (design 10 handoff, section 4). */
-export function readingHref(q: string): string {
-  return searchHref(q);
+/** A sentence to read: the address with `q` alone, and the sort (design 10 handoff, section 4). */
+export function readingHref(q: string, sort: SortOrder = "relevant"): string {
+  return searchHref(q, EMPTY_FILTERS, { sort });
+}
+
+/**
+ * The same address with another sort. searchHref writes `sort` last and alone, so swapping it as text
+ * keeps `f` byte for byte (re-reading it through URLSearchParams would percent-encode its : ; ,).
+ */
+export function withSort(href: string, sort: SortOrder): string {
+  const bare = href.replace(/&sort=[^&#]*/g, "");
+  return sort === "newest" ? `${bare}&sort=newest` : bare;
 }
 
 /** True when the address carries `f`, even empty: the filters were set by hand. */

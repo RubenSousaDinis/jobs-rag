@@ -22,6 +22,7 @@ import { useRouter } from "next/navigation";
 import { createContext, use, useOptimistic, useState, useTransition, type ReactNode } from "react";
 import { EMPTY_FILTERS, readingHref, searchHref, type AddressFilters } from "@/lib/ui/address";
 import { hasChip, withChip, withoutAllChips, withoutChip, chipsOf, type Chip } from "@/lib/ui/chips";
+import type { SortOrder } from "@/lib/ui/order";
 import type { ReadingView } from "@/lib/ui/reading";
 
 export interface SearchState {
@@ -30,6 +31,11 @@ export interface SearchState {
   filters: AddressFilters;
   offChips: readonly Chip[];
   pending: boolean;
+  /**
+   * A different search is on its way. False while only the sort changes (PR 7f): the same search,
+   * reordered, so the header, notices and panel stay and only the list shows the loading state.
+   */
+  pendingSearch: boolean;
   /** A search is on its way and its sentence will be read first (handoff 3.7). */
   pendingReading: boolean;
   /** The server reads sentences: PR 9's address rule applies. */
@@ -40,6 +46,10 @@ export interface SearchState {
   edited: boolean;
   /** The chips the model set, by id: they carry the square while their value is the model's. */
   modelChipIds: ReadonlySet<string>;
+  /** The order the cards are shown in: the address's, or the next address's while it is pending. */
+  sort: SortOrder;
+  /** Goes to this address (the server's, for that sort) as a replace, like a filter change. */
+  setSort(sort: SortOrder, href: string): void;
   hoodOpen: boolean;
   toggleHood(): void;
   /** A new query: pushes a history entry and forgets the off chips. */
@@ -75,11 +85,13 @@ export function SearchStateProvider({
   filters,
   reads = false,
   reading = null,
+  sort = "relevant",
   children,
 }: {
   q: string;
   filters: AddressFilters;
   reads?: boolean;
+  sort?: SortOrder;
   /** This render's reading, or null when the server read nothing. */
   reading?: ReadingView | null;
   children: ReactNode;
@@ -87,9 +99,11 @@ export function SearchStateProvider({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [shown, setShown] = useOptimistic(filters);
+  const [shownSort, setShownSort] = useOptimistic(sort);
   const [offChips, setOffChips] = useState<readonly Chip[]>([]);
   const [hoodOpen, setHoodOpen] = useState(false);
   const [readingNav, setReadingNav] = useState(false);
+  const [sortNav, setSortNav] = useState(false);
   const [kept, setKept] = useState<ReadingView | null>(reading);
   // A new reading arrives as a new prop; the key tells it from the same render seen again. A change
   // by hand renders with no reading (null) in between, so reading the same sentence again after one
@@ -112,10 +126,12 @@ export function SearchStateProvider({
     }
   }
 
-  const navigate = (href: string, nextFilters: AddressFilters, replace: boolean) => {
+  const navigate = (href: string, nextFilters: AddressFilters, replace: boolean, nextSort: SortOrder = shownSort, onlySort = false) => {
     setReadingNav(reads && !replace);
+    setSortNav(onlySort);
     startTransition(() => {
       setShown(nextFilters);
+      setShownSort(nextSort);
       if (replace) router.replace(href, { scroll: false });
       else router.push(href);
     });
@@ -124,7 +140,7 @@ export function SearchStateProvider({
   const setFilters: SearchState["setFilters"] = (next, change = {}) => {
     setOffChips((prev) => nextOffChips(prev, next, change));
     // Once sentences are read, a change by hand always writes `f`, even empty (handoff section 4).
-    navigate(searchHref(q, next, { byHand: reads }), next, true);
+    navigate(searchHref(q, next, { byHand: reads, sort: shownSort }), next, true);
   };
 
   const reading_ = reading ?? kept;
@@ -133,18 +149,22 @@ export function SearchStateProvider({
     filters: shown,
     offChips,
     pending,
+    pendingSearch: pending && !sortNav,
     pendingReading: pending && readingNav,
     reads,
     reading: reading_,
     edited: reading === null && kept !== null,
     modelChipIds: reading_?.ok ? new Set(reading_.chipIds) : NO_IDS,
+    sort: shownSort,
+    setSort: (nextSort, href) => navigate(href, shown, true, nextSort, true),
     hoodOpen,
     toggleHood: () => setHoodOpen((open) => !open),
     submit: (nextQ) => {
       setOffChips([]);
       // A submitted sentence is read afresh: no `f` (handoff section 4). PR 7 kept the filters.
-      if (reads) navigate(readingHref(nextQ), EMPTY_FILTERS, false);
-      else navigate(searchHref(nextQ, shown), shown, false);
+      // The sort is the visitor's way of reading results, so it carries over to the next query.
+      if (reads) navigate(readingHref(nextQ, shownSort), EMPTY_FILTERS, false);
+      else navigate(searchHref(nextQ, shown, { sort: shownSort }), shown, false);
     },
     setFilters,
     switchChip: (chip) => {
@@ -178,11 +198,14 @@ export function LocalFiltersProvider({
     filters,
     offChips,
     pending: false,
+    pendingSearch: false,
     pendingReading: false,
     reads: false,
     reading: null,
     edited: false,
     modelChipIds: NO_IDS,
+    sort: "relevant",
+    setSort: () => {},
     hoodOpen: false,
     toggleHood: () => {},
     submit: () => {},
@@ -196,8 +219,12 @@ export function LocalFiltersProvider({
   return <Context value={state}>{children}</Context>;
 }
 
-/** Shows `fallback` instead of the children while a search is on its way. */
-export function WhenIdle({ children, fallback = null }: { children: ReactNode; fallback?: ReactNode }) {
+/**
+ * Shows `fallback` instead of the children while a search is on its way. `list`: also while only the
+ * sort changes, for the results themselves (PR 7f); everything else stays put for a sort.
+ */
+export function WhenIdle({ children, fallback = null, list = false }: { children: ReactNode; fallback?: ReactNode; list?: boolean }) {
   const state = useSearchState();
-  return <>{state?.pending ? fallback : children}</>;
+  const waiting = list ? state?.pending : state?.pendingSearch;
+  return <>{waiting ? fallback : children}</>;
 }

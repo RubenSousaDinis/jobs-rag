@@ -34,7 +34,8 @@ export interface RunDeps {
   limit?: (ip: string | null) => Promise<Refusal | null>;
 }
 
-export async function runSearch(address: Address, deps: RunDeps): Promise<SearchRun> {
+// The sort is not the search's: the page reorders the cards after (PR 7f).
+export async function runSearch(address: Pick<Address, "q" | "filters">, deps: RunDeps): Promise<SearchRun> {
   if (address.q === "") return { kind: "invalid", reason: "empty" };
   if (address.q.length > MAX_QUERY_CHARS) return { kind: "invalid", reason: "too_long" };
 

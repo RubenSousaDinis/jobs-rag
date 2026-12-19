@@ -13,6 +13,7 @@ import { hasFilters } from "../rag/filters";
 import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, MAX_DF, QUERY_EMBED_TIMEOUT_MS, RRF_K, SEARCH_DEPTH } from "./constants";
 import { chipsOf } from "./chips";
 import { count, ms, quotedList } from "./format";
+import { updatedWords } from "./home-words";
 
 const maxDfPercent = `${Math.round(MAX_DF * 100)}%`;
 
@@ -25,6 +26,18 @@ export function termName(t: TermInfo): string {
 export function canName(terms: readonly TermInfo[]): boolean {
   return terms.every((t) => t.typed !== undefined);
 }
+
+/**
+ * Above the count line (PRD 008, flow 5): when the boards were last read, which is not when the ads
+ * were posted. "today" only on the crawl's own UTC day, so a stale corpus shows its real date; null
+ * (no line) when the crawl time is unknown.
+ */
+export function checkedLine(lastCrawlAt: string | null, now: Date): string | null {
+  return lastCrawlAt === null ? null : `Open jobs, checked ${updatedWords(lastCrawlAt, now)}`;
+}
+
+/** The list's name for a screen reader, by the order it is shown in. */
+export const LIST_LABELS = { relevant: "Results, best first", newest: "Results, newest first" } as const;
 
 export interface CountLine {
   strong: string;

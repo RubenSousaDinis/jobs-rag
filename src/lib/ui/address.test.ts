@@ -11,6 +11,7 @@ import {
   readingHref,
   requestFilters,
   searchHref,
+  withSort,
   type AddressFilters,
 } from "./address";
 import { chipRow, chipsOf, withChip, withoutAllChips, withoutChip } from "./chips";
@@ -52,7 +53,7 @@ describe("the address format", () => {
     const one = filters({ [field]: EVERY_FILTER[field] });
     const href = searchHref("backend engineer", one);
     expect(href).toContain(`&f=${key}:`);
-    expect(readHref(href)).toEqual({ q: "backend engineer", filters: parseFilters(formatFilters(one)) });
+    expect(readHref(href)).toEqual({ q: "backend engineer", filters: parseFilters(formatFilters(one)), sort: "relevant" });
     expect(readHref(href).filters[field]).toEqual(canonical(field, EVERY_FILTER[field]));
   });
 
@@ -176,6 +177,31 @@ describe("the address rule once sentences are read (design 10 handoff, section 4
     expect(hasFilterParam(params("/search?q=backend&f=wp:remote"))).toBe(true);
     expect(hasFilterParam(params("/search?q=backend"))).toBe(false);
     expect(readHref("/search?q=backend&f=").filters).toEqual(EMPTY_FILTERS);
+  });
+});
+
+describe("the sort (PRD 008, flow 3; PR 7f)", () => {
+  it("reads sort=newest, and anything else or nothing as Most relevant", () => {
+    expect(readHref("/search?q=backend&sort=newest").sort).toBe("newest");
+    expect(readHref("/search?q=backend").sort).toBe("relevant");
+    expect(readHref("/search?q=backend&sort=oldest").sort).toBe("relevant");
+  });
+
+  it("writes sort=newest after the filters, and nothing for Most relevant", () => {
+    expect(searchHref("backend", filters({ workplace: ["remote"] }), { sort: "newest" })).toBe("/search?q=backend&f=wp:remote&sort=newest");
+    expect(searchHref("backend", EMPTY_FILTERS, { sort: "relevant" })).toBe("/search?q=backend");
+  });
+
+  it("keeps the sort through a change by hand (f=) and a sentence to read (no f)", () => {
+    expect(readHref(searchHref("backend", EMPTY_FILTERS, { byHand: true, sort: "newest" }))).toMatchObject({ sort: "newest", filters: EMPTY_FILTERS });
+    expect(searchHref("backend", EMPTY_FILTERS, { byHand: true, sort: "newest" })).toBe("/search?q=backend&f=&sort=newest");
+    expect(readingHref("backend", "newest")).toBe("/search?q=backend&sort=newest");
+  });
+
+  it("swaps the sort on an address the server wrote, leaving q and f as they were", () => {
+    expect(withSort("/search?q=backend&f=", "newest")).toBe("/search?q=backend&f=&sort=newest");
+    expect(withSort("/search?q=backend&f=wp:remote&sort=newest", "relevant")).toBe("/search?q=backend&f=wp:remote");
+    expect(withSort("/search?q=backend&sort=newest", "newest")).toBe("/search?q=backend&sort=newest");
   });
 });
 

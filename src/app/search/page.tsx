@@ -9,6 +9,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { SearchScreen } from "@/components/search-screen";
 import { hasFilterParam, parseAddress, searchHref } from "@/lib/ui/address";
+import { homeCorpus } from "@/lib/ui/server/corpus";
 import { readSentence, readsSentences, searchFiltersFor, searchQueryFor } from "@/lib/ui/server/read-sentence";
 import { runSearch } from "@/lib/ui/server/run-search";
 import { clientIp } from "@/lib/ui/server/search-limit";
@@ -33,14 +34,19 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   const ip = clientIp(await headers());
   const testState = readTestState(process.env, params.state);
   const byHand = hasFilterParam(params);
+  // PR 7f: the crawl date above the count line, from the home page's cached corpus read (five
+  // minutes per instance), started now so it overlaps the reading and the search.
+  const corpus = homeCorpus(process.env);
   // PR 9c: an address without `f` is a sentence to read, before the search and in the same render,
   // so the first response holds the filtered results with or without JavaScript. With no model
   // client (no key and not replay, PR 9b) nothing is read and the page is PR 7's.
   const reading = await readSentence(address, byHand, { env: process.env, ip, now, testState });
   const searchedAs = searchQueryFor(address.q, reading);
   const run = await runSearch({ q: searchedAs, filters: searchFiltersFor(address, reading) }, { env: process.env, ip, now, testState });
+  const checkedAt = (await corpus)?.lastCrawlAt ?? null;
   const reads = readsSentences(process.env);
   // "Try again" and the current address: `f=` stays when it was there (by hand); a reading has none.
-  const href = searchHref(address.q, address.filters, { byHand: byHand && reads });
-  return <SearchScreen address={address} run={run} href={href} now={now} reading={{ reads, run: reading, searchedAs }} />;
+  // The sort stays too, so a retry and the sort links keep it (PR 7f).
+  const href = searchHref(address.q, address.filters, { byHand: byHand && reads, sort: address.sort });
+  return <SearchScreen address={address} run={run} href={href} now={now} reading={{ reads, run: reading, searchedAs }} checkedAt={checkedAt} />;
 }

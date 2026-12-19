@@ -142,7 +142,7 @@ export function HoodButton({ place }: { place: "tools" | "margin" }) {
 /** The panel, shown while open and no new search is on its way. */
 export function HoodRegion({ children }: { children: ReactNode }) {
   const state = useSearchState();
-  return state?.hoodOpen && !state.pending ? <>{children}</> : null;
+  return state?.hoodOpen && !state.pendingSearch ? <>{children}</> : null;
 }
 
 /** The two "include" toggles under the count line (handoff 3.5). */

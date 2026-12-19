@@ -132,6 +132,7 @@ export function SearchBox({ q = "", error = null }: { q?: string; error?: string
             value the address can hold contains ; , : or % (closed lists and company slugs), the
             characters formatFilters encodes; a second encoding would change them. */}
         {f ? <input type="hidden" name="f" value={f} /> : null}
+        {state?.sort === "newest" ? <input type="hidden" name="sort" value="newest" /> : null}
         <button className="btn btn-solid" type="submit" aria-label="Search">
           <SearchIcon />
           <span aria-hidden="true">Search</span>

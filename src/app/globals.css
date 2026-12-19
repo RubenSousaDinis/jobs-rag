@@ -93,6 +93,18 @@ a { color: inherit; }
 
 .count { margin-top: var(--space-2); font-size: var(--text-base); }
 .count strong { font-weight: 600; }
+/* PR 7f: when the boards were last read, above the count line. */
+.checked { margin-top: var(--space-2); font-size: var(--text-sm); color: var(--c-muted); }
+/* PR 7f: Most relevant | Newest. The chips' 32 px faces inside 44 px targets, joined into one
+   segmented control; the shown order is filled in ink, like a switched-on toggle. */
+.sort { display: flex; margin-top: var(--space-3); }
+.sort-opt { min-height: var(--tap); display: inline-flex; align-items: center; text-decoration: none; }
+.sort-opt span { height: var(--chip-h); display: inline-flex; align-items: center; padding: 0 var(--space-3); border: var(--rule) solid var(--c-control); font-weight: 500; font-size: var(--text-sm); background: var(--c-bg); color: var(--c-ink); white-space: nowrap; transition: background var(--dur-fast) var(--ease); }
+.sort-opt:first-child span { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+.sort-opt + .sort-opt span { border-left: 0; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.sort-opt:hover span { background: var(--c-surface); }
+.sort-opt[aria-current="true"] span { background: var(--c-ink); border-color: var(--c-ink); color: var(--c-on-ink); }
+.sort + .results { margin-top: var(--space-1); }
 .count-tools { display: flex; flex-wrap: wrap; column-gap: var(--space-5); align-items: center; justify-content: space-between; }
 .count .wide, .hood-btn .wide { display: none; }
 .check { min-height: var(--tap); display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); font-weight: 500; }
@@ -150,6 +162,9 @@ a { color: inherit; }
 .facts { margin-top: 2px; color: var(--c-muted); font-size: var(--text-base); overflow-wrap: anywhere; }
 .facts b { color: var(--c-ink); font-weight: 600; }
 .facts .pay { color: var(--c-ink); font-weight: 500; }
+/* PR 7f: a recent ad's date reads as a fact, in ink; past 90 days the age in words stays muted. */
+.facts time { color: var(--c-ink); }
+.facts time.old { color: var(--c-muted); }
 .tag { display: inline-block; font-size: var(--text-note); font-weight: 600; line-height: 1; padding: 3px 6px; border: var(--rule) solid var(--c-control); border-radius: var(--radius-sm); color: var(--c-ink); vertical-align: 1px; margin-left: 2px; white-space: nowrap; }
 .tag-none { border-style: dashed; color: var(--c-muted); font-weight: 500; }
 .sep::before { content: '·'; margin: 0 6px; color: var(--c-control); }

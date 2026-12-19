@@ -1,7 +1,8 @@
 // The results page, from one SearchRun: every state of handoff section 6. PR 7. PR 9c adds the
 // reading of the sentence (design 10 handoff 3.3 to 3.7 and 6.2): the chips' square, the lines under
 // the chips, the reading's notice (alone or in one box with search by meaning's), the panel's model
-// part and the loading words.
+// part and the loading words. PR 7f (PRD 008): the sort control, the cards in the address's order,
+// and the crawl date above the count line.
 //
 // A synchronous server component, so the whole page comes in the first response, and so tests can
 // render it from a hand-built outcome. Client components hold only what the address does not.
@@ -11,9 +12,11 @@ import type { Refusal } from "@/lib/limits/refusal";
 import type { SearchResult } from "@/lib/rag/search-schema";
 import type { Address } from "@/lib/ui/address";
 import {
+  checkedLine,
   countLine,
   emptyState,
   INVALID_WORDS,
+  LIST_LABELS,
   machineLines,
   noSalaryToggleLabel,
   NOTHING_CLOSE_WORDS,
@@ -24,6 +27,7 @@ import {
 } from "@/lib/ui/copy";
 import { underlineStems } from "@/lib/ui/excerpt";
 import { ms } from "@/lib/ui/format";
+import { orderCards, type SortOrder } from "@/lib/ui/order";
 import { pageNotice, parseTiming, readingView, type ReadingView } from "@/lib/ui/reading";
 import type { ReadRun } from "@/lib/ui/server/read-sentence";
 import type { SearchRun } from "@/lib/ui/server/run-search";
@@ -35,6 +39,7 @@ import { ResultCard } from "./result-card";
 import { CountToggles, HoodButton, HoodRegion, ResultList, WayButton } from "./results-client";
 import { SearchBox } from "./search-box";
 import { SearchStateProvider, WhenIdle } from "./search-state";
+import { SortControl } from "./sort-control";
 
 function Skeleton() {
   return (
@@ -116,7 +121,7 @@ function SearchNote({ r, paused, readingLine }: { r: SearchResult; paused: boole
   );
 }
 
-function Body({ r, now }: { r: SearchResult; now: Date }) {
+function Body({ r, now, sort }: { r: SearchResult; now: Date; sort: SortOrder }) {
   const empty = emptyState(r);
   if (empty) {
     return (
@@ -146,9 +151,11 @@ function Body({ r, now }: { r: SearchResult; now: Date }) {
           {NOTHING_CLOSE_WORDS.sentence}
         </div>
       ) : null}
-      <ResultList {...(far ? { label: NOTHING_CLOSE_WORDS.listLabel } : {})}>
-        {r.jobs.map((card, i) => (
-          <ResultCard key={card.jobId} card={card} index={i} r={r} stems={stems} now={now} />
+      <ResultList label={far ? NOTHING_CLOSE_WORDS.listLabel : LIST_LABELS[sort]}>
+        {/* Newest is the same cards in another order (PR 7f): the position follows the list, the
+            note keeps the relevance rank its score line explains. */}
+        {orderCards(r.jobs, sort).map((card, i) => (
+          <ResultCard key={card.jobId} card={card} index={i} rank={r.jobs.indexOf(card) + 1} byRelevance={sort === "relevant"} r={r} stems={stems} now={now} />
         ))}
       </ResultList>
       <p className="keys" aria-hidden="true">
@@ -177,7 +184,23 @@ export interface ScreenReading {
 
 const NO_READING: ScreenReading = { reads: false, run: null, searchedAs: "" };
 
-export function SearchScreen({ address, run, href, now, reading = NO_READING }: { address: Address; run: SearchRun; href: string; now: Date; reading?: ScreenReading }) {
+export function SearchScreen({
+  address,
+  run,
+  href,
+  now,
+  reading = NO_READING,
+  checkedAt = null,
+}: {
+  address: Address;
+  run: SearchRun;
+  /** The current address, sort included: Try again and the sort control's links start from it. */
+  href: string;
+  now: Date;
+  reading?: ScreenReading;
+  /** When the last ok crawl finished (the corpus read), or null when unknown. */
+  checkedAt?: string | null;
+}) {
   const result = run.kind === "result" ? run.result : null;
   const error = run.kind === "invalid" ? INVALID_WORDS[run.reason] : null;
   // A reading is shown only with results: an invalid or unavailable search has nothing to filter.
@@ -185,8 +208,10 @@ export function SearchScreen({ address, run, href, now, reading = NO_READING }: 
   const view: ReadingView | null = read ? readingView(read, reading.searchedAs) : null;
   const timing = read ? parseTiming(read) : null;
   const parse: ParseTimingProp | null = timing ? { ...timing, read: read!.result.ok } : null;
+  const checked = result ? checkedLine(checkedAt, now) : null;
+  const sortable = result !== null && emptyState(result) === null;
   return (
-    <SearchStateProvider q={address.q} filters={result ? result.filters : address.filters} reads={reading.reads} reading={view}>
+    <SearchStateProvider q={address.q} filters={result ? result.filters : address.filters} reads={reading.reads} reading={view} sort={address.sort}>
       <PendingMain>
         <h1 className="vh">{address.q ? `Search results for ${address.q}` : "Search"}</h1>
         <div className="split">
@@ -198,6 +223,7 @@ export function SearchScreen({ address, run, href, now, reading = NO_READING }: 
                 <ReadingLines />
               </>
             )}
+            {checked ? <p className="checked">{checked}</p> : null}
             <WhenIdle fallback={<Stages />}>{result && run.kind === "result" ? <HeaderBlock r={result} refusal={run.refusal} reading={read} href={href} /> : null}</WhenIdle>
           </div>
           <div className="side">
@@ -209,8 +235,9 @@ export function SearchScreen({ address, run, href, now, reading = NO_READING }: 
             <HoodPanel r={result} parse={parse} />
           </HoodRegion>
         ) : null}
-        <WhenIdle fallback={<Skeleton />}>
-          {result ? <Body r={result} now={now} /> : null}
+        {sortable ? <SortControl href={href} /> : null}
+        <WhenIdle fallback={<Skeleton />} list>
+          {result ? <Body r={result} now={now} sort={address.sort} /> : null}
           {run.kind === "unavailable" ? (
             <section className="results down" role="alert">
               <h2>{UNAVAILABLE_WORDS.heading}</h2>

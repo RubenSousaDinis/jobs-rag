@@ -41,7 +41,7 @@ describe("states on the page", () => {
     expect(within(card).getByRole("heading", { level: 2 }).textContent).toBe("Senior Backend Engineer, Ledger");
     expect(card.textContent).toContain("Remote - European Union");
     expect(card.textContent).toContain("€105K – €130K");
-    expect(card.querySelector("time")!.textContent).toBe("11 days ago");
+    expect(card.querySelector("time")!.textContent).toBe("Posted 2 Dec");
     expect(card.querySelector("cite")!.textContent).toBe("From the ad, under “You’ll need”");
     expect([...card.querySelectorAll(".quote mark")].map((m) => m.textContent)).toEqual(["backend", "Python"]);
     expect(within(card).getByRole("link", { name: "View ad: Senior Backend Engineer, Ledger (opens in a new tab)" }).getAttribute("href")).toMatch(/^https:\/\/jobs\.example\.com\//);
@@ -368,7 +368,7 @@ describe("keys", () => {
     const r = asDegraded(makeResult({ filters: withFilters({ regions: ["EU"], salaryMinEur: 100_000 }) }), "timeout");
     show(result(r), address);
     const names: string[] = [];
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 16; i++) {
       await user.tab();
       const el = document.activeElement as HTMLElement;
       names.push(el.tagName === "TEXTAREA" ? "the search box" : (el.getAttribute("aria-label") ?? el.textContent?.trim() ?? el.tagName));
@@ -385,6 +385,9 @@ describe("keys", () => {
       "Try again",
       // From 1180 px this margin button is the one shown and the one above is hidden by CSS.
       "How this search ran",
+      // PR 7f: the sort, right above the list it orders.
+      "Most relevant",
+      "Newest",
       "1st: Senior Backend Engineer, Ledger, Quarrylane",
       "View ad: Senior Backend Engineer, Ledger (opens in a new tab)",
       "Apply: Senior Backend Engineer, Ledger (opens in a new tab)",
@@ -495,5 +498,96 @@ describe("the search box", () => {
     expect(screen.getByRole("textbox").getAttribute("maxlength")).toBe(String(MAX_QUERY_CHARS));
     expect(BOX_MAX_CHARS).toBe(MAX_QUERY_CHARS);
     expect(INVALID_WORDS.too_long).toContain(`${MAX_QUERY_CHARS.toLocaleString("en")} characters`);
+  });
+});
+
+describe("sort: Most relevant | Newest (PRD 008; PR 7f)", () => {
+  // Relevance order a, b, c; posted c (newest), a, then b with no date.
+  const a = makeCard({ jobId: "00000000-0000-4000-8000-00000000000a", title: "Backend A", publishedAt: "2026-04-15T09:00:00.000Z" });
+  const b = makeCard({ jobId: "00000000-0000-4000-8000-00000000000b", title: "Backend B", publishedAt: null });
+  const c = makeCard({ jobId: "00000000-0000-4000-8000-00000000000c", title: "Backend C", publishedAt: "2026-12-10T09:00:00.000Z" });
+  const three = () => result(makeResult({ jobs: [a, b, c], counts: { jobsPassingFilters: 199, jobsRetrieved: 3, cards: 3, jobsNoSalary: null } }));
+  const titles = () => screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+  const sortGroup = () => screen.getByRole("group", { name: "Sort results" });
+
+  it("shows the control with Most relevant current, and switching replaces the address with sort=newest", async () => {
+    const user = userEvent.setup();
+    show(three(), parseAddress({ q: "backend" }));
+    const relevant = within(sortGroup()).getByRole("link", { name: "Most relevant" });
+    const newest = within(sortGroup()).getByRole("link", { name: "Newest" });
+    expect(relevant.getAttribute("aria-current")).toBe("true");
+    expect(newest.getAttribute("aria-current")).toBeNull();
+    // A plain link too, so it works without JavaScript.
+    expect(newest.getAttribute("href")).toBe("/search?q=backend&sort=newest");
+    await user.click(newest);
+    expect(router.replace).toHaveBeenCalledWith("/search?q=backend&sort=newest", { scroll: false });
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("under Newest shows the same cards, newest first and undated last, positions following, notes keeping the relevance rank", () => {
+    show(three(), parseAddress({ q: "backend", sort: "newest" }));
+    expect(within(sortGroup()).getByRole("link", { name: "Newest" }).getAttribute("aria-current")).toBe("true");
+    expect(titles()).toEqual(["Backend C", "Backend A", "Backend B"]);
+    const list = screen.getByRole("list", { name: "Results, newest first" });
+    const first = within(list).getAllByRole("listitem")[0]!;
+    expect(first.getAttribute("aria-label")).toBe("1st: Backend C, Quarrylane");
+    expect(first.querySelector(".pos")!.textContent).toBe("1");
+    // The note explains the relevance score, so it keeps the rank that score earned.
+    expect(first.querySelector(".sum")!.textContent).toMatch(/→ 3rd$/);
+    expect(first.querySelector(".note")!.getAttribute("aria-label")).toBe("Why this ranked 3rd by relevance");
+  });
+
+  it("keeps sort=newest through a chip change and a new query", async () => {
+    const user = userEvent.setup();
+    const address = parseAddress({ q: "backend", f: "reg:EU", sort: "newest" });
+    show(result(makeResult({ filters: withFilters({ regions: ["EU"] }) })), address);
+    await user.click(screen.getByRole("button", { name: "Region: EU" }));
+    expect(router.replace).toHaveBeenCalledWith("/search?q=backend&sort=newest", { scroll: false });
+    const box = screen.getByRole("textbox");
+    await user.clear(box);
+    await user.type(box, "data engineer{Enter}");
+    expect(router.push).toHaveBeenCalledWith("/search?q=data+engineer&f=reg:EU&sort=newest");
+    expect((screen.getByRole("search").querySelector('input[name="sort"]') as HTMLInputElement).value).toBe("newest");
+  });
+
+  it("the error state's Try again keeps the sort", () => {
+    const address = parseAddress({ q: "backend", sort: "newest" });
+    render(<SearchScreen address={address} run={{ kind: "unavailable" }} href={searchHref(address.q, address.filters, { sort: address.sort })} now={NOW} />);
+    expect(screen.getByRole("link", { name: "Try again" }).getAttribute("href")).toBe("/search?q=backend&sort=newest");
+  });
+
+  it("is hidden on the empty state", () => {
+    show(result(makeResult({ jobs: [], counts: { jobsPassingFilters: 199, jobsRetrieved: 0, cards: 0, jobsNoSalary: null } })));
+    expect(screen.queryByRole("group", { name: "Sort results" })).toBeNull();
+  });
+
+  it("cards say when they were posted: a date up to 90 days, the age muted after, nothing without a date", () => {
+    show(three());
+    const [cardA, cardB, cardC] = screen.getAllByRole("listitem");
+    expect(cardC!.querySelector("time")!.textContent).toBe("Posted 10 Dec");
+    expect(cardC!.querySelector("time")!.classList.contains("old")).toBe(false);
+    expect(cardA!.querySelector("time")!.textContent).toBe("Posted 8 months ago");
+    expect(cardA!.querySelector("time")!.classList.contains("old")).toBe(true);
+    expect(cardB!.querySelector("time")).toBeNull();
+  });
+});
+
+describe("the crawl date in the header (PRD 008, flow 5; PR 7f)", () => {
+  const at = (checkedAt: string | null) =>
+    render(<SearchScreen address={parseAddress({ q: "backend" })} run={result(makeResult())} href="/search?q=backend" now={NOW} checkedAt={checkedAt} />);
+
+  it("says today only on the crawl's UTC day", () => {
+    at("2026-12-13T06:10:00.000Z");
+    expect(document.querySelector(".checked")!.textContent).toBe("Open jobs, checked today, 06:10 UTC");
+  });
+
+  it("a stale crawl shows its own date", () => {
+    at("2026-12-09T22:45:00.000Z");
+    expect(document.querySelector(".checked")!.textContent).toBe("Open jobs, checked 9 Dec, 22:45 UTC");
+  });
+
+  it("shows no date when the crawl time is unknown", () => {
+    at(null);
+    expect(document.querySelector(".checked")).toBeNull();
   });
 });

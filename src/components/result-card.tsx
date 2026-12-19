@@ -9,11 +9,12 @@ import "server-only";
 import { Fragment } from "react";
 import type { JobCard, SearchResult } from "@/lib/rag/search-schema";
 import { excerpt, markSegments, passageText, type Segment } from "@/lib/ui/excerpt";
-import { ageText, count, daysSince, euroLine, ordinal, safeHref } from "@/lib/ui/format";
+import { count, euroLine, ordinal, safeHref } from "@/lib/ui/format";
 import { WORKPLACE_LABELS } from "@/lib/ui/labels";
 import { FACTS_ONLY, quotedPassage } from "@/lib/ui/job-facts";
 import { locationLine } from "@/lib/ui/location-line";
 import { noteView, type NoteView } from "@/lib/ui/note";
+import { postedLabel } from "@/lib/ui/posted";
 import { ArrowOut } from "./icons";
 import { CardItem, CopiesToggle, NoteToggle } from "./results-client";
 
@@ -79,7 +80,7 @@ export function NoteLines({ v }: { v: Pick<NoteView, "meaning" | "words" | "vect
   );
 }
 
-function Note({ v, id, stems }: { v: NoteView; id: string; stems: string[] }) {
+function Note({ v, id, stems, byRelevance }: { v: NoteView; id: string; stems: string[]; byRelevance: boolean }) {
   const narrow = (
     <>
       <span className="narrow">
@@ -106,7 +107,7 @@ function Note({ v, id, stems }: { v: NoteView; id: string; stems: string[] }) {
     </>
   );
   return (
-    <aside className="note" aria-label={`Why this ranked ${v.ordinal}`}>
+    <aside className="note" aria-label={`Why this ranked ${v.ordinal}${byRelevance ? "" : " by relevance"}`}>
       <NoteLines v={v} />
       <NoteToggle id={id} narrow={narrow} wide={v.wide}>
         {v.checks.length > 0 ? (
@@ -149,15 +150,35 @@ function Note({ v, id, stems }: { v: NoteView; id: string; stems: string[] }) {
   );
 }
 
-export function ResultCard({ card, index, r, stems, now }: { card: JobCard; index: number; r: SearchResult; stems: string[]; now: Date }) {
+/**
+ * `index` is the card's place in the list as shown; `rank` its place by relevance (the search's
+ * order), which the note explains. They differ only under Newest (PR 7f).
+ */
+export function ResultCard({
+  card,
+  index,
+  rank = index + 1,
+  byRelevance = true,
+  r,
+  stems,
+  now,
+}: {
+  card: JobCard;
+  index: number;
+  rank?: number;
+  byRelevance?: boolean;
+  r: SearchResult;
+  stems: string[];
+  now: Date;
+}) {
   const position = index + 1;
-  const v = noteView(card, position, r, now);
+  const v = noteView(card, rank, r, now);
   const copies = card.copies.length > 1 ? card.copies : null;
   // Never the facts passage this site wrote (handoff 0, item 8): the next matched passage, or a line.
   const quoted = quotedPassage(card);
   const quote = quoted ? excerpt(quoted.text, stems) : null;
   const euro = euroLine(card.salary);
-  const age = card.publishedAt ? ageText(daysSince(card.publishedAt, now)) : null;
+  const posted = postedLabel(card.publishedAt, now);
   const domId = `job-${card.jobId}`;
   return (
     <CardItem index={index} label={`${ordinal(position)}: ${card.title}, ${card.company.name}`}>
@@ -183,10 +204,12 @@ export function ResultCard({ card, index, r, stems, now }: { card: JobCard; inde
           ) : (
             "Pay not published"
           )}
-          {age && card.publishedAt ? (
+          {posted && card.publishedAt ? (
             <>
               <span className="sep" />
-              <time dateTime={card.publishedAt}>{age}</time>
+              <time className={posted.old ? "old" : undefined} dateTime={card.publishedAt}>
+                {posted.text}
+              </time>
             </>
           ) : null}
         </p>
@@ -206,7 +229,7 @@ export function ResultCard({ card, index, r, stems, now }: { card: JobCard; inde
               <li key={c.jobId}>
                 <span>
                   {c.location}
-                  {c.publishedAt ? <span className="muted"> · {ageText(daysSince(c.publishedAt, now))}</span> : null}
+                  {c.publishedAt ? <span className="muted"> · {postedLabel(c.publishedAt, now)!.text}</span> : null}
                 </span>
                 <span className="acts">
                   <OutLink href={safeHref(c.jobUrl)} label="View ad" name={`${card.title}, ${c.location}`} />
@@ -222,7 +245,7 @@ export function ResultCard({ card, index, r, stems, now }: { card: JobCard; inde
           </p>
         )}
       </div>
-      <Note v={v} id={`${domId}-more`} stems={stems} />
+      <Note v={v} id={`${domId}-more`} stems={stems} byRelevance={byRelevance} />
     </CardItem>
   );
 }
