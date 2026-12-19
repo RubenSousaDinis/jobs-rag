@@ -15,7 +15,9 @@
 //                                 database's companies, jobs, chunks and term_stats into a new scratch
 //                                 database, gives every chunk a seeded random vector, builds the HNSW
 //                                 index, measures both vector paths, and drops the scratch database
-//                                 (--keep leaves it). The source database is only read.
+//                                 (--keep leaves it). The source database is only read. Dev only:
+//                                 its stand-in vectors live in test-support, which the image lacks.
+//   pnpm search:bench --help      prints the usage and exits: no database, no Voyage. PR 5o (#161).
 //
 // Stand-in vectors have no meaning and no structure (uniform random directions are the hardest case
 // for HNSW), so the vector numbers say what the plans cost, not how well anything ranks. Every one is
@@ -30,7 +32,6 @@ import { runMigrations } from "../src/lib/db/migrate";
 import { andFilters, parseSearchRequest, type Filters, type SearchRequestInput } from "../src/lib/rag/filters";
 import type { QueryEmbedder } from "../src/lib/rag/query-cache";
 import { countCandidates, explainTextSide, explainVectorSide, search, SEARCH_DEPTH, vectorSide } from "../src/lib/rag/search";
-import { fillStandInVectors, standInVector } from "../src/lib/rag/test-support/corpus";
 import { queryEmbedderFromEnv } from "../src/lib/search/embedder";
 import { errorKind } from "../src/lib/search/error-kind";
 import { runClosenessBench } from "./search-bench-closeness";
@@ -92,6 +93,10 @@ function copyTables(sourceUrl: string, target: string): void {
 }
 
 async function scratchBench(keep: boolean): Promise<void> {
+  // Loaded here, not at the top: test-support is not in the self-hosted image (its dockerignore
+  // drops it), and a static import would stop --live from loading there at all (#161). Stand-in
+  // vectors are a dev-only tool that writes fake embeddings, so they stay out of the image.
+  const { fillStandInVectors, standInVector } = await import("../src/lib/rag/test-support/corpus");
   const adminUrl = resolveDatabaseUrl(process.env);
   const name = `jobsrag_scratch_pr5_${randomBytes(3).toString("hex")}`;
   const u = new URL(adminUrl);
@@ -290,12 +295,16 @@ async function liveBench(which: "live" | "closeness"): Promise<void> {
   }
 }
 
+const USAGE = "usage: pnpm search:bench (--live | --closeness | --text | --scratch [--keep] | --help)";
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  // No database and no Voyage: proves the script loads, e.g. inside the service image (#161).
+  if (args.includes("--help")) return void console.log(USAGE);
   if (args.includes("--live")) return liveBench("live");
   if (args.includes("--closeness")) return liveBench("closeness");
   if (args.includes("--scratch")) return scratchBench(args.includes("--keep"));
-  if (!args.includes("--text")) throw new Error("usage: pnpm search:bench (--live | --closeness | --text | --scratch [--keep])");
+  if (!args.includes("--text")) throw new Error(USAGE);
   const handle = connect(resolveDatabaseUrl(process.env), { max: 4 });
   try {
     await textBench(handle.sql);
