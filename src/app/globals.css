@@ -463,7 +463,7 @@ mark { background: none; color: inherit; text-decoration: underline; text-decora
 .index .ix-rest .ix-t { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 /* The cited part of a passage, when the citation is shorter than the passage (one block per sentence).
    Tint and a blue underline: not by colour alone, and the caption says what the mark means. */
-.cited mark { background: var(--c-tint); text-decoration-thickness: 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.cited mark { background: var(--c-mark); text-decoration-thickness: 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 /* A section the parser could not split: the model's text, whole, as it wrote it. */
 .raw { white-space: pre-line; overflow-wrap: anywhere; }
 .step .removed { margin-top: 2px; font-size: var(--text-note); color: var(--c-machine); overflow-wrap: anywhere; }

@@ -339,6 +339,7 @@ Risk levels follow `~/.claude/CLAUDE.md`: 🔴 read line by line, 🟡 read the 
 | 5b | Search service | A small authenticated HTTP service around `search()`, the app-side client with an in-process fallback, a Dockerfile and a compose file with variable names only | 🔴 | 1 | — | — |
 | 6 | Eval | Frozen snapshot in schema `eval` + its manifest; ~30 gold queries; `pnpm eval --save`; first rows; **fixture gold set (~15 queries) running in CI with no keys** | 🟡 | 1.75 | A2 | 07 |
 | 7 | Search UI, no LLM | Home, results, manual chips, job cards with excerpts and Ashby links, collapse of multi-location copies, degraded states; **"under the hood" panel for search** | 🟡 | 1.5 | — | 08 |
+| 7e | Dark cited mark | Bug #141: the cited part of a passage gets its own `--c-mark` token, unchanged in light and visible in dark (2.40:1 on the page, ink 6.61:1 on it); a test parses `tokens.css` and holds the ratios | 🟢 | 0.1 | — | 7e |
 | 8 | Limits and budget | `rate_limits`, `llm_usage`, per-IP and global windows, daily and monthly budget stop, one wrapper every LLM call must go through | 🔴 | 0.5 | — | 09 |
 | 9 | Query → filters | Haiku 5.5 structured output, cache, fallback to unfiltered, chips prefilled from the model, filter eval; **replay fixtures** | 🟡 | 1.25 | A5 | 10 |
 | 10 | CV match | `/match`: redaction, profile, multi-query retrieval, Opus 5.5 answer with `search_result` citations and server-side fallbacks, per-job sections, failure path; nothing stored; **one recorded match for replay** | 🔴 | 1.75 | A6 | 11 |

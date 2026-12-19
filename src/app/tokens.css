@@ -4,7 +4,8 @@
   /* colour, light */
   --c-bg: #FFFFFF;          /* page */
   --c-surface: #F5F6F8;     /* hover fill of chips and outline buttons; disabled button */
-  --c-tint: #EEF2FF;        /* the "How this search ran" panel, and the cited part of a passage (match, design 10 section 8) */
+  --c-tint: #EEF2FF;        /* the "How this search ran" panel */
+  --c-mark: #EEF2FF;        /* the cited part of a passage (match, design 10 section 8). Was --c-tint; split in PR 7e (#141) */
   --c-ink: #111318;         /* text; solid button; selected switch; rules that mean "results start here" */
   --c-ink-hover: #2B2F38;   /* solid button, hover */
   --c-muted: #555B66;       /* secondary text */
@@ -78,6 +79,10 @@
     --c-bg: #121317;
     --c-surface: #1A1C22;
     --c-tint: #181D30;
+    /* PR 7e (#141): --c-tint is a quiet panel fill, 1.11:1 on --c-bg, and as the mark it hid the proof.
+       This is the loudest fill that keeps the blue underline at 3:1 on it: 2.40:1 on --c-bg, 2.20:1 on
+       --c-surface, --c-ink 6.61:1 on it, --c-machine 3.84:1 on it. src/app/tokens.test.ts holds these. */
+    --c-mark: #3D4F8F;
     --c-ink: #ECEDF0;
     --c-ink-hover: #FFFFFF;
     --c-muted: #A3A9B5;
