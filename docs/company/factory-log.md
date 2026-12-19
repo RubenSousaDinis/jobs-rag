@@ -1793,3 +1793,10 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Brief lessons:**
   - The PRD's eval criterion and its intent conflicted (a gold set that ignores age, against a rule that demotes by age). I should have seen that at planning and asked the CPO for a criterion on fresh answers only, before the work.
   - "UI only, no change to src/lib/rag/" made the two PRs truly parallel: no conflicts.
+
+## 2026-12-19 (build run, 23:30): idle cycle, wait issues
+
+- **Frontier:** no directives; no answers on #117 (CEO), #172 and #156 (CPO). Open PR #171 is held for #172. #67 and #135 wait on crawl run 13 (running, 120k Voyage tokens at 23:19, pass ends ≈03:00 UTC). #163 is CPO-low, post-launch.
+- **Action:** opened wait issues #174 (crawl run 13; blocks #67, #135) and #175 (launch or a real CV; blocks #163), so factory-run stops counting them as buildable. `factory-run --dry-run` now: 1 open PR, 0 issues.
+- **Merged:** 0. **Engineers:** none briefed. **Spend:** Anthropic $0; Voyage only the crawler (running total ~62.9M).
+- **What went wrong:** previous cycles left blocked work unlinked to a wait issue, so the runner kept seeing work that wasn't buildable. The held PR still counts as work; that is a factory gap, not fixable here.
