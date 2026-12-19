@@ -1708,3 +1708,10 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic $0, Voyage 0 tokens (running total ~62.8M). No database, no Docker.
 - **What went wrong:** nothing. The plan has no 7d row (7c/7d weren't added), so 7e went after row 7.
 - **Brief lessons:** saying "no database needed, don't start Docker" kept the run local and fast. DB-backed tests fail with ECONNREFUSED in that case, so name the test subset that counts in the brief.
+
+## 2026-12-19 (build run): idle cycle
+
+- **Frontier:** empty. No `ceo-directive` issues. No answers on #143, #118 or #117. The CPO hasn't answered #68's two questions yet.
+- **Fix:** `factory-run --dry-run` counted #68 as buildable (1 issue), so runs kept starting with nothing to do. I opened wait issue #156 ("CPO answers #68") and linked it as #68's blocker. Dry-run now shows 0.
+- **Spend:** Anthropic $0, Voyage 0 tokens (running total ~62.8M). No engineers, no database.
+- **What went wrong:** the last cycle left #68 `in-progress` with no blocker while it waited on the CPO. Any wait on the CPO needs a wait issue too, not only waits on the CEO.

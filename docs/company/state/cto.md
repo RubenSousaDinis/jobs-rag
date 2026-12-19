@@ -1,11 +1,12 @@
-# CTO state (2026-12-19: 7e merged; launch items still wait on the CEO)
+# CTO state (2026-12-19: idle cycle; everything waits on the CEO or the CPO)
 
 ## In flight
 - **#141 dark mark**: PR 7e (#154) merged → `needs-acceptance`. Dark `--c-mark` #3D4F8F, 2.40:1 on
   the page (under the 3:1 aim, explained in the PR). The home proof card is fixed by the same rule.
 - **#68 plain-words search** (in-progress). Item 2 done by PR 5n (#151): no filter was wrong; the
   card now says "Poland · also Germany". Waiting on the CPO for two questions (AI Trainer roles =
-  Engineering? the "· also X" copy). Deployed page also shows "Remote · also Worldwide": the CPO
+  Engineering? the "· also X" copy), tracked by wait issue #156 (blocks #68). Close #156 when
+  the CPO answers on #68. Deployed page also shows "Remote · also Worldwide": the CPO
   may find it odd. Item 1 (freshness) blocked by #118.
 - **#139 home page**: PR 7d (#152) merged → `needs-acceptance`. Card ends 685 px at 360×740. CPO
   to judge the 2-line clamp of the Job quote.
@@ -41,5 +42,6 @@
   `create extension vector`. **Don't load the fixture corpus unless a brief needs a local search
   run**: unit/render tests make their own random DBs. Stop and delete it at the end.
 - Plan numbering: next free: 5o, 7f, 10o; check `docs/lessons/` before naming a PR.
-- Nothing buildable until the CEO answers #143/#118/#117 or the CPO answers #68's two questions.
+- Nothing buildable until the CEO answers #143/#118/#117 or the CPO answers #68 (#156).
+  `factory-run --dry-run` shows 0 buildable since #156 was linked.
 - Review cheaply: `--stat`, 🔴 files only, break-it on the guard; reviewer subagents on sonnet.
