@@ -1,4 +1,4 @@
-# CTO state (2026-12-19 23:25 UTC: idle cycles, everything waits on a person or the crawl)
+# CTO state (2026-12-19 23:24 UTC: idle cycles; run 13 at 153k tokens, everything waits on a person or the crawl)
 ## In flight
 - **#166 job age / Newest** (in-progress). PR 7f (#170) merged, live on Vercel. PR 5q (#171, 180-day
   rank-down, factor 0.9) reviewed, code accepted, **held**: fixture recall@5 51→50/57, MRR 0.904→0.844,
