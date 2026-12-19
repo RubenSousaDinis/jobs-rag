@@ -1753,3 +1753,20 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Brief lessons:**
   - "Don't start Docker; rebuild the image's file set in a temp dir" gave usable evidence fast. The server bench is the run that settles it.
   - Name the plan row to follow: the plan's 5-series table stops at 5b.
+
+## 2026-12-19 (build run): PR 5p, container swappiness
+
+- **Frontier:** no directives; #118 and #117 unanswered; #156 (CPO on #68) unanswered. Buildable: bug #162 only. #163 is CPO-low, post-launch, so it was skipped.
+- **PR 5p (#168, backend-engineer, #162): merged in 1 round.** 23 tool calls, ~6 min, ~69k subagent tokens.
+  - `mem_swappiness: 1` on `db` and `service` in the self-hosted compose; a text-shape test (no YAML parser in deps).
+  - CTO break-it, each caught: removing db's key (1 fail), service set to 60 (1 fail).
+  - Engineer ran `docker compose config` (CLI only): key present on both services.
+  - Full suite 3190 passed, 1 failed: `prewarm.test.ts` timeout, passes alone (known flaky).
+  - **Real run:** deployed main 65d37fc to the server, `down` + `up`. db memcg (postgres pid) and service memcg (tsx) read `memory.swappiness` = 1; the other containers on the box read 60. Host Shmem 2.05 GB right after recreate.
+- **Review:** no reviewer subagents. The diff was 4 lines of config plus a test, so I read it all myself.
+- **Spend:** Anthropic $0. Voyage 0 tokens (running total ~62.8M).
+- **What went wrong:**
+  - `deploy-server.sh ps` fails with a Go template parse error. I used `stats`, and mapped cgroups to containers through `/proc`.
+  - The engineer found Docker Desktop running since 2026-12-18 (not started this cycle) and left it running. Not quit here because the shared local Postgres stand-in may still be in use.
+  - `memswap_limit` = `mem_limit` should already forbid swap, yet the db swapped. Unverified guess: the server kernel lacks swap accounting. Watch Shmem.
+- **Brief lessons:** "don't start Docker; `docker compose config` needs no daemon" worked. Naming the exact lines and the out-of-scope services kept it to 23 calls.
