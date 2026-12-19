@@ -73,3 +73,65 @@ export function judgeHealth(status, body, maxAgeHours) {
 }
 
 const fail = (reason) => ({ ok: false, reasons: [reason] });
+
+// ---------------------------------------------------------------------------------------------
+// The search alarm (PR 11e, #159): the verdict on one `/v1/health?probe=search` answer.
+// ---------------------------------------------------------------------------------------------
+
+export const DEFAULT_MAX_MS = 1000;
+
+/** MAX_MS from the workflow input: milliseconds, 0 or more (0 forces a failure). */
+export function parseMaxMs(raw) {
+  const value = (raw ?? "").trim();
+  if (value === "") return DEFAULT_MAX_MS;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) throw new Error("MAX_MS must be a number of milliseconds, 0 or more");
+  return n;
+}
+
+const isMs = (x) => typeof x === "number" && Number.isFinite(x) && x >= 0;
+
+/**
+ * The verdict on one probe answer: `{ ok, reasons, final }`. `final` means asking again can't
+ * change it (a refused secret); every other bad answer may be a moment's stall and is asked again.
+ * Only numbers the alarm has checked, and its own words, ever reach a reason.
+ */
+export function judgeSearchProbe(status, body, maxMs) {
+  if (status === 401) {
+    return {
+      ok: false,
+      final: true,
+      reasons: ["health refused the secret (401): CRAWL_ALARM_SECRET is not the service's SERVICE_HEALTH_SECRET, or the service has none"],
+    };
+  }
+  const probe = body && typeof body === "object" ? body.searchProbe : undefined;
+  const dbDown = body && typeof body === "object" && body.database === "unreachable" ? "; the database does not answer" : "";
+  if (status === 503 && probe && probe.status === "timeout") return bad(`the search probe timed out (the service's limit is 5 s)${dbDown}`);
+  if (status === 503 && probe && probe.status === "failed") return bad(`the search probe failed${dbDown}`);
+  if (status !== 200) return bad(`health answered HTTP ${Number.isInteger(status) ? status : "?"}`);
+  if (!body || typeof body !== "object" || body.database !== "ok") return bad("health gave an answer the alarm doesn't recognise");
+  if (!probe) return bad("no search probe in the answer: does the service run PR 11e, with SERVICE_HEALTH_SECRET set?");
+  if (
+    typeof probe !== "object" ||
+    probe.status !== "ok" ||
+    !isMs(probe.ms) ||
+    !isMs(probe.textMs) ||
+    !(probe.vectorMs === null || isMs(probe.vectorMs)) ||
+    !Number.isInteger(probe.rows) ||
+    probe.rows < 0
+  ) {
+    return bad("the search probe's answer isn't one the alarm recognises");
+  }
+  const reasons = [];
+  if (maxMs === 0) {
+    reasons.push("forced check (MAX_MS=0)");
+  } else if (probe.ms > maxMs) {
+    const vector = probe.vectorMs === null ? "none" : `${probe.vectorMs} ms`;
+    reasons.push(`search took ${probe.ms} ms (limit ${maxMs} ms; vector ${vector}, text ${probe.textMs} ms)`);
+  }
+  if (probe.vectorMs === null) reasons.push("no chunk has a vector: the vector side did not run");
+  if (probe.rows === 0) reasons.push("the search probe found no rows: is the corpus empty?");
+  return { ok: reasons.length === 0, reasons, final: false };
+}
+
+const bad = (reason) => ({ ok: false, reasons: [reason], final: false });

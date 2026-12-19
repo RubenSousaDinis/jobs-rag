@@ -8,3 +8,10 @@ export interface Verdict {
   reasons: string[];
 }
 export declare function judgeHealth(status: number, body: unknown, maxAgeHours: number): Verdict;
+export declare const DEFAULT_MAX_MS: number;
+export declare function parseMaxMs(raw: string | undefined): number;
+export interface SearchVerdict extends Verdict {
+  /** Asking again can't change it (a refused secret). */
+  final: boolean;
+}
+export declare function judgeSearchProbe(status: number, body: unknown, maxMs: number): SearchVerdict;

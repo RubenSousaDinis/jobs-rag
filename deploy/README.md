@@ -47,7 +47,8 @@ app sends `statement_timeout` as a startup parameter, which a transaction pooler
 | `CRAWLER_MEMORY_LIMIT` | optional; the crawler's memory cap, 768m by default |
 | `DB_MEMORY_LIMIT`, `DB_SHARED_BUFFERS`, `DB_EFFECTIVE_CACHE_SIZE`, `DB_MAINTENANCE_WORK_MEM`, `DB_MAX_PARALLEL_MAINTENANCE_WORKERS`, `DB_WORK_MEM`, `DB_SHM_SIZE`, `SERVICE_MEMORY_LIMIT` | optional; the defaults in `compose.yaml` fit a machine that gives the database about 2.5 GB |
 
-**GitHub** (repository → Settings → Secrets and variables → Actions), for the crawl alarm (PR 11b):
+**GitHub** (repository → Settings → Secrets and variables → Actions), for the crawl alarm (PR 11b)
+and the search alarm (PR 11e), which reuses the same two:
 
 | Name | What |
 |---|---|

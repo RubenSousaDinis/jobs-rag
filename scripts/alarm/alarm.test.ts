@@ -200,7 +200,7 @@ describe("the alarm's code downloads nothing and imports nothing but itself and 
   it("every import in scripts/alarm/*.mjs is relative or node:", async () => {
     const dir = path.join(process.cwd(), "scripts", "alarm");
     const files = (await readdir(dir)).filter((f) => f.endsWith(".mjs"));
-    expect(files.sort()).toEqual(["alarm.mjs", "crawl-alarm.mjs", "judge.mjs"]);
+    expect(files.sort()).toEqual(["alarm.mjs", "crawl-alarm.mjs", "judge.mjs", "search-alarm.mjs"]);
     for (const f of files) {
       const text = await readFile(path.join(dir, f), "utf8");
       const specifiers = [...text.matchAll(/^\s*import\s[^"']*["']([^"']+)["']/gm)].map((m) => m[1]!);

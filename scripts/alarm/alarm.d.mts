@@ -11,3 +11,5 @@ export interface AlarmDeps {
   sleep: (ms: number) => Promise<void>;
 }
 export declare function runAlarm(deps: AlarmDeps): Promise<number>;
+export declare const SEARCH_RETRY_AFTER_MS: number;
+export declare function runSearchAlarm(deps: AlarmDeps): Promise<number>;

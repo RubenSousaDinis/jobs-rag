@@ -153,6 +153,22 @@ gh workflow run crawl-alarm.yml                      # the normal check: passes 
 
 Each run is billed as 1 minute. Twice a day comes to about 60 of the 2,000 free minutes a month.
 
+**The search alarm** is `.github/workflows/search-alarm.yml` (PR 11e, #159). Every 2 hours it asks
+`/v1/health?probe=search`, which times one real retrieval on the corpus (the vector and text queries
+a search runs, with a stored chunk vector as the query: no Voyage or LLM call). It fails, so GitHub
+e-mails you, when two asks 35 s apart are both slower than 1000 ms, timed out, failed, or got no
+answer. It turns on with the **same two secrets** as the crawl alarm above (#118): nothing new to add.
+Prove it once the same way:
+
+```sh
+gh workflow run search-alarm.yml -f max_ms=0   # 0 forces a failure at both asks: "ALARM: first ask: forced check (MAX_MS=0)"
+gh workflow run search-alarm.yml               # the normal check: "ok: search took <n> ms (limit 1000 ms)"
+```
+
+By hand, from anywhere the service is reachable: `curl -H "Authorization: Bearer $SERVICE_HEALTH_SECRET"
+"https://<service-hostname>/v1/health?probe=search"`. The service runs at most one probe per 30 s;
+inside that window it answers the last result with its age (`ageMs`). About 360 minutes a month.
+
 ## What it is not
 
 - Not the tunnel: that is set up on the host, outside this repository.

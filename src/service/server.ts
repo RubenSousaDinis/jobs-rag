@@ -4,6 +4,9 @@
 //   GET  /v1/corpus   bearer secret → { jobs, companies, chunks, lastCrawlAt } (PR 5e, for the home page)
 //   GET  /v1/health   no secret → { database } and nothing else; with the health secret (its own,
 //                     never the search secret; PR 11b) → { database, lastCrawl } for the alarm
+//   GET  /v1/health?probe=search   health secret → { database, searchProbe } (PR 11e): one real
+//                     retrieval timed (search-probe.ts), for the search alarm. Without the secret it
+//                     is plain health: the public answer, or 401, and no probe
 //
 // It faces the public internet (through a tunnel) in front of a machine at home, so every request is
 // bounded before it costs anything, in this order:
@@ -17,6 +20,10 @@
 // flood with a secret, without one, or mixed still makes one query per interval. Details need the
 // health secret (`healthSecret`); unset, they are never served, and any Authorization header gets
 // 401, so an alarm sending a stale secret fails loudly instead of reading the public answer.
+// PR 11e: the search probe is cached the same way (cachedReply), at most one real probe per
+// `searchProbeRefreshMs` (30 s), one at a time, cut at `searchProbeTimeoutMs` (answered `timeout`),
+// and outside the search slots. A request inside the window gets the last result and its age. It
+// only runs with the health secret, so a flood without one never reaches the corpus.
 // Corpus answers the same way, from a value refreshed at most every `corpusRefreshMs`: its counts
 // read the whole `jobs` table, and the home page calls it on every visit. Its order of checks is
 // route (404) → method (405) → bearer secret (401), and it never takes a search slot either.
@@ -42,6 +49,7 @@ import type { Corpus } from "../lib/rag/search-schema";
 import { formatStageLine, StageClock } from "../lib/rag/stage-clock";
 import { errorKind } from "../lib/search/error-kind";
 import { bearerChecker } from "./auth";
+import { createSearchProbe, type SearchProbeResult } from "./search-probe";
 
 export { errorKind };
 
@@ -72,6 +80,10 @@ export interface ServiceLimits {
   corpusRefreshMs: number;
   /** A corpus refresh slower than this answers `unreachable`, cached as health's is. */
   corpusTimeoutMs: number;
+  /** The search probe runs at most once in this long; a request inside it gets the last result. */
+  searchProbeRefreshMs: number;
+  /** A probe slower than this answers `timeout` (cached as such until the next one). */
+  searchProbeTimeoutMs: number;
 }
 
 export const DEFAULT_LIMITS: ServiceLimits = {
@@ -92,6 +104,11 @@ export const DEFAULT_LIMITS: ServiceLimits = {
   // The home page's line moves once a day, with the crawl; a minute old is fresh enough.
   corpusRefreshMs: 60_000,
   corpusTimeoutMs: 1_000,
+  // The alarm asks every 2 hours and once more 35 s later: 30 s lets that second ask probe afresh,
+  // and caps what anyone holding the health secret can make the corpus do at 2 probes a minute.
+  searchProbeRefreshMs: 30_000,
+  // Above the 4 s statement_timeout, so a slow statement is cut by Postgres first; then the reply.
+  searchProbeTimeoutMs: 5_000,
 };
 
 export interface LastCrawl {
@@ -132,6 +149,8 @@ export interface ServiceDeps {
   lastCrawl?: () => Promise<LastCrawl | null>;
   /** Corpus's probe; default `readCorpus(sql)`. Tests pass a slow, failing or counting one. */
   corpus?: () => Promise<Corpus>;
+  /** The search probe (PR 11e); default `createSearchProbe(sql)`. Tests pass a slow, failing or counting one. */
+  searchProbe?: () => Promise<SearchProbeResult>;
 }
 
 export interface SearchService {
@@ -159,6 +178,15 @@ const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIO
 /** `application/json`, with or without parameters (`; charset=utf-8`). */
 function isJson(contentType: string | undefined): boolean {
   return contentType?.split(";")[0]?.trim().toLowerCase() === "application/json";
+}
+
+/** The probe's part of `/v1/health?probe=search`, before its age is added. */
+type SearchProbeOutcome = ({ status: "ok" } & SearchProbeResult) | { status: "failed" | "timeout" };
+
+/** `probe=search` in the query string, exactly; any other value is plain health. */
+function wantsSearchProbe(url: string | undefined): boolean {
+  const at = (url ?? "").indexOf("?");
+  return at >= 0 && new URLSearchParams((url ?? "").slice(at + 1)).get("probe") === "search";
 }
 
 type BodyResult = { kind: "ok"; body: Buffer } | { kind: "too_large" } | { kind: "gone" };
@@ -300,41 +328,51 @@ export function createSearchService(deps: ServiceDeps): SearchService {
 
   /**
    * A cached reply, refreshed by at most one probe at a time: health's pattern (PR 5b review), also
-   * used by corpus. A value younger than `refreshMs` is served as is. Otherwise the next request
-   * starts the probe, or joins the one running, and waits up to `timeoutMs`.
+   * used by corpus and the search probe. A value younger than `refreshMs` is served as is, with the
+   * time it was made (`at`). Otherwise the next request starts the probe, or joins the one running,
+   * and waits up to `timeoutMs`. A failed probe answers `failed`, one past its limit `timedOut`
+   * (both default to `{ database: "unreachable" }`).
    */
-  function cachedReply<T>(probe: () => Promise<T>, toBody: (value: T) => unknown, refreshMs: number, timeoutMs: number): () => Promise<Reply> {
+  function cachedReply<T>(
+    probe: () => Promise<T>,
+    toBody: (value: T) => unknown,
+    refreshMs: number,
+    timeoutMs: number,
+    replies: { failed?: Reply; timedOut?: Reply } = {},
+  ): () => Promise<{ reply: Reply; at: number }> {
+    const failed = replies.failed ?? UNREACHABLE;
+    const timedOutReply = replies.timedOut ?? UNREACHABLE;
     let cache: { reply: Reply; at: number } | null = null;
     // The probe itself, cleared only when it settles: never two at once, even when one outlives its
     // time limit (Postgres' statement_timeout ends it).
-    let probing: Promise<Reply> | null = null;
+    let probing: Promise<{ reply: Reply; at: number }> | null = null;
 
-    function refresh(): Promise<Reply> {
+    function refresh(): Promise<{ reply: Reply; at: number }> {
       probing ??= probe()
         .then(
           (value): Reply => ({ status: 200, body: toBody(value) }),
-          (err: unknown): Reply => ({ ...UNREACHABLE, errorKind: errorKind(err) }),
+          (err: unknown): Reply => ({ ...failed, errorKind: errorKind(err) }),
         )
         .then((reply) => {
           cache = { reply, at: Date.now() };
-          return reply;
+          return cache;
         })
         .finally(() => {
           probing = null;
         });
       let timer: NodeJS.Timeout | undefined;
-      const timedOut = new Promise<Reply>((resolve) => {
+      const timedOut = new Promise<{ reply: Reply; at: number }>((resolve) => {
         timer = setTimeout(() => {
           // Cached too, so requests until the next interval don't each wait out the limit.
-          cache = { reply: UNREACHABLE, at: Date.now() };
-          resolve(UNREACHABLE);
+          cache = { reply: timedOutReply, at: Date.now() };
+          resolve(cache);
         }, timeoutMs);
       });
       return Promise.race([probing, timedOut]).finally(() => clearTimeout(timer));
     }
 
     return async () => {
-      if (cache && Date.now() - cache.at < refreshMs) return cache.reply;
+      if (cache && Date.now() - cache.at < refreshMs) return cache;
       return refresh();
     };
   }
@@ -351,6 +389,26 @@ export function createSearchService(deps: ServiceDeps): SearchService {
     return { ...r, body: { database: body.database } };
   };
   const corpusRoute = cachedReply(deps.corpus ?? (() => readCorpus(deps.sql)), (corpus) => corpus, limits.corpusRefreshMs, limits.corpusTimeoutMs);
+  const searchProbeRoute = cachedReply(
+    deps.searchProbe ?? createSearchProbe(deps.sql),
+    (result): SearchProbeOutcome => ({ status: "ok", ...result }),
+    limits.searchProbeRefreshMs,
+    limits.searchProbeTimeoutMs,
+    {
+      failed: { status: 503, body: { status: "failed" } satisfies SearchProbeOutcome },
+      timedOut: { status: 503, body: { status: "timeout" } satisfies SearchProbeOutcome },
+    },
+  );
+  /**
+   * `{ database, searchProbe }`: the database line from health's cached value, the probe's last
+   * outcome with its age. 200 only when the probe answered in time; 503 otherwise.
+   */
+  async function searchProbeReply(): Promise<Reply> {
+    const [health, probed] = await Promise.all([healthRoute(), searchProbeRoute()]);
+    const database = (health.reply.body as { database?: unknown }).database;
+    const searchProbe = { ...(probed.reply.body as SearchProbeOutcome), ageMs: Date.now() - probed.at };
+    return { status: probed.reply.status, body: { database, searchProbe }, errorKind: probed.reply.errorKind ?? health.reply.errorKind };
+  }
 
   async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const started = performance.now();
@@ -373,18 +431,20 @@ export function createSearchService(deps: ServiceDeps): SearchService {
     if (path === "/v1/health") {
       if (req.method !== "GET") return reply({ status: 405, body: { error: "method_not_allowed" }, headers: { allow: "GET" }, close: true });
       const authorization = req.headers.authorization;
-      if (authorization === undefined) return reply(publicHealth(await healthRoute()));
+      if (authorization === undefined) return reply(publicHealth((await healthRoute()).reply));
       if (!isHealthAuthorised?.(authorization)) {
         return reply({ status: 401, body: { error: "unauthorized" }, headers: { "www-authenticate": "Bearer" }, close: true });
       }
-      return reply(await healthRoute());
+      // Only after the secret: without it, `?probe=search` is plain health and runs nothing more.
+      if (wantsSearchProbe(req.url)) return reply(await searchProbeReply());
+      return reply((await healthRoute()).reply);
     }
     if (path === "/v1/corpus") {
       if (req.method !== "GET") return reply({ status: 405, body: { error: "method_not_allowed" }, headers: { allow: "GET" }, close: true });
       if (!isAuthorised(req.headers.authorization)) {
         return reply({ status: 401, body: { error: "unauthorized" }, headers: { "www-authenticate": "Bearer" }, close: true });
       }
-      return reply(await corpusRoute());
+      return reply((await corpusRoute()).reply);
     }
     if (path !== "/v1/search") return reply({ status: 404, body: { error: "not_found" }, close: true });
     if (req.method !== "POST") return reply({ status: 405, body: { error: "method_not_allowed" }, headers: { allow: "POST" }, close: true });

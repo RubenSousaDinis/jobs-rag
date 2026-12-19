@@ -1,0 +1,55 @@
+# The search alarm (PR 11e, #159): every 2 hours, ask the search service to time one real retrieval
+# on the corpus (`/v1/health?probe=search`: the vector and text queries search() runs, with a stored
+# chunk vector as the query, so no Voyage or LLM call and $0). Live search crawled for hours twice
+# (12-17, 12-19) while health said "ok"; this catches that. The job fails, and GitHub e-mails the
+# owner, only when two asks 35 s apart are both bad: slower than 1000 ms, timed out, failed, or no
+# answer. What it checks: scripts/alarm/judge.mjs (judgeSearchProbe).
+#
+# Rules this file keeps (the same as crawl-alarm.yml):
+#   - No code is downloaded at run time: the runner's own Node runs scripts/alarm/*.mjs, which import
+#     only each other and node: built-ins (scripts/alarm/alarm.test.ts checks). No setup-node, no
+#     install. The one action, checkout, is pinned by commit.
+#   - It reuses crawl-alarm's two repository secrets, CRAWL_ALARM_URL and CRAWL_ALARM_SECRET: no new
+#     secret to add (#118). They are passed by env to one step and never printed: the script prints
+#     reasons only (never an error's message, which names the host).
+#   - Cost: 12 scheduled runs a day. A good run takes seconds and a bad one about 40-80 s (two asks,
+#     35 s apart), each billed as 1 minute (2 at worst): about 360 minutes a month of the 2,000 free
+#     (the repo is private), 720 if every run were bad. With crawl-alarm's ~60, about 420 a month.
+#     A forced run adds 1 minute.
+name: search-alarm
+
+on:
+  schedule:
+    # Minute 23 of every even hour, UTC: off the hour, when GitHub's scheduler is busiest.
+    - cron: "23 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      max_ms:
+        description: "Fail when search takes longer than this many ms at both asks (0 forces a failure, to prove the e-mail arrives)"
+        required: false
+        default: "1000"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: search-alarm
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/alarm
+
+      - name: Ask the search service to time one real search
+        env:
+          CRAWL_ALARM_URL: ${{ secrets.CRAWL_ALARM_URL }}
+          CRAWL_ALARM_SECRET: ${{ secrets.CRAWL_ALARM_SECRET }}
+          # Through env, never inline in the script: an input is text, not code.
+          MAX_MS: ${{ inputs.max_ms }}
+        run: node scripts/alarm/search-alarm.mjs
