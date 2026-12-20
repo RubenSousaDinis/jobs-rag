@@ -146,6 +146,8 @@ export function cvError(cv: string): string | null {
   return null;
 }
 export const CV_EMPTY = "Paste your CV first: there is nothing to match yet.";
+/** Beside the disabled button while the box is empty or only spaces (#180; PRD 002: disabled until there is text). */
+export const MATCH_NEEDS_CV = "Paste or upload your CV to match.";
 export const cvTooLong = (length: number, max: number) => `${n(length)} characters: ${n(length - max)} over the limit of ${n(max)}. Shorten it and match again.`;
 
 // ---- what was removed (state 31) ----

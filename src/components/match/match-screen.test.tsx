@@ -94,12 +94,60 @@ describe("the form", () => {
     expect(main().textContent).toContain("What is stored: nothing of the CV. Not its text, not the result.");
   });
 
-  it("1 · an empty CV: the error under the box, focus in the box, nothing sent", async () => {
+  // #180: an empty box disables the button (PRD 002), and the line beside it says why.
+  const matchButton = () => screen.getByRole("button", { name: "Match my CV" }) as HTMLButtonElement;
+  const why = () => document.getElementById("match-why")!;
+
+  it("1 · an empty CV: the button disabled, the reason beside it, nothing sent", () => {
     show();
+    expect(matchButton().disabled).toBe(true);
+    expect(why().hidden).toBe(false);
+    expect(why().textContent).toBe("Paste or upload your CV to match.");
+    expect(matchButton().getAttribute("aria-describedby")?.split(" ")).toContain("match-why");
     submit();
-    expect(document.getElementById("cv-error")!.textContent).toBe("Paste your CV first: there is nothing to match yet.");
-    expect(box().getAttribute("aria-invalid")).toBe("true");
-    await focusLandsOn(box);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("1 · whitespace only is still empty: the button stays disabled", () => {
+    show();
+    paste("   \n\t  ");
+    expect(matchButton().disabled).toBe(true);
+    expect(why().hidden).toBe(false);
+  });
+
+  it("typed text enables the button and hides the reason; clearing it disables it again", async () => {
+    const user = userEvent.setup();
+    show();
+    await user.type(box(), "A");
+    expect(matchButton().disabled).toBe(false);
+    expect(why().hidden).toBe(true);
+    expect(matchButton().getAttribute("aria-describedby")?.split(" ")).not.toContain("match-why");
+    await user.clear(box());
+    expect(matchButton().disabled).toBe(true);
+  });
+
+  it("text filled from an uploaded PDF enables the button", async () => {
+    const text = "Backend engineer, 7 years.";
+    const page = { getTextContent: async () => ({ items: [{ str: text, hasEOL: true }] }) };
+    const reader = { getDocument: () => ({ promise: Promise.resolve({ numPages: 1, getPage: async () => page }), destroy: async () => undefined }) };
+    show({ loadPdfReader: () => Promise.resolve(reader) });
+    expect(matchButton().disabled).toBe(true);
+    const input = document.getElementById("cv-file") as HTMLInputElement;
+    Object.defineProperty(input, "files", { value: [new File(["%PDF-1.7\n", "synthetic"], "cv.pdf", { type: "application/pdf" })], configurable: true });
+    await act(async () => {
+      fireEvent.change(input);
+    });
+    await waitFor(() => expect(box().value).toContain(text));
+    expect(matchButton().disabled).toBe(false);
+  });
+
+  it("a refusal takes precedence over empty: the button refused (aria-disabled, focusable), not disabled", async () => {
+    show({ initialLeft: 0, initialRefusal: { reason: "rate_limited", action: "cv_match", scope: "ip", retryAt: "2026-12-14T00:00:00.000Z" } });
+    expect(matchButton().disabled).toBe(false);
+    expect(matchButton().getAttribute("aria-disabled")).toBe("true");
+    expect(why().hidden).toBe(true);
+    submit();
+    await focusLandsOn(banner);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

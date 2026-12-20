@@ -363,9 +363,10 @@ mark { background: none; color: inherit; text-decoration: underline; text-decora
 .privacy b { font-weight: 600; }
 .go { margin-top: var(--space-5); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); max-width: var(--col-main); }
 .go p { font-size: var(--text-sm); color: var(--c-muted); flex: 1 1 200px; min-width: 0; }
+.go-lines { flex: 1 1 200px; min-width: 0; }
 /* Refused, not removed: the button stays in the tab order and says why beside it. */
-.btn[aria-disabled="true"] { background: var(--c-surface); color: var(--c-muted); border: var(--rule) dashed var(--c-control); cursor: not-allowed; }
-.btn[aria-disabled="true"]:active { translate: none; }
+.btn[aria-disabled="true"], .btn:disabled { background: var(--c-surface); color: var(--c-muted); border: var(--rule) dashed var(--c-control); cursor: not-allowed; }
+.btn[aria-disabled="true"]:active, .btn:disabled:active { translate: none; }
 /* PR 10k: a CV's PDF, read in this browser (design 10 handoff 11.2). No new token, no new colour. */
 .cv-file { margin-top: var(--space-3); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); max-width: var(--col-main); }
 .cv-file .or { font-size: var(--text-sm); color: var(--c-muted); }

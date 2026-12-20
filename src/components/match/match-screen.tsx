@@ -29,6 +29,7 @@ import {
   internalNotice,
   leftLine,
   matchAgainLine,
+  MATCH_NEEDS_CV,
   MATCHES_A_DAY,
   noJobsNotice,
   notSavedNotice,
@@ -436,6 +437,10 @@ function Form({ cv, error, left, blocked, notice, noticeRole, switchOff, example
   const counted = cvCount(cv.length);
   // While a PDF is read the button is refused as when matching is closed; pressing it says why.
   const refused = blocked || pdf.reading !== null;
+  // Nothing to match (#180, PRD 002): truly disabled, unlike a refusal. A refusal wins, so the
+  // button keeps saying why matching is closed even over an empty box. Server-rendered disabled
+  // too: without the script the form cannot match anyway (the noscript notice points to /search).
+  const empty = !refused && !cv.trim();
   return (
     <div className="split">
       <div>
@@ -513,8 +518,9 @@ function Form({ cv, error, left, blocked, notice, noticeRole, switchOff, example
             <button
               className="btn btn-solid"
               type={refused ? "button" : "submit"}
-              aria-describedby="left"
+              aria-describedby={empty ? "match-why left" : "left"}
               aria-disabled={refused || undefined}
+              disabled={empty}
               onClick={
                 refused
                   ? (e) => {
@@ -528,7 +534,12 @@ function Form({ cv, error, left, blocked, notice, noticeRole, switchOff, example
             >
               {FORM_WORDS.button}
             </button>
-            <p id="left">{leftLine(left)}</p>
+            <div className="go-lines">
+              <p id="match-why" hidden={!empty}>
+                {MATCH_NEEDS_CV}
+              </p>
+              <p id="left">{leftLine(left)}</p>
+            </div>
           </div>
         </form>
         <p className="example-link">
