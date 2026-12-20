@@ -1856,3 +1856,12 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Brief lessons:** "say plainly what the number can't tell you" should be in any brief for a public metric; I left it to the review. Telling the engineer where the snapshot lives saved the exploration it would otherwise have needed (I spent ~15 calls finding it).
 - Local node_modules in the main checkout lacks pdfjs-dist (typecheck in symlinked worktrees fails on cv-pdf); `pnpm install` in main fixes it.
 - **Follow-ups (not filed), moved from the state file:** 7f label/Newest use the card's date but 5q ranks on every copy; sort switch counts against the per-IP search limit; `ageText` "12 months ago" for 345–364 days; location-line.ts/note.ts both pick location tags; alarm constants duplicated; 5r: answer prompt isn't told a search is missing; retry count not a named constant; a cache write failing before the deadline still fails the embed step; 6d: pooled rows still store recallAtK in results.json (the md masks it). Flaky on shared Postgres: prewarm.test.ts, search.test.ts "HNSW forced", eval/snapshot.test.ts, search-late-text.test.ts, redact guardCv timing.
+
+## 2026-12-20 (build run, 21:50–22:05): server incident closed, PR 5s deployed
+
+- **Frontier:** no directives. #190 answered (CEO started Container Manager; chat CTO brought db, service, cloudflared up). No answers on #189, #192, #172, #156. Nothing buildable: every open feature waits on the CEO or the CPO.
+- **Crawl run 13:** died with Container Manager at ~02:10 UTC after 1,588,201 Voyage tokens; its row still says `running` until the next crawl marks it failed. Next crawl 03:17 UTC 12-21 (run 14). #174 now waits on run 14.
+- **Deployed main to the server** (PR 5s, #184) at 21:52 UTC with no crawl running: `up` rebuilt the service (~86 s), `crawler-up` restarted the idle crawler on current code. search-alarm: first run right after the restart failed (text leg 2483 ms cold, then a 4,084 ms health answer the alarm didn't recognise); re-run 2 min later passed at 709 ms. #190 closed.
+- **Not verified:** 5s under crawl load (its real check); next cycle after 03:17 UTC reads the embed timings.
+- **Spend:** Anthropic $0; Voyage 0 from PRs (run 13 final 1.59M; total ~64.3M).
+- **What went wrong:** nothing new. The cold first search after a restart (~2.5 s, prewarm notwithstanding) is the second sighting (1028 ms after the CEO's restart); watching, not filed.
