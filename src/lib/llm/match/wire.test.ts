@@ -13,6 +13,7 @@ import { card, chunk } from "./test-support";
 import { matchLineSchema, outcomeLineSchema, stepEventSchema } from "./wire";
 
 const limit: MatchLimit = { max: 3, used: 2, resetsAt: new Date("2026-12-14T00:00:00.000Z") };
+const searches = { asked: 3, answered: 3, retried: 0 };
 const timings: MatchTimings = { profileMs: 1_180, searchMs: 420, answerMs: 12_900, totalMs: 14_600 };
 const removed = { emails: 1, phones: 1, links: 0 };
 const spend: MatchSpend = {
@@ -105,16 +106,16 @@ const VARIANTS: Record<VariantKey, Case[]> = {
     { name: "invalid", outcome: { status: "failed", step: "profile", failure: { reason: "invalid_output", detail: "schema" }, message: "m", removed, spend, limit, timings }, counted: true },
   ],
   "failed:search": [
-    { name: "unavailable", outcome: { status: "failed", step: "search", failure: { reason: "unavailable" }, message: "m", removed, profile, spend, limit, timings }, counted: true },
-    { name: "invalid input", outcome: { status: "failed", step: "search", failure: { reason: "invalid_input" }, message: "m", removed, profile, spend, limit, timings }, counted: true },
+    { name: "unavailable", outcome: { status: "failed", step: "search", failure: { reason: "unavailable" }, message: "m", counted: false, removed, profile, searches: { asked: 3, answered: 0, retried: 3 }, spend, limit, timings }, counted: false },
+    { name: "invalid input", outcome: { status: "failed", step: "search", failure: { reason: "invalid_input" }, message: "m", counted: true, removed, profile, searches: { asked: 3, answered: 0, retried: 0 }, spend, limit, timings }, counted: true },
   ],
   "failed:internal": [
     { name: "before the slot", outcome: { status: "failed", step: "internal", message: "m", counted: false }, counted: false },
     { name: "after the slot", outcome: { status: "failed", step: "internal", message: "m", counted: true, limit }, counted: true },
   ],
   no_jobs: [
-    { name: "hybrid", outcome: { status: "no_jobs", message: "m", removed, profile, searchMode: { used: "hybrid" }, spend, limit, timings }, counted: true },
-    { name: "words only", outcome: { status: "no_jobs", message: "m", removed, profile, searchMode: { used: "words_only", reason: "no-embedder" }, spend, limit, timings }, counted: true },
+    { name: "hybrid", outcome: { status: "no_jobs", message: "m", removed, profile, searchMode: { used: "hybrid" }, searches, spend, limit, timings }, counted: true },
+    { name: "words only", outcome: { status: "no_jobs", message: "m", removed, profile, searchMode: { used: "words_only", reason: "no-embedder" }, searches, spend, limit, timings }, counted: true },
   ],
   matched: [
     {
@@ -127,6 +128,7 @@ const VARIANTS: Record<VariantKey, Case[]> = {
         profile,
         profileDropped: ["wizard"],
         searchMode: { used: "words_only", reason: "embedder-failed" },
+        searches: { asked: 3, answered: 2, retried: 1 },
         spend,
         limit,
         timings,
@@ -143,7 +145,7 @@ const VARIANTS: Record<VariantKey, Case[]> = {
       ] as const
     ).map((failure): Case => ({
       name: `without reasons: ${failure.reason}`,
-      outcome: { status: "matched", jobs, answer: { ok: false, failure, message: "m" }, removed, profile, profileDropped: [], searchMode: { used: "hybrid" }, spend, limit, timings: { profileMs: 1, searchMs: 2, answerMs: 3, totalMs: 7 } },
+      outcome: { status: "matched", jobs, answer: { ok: false, failure, message: "m" }, removed, profile, profileDropped: [], searchMode: { used: "hybrid" }, searches, spend, limit, timings: { profileMs: 1, searchMs: 2, answerMs: 3, totalMs: 7 } },
       counted: true,
     })),
   ],

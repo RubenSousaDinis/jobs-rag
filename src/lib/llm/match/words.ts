@@ -316,9 +316,10 @@ const withCount = (base: string, counted: boolean, yes: string, no: string) => `
 
 /** State 9: the search failed after the first model read the CV. */
 export function searchNotice(reason: "unavailable" | "invalid_input", removed: Removed, ctx: NoticeContext): MatchNotice {
-  const counted = withCount("The first model had already read your CV, ", ctx.counted, `so this attempt counted as one of ${TODAYS}.`, "but this did not use one of your matches.");
+  // Issue #179: when the service couldn't serve the match, the address got its slot back (match.ts).
+  const counted = ctx.counted ? `The first model had already read your CV, so this attempt counted as one of ${TODAYS}.` : countedSentence(false);
   const sentence = `The search service gave no usable answer, so there were no jobs to read your CV against. ${counted} Your CV is still in the box.${reason === "invalid_input" ? " If filters are on, switch them off before you match again." : ""}`;
-  const why = reason === "invalid_input" ? "search: the request was refused as malformed · a fault in this site or in the filters" : "search: unavailable · 3 searches, none retried";
+  const why = reason === "invalid_input" ? "search: the request was refused as malformed · a fault in this site or in the filters" : "search: unavailable · 3 searches, each that failed retried once";
   return { heading: HEADINGS.searchDown, sentence, why: [`${why}${leftSuffix(ctx.left)}`, removedShort(removed)], action: "try_again" };
 }
 
@@ -494,7 +495,7 @@ export const WAIT_WORDS = {
       },
       {
         name: jobs === null ? "Searching the jobs" : `Searching ${n(jobs)} jobs`,
-        text: `Three searches, by meaning and by words. The 8 closest jobs go to the next step. Each search gives up after ${s(REMOTE_TIMEOUT_MS)} seconds.`,
+        text: `Three searches, by meaning and by words. The 8 closest jobs go to the next step. Each search gives up after ${s(REMOTE_TIMEOUT_MS)} seconds, and one that fails is tried once more.`,
       },
       {
         name: "Writing the reasons",

@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  * fails `next build` with "It needs to be a static number" (PR 10c). route.test.ts fails when the
  * two disagree, so a change to the match's timeouts can't leave this behind.
  */
-export const maxDuration = 85;
+export const maxDuration = 90;
 
 export async function POST(request: Request): Promise<Response> {
   return handleMatchPost(request, productionMatchDeps(process.env, (work) => after(work)));

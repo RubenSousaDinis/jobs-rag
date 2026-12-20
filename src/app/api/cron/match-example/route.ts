@@ -10,12 +10,12 @@ import { matchSql } from "@/lib/ui/server/match-db";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 /**
- * A match at its worst case (MATCH_WORST_CASE_MS, 85 s) plus the corpus read (one search-service
- * request, REMOTE_TIMEOUT_MS) and the store queries: 95 s. A literal, because Next reads segment
+ * A match at its worst case (MATCH_WORST_CASE_MS, 90 s) plus the corpus read (one search-service
+ * request, REMOTE_TIMEOUT_MS) and the store queries: 100 s. A literal, because Next reads segment
  * config at build time without running the file (see api/match/route.ts). Hobby allows up to 300 s
  * with Fluid compute (PR 10l body cites the page). route.test.ts checks the sum.
  */
-export const maxDuration = 95;
+export const maxDuration = 100;
 
 export async function GET(request: Request): Promise<Response> {
   const env = process.env;

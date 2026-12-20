@@ -502,8 +502,13 @@ export function matchTestLines(state: MatchTestState, now: Date): TimedLine[] {
     });
   const profileFails = (failure: Extract<WireOutcome, { step: "profile" }>["failure"], ms: number, calls: ReturnType<typeof call>[] = []) =>
     plan({ profileMs: ms, failedAt: "profile" }, { status: "failed", step: "profile", failure, message: "Your CV could not be read this time.", removed: removedSome, spend: { calls, totalUsd: total("0", ...calls.map((c) => c.costUsd)) } });
+  // Issue #179: a search service that couldn't serve the match gives the address its slot back.
   const searchFails = (reason: "unavailable" | "invalid_input") =>
-    plan({ profileMs: 1_100, searchMs: 5_000, failedAt: "search" }, { status: "failed", step: "search", failure: { reason }, message: "The match could not run: search is unavailable.", removed: removedSome, spend: { calls: [PROFILE_CALL], totalUsd: total(PROFILE_CALL.costUsd) } });
+    plan(
+      { profileMs: 1_100, searchMs: reason === "unavailable" ? 10_000 : 300, failedAt: "search" },
+      { status: "failed", step: "search", failure: { reason }, message: "The match could not run: search is unavailable.", removed: removedSome, spend: { calls: [PROFILE_CALL], totalUsd: total(PROFILE_CALL.costUsd) } },
+      reason === "unavailable" ? { counted: false, limit: { ...limit, used: limit.used - 1 } } : counted,
+    );
 
   switch (state) {
     case "cv-empty":

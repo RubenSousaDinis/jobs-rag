@@ -96,7 +96,10 @@ export function resultNote(m: Matched, l: Layout, searched: number | null, cv = 
   if (l.unparsed) parts.push(`${l.unparsed} without a verdict`);
   if (l.skipped) parts.push(`${l.skipped} not mentioned`);
   if (l.unreached) parts.push(`${l.unreached} not reached`);
-  return [`3 search phrases drafted from ${cv}`, `${searched === null ? "" : `${num(searched)} jobs searched · `}${mode} · ${n} kept, at most 2 per company`, parts.join(" · ")];
+  // Issue #179: the jobs may come from fewer searches than were drafted; the note says so.
+  const s = m.searches;
+  const missing = s && s.answered < s.asked ? ` · ${s.answered} answered, ${s.asked - s.answered} did not after a retry` : "";
+  return [`3 search phrases drafted from ${cv}${missing}`, `${searched === null ? "" : `${num(searched)} jobs searched · `}${mode} · ${n} kept, at most 2 per company`, parts.join(" · ")];
 }
 
 // ---- one job's lines, numbers and sources (3.11, 3.12) ----

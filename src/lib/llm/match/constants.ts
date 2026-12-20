@@ -8,7 +8,10 @@
 //
 // Imports nothing (constants.test.ts walks the imports, as wire.test.ts does for wire.ts).
 
-/** The search client's timeout for one request to the search service. Three run together in a match. */
+/**
+ * The search client's timeout for one request to the search service. Three run together in a match,
+ * and each that comes back unavailable runs once more (retrieve.ts, issue #179).
+ */
 export const REMOTE_TIMEOUT_MS = 5_000;
 
 /** Not in the spec. Haiku answers a parse in about a second; a CV is ~4k tokens in (spec §9 table). */
@@ -17,10 +20,10 @@ export const PROFILE_TIMEOUT_MS = 15_000;
 export const ANSWER_TIMEOUT_MS = 60_000;
 /**
  * The longest a match can take with every step at its limit: the profile, the three searches (run
- * together, each bounded by REMOTE_TIMEOUT_MS) and the answer, plus slack for the limit and ledger
- * queries. The route's maxDuration is checked against it (route.test.ts).
+ * together, each bounded by REMOTE_TIMEOUT_MS) and their one retry round, and the answer, plus
+ * slack for the limit and ledger queries. The route's maxDuration is checked against it (route.test.ts).
  */
-export const MATCH_WORST_CASE_MS = PROFILE_TIMEOUT_MS + REMOTE_TIMEOUT_MS + ANSWER_TIMEOUT_MS + 5_000;
+export const MATCH_WORST_CASE_MS = PROFILE_TIMEOUT_MS + 2 * REMOTE_TIMEOUT_MS + ANSWER_TIMEOUT_MS + 5_000;
 
 /** The jobs a match reads at most (retrieve.ts): the result says "the 8 open jobs closest". */
 export const MATCH_JOBS = 8;

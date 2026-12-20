@@ -334,7 +334,7 @@ describe("the wait", () => {
     submit();
     // Steps 1 and 2 done, step 3 running: then the clock jumps past 20 s.
     await waitFor(() => expect(main().querySelector('[role="status"]')!.textContent).toBe("Step 3 of 3: Writing the reasons."));
-    expect(main().textContent).toContain("Usually 8 to 20 seconds in all, and 85 at the very most.");
+    expect(main().textContent).toContain("Usually 8 to 20 seconds in all, and 90 at the very most.");
     vi.setSystemTime(new Date(NOW.getTime() + 21_000));
     await waitFor(() => expect(main().textContent).toContain("Taking longer than usual. Writing the reasons gives up 60 seconds after it started"), { timeout: 3_000 });
     // The announcement is the effect's own update, one render after the note.
@@ -404,7 +404,7 @@ describe("CTO review round 1: lines the page must not trust, and a window it can
     // Handoff 6.1: "count unknown: `3 a day per address`", and no "{n} left today" in the reason line.
     expect(document.getElementById("left")!.textContent).toBe("3 a day per address");
     expect(main().textContent).not.toContain("left today");
-    expect(banner().textContent).toContain("search: unavailable · 3 searches, none retried");
+    expect(banner().textContent).toContain("search: unavailable · 3 searches, each that failed retried once");
   });
 });
 
@@ -422,7 +422,7 @@ describe("each ending reaches the page with its heading (6.1)", () => {
     ["profile-timeout", "Your CV could not be read this time.", "claude-haiku-5-5 · no answer after 15 s · the request was stopped · 1 left today"],
     ["profile-error", "Your CV could not be read this time.", "claude-haiku-5-5 · API error, status 529 · 1 left today"],
     ["profile-invalid", "Your CV could not be read this time.", "answer not usable: not the expected fields"],
-    ["search-down", "The match could not run: search is unavailable.", "so this attempt counted as one of today’s 3."],
+    ["search-down", "The match could not run: search is unavailable.", "This did not use one of your matches."],
     ["search-invalid", "The match could not run: search is unavailable.", "If filters are on, switch them off before you match again."],
     ["no-jobs", "No open job matched your CV.", "0 jobs found by 3 searches · hybrid · 1 left today"],
     ["no-jobs-words", "No open job matched your CV.", "Search by meaning was unavailable, so the jobs were looked for by word matching only."],

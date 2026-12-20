@@ -4,7 +4,7 @@
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
-import { limitRequest, pruneRateLimits, readWindows, takeSlot, visitorHash, type RateLimitDeps } from "./rate-limit";
+import { giveBackAddressSlot, limitRequest, pruneRateLimits, readWindows, takeSlot, visitorHash, type RateLimitDeps } from "./rate-limit";
 import type { Action, WindowRule } from "./rules";
 
 const CONCURRENCY = 20;
@@ -307,5 +307,40 @@ describe("what a slot leaves (PR 10c): the windows after the request, and a read
     expect(r.ok && r.ipHash).toBe(visitorHash(env, "203.0.113.7", nowMs));
     expect(visitorHash(env, "not an address", nowMs)).toBe(visitorHash(env, null, nowMs));
     expect(visitorHash({}, "203.0.113.7", nowMs)).toBeNull();
+  });
+});
+
+describe("giving back an address slot (issue #179)", () => {
+  const ipKey = "cv_match:86400s:ip:hash-a";
+  async function counts() {
+    return tdb.sql<{ day: string; count: number }[]>`
+      select window_start::date::text as day, count from rate_limits where key = ${ipKey} order by window_start`;
+  }
+
+  it("gives back only in the window named by resetsAt: the day before midnight drops by 1, the new day is unchanged", async () => {
+    nowMs = Date.UTC(2026, 11, 12, 23, 59, 59, 900);
+    const before = await takeSlot(deps(), "cv_match", "hash-a");
+    nowMs = Date.UTC(2026, 11, 13, 0, 0, 5);
+    await take("cv_match", "hash-a", 2);
+    expect(await counts()).toEqual([
+      { day: "2026-12-12", count: 1 },
+      { day: "2026-12-13", count: 2 },
+    ]);
+    const resetsAt = before.ok ? before.windows.find((w) => w.scope === "ip")!.resetsAt : null;
+    expect(await giveBackAddressSlot(deps(), "cv_match", "hash-a", resetsAt!)).toBe(0);
+    expect(await counts()).toEqual([
+      { day: "2026-12-12", count: 0 },
+      { day: "2026-12-13", count: 2 },
+    ]);
+    // The global windows keep every slot.
+    expect((await tdb.sql`select count from rate_limits where key = 'cv_match:86400s:global' order by window_start`).map((r) => r.count)).toEqual([1, 2]);
+  });
+
+  it("a window already at 0: returns null and the count stays 0, never negative", async () => {
+    const taken = await takeSlot(deps(), "cv_match", "hash-a");
+    const resetsAt = taken.ok ? taken.windows.find((w) => w.scope === "ip")!.resetsAt : null;
+    expect(await giveBackAddressSlot(deps(), "cv_match", "hash-a", resetsAt!)).toBe(0);
+    expect(await giveBackAddressSlot(deps(), "cv_match", "hash-a", resetsAt!)).toBeNull();
+    expect(await counts()).toEqual([{ day: "2026-12-12", count: 0 }]);
   });
 });

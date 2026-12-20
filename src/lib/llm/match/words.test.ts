@@ -176,7 +176,7 @@ describe("state 9: search unavailable", () => {
     expect(r.sentence).toBe(
       "The search service gave no usable answer, so there were no jobs to read your CV against. The first model had already read your CV, so this attempt counted as one of today’s 3. Your CV is still in the box.",
     );
-    expect(r.why).toEqual(["search: unavailable · 3 searches, none retried · 2 left today", "removed before sending: 1 e-mail address · 1 phone number · 2 links"]);
+    expect(r.why).toEqual(["search: unavailable · 3 searches, each that failed retried once · 2 left today", "removed before sending: 1 e-mail address · 1 phone number · 2 links"]);
     expect(r.action).toBe("try_again");
   });
   it("the request refused as malformed, with the count unknown", () => {
@@ -184,8 +184,10 @@ describe("state 9: search unavailable", () => {
     expect(r.sentence).toMatch(/Your CV is still in the box\. If filters are on, switch them off before you match again\.$/);
     expect(r.why[0]).toBe("search: the request was refused as malformed · a fault in this site or in the filters");
   });
-  it("not counted: the sentence says so", () => {
-    expect(searchNotice("unavailable", SOME, ctx(false)).sentence).toContain("The first model had already read your CV, but this did not use one of your matches.");
+  it("not counted (#179: the search service couldn't serve it): the sentence says so, in countedSentence's words", () => {
+    expect(searchNotice("unavailable", SOME, ctx(false)).sentence).toBe(
+      "The search service gave no usable answer, so there were no jobs to read your CV against. This did not use one of your matches. Your CV is still in the box.",
+    );
   });
 });
 
@@ -276,7 +278,7 @@ describe("state 14: words only", () => {
 describe("state 23: slow, and the wait's words", () => {
   it("the slow note and the steps", () => {
     expect(WAIT_WORDS.slowHeading).toBe("Taking longer than usual.");
-    expect(WAIT_WORDS.slow).toBe("Writing the reasons gives up 60 seconds after it started, and the page then shows the jobs without reasons. The whole match takes 85 seconds at the very most.");
+    expect(WAIT_WORDS.slow).toBe("Writing the reasons gives up 60 seconds after it started, and the page then shows the jobs without reasons. The whole match takes 90 seconds at the very most.");
     expect(WAIT_WORDS.slowAfterS).toBe(20);
     expect(WAIT_WORDS.steps(199).map((s) => s.name)).toEqual(["Reading your CV", "Searching 199 jobs", "Writing the reasons"]);
     expect(WAIT_WORDS.cancelNote).toBe("Cancelling stops the wait and brings back the form with your CV. The match still counts as one of today’s 3.");

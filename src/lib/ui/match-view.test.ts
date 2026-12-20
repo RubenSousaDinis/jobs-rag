@@ -24,6 +24,14 @@ describe("layout and the heading (3.10)", () => {
     expect(resultNote(m, l, 199)).toEqual(["3 search phrases drafted from your CV", "199 jobs searched · hybrid · 8 kept, at most 2 per company", "8 sent to the model · 4 fit · 2 not · 1 without a verdict · 1 not mentioned"]);
   });
 
+  it("#179: a search that didn't answer is said on the first line; all answered (or a saved line without counts) says nothing more", () => {
+    const m = matched("result");
+    const l = layout(m);
+    expect(resultNote({ ...m, searches: { asked: 3, answered: 2, retried: 1 } }, l, 199)[0]).toBe("3 search phrases drafted from your CV · 2 answered, 1 did not after a retry");
+    expect(resultNote({ ...m, searches: { asked: 3, answered: 3, retried: 2 } }, l, 199)[0]).toBe("3 search phrases drafted from your CV");
+    expect(resultNote({ ...m, searches: undefined }, l, 199)[0]).toBe("3 search phrases drafted from your CV");
+  });
+
   it("15 · fewer than 8, 16 · one, inside filters", () => {
     expect(resultLead(5, false)).toBe("The search found 5 open jobs close to your CV, and a model read each.");
     expect(resultLead(1, true)).toBe("The search found one open job close to your CV inside your filters, and a model read it.");

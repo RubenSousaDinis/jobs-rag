@@ -123,7 +123,36 @@ export async function readWindows(
   return usageOf(slots, rules, (slot) => counts.get(slot) ?? 0);
 }
 
-function report(deps: RateLimitDeps, error: unknown): void {
+/**
+ * Gives back the per-address slot a request took, in the window it took it in (named by the
+ * window's end, `resetsAt` from takeSlot, so a give-back just after midnight can't touch the new
+ * day). The global window keeps its slot: the site-wide cap counts work that was paid for.
+ * Returns the address window's count after the give-back, or null when nothing was given back (no
+ * row with a slot, or a database error, reported). Issue #179: a match the search service couldn't
+ * serve no longer uses one of the visitor's matches.
+ */
+export async function giveBackAddressSlot(
+  deps: Pick<RateLimitDeps, "sql" | "rules" | "onError">,
+  action: Action,
+  ipHash: string,
+  resetsAt: Date,
+): Promise<number | null> {
+  const rule = (deps.rules ?? LIMITS)[action].find((r) => r.scope === "ip");
+  if (!rule) return null;
+  const slot = slotsFor(action, ipHash, resetsAt.getTime() - 1, [rule])[0]!;
+  try {
+    const rows = await deps.sql<{ count: number }[]>`
+      update rate_limits set count = count - 1
+      where key = ${slot.key} and window_start = ${slot.start.toISOString()}::timestamptz and count > 0
+      returning count`;
+    return rows[0]?.count ?? null;
+  } catch (error) {
+    report(deps, error);
+    return null;
+  }
+}
+
+function report(deps: Pick<RateLimitDeps, "onError">, error: unknown): void {
   (deps.onError ?? ((e: unknown) => console.error("rate limit:", e)))(error);
 }
 

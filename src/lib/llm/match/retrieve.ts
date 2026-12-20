@@ -124,31 +124,53 @@ export type MatchSearchMode =
   | { used: "hybrid" }
   | { used: "words_only"; reason: NonNullable<SearchResult["mode"]["degraded"]>["reason"] };
 
+/** How the searches went: the queries asked, how many answered, and how many needed their one retry. */
+export interface SearchCounts {
+  asked: number;
+  answered: number;
+  retried: number;
+}
+
 export type RetrieveResult =
-  | { ok: true; jobs: MatchJob[]; mode: MatchSearchMode; jobsPassingFilters: number }
-  | { ok: false; reason: "unavailable" | "invalid_input" };
+  | { ok: true; jobs: MatchJob[]; mode: MatchSearchMode; jobsPassingFilters: number; searches: SearchCounts }
+  | { ok: false; reason: "unavailable" | "invalid_input"; searches: SearchCounts };
 
 /**
- * Runs the three searches together. One unavailable search makes the step unavailable: the three
- * go to the same service at the same moment, so one failing means the service is in trouble, and
- * a match built from one or two of three queries would look complete when it isn't.
+ * Runs the searches together, then once more for each that came back `unavailable`, and fuses what
+ * answered. Issue #179: the self-hosted service, busy with a crawl, cut uncached searches at its
+ * deadline on some requests and answered the same kind of query on the next (CV-derived searches
+ * are always uncached, spec §11), so three at once often all failed while one cached home search
+ * answered. A failed query fuses as an empty list: its column of `queryRanks` stays, all null.
+ *
+ * `invalid_input` is never retried (the same request is refused the same way) and fails the step.
+ * No search answering is `unavailable`; so is answers with no job while a search is missing,
+ * because "the three searches found no job" would not be true.
  */
 export async function retrieve(
   search: Pick<SearchClient, "search">,
   queries: readonly string[],
   filters: VisitorFilters | undefined,
 ): Promise<RetrieveResult> {
-  const outcomes: SearchOutcome[] = await Promise.all(queries.map((q) => search.search(searchInput(q, filters))));
-  const results: SearchResult[] = [];
-  for (const o of outcomes) {
-    if (!o.ok) return { ok: false, reason: o.reason === "invalid_input" ? "invalid_input" : "unavailable" };
-    results.push(o.result);
-  }
+  const run = (q: string) => search.search(searchInput(q, filters));
+  const outcomes: SearchOutcome[] = await Promise.all(queries.map(run));
+  const again = outcomes.flatMap((o, i) => (!o.ok && o.reason === "unavailable" ? [i] : []));
+  const retries = await Promise.all(again.map((i) => run(queries[i]!)));
+  again.forEach((i, k) => (outcomes[i] = retries[k]!));
+
+  const answered = outcomes.filter((o) => o.ok).length;
+  const searches: SearchCounts = { asked: queries.length, answered, retried: again.length };
+  if (outcomes.some((o) => !o.ok && o.reason === "invalid_input")) return { ok: false, reason: "invalid_input", searches };
+  if (answered === 0) return { ok: false, reason: "unavailable", searches };
+
+  const results = outcomes.flatMap((o) => (o.ok ? [o.result] : []));
+  const jobs = fuseJobs(outcomes.map((o) => (o.ok ? o.result.jobs : [])));
+  if (jobs.length === 0 && answered < queries.length) return { ok: false, reason: "unavailable", searches };
   const degraded = results.find((r) => r.mode.degraded !== null)?.mode.degraded;
   return {
     ok: true,
-    jobs: fuseJobs(results.map((r) => r.jobs)),
+    jobs,
     mode: degraded ? { used: "words_only", reason: degraded.reason } : { used: "hybrid" },
     jobsPassingFilters: Math.max(0, ...results.map((r) => r.counts.jobsPassingFilters)),
+    searches,
   };
 }

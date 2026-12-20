@@ -9,7 +9,8 @@
 // `limit`, `timings` and `counted` on the outcomes.
 //
 // One entry point, `matchCv`, that never throws: every way a match can end is a value of
-// `MatchOutcome`, and the page renders each one (spec §3.2). Nothing is retried (spec §9.5: cost).
+// `MatchOutcome`, and the page renders each one (spec §3.2). No model call is retried (spec §9.5:
+// cost); a search the service couldn't serve is, once (retrieve.ts, issue #179).
 //
 // Privacy (spec §11), and what keeps it:
 //   - The CV lives in this function's memory for one request. It is passed to Anthropic (profile,
@@ -25,13 +26,17 @@
 //
 // When is the day's match counted? At the start, after the CV passes the guard and before the first
 // model call; a match that fails later still uses it. Every attempt that reaches the profile call
-// can spend money, nothing is retried for the visitor, and a slot given back on failure would let
-// a client that makes the model fail (an injected CV, a refusal) try without limit. Spec §14 makes
-// the same choice for search ("The limit slot already taken is not given back").
+// can spend money, and a slot given back on failure would let a client that makes the model fail
+// (an injected CV, a refusal) try without limit. Spec §14 makes the same choice for search ("The
+// limit slot already taken is not given back").
+//
+// One exception (issue #179, the CPO's requirement): when the search service can't serve the match
+// (`unavailable`), the address gets its slot back. A visitor can't cause that outage, so it can't be
+// used to try without limit; the global slot, the ledger row and the budget caps all keep it.
 
 import type { Sql } from "postgres";
 import { describeRefusal } from "../../limits/messages";
-import { limitRequest } from "../../limits/rate-limit";
+import { giveBackAddressSlot, limitRequest } from "../../limits/rate-limit";
 import type { Refusal } from "../../limits/refusal";
 import { LIMITS } from "../../limits/rules";
 import type { SearchClient } from "../../search/client";
@@ -46,7 +51,7 @@ import { parseAnswer, type JobAssessment, type ParsedAnswer } from "./parse-answ
 import { buildProfileRequest, readProfileResponse, type Profile, type ProfileInvalidDetail, type ProfileRequest } from "./profile";
 import { guardCv, redactContacts, type CvRefusal, type Redaction } from "./redact";
 import type { MatchResponse } from "./response";
-import { retrieve, type MatchJob, type MatchPassage, type MatchSearchMode, type VisitorFilters } from "./retrieve";
+import { retrieve, type MatchJob, type MatchPassage, type MatchSearchMode, type SearchCounts, type VisitorFilters } from "./retrieve";
 
 // The timeouts live in constants.ts (the match page prints them); re-exported for the code and tests
 // that import them from here.
@@ -209,8 +214,14 @@ export type MatchOutcome =
       step: "search";
       failure: { reason: "unavailable" | "invalid_input" };
       message: string;
+      /**
+       * False when the search service couldn't serve the match (`unavailable`): the address got its
+       * slot back and `limit` says so (issue #179). `invalid_input` still counts.
+       */
+      counted: boolean;
       removed: RemovedCounts;
       profile: Profile;
+      searches: SearchCounts;
       spend: MatchSpend;
       limit: MatchLimit;
       timings: MatchTimings;
@@ -224,6 +235,7 @@ export type MatchOutcome =
       removed: RemovedCounts;
       profile: Profile;
       searchMode: MatchSearchMode;
+      searches: SearchCounts;
       spend: MatchSpend;
       limit: MatchLimit;
       timings: MatchTimings;
@@ -247,6 +259,8 @@ export type MatchOutcome =
       /** Values the profile's validation dropped (an unknown seniority). For the panel. */
       profileDropped: string[];
       searchMode: MatchSearchMode;
+      /** Fewer answered than asked: the jobs come from the searches that did (issue #179). */
+      searches: SearchCounts;
       spend: MatchSpend;
       limit: MatchLimit;
       timings: MatchTimings;
@@ -469,11 +483,23 @@ async function run(
   if (!found.ok) {
     endSearch("failed");
     log({ step: "search", kind: found.reason });
-    return { status: "failed", step: "search", failure: { reason: found.reason }, message: MESSAGES.searchFailed, removed, profile, spend, limit, timings: timed() };
+    // No jobs for a reason that isn't the visitor's: the address gets its slot back. Not for
+    // `invalid_input`, which the visitor's filters can cause at will after a paid profile call.
+    // The global slot and the ledger row stay, so the site's caps still see this attempt.
+    let counted = true;
+    if (found.reason === "unavailable" && ipHash !== null) {
+      const used = await giveBackAddressSlot({ sql: deps.sql, onError: (e) => log({ step: "limit", kind: errorKind(e) }) }, "cv_match", ipHash, limit.resetsAt);
+      if (used !== null) {
+        counted = false;
+        limit = { ...limit, used };
+        state.limit = limit;
+      }
+    }
+    return { status: "failed", step: "search", failure: { reason: found.reason }, message: MESSAGES.searchFailed, counted, removed, profile, searches: found.searches, spend, limit, timings: timed() };
   }
   endSearch("done");
   if (found.jobs.length === 0) {
-    return { status: "no_jobs", message: MESSAGES.noJobs, removed, profile, searchMode: found.mode, spend, limit, timings: timed() };
+    return { status: "no_jobs", message: MESSAGES.noJobs, removed, profile, searchMode: found.mode, searches: found.searches, spend, limit, timings: timed() };
   }
 
   const jobsWithout = (assessments: (JobAssessment | null)[] | null): MatchedJob[] =>
@@ -485,7 +511,7 @@ async function run(
       facts: j.facts,
       assessment: assessments?.[i] ?? null,
     }));
-  const base = { removed, profile, profileDropped: read.dropped, searchMode: found.mode, limit };
+  const base = { removed, profile, profileDropped: read.dropped, searchMode: found.mode, searches: found.searches, limit };
 
   // 7. Answer.
   const endAnswer = begin("answer");

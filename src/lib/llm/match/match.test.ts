@@ -16,6 +16,7 @@ import { queryHash, type QueryEmbedder } from "../../rag/query-cache";
 import { fillStandInVectors, loadFixtureCorpus, standInVector } from "../../rag/test-support/corpus";
 import type { SearchClient, SearchOutcome } from "../../search/client";
 import type { AnswerRequest } from "./answer-request";
+import { countedOf } from "./serialise";
 import { splitSentences } from "./sentences";
 import { ANSWER_TIMEOUT_MS, MATCH_WORST_CASE_MS, matchCv, MATCHES_PER_DAY, MESSAGES, PROFILE_TIMEOUT_MS, type MatchClient, type MatchDeps, type MatchErrorEvent, type MatchOutcome, type MatchStepEvent } from "./match";
 import type { ProfileRequest } from "./profile";
@@ -320,6 +321,40 @@ describe("limits: 3 per address per day, 30 for the site, through PR 8's limiter
     expect(await matchCv(deps(client), { cv: CV, ip: IP })).toMatchObject({ status: "refused", refusal: { reason: "rate_limited" } });
   });
 
+  it("#179: a match the search service couldn't serve gives the address its slot back; the site's slot and the Haiku spend stay", async () => {
+    const down: SearchOutcome = { ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" };
+    const { client } = fake();
+    const o = await matchCv(deps(client, { search: { search: async () => down } }), { cv: CV, ip: IP });
+    expect(o).toMatchObject({ status: "failed", step: "search", counted: false, limit: { max: 3, used: 0 } });
+    expect(countedOf(o)).toBe(false);
+    expect((await usageRows()).map((r) => r.kind)).toEqual(["cv_profile"]);
+    const rows = await limitRows();
+    expect(rows.find((r) => r.key.endsWith(":global"))?.count).toBe(1);
+    expect(rows.find((r) => r.key.includes(":ip:"))?.count).toBe(0);
+    // The address still has all three of today's matches.
+    for (let i = 0; i < 3; i++) expect((await matchCv(deps(client), { cv: CV, ip: IP })).status).toBe("matched");
+    expect(await matchCv(deps(client), { cv: CV, ip: IP })).toMatchObject({ status: "refused", refusal: { reason: "rate_limited", scope: "ip" } });
+  });
+
+  it("the slot goes back to the window it was taken in, even when the search ends after midnight (UTC)", async () => {
+    nowMs = Date.UTC(2026, 11, 13, 23, 59, 59, 900);
+    const down: SearchOutcome = { ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" };
+    const { client } = fake();
+    const search = { search: async () => ((nowMs = Date.UTC(2026, 11, 14, 0, 0, 5)), down) };
+    expect(await matchCv(deps(client, { search }), { cv: CV, ip: IP })).toMatchObject({ counted: false, limit: { used: 0 } });
+    const ipRows = await tdb.sql<{ start: string; count: number }[]>`
+      select window_start::date::text as start, count from rate_limits where key like 'cv_match:%:ip:%'`;
+    expect(ipRows).toEqual([{ start: "2026-12-13", count: 0 }]);
+  });
+
+  it("a search refused as invalid_input still counts (the visitor's filters can cause it at will)", async () => {
+    const refused: SearchOutcome = { ok: false, reason: "invalid_input", issues: [{ path: ["filters"], message: "bad" }] };
+    const { client } = fake();
+    const o = await matchCv(deps(client, { search: { search: async () => refused } }), { cv: CV, ip: IP });
+    expect(o).toMatchObject({ status: "failed", step: "search", counted: true, limit: { used: 1 } });
+    expect(countedOf(o)).toBe(true);
+  });
+
   it("a refused CV (too long, empty) takes no slot and makes no call", async () => {
     const { client, calls } = fake();
     expect(await matchCv(deps(client), { cv: "x".repeat(15_001), ip: IP })).toEqual({
@@ -529,7 +564,7 @@ async function expectExcerptsPromise(o: Extract<MatchOutcome, { status: "matched
   }
 }
 
-describe("every failure is a typed outcome, and nothing is retried", () => {
+describe("every failure is a typed outcome; no model call is retried, a failed search once (#179)", () => {
   const httpError = (status: number, params: unknown) => Object.assign(new Error(`${status} error for request ${JSON.stringify(params)}`), { status, name: "APIError" });
 
   it("the profile call throws: failed at profile, one call, no search", async () => {
@@ -575,6 +610,68 @@ describe("every failure is a typed outcome, and nothing is retried", () => {
     const o = await matchCv(deps(client, { search: { search: async () => down } }), { cv: CV, ip: IP });
     expect(o).toMatchObject({ status: "failed", step: "search", failure: { reason: "unavailable" }, message: MESSAGES.searchFailed });
     expect(answerCalls()).toHaveLength(0);
+  });
+
+  // Issue #179: on 2026-12-20 the search service, busy with the crawl, took longer than the client's
+  // 5 s on uncached searches (every CV-derived search is uncached), and all three timed out together
+  // while a single cached home search answered. The service log showed the same query mix answering
+  // on one request and cut at the deadline on the next.
+  const timeout: SearchOutcome = { ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" };
+  /** The in-process search, except that the first `failFirst` requests for each query time out. */
+  function flaky(failFirst: (query: string) => number) {
+    const real = inProcessSearch();
+    const seen = new Map<string, number>();
+    const asked: string[] = [];
+    const search: SearchClient = {
+      ...real,
+      search: async (input) => {
+        asked.push(input.query);
+        const n = (seen.get(input.query) ?? 0) + 1;
+        seen.set(input.query, n);
+        return n <= failFirst(input.query) ? timeout : real.search(input);
+      },
+    };
+    return { search, asked };
+  }
+
+  it("#179: all three searches time out once, then answer: the match runs, each search retried once", async () => {
+    const { client, answerCalls } = fake();
+    const { search, asked } = flaky(() => 1);
+    const o = matched(await matchCv(deps(client, { search }), { cv: CV, ip: IP }));
+    expect(o.jobs.length).toBeGreaterThan(0);
+    expect(o.searches).toEqual({ asked: 3, answered: 3, retried: 3 });
+    expect(asked).toHaveLength(6);
+    expect(answerCalls()).toHaveLength(1);
+  });
+
+  it("one search fails twice while the other two answer: the jobs from those two, and the outcome says 2 of 3", async () => {
+    const { client, answerCalls } = fake();
+    const { search, asked } = flaky((q) => (q === QUERIES[1] ? 2 : 0));
+    const o = matched(await matchCv(deps(client, { search }), { cv: CV, ip: IP }));
+    expect(o.searches).toEqual({ asked: 3, answered: 2, retried: 1 });
+    expect(asked).toHaveLength(4);
+    expect(o.jobs.length).toBeGreaterThan(0);
+    // The missing query's column is there, and empty.
+    expect(o.jobs.every((j) => j.queryRanks.length === 3 && j.queryRanks[1] === null)).toBe(true);
+    expect(answerCalls()).toHaveLength(1);
+  });
+
+  it("every search fails twice: failed at search, 3 asked, none answered, 3 retried", async () => {
+    const { client, answerCalls } = fake();
+    const { search, asked } = flaky(() => 2);
+    const o = await matchCv(deps(client, { search }), { cv: CV, ip: IP });
+    expect(o).toMatchObject({ status: "failed", step: "search", failure: { reason: "unavailable" }, searches: { asked: 3, answered: 0, retried: 3 } });
+    expect(asked).toHaveLength(6);
+    expect(answerCalls()).toHaveLength(0);
+  });
+
+  it("an invalid_input search is not retried and fails the step", async () => {
+    const { client } = fake();
+    let n = 0;
+    const refused: SearchOutcome = { ok: false, reason: "invalid_input", issues: [{ path: ["filters"], message: "bad" }] };
+    const o = await matchCv(deps(client, { search: { search: async () => (n++, refused) } }), { cv: CV, ip: IP });
+    expect(o).toMatchObject({ status: "failed", step: "search", failure: { reason: "invalid_input" }, searches: { answered: 0, retried: 0 } });
+    expect(n).toBe(3);
   });
 
   it("the embedder fails: words only, reported in the outcome", async () => {
@@ -652,7 +749,7 @@ describe("every failure is a typed outcome, and nothing is retried", () => {
   it("without overrides, the calls are timed at 15 s and 60 s, and the route's worst case covers them", async () => {
     // Review round 1: a 10-minute answer timeout used to pass every test. The route sets its
     // function's maximum duration from MATCH_WORST_CASE_MS.
-    expect([PROFILE_TIMEOUT_MS, ANSWER_TIMEOUT_MS, MATCH_WORST_CASE_MS]).toEqual([15_000, 60_000, 85_000]);
+    expect([PROFILE_TIMEOUT_MS, ANSWER_TIMEOUT_MS, MATCH_WORST_CASE_MS]).toEqual([15_000, 60_000, 90_000]);
     const timers = vi.spyOn(globalThis, "setTimeout");
     try {
       const { client } = fake();

@@ -83,6 +83,12 @@ const searchMode = z.discriminatedUnion("used", [
   z.strictObject({ used: z.literal("words_only"), reason: z.enum(["no-embedder", "embedder-failed"]) }),
 ]);
 
+/**
+ * How the three searches went (issue #179). Optional because the daily example's saved lines
+ * (match/example) predate it; absent reads as all answered.
+ */
+const searches = z.strictObject({ asked: count, answered: count, retried: count }).optional();
+
 /** A job as the match page shows it: the search card without its ranking internals. */
 const card = z.strictObject({
   jobId: z.string(),
@@ -211,6 +217,7 @@ export const wireOutcomeSchema = z.union([
     ]),
     removed,
     searchMode,
+    searches,
     spend,
   }),
 ]);
@@ -220,7 +227,8 @@ export const outcomeLineSchema = z.strictObject({
   outcome: wireOutcomeSchema,
   /**
    * Did this attempt use one of the day's matches? True from the moment the slot was taken, so a
-   * match that failed after it is counted (match.ts, header). The page's "this did / did not count".
+   * match that failed after it is counted (match.ts, header), except a search the service couldn't
+   * serve, which gives the slot back (issue #179). The page's "this did / did not count".
    */
   counted: z.boolean(),
   /** The visitor's window, when the limiter answered. Absent for a refusal before it (CV, config, budget). */

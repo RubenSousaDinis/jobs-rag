@@ -93,11 +93,19 @@ describe("retrieve", () => {
     expect(r).toMatchObject({ ok: true, mode: { used: "words_only", reason: "embedder-failed" } });
   });
 
-  it.each<[string, SearchOutcome, string]>([
-    ["unavailable", { ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" }, "unavailable"],
-    ["invalid input", { ok: false, reason: "invalid_input", issues: [] }, "invalid_input"],
-  ])("one %s search fails the step", async (_n, failure, reason) => {
-    const r = await retrieve({ search: async (input) => (input.query === "q3" ? failure : ok(input.query)) }, ["q1", "q2", "q3"], undefined);
-    expect(r).toEqual({ ok: false, reason });
+  it("one invalid input search fails the step, unretried", async () => {
+    const failure: SearchOutcome = { ok: false, reason: "invalid_input", issues: [] };
+    const asked: string[] = [];
+    const r = await retrieve({ search: async (input) => (asked.push(input.query), input.query === "q3" ? failure : ok(input.query)) }, ["q1", "q2", "q3"], undefined);
+    expect(r).toEqual({ ok: false, reason: "invalid_input", searches: { asked: 3, answered: 2, retried: 0 } });
+    expect(asked).toEqual(["q1", "q2", "q3"]);
+  });
+
+  it("one search unavailable twice: retried once, the other two fused, the counts say so (#179)", async () => {
+    const down: SearchOutcome = { ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" };
+    const asked: string[] = [];
+    const r = await retrieve({ search: async (input) => (asked.push(input.query), input.query === "q3" ? down : ok(input.query)) }, ["q1", "q2", "q3"], undefined);
+    expect(asked).toEqual(["q1", "q2", "q3", "q3"]);
+    expect(r).toMatchObject({ ok: true, searches: { asked: 3, answered: 2, retried: 1 } });
   });
 });

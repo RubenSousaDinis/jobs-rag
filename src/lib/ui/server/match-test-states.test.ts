@@ -35,8 +35,8 @@ describe("the states' lines", () => {
 
   it("the outcomes that counted say so, and the ones that did not say so (decision 2)", () => {
     const out = (s: (typeof MATCH_STATES)[number]) => matchTestLines(s, NOW).at(-1)!.line as WireOutcomeLine;
-    for (const s of ["cv-empty", "cv-too-long", "limit-ip", "limit-site", "budget-day", "budget-month", "counter", "config", "call-cap", "internal-early"] as const) expect(out(s).counted, s).toBe(false);
-    for (const s of ["budget-race", "profile-timeout", "search-down", "no-jobs", "internal", "failed-budget", "result", "worst"] as const) expect(out(s).counted, s).toBe(true);
+    for (const s of ["cv-empty", "cv-too-long", "limit-ip", "limit-site", "budget-day", "budget-month", "counter", "config", "call-cap", "internal-early", "search-down"] as const) expect(out(s).counted, s).toBe(false);
+    for (const s of ["budget-race", "profile-timeout", "no-jobs", "internal", "failed-budget", "result", "worst"] as const) expect(out(s).counted, s).toBe(true);
   });
 
   it("the worst case: 8 jobs × 4 reasons × 2 gaps, markup in every string the model or an ad wrote", () => {
