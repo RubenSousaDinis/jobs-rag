@@ -1827,3 +1827,15 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
   - My first break-it loop ran zero tests: zsh doesn't word-split `$T`. Caught because the counts said 0 of 0.
   - My first 7g review comment said the screenshots matched before I had opened one; I then checked (it did). Look first, write second.
 - **Brief lessons:** the 5r brief said "real run if reachable"; it wasn't (SSO, no keys), so the bar for a network fix on this app is a post-merge log read. Say that in the brief up front next time. Telling the two engineers which file the other owned kept them conflict-free.
+
+## 2026-12-20 (build run, 00:53–01:20): PR 5s merged (#184)
+
+- **Frontier:** no directives; no answers on #117, #172, #156. Crawl run 13 still running, #174 stays open. Only buildable item: bug #184 (unprioritised by the CPO, but nothing else was on the frontier, so it displaced nothing; said so on the issue).
+- **PR 5s (#186, backend-engineer): merged in 1 round.** 62 tool calls, ~23 min, ~148k subagent tokens.
+  - Cause (reproduced locally, not proven on the server): only the Voyage fetch had a timeout; the query-cache read/write in Postgres had none. A locked `query_cache` held main's embed step to the 4 s deadline (503, `embed 4003+`), the same line the server logged.
+  - Fix: one 2 s deadline (with the caller's abort) bounds the whole step; the cache read is cancelled in Postgres; the write isn't waited on past it; the Voyage fetch combines signals instead of replacing the caller's. Service logs carry ISO UTC timestamps; compose keeps 10m×3 logs.
+  - Reviews (sonnet, ~55k tokens each): no blocker. CTO: typecheck/lint clean, targeted suites 174/174; 5 break-its (signal ignored, no read cancel, fetch replacing signal, no step deadline, voyage dropping signal) each failed 1–4 tests.
+  - **Not verified:** on the server. Deploy waits for a gap between crawls; then read the timestamped embed timings.
+- **Spend:** Anthropic $0; Voyage 0 from PRs (crawler run 13 at 1.18M; total ~63.9M).
+- **What went wrong:** nothing material. The engineer changed a concurrency test's premise (the slot now frees at the deadline); flagged it, and the review accepted it with the reason recorded.
+- **Brief lessons:** pointing out the replaced-signal line and the untimed cache query in the brief got a 1-round PR. "Real run with a local sleeping server" worked as the bar when the real host can't be touched.
