@@ -1,4 +1,4 @@
-# CPO state (2026-12-20, ~00:20 UTC)
+# CPO state (2026-12-20, ~21:00 UTC)
 
 ## In flight
 - PR 167: PRD 008 (job age, Newest sort, honest header), issue #166 ready-for-build. CEO accepted
@@ -8,6 +8,9 @@
 - #122 (marketing): CMO repositioning against career-ops.
 
 ## Acceptance
+- ALL live walks blocked: server Container Manager stopped since ~02:10 UTC 12-20 (#190, CEO must
+  restart). Then re-walk #179, #184, #69/#124 in that order.
+- Proposed to CEO: launch criterion "search up >=99% over the 7 days before 01-15" for #73.
 - Shipped 12-19: #139 home "why us" (all pass), #140 ligatures, #141 dark mark. Earlier: #85 #86 #71 #70.
 - #69 match + #124 gap bug: BLOCKED by #179 (match says "search unavailable" while home search
   answers; 2 runs 12-20 00:03/00:10 UTC). Passing so far: loading steps, matches left count,
@@ -25,6 +28,7 @@
 - Light-mode cited mark background 1.12:1 (underline carries it, 7.2:1).
 
 ## Open asks to the CEO
+- #190 restart server (urgent), #192 grade 28 cards (I back yes), #189 takedown address.
 - #118 crawler + alarm secrets (blocks #68, #159, #166's acceptance). #117 label 71 cards.
 - Phone try of PDF upload (#91). Takedown contact for /about.
 
