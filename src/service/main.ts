@@ -29,6 +29,20 @@ export interface RunningService {
   stop(): Promise<void>;
 }
 
+/**
+ * A log line with its time first, ISO-8601 in UTC (PR 5s, #184). Docker's json-file driver keeps
+ * its own timestamps, but `docker logs` shows them only with `-t`; the line carries its own so a
+ * failure read hours later, or copied out of a terminal, still says when it happened.
+ */
+export function stamped(line: string, now: Date = new Date()): string {
+  return `${now.toISOString()} ${line}`;
+}
+
+/** `write` with every line stamped. */
+export function stampedLog(write: (line: string) => void = (line) => console.log(line)): (line: string) => void {
+  return (line) => write(stamped(line));
+}
+
 function parsePort(raw: string | undefined): number {
   const value = raw?.trim() || "8080";
   const port = Number(value);
@@ -72,7 +86,7 @@ export async function startService(
   const port = parsePort(env.SEARCH_SERVICE_PORT);
   const host = env.SEARCH_SERVICE_HOST?.trim() || "127.0.0.1";
   const databaseUrl = resolveDatabaseUrl(env);
-  const log = options.log ?? ((line: string) => console.log(line));
+  const log = options.log ?? stampedLog();
   const limits = { ...DEFAULT_LIMITS, ...options.limits };
 
   const handle = connectLikeService(databaseUrl, {

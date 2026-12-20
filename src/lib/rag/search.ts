@@ -21,7 +21,7 @@
 import type { Sql } from "postgres";
 import { andFilters, filterConditions, hasFilters, parseSearchRequest, type Filters } from "./filters";
 import { collapseCopies, fuseChunks, groupByJob, sectionOf, topChunks, type ChunkHit, type Grouping } from "./group";
-import { embedFailureKind, embedQuery, vectorLiteral, type QueryEmbedder } from "./query-cache";
+import { embedFailureKind, embedQuery, QUERY_EMBED_TIMEOUT_MS, vectorLiteral, type QueryEmbedder } from "./query-cache";
 import type { JobCard, SearchResult, Stage, TermInfo } from "./search-schema";
 import { StageClock } from "./stage-clock";
 
@@ -858,8 +858,16 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
   // Started together: the embedding (a network call on a cache miss), the term frequencies and the
   // filter count don't depend on each other.
   const wantsVector = request.mode !== "text";
+  // One deadline for the whole embed step (PR 5s, #184): cache read, Voyage and cache write. Only
+  // the Voyage fetch had one, so a cache query slowed by the crawl's load could hold the step past
+  // it (the server logged 3.9 s).
+  // The caller's abort is in it too, so a search given up on stops its Voyage request.
+  const embedStepSignal = () => {
+    const deadline = AbortSignal.timeout(QUERY_EMBED_TIMEOUT_MS);
+    return deps.signal ? AbortSignal.any([deps.signal, deadline]) : deadline;
+  };
   const embedding = wantsVector && deps.embedder
-    ? timed("embed", () => embedQuery(sql, deps.embedder!, query, { noCache: request.noCache })).then(
+    ? timed("embed", () => embedQuery(sql, deps.embedder!, query, { noCache: request.noCache, signal: embedStepSignal() })).then(
         (e) => ({ ok: true as const, e }),
         // The kind only: the message can quote the provider's response, and the result is public.
         (err: unknown) => ({ ok: false as const, detail: embedFailureKind(err) }),

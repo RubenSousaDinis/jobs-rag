@@ -28,6 +28,8 @@ export type EmbedOptions = {
   fetch: typeof fetch;
   batchSize?: number;
   retryDelays?: number[];
+  /** Handed to every request (PR 5s): the query embed step's deadline and the caller's abort. */
+  signal?: AbortSignal;
   sleep?: (ms: number) => Promise<void>;
   /** Defaults to EMBEDDING_REQUEST_DIMENSIONS; only the dimension experiment of spec §0 should change it. */
   dimensions?: number;
@@ -112,6 +114,7 @@ async function post<T>(url: string, body: unknown, options: EmbedOptions): Promi
         method: "POST",
         headers: { authorization: `Bearer ${options.apiKey}`, "content-type": "application/json" },
         body: JSON.stringify(body),
+        ...(options.signal ? { signal: options.signal } : {}),
       });
     } catch (err) {
       // A timeout or an abort is the caller's own signal: passed on as it is.

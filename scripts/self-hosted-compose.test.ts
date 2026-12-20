@@ -33,6 +33,28 @@ export function serviceKeys(text: string, service: string): Map<string, string> 
   return keys;
 }
 
+/** One service's lines (everything indented under `  <name>:`), comments dropped. */
+export function serviceBlock(text: string, service: string): string[] {
+  const out: string[] = [];
+  let inServices = false;
+  let inService = false;
+  for (const line of text.split("\n")) {
+    if (/^\S/.test(line)) {
+      inServices = line.startsWith("services:");
+      inService = false;
+      continue;
+    }
+    if (!inServices) continue;
+    const name = line.match(/^ {2}([\w-]+):\s*$/);
+    if (name) {
+      inService = name[1] === service;
+      continue;
+    }
+    if (inService && line.trim() && !line.trim().startsWith("#")) out.push(line);
+  }
+  return out;
+}
+
 describe("serviceKeys", () => {
   const sample = [
     "services:",
@@ -63,5 +85,18 @@ describe("deploy/self-hosted/compose.yaml", () => {
     const keys = serviceKeys(text, svc);
     expect(keys.has("image"), `service ${svc} not found`).toBe(true);
     expect(keys.get("mem_swappiness")).toBe("1");
+  });
+});
+
+// #184: a failed search has to be diagnosable after the fact. Docker's json-file driver with no
+// options keeps everything forever (or whatever the host's daemon.json says); the services that
+// answer searches and crawl get a known, rotated budget instead: 3 files of 10 MB.
+describe("log retention", () => {
+  const text = readFileSync(COMPOSE, "utf8");
+
+  it.each(["service", "crawler"])("%s keeps its log in rotated json-file files, 10m x 3", (svc) => {
+    const block = serviceBlock(text, svc).join("\n");
+    expect(block, `service ${svc} not found`).toContain("image:");
+    expect(block).toMatch(/^ {4}logging:\n {6}driver: json-file\n {6}options:\n {8}max-size: "10m"\n {8}max-file: "3"$/m);
   });
 });

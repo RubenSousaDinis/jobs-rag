@@ -70,8 +70,12 @@ describe("the service process' output", () => {
     await exited;
 
     const lines = output.trim().split("\n");
+    // Every line opens with an ISO-8601 UTC timestamp (PR 5s): a failure read from the container's
+    // log hours later has to say when it happened.
+    const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z /;
+    expect(lines.filter((l) => !STAMP.test(l))).toEqual([]);
     // One line per request, plus start and stop: the test saw the real output, not an empty one.
-    expect(lines.filter((l) => /^(GET|POST) /.test(l))).toHaveLength(7);
+    expect(lines.map((l) => l.replace(STAMP, "")).filter((l) => /^(GET|POST) /.test(l))).toHaveLength(7);
     expect(output).not.toContain(MARKER);
     expect(output).not.toContain(secret);
     expect(output).not.toContain("data engineer");

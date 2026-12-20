@@ -13,8 +13,17 @@ import type { Sql } from "postgres";
 import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL_LABEL, EMBEDDING_REQUEST_DIMENSIONS, toStoredVector } from "../embedding-config";
 import { embed, VoyageError, type EmbedOptions } from "./voyage";
 
-/** One query's embedding (`input_type: "query"`), and the tokens it cost. */
-export type QueryEmbedder = (text: string) => Promise<{ embedding: number[]; tokens: number }>;
+/**
+ * The whole embed step's time limit: cache read, Voyage and cache write together (PR 5s). Past it,
+ * search() goes on text-only. The search service answers within 4 s; this leaves the rest.
+ */
+export const QUERY_EMBED_TIMEOUT_MS = 2_000;
+
+/**
+ * One query's embedding (`input_type: "query"`), and the tokens it cost. `signal` is the embed
+ * step's: an embedder that makes a request should hand it on, so a step given up on stops its call.
+ */
+export type QueryEmbedder = (text: string, signal?: AbortSignal) => Promise<{ embedding: number[]; tokens: number }>;
 
 /** Only whitespace is normalised. Lowercasing would merge "Go" (the language) with "go", and the model sees the difference. */
 export function normaliseQuery(text: string): string {
@@ -80,16 +89,38 @@ export function embedFailureKind(err: unknown): EmbedFailure {
 }
 
 /**
+ * `work`'s outcome, or `signal`'s reason as soon as it aborts, whichever comes first. `work` is left
+ * to finish on its own (its rejection is observed here): this bounds the wait, not the work, so an
+ * embedder or a query that ignores the signal still can't hold the step past its deadline.
+ */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (!signal) return work;
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    if (signal.aborted) onAbort();
+    else signal.addEventListener("abort", onAbort, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
+
+/**
  * The query's embedding: from the cache when present, else from `embedder` (and stored, unless
  * `noCache`). Throws what the embedder throws; the caller decides what a failure means (search.ts
  * degrades to text).
+ *
+ * `signal` bounds the whole step (PR 5s): the cache read is cancelled and the embedder's call
+ * aborted when it fires, and the step rejects with its reason (a TimeoutError is `timeout`). The
+ * cache write is waited for only until then: past it the answer goes back with its embedding and
+ * the write finishes alone, bounded by the connection's statement_timeout.
  */
 export async function embedQuery(
   sql: Sql,
   embedder: QueryEmbedder,
   text: string,
-  options: { noCache?: boolean; model?: string } = {},
+  options: { noCache?: boolean; model?: string; signal?: AbortSignal } = {},
 ): Promise<QueryEmbedding> {
+  const { signal } = options;
+  signal?.throwIfAborted();
   const normalised = normaliseQuery(text);
   const model = options.model ?? EMBEDDING_MODEL_LABEL;
 
@@ -97,30 +128,45 @@ export async function embedQuery(
   // stored dimension's cut (toStoredVector, PR 1g), the same cut every chunk went through.
   const cut = (raw: number[]) => toStoredVector(raw);
   if (options.noCache) {
-    const { embedding, tokens } = await embedder(normalised);
+    const { embedding, tokens } = await untilAborted(embedder(normalised, signal), signal);
     vectorLiteral(embedding, EMBEDDING_REQUEST_DIMENSIONS);
     return { embedding: cut(embedding), source: "embedder", tokens };
   }
 
   const hash = queryHash(normalised, model);
-  const [hit] = await sql<{ embedding: string }[]>`
+  const read = sql<{ embedding: string }[]>`
     select embedding::text as embedding from query_cache where hash = ${hash} and embedding is not null`;
+  // Cancelled, not just abandoned: under the crawl's load a read stuck behind a lock or the pool's
+  // queue would otherwise hold a connection the rest of the search needs.
+  const cancelRead = () => void Promise.resolve(read.cancel()).catch(() => {});
+  signal?.addEventListener("abort", cancelRead, { once: true });
+  let hit: { embedding: string } | undefined;
+  try {
+    [hit] = await untilAborted(read.then((rows) => rows), signal);
+  } finally {
+    signal?.removeEventListener("abort", cancelRead);
+  }
   if (hit) return { embedding: cut(JSON.parse(hit.embedding) as number[]), source: "cache", tokens: 0 };
 
-  const { embedding, tokens } = await embedder(normalised);
+  const { embedding, tokens } = await untilAborted(embedder(normalised, signal), signal);
   // Two requests asking the same new query at once both miss and both embed; the second write is a
   // no-op (same input, same vector). A row holding only a parse gets its embedding added.
-  await sql`
+  const write = sql`
     insert into query_cache (hash, model, text, embedding)
     values (${hash}, ${model}, ${normalised}, ${vectorLiteral(embedding, EMBEDDING_REQUEST_DIMENSIONS)}::halfvec)
-    on conflict (hash) do update set embedding = excluded.embedding where query_cache.embedding is null`;
+    on conflict (hash) do update set embedding = excluded.embedding where query_cache.embedding is null`.then(() => undefined);
+  // Waited for while the step has time (so the next identical query hits), never past it: the
+  // vector is in hand, and a failed or late write only costs a future cache miss.
+  await untilAborted(write, signal).catch((err: unknown) => {
+    if (!signal?.aborted) throw err;
+  });
   return { embedding: cut(embedding), source: "embedder", tokens };
 }
 
 /** A `QueryEmbedder` over Voyage. Only constructed when a key is present; never in tests. */
 export function voyageQueryEmbedder(options: EmbedOptions): QueryEmbedder {
-  return async (text) => {
-    const { embeddings, tokens } = await embed([text], "query", options);
+  return async (text, signal) => {
+    const { embeddings, tokens } = await embed([text], "query", signal ? { ...options, signal } : options);
     const embedding = embeddings[0];
     if (!embedding) throw new VoyageError("Voyage returned no embedding for the query", "bad_embedding");
     return { embedding, tokens };

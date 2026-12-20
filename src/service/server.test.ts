@@ -335,12 +335,14 @@ describe("the time limit, for work that isn't SQL", () => {
     return (service.server.address() as { port: number }).port;
   }
 
-  it("a slow embedder: 503 at the deadline; the slot is held until search() has really stopped", async () => {
-    let embedderDone!: () => void;
-    const settled = new Promise<void>((r) => (embedderDone = r));
-    const embedder = async () => {
+  // Until PR 5s the embedder never saw the deadline, so search() kept the slot for as long as the
+  // embedder ran. Now the deadline reaches it (and Voyage's fetch): the work stops, and so does
+  // search(), at the deadline.
+  it("a slow embedder: 503 at the deadline, the embedder's signal aborted, the slot released", async () => {
+    let seen: AbortSignal | undefined;
+    const embedder = async (_text: string, signal?: AbortSignal) => {
+      seen = signal;
       await sleep(1_000);
-      embedderDone();
       return { embedding: Array.from({ length: 512 }, () => 0.01), tokens: 1 };
     };
     const service = createSearchService({ sql: db.sql, embedder, secret, log: () => {}, limits: { requestTimeoutMs: 300 } });
@@ -351,11 +353,10 @@ describe("the time limit, for work that isn't SQL", () => {
       expect(res.status).toBe(503);
       expect(res.body).toBe('{"error":"unavailable"}');
       expect(Date.now() - t0).toBeLessThan(900);
-      // The caller has its answer, but search() is still waiting on the embedder: the slot counts it.
-      expect(service.inFlight()).toBe(1);
-      await settled;
-      // Then search() sees the aborted signal and stops before its next stage.
-      await until(async () => service.inFlight() === 0, 2_000, "slot released");
+      expect(seen?.aborted).toBe(true);
+      // Released well before the embedder's 1 s would have ended.
+      await until(async () => service.inFlight() === 0, 300, "slot released");
+      expect(Date.now() - t0).toBeLessThan(900);
     } finally {
       await service.close(1_000);
     }
@@ -412,8 +413,7 @@ describe("the stage timings line", () => {
     try {
       const res = await postSearch(port, { query: `${MARKER} OCaml`, noCache: true }, secret);
       expect(res.status).toBe(503);
-      // Written at the deadline, while search() still waits on the embedder.
-      expect(service.inFlight()).toBe(1);
+      // Written at the deadline, before the embed step has seen the abort.
       const lines = stageLines(logs);
       expect(lines).toHaveLength(1);
       // The embedder started first and is still running; terms and count finished meanwhile.

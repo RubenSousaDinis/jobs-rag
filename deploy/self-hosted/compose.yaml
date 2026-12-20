@@ -112,6 +112,14 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    # Log retention (PR 5s, #184): rotated, 3 files of 10 MB (tens of thousands of lines), so a
+    # failed search can be read hours later. Each line carries its own UTC timestamp; `docker logs
+    # -t` adds Docker's. Applies when the container is recreated (`docker compose up -d`).
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/v1/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 30s
@@ -132,6 +140,13 @@ services:
     # holding the lock (src/lib/schedule/crawl-daily.test.ts).
     init: true
     command: ["tsx", "scripts/crawl-daily.ts"]
+    # Log retention (PR 5s, #184): as the service's, so a crawl's timing can be set beside a failed
+    # search hours later (`docker logs -t` for Docker's timestamps).
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # Same room as a crawl run by hand under the service's cap; PR 11c measures the real peak.
     mem_limit: ${CRAWLER_MEMORY_LIMIT:-768m}
     memswap_limit: ${CRAWLER_MEMORY_LIMIT:-768m}
