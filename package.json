@@ -32,6 +32,7 @@
     "search:bench": "tsx scripts/search-bench.ts",
     "scale:standin": "tsx scripts/scale-standin.ts",
     "text:bench": "tsx scripts/text-bench.ts",
+    "filter:bench": "tsx scripts/filter-bench.ts",
     "text:compare": "tsx scripts/text-compare.ts",
     "text:cv-bench": "tsx scripts/text-cv-bench.ts",
     "text:sql": "tsx scripts/text-sql.ts",

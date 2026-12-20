@@ -37,6 +37,7 @@ export interface JobInput {
   publishedAt?: string;
   isListed?: boolean;
   sections?: Sections;
+  employmentType?: string;
 }
 
 export function job(input: JobInput): Record<string, unknown> {
@@ -47,7 +48,7 @@ export function job(input: JobInput): Record<string, unknown> {
     title: input.title ?? "Backend Engineer",
     department: input.department === undefined ? "Engineering" : input.department,
     team: null,
-    employmentType: "FullTime",
+    employmentType: input.employmentType ?? "FullTime",
     location: input.location ?? "Lisbon, Portugal",
     secondaryLocations: [],
     address: { postalAddress: { addressCountry: input.country ?? "Portugal" } },

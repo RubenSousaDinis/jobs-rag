@@ -44,7 +44,11 @@ beforeAll(async () => {
     await handle.close();
     rmSync(old, { recursive: true, force: true });
   }
+  // Today's crawler writes chunks.employment_type (0006, PR 5t), which a 0002 database lacks: the
+  // column exists only while the corpus loads, and 0006 adds it back (and fills it) at the end.
+  await db.sql`alter table chunks add column employment_type text`;
   await loadFixtureCorpus(db.sql);
+  await db.sql`alter table chunks drop column employment_type`;
   const ids = (await db.sql<{ id: string }[]>`select id from chunks order by id`).map((r) => Number(r.id));
   for (const id of ids) {
     await db.sql`update chunks set embedding = ${`[${standInVector(id, EMBEDDING_REQUEST_DIMENSIONS).join(",")}]`}::halfvec where id = ${id}`;

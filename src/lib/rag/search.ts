@@ -681,13 +681,23 @@ function allTermsJobs(sql: Sql) {
  * heap check for `embedding is not null`.
  */
 export async function countCandidates(sql: Sql, filters: Filters, now: Date): Promise<number> {
-  const [row] = await sql<{ n: number }[]>`
+  const [row] = await sql<{ n: number }[]>`${countCandidatesQuery(sql, filters, now)}`;
+  return row?.n ?? 0;
+}
+
+/** `EXPLAIN (ANALYZE, BUFFERS)` of countCandidates' statement, as text lines (PR 5t, #184). */
+export async function explainCountCandidates(sql: Sql, filters: Filters, now: Date): Promise<string[]> {
+  const rows = await sql<{ "QUERY PLAN": string }[]>`explain (analyze, buffers) ${countCandidatesQuery(sql, filters, now)}`;
+  return rows.map((r) => r["QUERY PLAN"]);
+}
+
+function countCandidatesQuery(sql: Sql, filters: Filters, now: Date) {
+  return sql`
     select count(*)::int as n from (
       select 1 from chunks c
       where c.embedding is not null ${andFilters(sql, filters, "c", "chunks", now)}
       limit ${EXACT_SCAN_MAX_CANDIDATES}
     ) s`;
-  return row?.n ?? 0;
 }
 
 export interface JobCounts {

@@ -197,11 +197,13 @@ async function scratchBench(keep: boolean): Promise<void> {
       }
     }
 
-    // Employment type and company live on `jobs`. Measured here: the scalar subquery filters.ts uses
-    // against the migration's alternative, a denormalised column, added to this scratch copy only.
+    // Company lives on `jobs`: filters.ts resolves it to job ids once; measured here against a
+    // denormalised company_slug column, added to this scratch copy only. Employment type is a real
+    // column on chunks since migration 0006 (PR 5t), which the scratch database already has, so its
+    // rows below compare filters.ts's SQL with the same column written by hand.
     console.log(`\n### employment type and company: as filters.ts writes them vs a denormalised column (stand-in vectors)`);
-    await sql`alter table chunks add column employment_type text, add column company_slug text`;
-    await sql`update chunks c set employment_type = j.employment_type, company_slug = j.company_slug from jobs j where j.id = c.job_id`;
+    await sql`alter table chunks add column company_slug text`;
+    await sql`update chunks c set company_slug = j.company_slug from jobs j where j.id = c.job_id`;
     await sql`create index on chunks (company_slug)`; // the migration would add one too
     await sql`vacuum analyze chunks`;
     const [big] = await sql<{ slug: string }[]>`select company_slug as slug from jobs group by 1 order by count(*) desc limit 1`;

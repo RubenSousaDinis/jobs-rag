@@ -68,7 +68,7 @@ async function main(): Promise<void> {
              c.position, c.heading, c.text, c.hash, c.model,
              ${randomVectors ? `l2_normalize((select array_agg(random() - 0.5) from generate_series(1, ${dims}) where c.id + k is not null)::vector)::halfvec` : copied},
              c.tsv, c.function, c.seniority,
-             c.workplace, c.countries, c.regions, c.salary_max_eur, c.published_at
+             c.workplace, c.countries, c.regions, c.salary_max_eur, c.published_at, c.employment_type
       from generate_series(0, ${copies - 1}) as k, public.chunks c
       order by k, c.id`);
     const [cols] = await sql<{ list: string }[]>`
@@ -84,6 +84,12 @@ async function main(): Promise<void> {
     await sql.unsafe(`alter table ${SCHEMA}.chunks add primary key (id)`);
     await sql.unsafe(`create unique index on ${SCHEMA}.chunks (job_id, hash)`);
     await sql.unsafe(`create index on ${SCHEMA}.chunks using gin (tsv)`);
+    // The filter columns' indexes (PR 5t), as schema.ts declares them on public.chunks: without them
+    // a filtered count or tier read on the stand-in takes plans production never runs.
+    for (const cols of ["job_id", "published_at", "salary_max_eur", "function, seniority", "employment_type"]) {
+      await sql.unsafe(`create index on ${SCHEMA}.chunks (${cols})`);
+    }
+    for (const col of ["countries", "regions"]) await sql.unsafe(`create index on ${SCHEMA}.chunks using gin (${col})`);
     await sql.unsafe(`vacuum analyze ${SCHEMA}.chunks`);
     console.log(`chunks copied ×${copies} and indexed in ${Date.now() - started} ms`);
   } finally {

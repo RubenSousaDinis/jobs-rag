@@ -116,6 +116,9 @@ const chunkColumns = () => ({
   regions: text("regions").array().notNull().default(sql`'{}'::text[]`),
   salaryMaxEur: integer("salary_max_eur"),
   publishedAt: timestamptz("published_at"),
+  // PR 5t (#184): read from jobs by primary key per chunk before, so a rare value (part-time) made
+  // the candidate count, the text side and the HNSW walk look up one job per chunk checked.
+  employmentType: text("employment_type"),
 });
 
 const workplaceCheck = (name: string, column: unknown) =>
@@ -163,6 +166,7 @@ export const chunks = pgTable(
     index("chunks_countries_idx").using("gin", t.countries),
     index("chunks_regions_idx").using("gin", t.regions),
     index("chunks_function_seniority_idx").on(t.function, t.seniority),
+    index("chunks_employment_type_idx").on(t.employmentType),
     // Reuse a stored vector before paying to embed identical text again (spec §6).
     index("chunks_hash_model_idx").on(t.hash, t.model),
     workplaceCheck("chunks_workplace_check", t.workplace),
@@ -317,6 +321,7 @@ export const evalChunks = evalSchema.table(
     index("eval_chunks_countries_idx").using("gin", t.countries),
     index("eval_chunks_regions_idx").using("gin", t.regions),
     index("eval_chunks_function_seniority_idx").on(t.function, t.seniority),
+    index("eval_chunks_employment_type_idx").on(t.employmentType),
     index("eval_chunks_hash_model_idx").on(t.hash, t.model),
   ],
 );

@@ -48,7 +48,7 @@ describe("the bench's connection", () => {
     expect(out).toContain(`Voyage tokens this run: ${calls * 7}`);
     expect(out).toMatch(/EXPLAIN \(ANALYZE, BUFFERS\), text side/);
     expect(out).toMatch(/EXPLAIN \(ANALYZE, BUFFERS\), count/);
-    for (const group of ["plain", "cv", "geo"]) expect(out).toMatch(new RegExp(`^${group} +n=\\d+`, "m"));
+    for (const group of ["plain", "cv", "geo", "rare"]) expect(out).toMatch(new RegExp(`^${group} +n=\\d+`, "m"));
     const u = new URL(db.url);
     for (const secret of [db.url, u.hostname, u.password, u.username, u.pathname.slice(1)].filter((s) => s.length > 2)) {
       expect(out).not.toContain(secret);

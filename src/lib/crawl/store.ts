@@ -219,14 +219,15 @@ async function writeChunks(tx: Tx, job: NormalisedJob, plan: JobPlan, w: BoardWr
     // (hash, model): identical text never pays twice (spec §6). Else null: pending, for the backfill.
     const [inserted] = await sql<{ pending: boolean }[]>`
       insert into chunks (job_id, position, heading, text, hash, model, embedding,
-                          function, seniority, workplace, countries, regions, salary_max_eur, published_at)
+                          function, seniority, workplace, countries, regions, salary_max_eur, published_at,
+                          employment_type)
       values (${row.id}, ${c.position}, ${c.heading}, ${c.text}, ${c.hash}, ${w.model},
               coalesce(${fresh ? vectorLiteral(fresh) : null}::halfvec,
                        (select s.embedding from chunks s
                         where s.hash = ${c.hash} and s.model = ${w.model} and s.embedding is not null
                         limit 1)),
               ${row.function}, ${row.seniority}, ${row.workplace}, ${row.countries}::text[], ${row.regions}::text[],
-              ${row.salaryMaxEur}, ${iso(row.publishedAt)}::timestamptz)
+              ${row.salaryMaxEur}, ${iso(row.publishedAt)}::timestamptz, ${row.employmentType})
       returning embedding is null as pending`;
     if (inserted?.pending) chunksPending++;
   }
@@ -238,12 +239,14 @@ async function writeChunks(tx: Tx, job: NormalisedJob, plan: JobPlan, w: BoardWr
     update chunks set
       function = ${row.function}, seniority = ${row.seniority}, workplace = ${row.workplace},
       countries = ${row.countries}::text[], regions = ${row.regions}::text[],
-      salary_max_eur = ${row.salaryMaxEur}, published_at = ${iso(row.publishedAt)}::timestamptz
+      salary_max_eur = ${row.salaryMaxEur}, published_at = ${iso(row.publishedAt)}::timestamptz,
+      employment_type = ${row.employmentType}
     where job_id = ${row.id}
-      and (function, seniority, workplace, countries, regions, salary_max_eur, published_at)
+      and (function, seniority, workplace, countries, regions, salary_max_eur, published_at, employment_type)
           is distinct from
           (${row.function}::text, ${row.seniority}::text, ${row.workplace}::text, ${row.countries}::text[],
-           ${row.regions}::text[], ${row.salaryMaxEur}::int, ${iso(row.publishedAt)}::timestamptz)`;
+           ${row.regions}::text[], ${row.salaryMaxEur}::int, ${iso(row.publishedAt)}::timestamptz,
+           ${row.employmentType}::text)`;
 
   return { chunksInserted: plan.toInsert.length, chunksPending };
 }

@@ -43,6 +43,13 @@
       "when": 1797620917183,
       "tag": "0005_match_examples",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797807524452,
+      "tag": "0006_chunks_employment_type",
+      "breakpoints": true
     }
   ]
 }

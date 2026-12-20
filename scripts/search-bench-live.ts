@@ -30,12 +30,19 @@ import { BENCH_QUERIES } from "./search-bench-queries";
 export const BENCH_STATEMENT_TIMEOUT_MS = 120_000;
 export const BENCH_APPLICATION_NAME = "jobs-rag-search-bench";
 
-export type Group = "plain" | "cv" | "geo";
+export type Group = "plain" | "cv" | "geo" | "rare";
 export interface LiveQuery {
   group: Group;
   id: string;
   input: SearchRequestInput;
 }
+
+const RARE_FILTER_QUERIES: readonly { id: string; query: string; filters: SearchRequestInput["filters"] }[] = [
+  { id: "R1", query: "marine biology data pipelines", filters: { employmentTypes: ["PartTime"] } },
+  { id: "R2", query: "customer support tooling", filters: { employmentTypes: ["Contract"] } },
+  { id: "R3", query: "software engineer python", filters: { employmentTypes: ["Intern"] } },
+  { id: "R4", query: "frontend react", filters: { workplace: ["hybrid"], employmentTypes: ["PartTime"] } },
+];
 
 // Six of the 50 plain queries: three unfiltered, three with a non-location filter. The location
 // filters are the geo group's.
@@ -50,6 +57,9 @@ export const LIVE_QUERIES: readonly LiveQuery[] = [
   // visitor filters.
   ...CV_BENCH_QUERIES.map((c) => ({ group: "cv" as const, id: c.id, input: searchInput(c.query, undefined) })),
   ...GEO_BENCH_QUERIES.map((g) => ({ group: "geo" as const, id: g.id, input: { query: g.query, filters: g.filters, noCache: true } })),
+  // Filters whose value few jobs carry (PR 5t, #184): R1 is the search the server answered 503 for. The
+  // filters are passed directly, as Haiku would have derived them; no model call.
+  ...RARE_FILTER_QUERIES.map((r) => ({ group: "rare" as const, id: r.id, input: { query: r.query, filters: r.filters, noCache: true } })),
 ];
 
 /** The service's pool, read-only and with a 120 s statement limit. */
@@ -131,7 +141,7 @@ export async function runLiveBench(deps: { sql: Sql; embedder: QueryEmbedder | n
   }
   log("");
   log("ms per group, timed pass:");
-  for (const group of ["plain", "cv", "geo"] as const) {
+  for (const group of ["plain", "cv", "geo", "rare"] as const) {
     const mine = runs.filter((r) => r.q.group === group);
     log(formatGroupSummary(group, mine.map((r) => r.result.timings.total ?? NaN), mine.map((r) => r.result.timings.text ?? 0)));
   }

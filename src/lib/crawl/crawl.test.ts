@@ -88,8 +88,8 @@ describe("a 200 board", () => {
 
     const [mismatch] = await db.sql<{ n: number }[]>`
       select count(*)::int as n from chunks c join jobs j on j.id = c.job_id
-      where (c.function, c.seniority, c.workplace, c.countries, c.regions, c.salary_max_eur, c.published_at)
-            is distinct from (j.function, j.seniority, j.workplace, j.countries, j.regions, j.salary_max_eur, j.published_at)`;
+      where (c.function, c.seniority, c.workplace, c.countries, c.regions, c.salary_max_eur, c.published_at, c.employment_type)
+            is distinct from (j.function, j.seniority, j.workplace, j.countries, j.regions, j.salary_max_eur, j.published_at, j.employment_type)`;
     expect(mismatch?.n).toBe(0);
     const headings = await db.sql<{ heading: string }[]>`select heading from chunks where job_id = ${uuid(1)} order by position`;
     expect(headings.map((h) => h.heading)).toEqual([
@@ -187,6 +187,19 @@ describe("a 200 board", () => {
     const rows = await db.sql<{ published_at: string }[]>`select published_at from chunks where job_id = ${uuid(1)}`;
     expect(rows).toHaveLength(4);
     for (const r of rows) expect(new Date(r.published_at).toISOString()).toBe("2026-12-10T09:00:00.000Z");
+  });
+
+  it("an employment-type change reaches every chunk's employment_type, not only the facts chunk's (PR 5t)", async () => {
+    await addCompanies("acme");
+    ashby.boards.set("acme", board([job({ id: uuid(1) })]));
+    await crawl();
+    ashby.boards.set("acme", board([job({ id: uuid(1), employmentType: "PartTime" })]));
+
+    await crawl();
+
+    const rows = await db.sql<{ employment_type: string | null }[]>`select employment_type from chunks where job_id = ${uuid(1)}`;
+    expect(rows).toHaveLength(4);
+    expect(rows.map((r) => r.employment_type)).toEqual(["PartTime", "PartTime", "PartTime", "PartTime"]);
   });
 
   it("a location change plans exactly 1 embedding: the facts chunk", async () => {

@@ -15,8 +15,8 @@
 //   - salary floor (EUR a year): passes when `salary_max_eur >= floor`; jobs with no published
 //     salary are out unless `includeNoSalary`.
 //   - posted within N days: `published_at >= now - N days`; a job with no date is out.
-//   - employment type and company are not on `chunks`: employment type is read from `jobs` by
-//     primary key per candidate chunk, company is resolved to job ids once (see `filterConditions`).
+//   - company is not on `chunks`: it is resolved to job ids once (see `filterConditions`). Employment
+//     type is copied onto `chunks` like the others since PR 5t (#184).
 
 import type { Sql } from "postgres";
 import { z } from "zod";
@@ -227,11 +227,11 @@ export type FilterTable = "chunks" | "jobs";
  * The filters as SQL conditions over `alias` (a row of `chunks` or of `jobs`, which share the
  * filter columns), to be joined with `and`. Empty when nothing filters.
  *
- * On `chunks`, employment type comes from `jobs` through a scalar subquery on its primary key, not a
- * join and not a denormalised column. A scalar subquery can't be pulled up into a join, so the vector
- * scan stays a single index scan with a per-row filter (HNSW order is kept), and Postgres evaluates
- * it only for rows the cheaper conditions let through. Measured against a denormalised column in the
- * PR 5 description; no migration needed.
+ * Employment type was read from `jobs` through a scalar subquery on its primary key until PR 5t:
+ * cheap on the pilot (PR 5), but one index lookup per chunk checked. With a rare value (part-time,
+ * 3% of jobs) the candidate count, the text side and the HNSW walk each checked tens of thousands
+ * of chunks, and the server ran past the 4 s deadline (#184). It is a denormalised, indexed column now
+ * (migration 0006), filled by the crawl like the others.
  */
 export function filterConditions(sql: Sql, f: Filters, alias: "c" | "j", table: FilterTable, now: Date) {
   const a = sql(alias);
@@ -265,13 +265,7 @@ export function filterConditions(sql: Sql, f: Filters, alias: "c" | "j", table: 
     out.push(sql`${a}.published_at >= ${now.toISOString()}::timestamptz - make_interval(days => ${f.postedWithinDays}::int)`);
   }
 
-  if (f.employmentTypes.length > 0) {
-    out.push(
-      table === "jobs"
-        ? sql`${a}.employment_type = any(${f.employmentTypes}::text[])`
-        : sql`(select jf.employment_type from jobs jf where jf.id = ${a}.job_id) = any(${f.employmentTypes}::text[])`,
-    );
-  }
+  if (f.employmentTypes.length > 0) out.push(sql`${a}.employment_type = any(${f.employmentTypes}::text[])`);
   if (f.companies.length > 0) {
     // A company filter is selective (one board), so it is resolved to its job ids once (an InitPlan)
     // and matched on chunks.job_id, which has an index: the exact scan reads only those jobs' chunks.
