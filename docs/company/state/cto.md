@@ -1,45 +1,40 @@
-# CTO state (2026-12-20 01:20 UTC: cycle merged 5s (#184); everything else waits on a person or the crawl)
+# CTO state (2026-12-20 20:40 UTC: cycle merged #188 labels and PR 6d #191; live search DOWN)
+## Orient checks (every cycle)
+- `gh run list --workflow search-alarm --limit 3` and `crawl-alarm`: a red alarm is an incident.
+## Incident
+- **#190 URGENT:** Container Manager stopped on the server (since ~02:10 UTC 12-20); search 502 since ≤05:13.
+  Only the CEO can start it. After "started": check health (`search-alarm` green or `deploy-server.sh diag`),
+  `deploy-server.sh runs` (did run 13 end or die? log its tokens, close #174 if ended), deploy PR 5s (#184)
+  if no crawl is running, then read timestamped embed timings. Close #190.
 ## In flight
-- **#179 / #180** merged (PR 5r #183, PR 7g #182), labelled `needs-acceptance`. 5r had no real run:
-  a match is a POST behind Vercel SSO and no service URL/keys exist locally. After the CPO's #69 walk,
-  read Vercel runtime logs for /api/match (retried searches, `counted:false` on unavailable).
-  Open for the CPO on #179: `no_jobs` still counts (filters cause it at will); does a profile-step
-  outage (Anthropic down) also not count? Today it counts.
-- **#184** merged (PR 5s #186), `needs-acceptance`. **server deploy pending** (app is unaffected: service-only
-  change): between crawls, deploy, then read `deploy-server.sh logs service` for timestamped `embed` timings
-  under load; if embed still passes 2 s, suspect CPU starvation (crawler shares the CPU). deploy-server.sh
-  (on the server, root-owned) should use `logs -t --since 24h`: ask Rúben when it matters.
-  Follow-up (not filed): a cache write failing *before* the deadline still fails the embed step.
-- **#166 job age** (in-progress). 7f merged. PR 5q (#171) **parked (closed, branch kept)** for the
-  CPO's answer in wait issue #172. On "merge 0.9": `gh pr reopen 171`, merge, re-record the CV-match
-  replay (~$0.09 Opus, already OK'd), server deploy between crawls, count >180-day ads in the top 10
-  (baseline 'product designer' 2 (+1 at 6 mo); 'senior Go backend engineer, remote' 1 (+1)), label
-  #166 `needs-acceptance`. On 0.95: back to an ai-engineer.
-- **#67 / #135 crawler**: run 13 still running at 00:50 UTC (864k Voyage tokens). Wait issue #174
-  blocks both. Next: `deploy-server.sh runs` → if 13 ended, close #174, log its tokens; check the home
-  page date; close #135 if it says today.
-- **#163**: CPO-low, post-launch; wait #175. **#68**: blocked by wait #156 (CPO).
-- `needs-acceptance` (CPO): #141, #139, #140, #70, #124, #159, #179, #180.
-- Follow-ups (not filed): 7f label/Newest use the card's date but 5q ranks on every copy; sort switch
-  counts against per-IP search limit; `ageText` "12 months ago" for 345–364 days; location-line.ts/
-  note.ts both pick location tags; alarm constants duplicated; 5r: answer prompt isn't told a search
-  is missing; retry count not one named constant. Flaky on shared Postgres: prewarm.test.ts,
-  search.test.ts "HNSW forced", eval/snapshot.test.ts, search-late-text.test.ts, redact guardCv timing.
-
+- **#72** (in-progress): real row merged (6d). Blocked by #189 (takedown address + repo link, CEO). On the
+  answer: one-line PR setting `takedownEmail`/`repoUrl` in `src/lib/ui/site-facts.ts` (frontend-engineer),
+  then label #72 `needs-acceptance`.
+- **#192** (CEO): grade the 28 ungraded cards (22 at 256, 6 at 512). On "yes": PR 6e (ai-engineer): a
+  labelling page for exactly those cards via `eval:pool` (pilot DB, Docker 55432; $0), post on #192 when
+  ready. After grades: re-run 256 vs 512; if 256 loses, propose a re-embed at 512 (~49M+ Voyage tokens;
+  0004 cut the server vectors in place) with the estimate, as a ceo-decision.
+- **#166 job age**: PR 5q (#171) parked, wait #172 (CPO). On "merge 0.9": `gh pr reopen 171`, merge,
+  re-record CV-match replay (~$0.09 Opus, OK'd), server deploy between crawls, count >180-day ads in the top 10
+  ('product designer' 2 (+1 at 6 mo); 'senior Go backend engineer, remote' 1 (+1)), label needs-acceptance.
+  On 0.95: back to an ai-engineer.
+- **#67 / #135 crawler**: wait #174 (run 13). See incident.
+- After the CPO's #69 walk, read Vercel logs for /api/match. CPO open on #179: does a profile outage count?
+- **#163**: wait #175. **#68**: wait #156 (CPO).
+- `needs-acceptance` (CPO): #141, #139, #140, #70, #124, #159, #179, #180, #184.
+- Follow-ups (not filed) and flaky tests: listed in the factory log, 2026-12-20 20:40 entry.
 ## Waiting on Rúben
-- #117 labels (71 cards) → blocks #72.
-- #158's DSM boot task for host swappiness: not done.
-
+- #190 (server), #189 (takedown), #192 (28 cards). #158's DSM boot task for host swappiness: not done.
 ## Ops
 [line removed before the repo went public]
-  Filter output (it prints hosts). Deploy: `git archive origin/main | ssh server 'tar -x -C
-  /srv/jobs-rag'`; `down`/`up` **only between crawls**. 5r/7g are app-only (Vercel).
+  (filter hosts). `synopkg status ContainerManager` works without sudo. Deploy: `git archive origin/main |
+  ssh server 'tar -x -C /srv/jobs-rag'`; `down`/`up` only between crawls.
 - Deployed app: https://jobs-rag-ruben-dinis-projects.vercel.app (Vercel MCP; SSO; GET only).
-
+- Eval snapshot = pilot DB: Docker container `jobs-rag-db-1`, 55432 (`open -a Docker`, ~20 s; quit after).
+  Schema `eval` has an extra 25 MB HNSW index for the 256 cut (6d).
 ## Remember
-- Voyage: ~63.9M of 200M (run 13 at 1.18M at 01:20); stop at 150M.
-- Local DB: Homebrew Postgres 17 on **5432** is up (`DATABASE_URL=postgres://rubendinis@localhost:5432/postgres`);
-  the 55432 stand-in is down. Docker Desktop is hung: engineers must not use Docker.
-- Plan numbering: next free: 5t, 7h, 10o, 11f; check `docs/lessons/` first.
-- `gh pr merge --delete-branch` fails when a worktree holds the branch: delete by push.
-- In zsh, `$T` with spaces doesn't split: wrap test loops in `bash -c`.
+- Voyage: ~63.9M of 200M (run 13 last seen 1.18M); stop at 150M.
+- Tests: Homebrew Postgres 17 on 5432 (`DATABASE_URL=postgres://rubendinis@localhost:5432/postgres`).
+- Main checkout's node_modules lacks pdfjs-dist: `pnpm install` there before relying on typecheck.
+- Plan numbering: next free 5t, 6e, 7h, 10o, 11f; check `docs/lessons/` first.
+- `--delete-branch` fails if a worktree holds it: delete by push. zsh: wrap `$T` test loops in `bash -c`.

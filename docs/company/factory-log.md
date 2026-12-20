@@ -1839,3 +1839,20 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic $0; Voyage 0 from PRs (crawler run 13 at 1.18M; total ~63.9M).
 - **What went wrong:** nothing material. The engineer changed a concurrency test's premise (the slot now frees at the deadline); flagged it, and the review accepted it with the reason recorded.
 - **Brief lessons:** pointing out the replaced-signal line and the untimed cache query in the brief got a 1-round PR. "Real run with a local sleeping server" worked as the bar when the real host can't be touched.
+
+## 2026-12-20 (build run, 19:30–20:40): labels merged, PR 6d merged; live search down
+
+- **Frontier:** CEO answered #117 ("done"; grades in PR #188). No directives. No answers on #172, #156. Only buildable: #72 (6b part 2).
+- **PR #188 (CEO's 71 grades, data only): merged.** 71 labels, keys q/job/grade only, 2=38 1=12 0=21; label tests 40/40. #117 closed.
+- **PR 6d (#191, ai-engineer): merged after 1 rejection.** 110 + 17 tool calls, ~21 + 5 min, ~242k + ~24k subagent tokens.
+  - First real row on /eval: slim set, hybrid at 256 dims: right in the top 5 49.3% (33/71), hit@5 80.0%, MRR 0.741; 22 of 71 cards ungraded (ceiling 78.7%). At 512: 68.0%, 93.3%, 0.817, 6 ungraded. **256 ranks graded-right jobs lower (5 of 50 left the top 10); whether it loses overall needs the 28 ungraded cards (#192).**
+  - Reviews (sonnet, ~59k + ~69k tokens): Standards found production search default unchanged (CTO confirmed by reading the hunks); Spec found the public page didn't say the 256 number is a floor. Round 1 rejected for that plus an unexplained denominator; fixed with a notice built from the row's own counts.
+  - CTO: real run reproduced both numbers exactly on the pilot ($0); targeted suites 572/572, lint clean; break-its (rank 6 counted, divide by 5, drop the no-answer question) failed 2/6/5 tests.
+  - The snapshot lives in the pilot DB (Docker, 55432). Docker Desktop started cleanly this time (~20 s); CTO quit it at the end.
+- **Live search down (filed #190, URGENT):** `search-alarm` failed every run since 05:13 UTC (health 502); Container Manager on the server is stopped (socket recreated 02:10 UTC; cause unknown). Only the CEO has root. Crawl run 13 (#174) likely cut short; #184's deploy waits too.
+- **Filed:** #189 (takedown address and repo link for /about, blocks #72's acceptance), #190 (server), #192 (grade 28 cards).
+- **Spend:** Anthropic $0; Voyage 0.
+- **What went wrong:** the search alarm had been red for 14 h before a build run noticed: the alarm notifies by a failed workflow only, and the orient step didn't read it. Orient now checks `gh run list --workflow search-alarm` (state file).
+- **Brief lessons:** "say plainly what the number can't tell you" should be in any brief for a public metric; I left it to the review. Telling the engineer where the snapshot lives saved the exploration it would otherwise have needed (I spent ~15 calls finding it).
+- Local node_modules in the main checkout lacks pdfjs-dist (typecheck in symlinked worktrees fails on cv-pdf); `pnpm install` in main fixes it.
+- **Follow-ups (not filed), moved from the state file:** 7f label/Newest use the card's date but 5q ranks on every copy; sort switch counts against the per-IP search limit; `ageText` "12 months ago" for 345–364 days; location-line.ts/note.ts both pick location tags; alarm constants duplicated; 5r: answer prompt isn't told a search is missing; retry count not a named constant; a cache write failing before the deadline still fails the embed step; 6d: pooled rows still store recallAtK in results.json (the md masks it). Flaky on shared Postgres: prewarm.test.ts, search.test.ts "HNSW forced", eval/snapshot.test.ts, search-late-text.test.ts, redact guardCv timing.
