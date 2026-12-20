@@ -226,6 +226,6 @@ it("counts the cards in a run's top k that no label covers, through any copy", a
   const other = (await evalDb.sql<{ id: string }[]>`select id from jobs where id <> all(${dup!.ids}::uuid[]) limit 1`)[0]!.id;
   const runQueries = [{ query: { id: "M01" }, top: [{ jobId: dup!.ids[0]! }, { jobId: other }] }];
   // Labelled through the other copy: the first card is judged, the second is not.
-  expect(await unjudgedInTop(evalDb.sql, runQueries, [{ q: "M01", job: dup!.ids[1]! }], 10)).toEqual({ cards: 2, unjudged: 1 });
-  expect(await unjudgedInTop(evalDb.sql, runQueries, [{ q: "E01", job: other }], 10)).toEqual({ cards: 2, unjudged: 2 });
+  expect(await unjudgedInTop(evalDb.sql, runQueries, [{ q: "M01", job: dup!.ids[1]! }], 10)).toEqual({ cards: 2, unjudged: 1, byQuery: new Map([["M01", 1]]) });
+  expect(await unjudgedInTop(evalDb.sql, runQueries, [{ q: "E01", job: other }], 10)).toEqual({ cards: 2, unjudged: 2, byQuery: new Map([["M01", 2]]) });
 });

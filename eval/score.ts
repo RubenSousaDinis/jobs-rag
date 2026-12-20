@@ -69,8 +69,10 @@ export interface QueryScore {
  *   - one card carrying two answers (two copies of one ad in the answers): both are found at that
  *     rank. The gold test forbids that case, so a card is worth at most one answer.
  */
-export function scoreQuery(q: Scorable, cards: readonly Card[], k = K): QueryScore {
-  if (q.answers.length === 0) throw new GoldSetError(`gold query ${q.id} has no answers`);
+export function scoreQuery(q: Scorable, cards: readonly Card[], k = K, o: { allowNoAnswers?: boolean } = {}): QueryScore {
+  // allowNoAnswers: the slim round keeps a question none of whose graded cards was right, at 0
+  // (pooledMetrics in results.ts). Everywhere else an empty answer list is a broken gold file.
+  if (q.answers.length === 0 && !o.allowNoAnswers) throw new GoldSetError(`gold query ${q.id} has no answers`);
   const rankOf = (id: string) => {
     const i = cards.findIndex((card) => card.includes(id));
     return i === -1 ? null : i + 1;
@@ -84,7 +86,7 @@ export function scoreQuery(q: Scorable, cards: readonly Card[], k = K): QuerySco
     ranks,
     found,
     answers: q.answers.length,
-    recall: found / q.answers.length,
+    recall: q.answers.length === 0 ? 0 : found / q.answers.length,
     hit: found > 0,
     reciprocalRank: first === -1 ? 0 : 1 / (first + 1),
   };
@@ -161,6 +163,12 @@ export interface SavedQuery {
   ranks: (number | null)[];
   /** How many cards the search returned for this question: 0 to depth. */
   returned: number;
+  /**
+   * Pooled rows only (PR 6d, CTO review): of the cards in the pooled top, how many carry no grade on
+   * any copy of their ad. They count as not right; with them the page gives a ceiling next to the
+   * floor. Absent on every row saved before.
+   */
+  unjudged?: number;
 }
 
 /** The worked example's cards (design 12, handoff 5.2). Titles: saved for the fixture corpus only. */
@@ -205,12 +213,32 @@ export interface ResultRow {
   /** On newly saved rows of the fixture corpus only: its ads are synthetic, so titles may be saved. */
   example?: SavedExample;
   corpusStats?: CorpusStats;
+  /**
+   * PR 6d: the right answers were graded from one run's top cards only (the real snapshot's slim
+   * round: hybrid's top 5). The page then leads with what such labels can measure (pooledMetrics in
+   * results.ts) instead of recall, which is 100% for the pooled run by construction. `dimensions`:
+   * the vector size the run searched at.
+   */
+  pooled?: PooledRound;
+}
+
+export interface PooledRound {
+  /** Which labelling round, e.g. "slim" (eval/gold-real.ts, SLIM_IDS). */
+  round: string;
+  /** The run whose top cards were graded. */
+  mode: Mode;
+  /** How deep that run was graded. */
+  top: number;
+  dimensions: number;
+  /** The vector size of the search whose top cards were graded, when it differs from `dimensions`
+   *  (the slim pool ran at 512, before PR 1g). Absent: the same search. */
+  gradedDimensions?: number;
 }
 
 export function resultRow(
   meta: Pick<ResultRow, "date" | "commit" | "corpus" | "mode" | "vectors"> & { goldFile: string; goldVersion: string },
   s: Summary,
-  extra: Pick<ResultRow, "perQuery" | "example" | "corpusStats"> = {},
+  extra: Pick<ResultRow, "perQuery" | "example" | "corpusStats" | "pooled"> = {},
 ): ResultRow {
   return {
     date: meta.date,
@@ -228,6 +256,7 @@ export function resultRow(
     ...(extra.perQuery ? { perQuery: extra.perQuery } : {}),
     ...(extra.example ? { example: extra.example } : {}),
     ...(extra.corpusStats ? { corpusStats: extra.corpusStats } : {}),
+    ...(extra.pooled ? { pooled: extra.pooled } : {}),
   };
 }
 

@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { assertSavable, metricsFromRanks, parseResultRows, readResultRows, RESULTS_JSON } from "./results";
+import { assertSavable, metricsFromRanks, parseResultRows, pooledMetrics, readResultRows, RESULTS_JSON } from "./results";
 import { appendResults } from "./run";
 import type { ResultRow, SavedExample } from "./score";
 
@@ -109,6 +109,17 @@ describe("the worked example is saved for the fixture corpus only (its titles wo
       await rm(dir, { recursive: true });
     });
 
+    it("writes a pooled row's markdown line with its headline, and no recall figure", async () => {
+      const pooled = row({ corpus: "snapshot", mode: "hybrid", vectors: "v", pooled: { round: "slim", mode: "hybrid", top: 5, dimensions: 256 } });
+      await appendResults([pooled], files);
+      const line = (await readFile(files.md, "utf8")).trim().split("\n").at(-1)!;
+      // Q1: one right card in its top 5 (rank 2): 1 of 5; Q2: rank 1, 7 returned: 1 of 5. (1/5 + 1/5) / 2.
+      expect(line).toContain("right in top 5 20.0% · hit@5 100.0% · 2 questions · 256 dims");
+      expect(line).toContain("| 0.750 |");
+      expect(line).not.toContain("66.7%");
+      expect(line).toContain("— (pooled)");
+    });
+
     it("refuses a snapshot row with an example, and writes nothing", async () => {
       const before = await readFile(files.json, "utf8");
       await expect(appendResults([row({ corpus: "snapshot", example })], files)).rejects.toThrow(/refusing to save the snapshot text row: example: example is saved for the fixture corpus only/);
@@ -176,5 +187,105 @@ describe("metricsFromRanks", () => {
   it("a right answer at rank exactly k counts for recall and hit; at k + 1 it does not", () => {
     expect(metricsFromRanks([{ id: "A", ranks: [10], returned: 20 }], 10)).toEqual({ recallAtK: 1, hitAtK: 1, mrr: 1 / 10 });
     expect(metricsFromRanks([{ id: "A", ranks: [11], returned: 20 }], 10)).toEqual({ recallAtK: 0, hitAtK: 0, mrr: 1 / 11 });
+  });
+});
+
+// The real row's headline (PR 6d, #72): only the pooled run's top 5 was graded, so it leads with
+// what that can measure. Expected values worked by hand from the ranks, not by the function's rules.
+describe("pooledMetrics: right in the top 5, hit@5 and MRR from the saved ranks", () => {
+  const questions = [
+    // Right cards at ranks 1 and 4 of 20 shown: 2 of the top 5 right, first right at 1.
+    { id: "A", ranks: [4, 1], returned: 20 },
+    // Graded right but outside the top 5 (rank 7): 0 of 5, no hit, yet MRR sees it as 1/7.
+    { id: "B", ranks: [7], returned: 20 },
+    // No right answer at all (every graded card was 0): 0 of 5, no hit, reciprocal rank 0.
+    { id: "C", ranks: [], returned: 20 },
+    // The search returned a single job, and it was right: 1 of the 1 shown, not 1 of 5.
+    { id: "D", ranks: [1], returned: 1 },
+  ];
+
+  it("averages, per question, the share of the cards shown in the top 5 that were graded right", () => {
+    const m = pooledMetrics(questions);
+    // (2/5 + 0 + 0 + 1/1) / 4 = 1.4 / 4
+    expect(m.rightInTop).toBeCloseTo(0.35, 12);
+    expect(m.right).toBe(3);
+    expect(m.shown).toBe(16);
+  });
+
+  it("counts a question as a hit only with a right card in the top 5, and MRR over every returned card", () => {
+    const m = pooledMetrics(questions);
+    expect(m.hitAtTop).toBeCloseTo(2 / 4, 12);
+    // (1 + 1/7 + 0 + 1) / 4
+    expect(m.mrr).toBeCloseTo((2 + 1 / 7) / 4, 12);
+    expect(m.questions).toBe(4);
+  });
+
+  it("keeps a question with no right answer in the count instead of leaving it out", () => {
+    const without = pooledMetrics(questions.filter((q) => q.id !== "C"));
+    expect(pooledMetrics(questions).rightInTop).toBeLessThan(without.rightInTop);
+    expect(pooledMetrics([{ id: "C", ranks: [], returned: 20 }])).toEqual({ questions: 1, shown: 5, right: 0, rightInTop: 0, hitAtTop: 0, mrr: 0, unjudged: null, ceiling: null });
+  });
+
+  it("scores a question with nothing returned as 0, never as a division by zero", () => {
+    expect(pooledMetrics([{ id: "E", ranks: [], returned: 0 }])).toEqual({ questions: 1, shown: 0, right: 0, rightInTop: 0, hitAtTop: 0, mrr: 0, unjudged: null, ceiling: null });
+    expect(pooledMetrics([])).toEqual({ questions: 0, shown: 0, right: 0, rightInTop: 0, hitAtTop: 0, mrr: 0, unjudged: null, ceiling: null });
+  });
+});
+
+describe("a pooled row (the real snapshot's, PR 6d)", () => {
+  const pooled = row({ corpus: "snapshot", pooled: { round: "slim", mode: "hybrid", top: 5, dimensions: 256 } });
+
+  it("is saved and read back with its marker", () => {
+    expect(() => assertSavable(pooled)).not.toThrow();
+    expect(parseResultRows([pooled])[0]!.pooled).toEqual({ round: "slim", mode: "hybrid", top: 5, dimensions: 256 });
+  });
+
+  it("is refused without per-question ranks: its headline is computed from them", () => {
+    const bare = { ...pooled, perQuery: undefined };
+    expect(() => assertSavable(bare)).toThrow(/pooled.*perQuery/);
+    expect(() => parseResultRows([bare])).toThrow(/row 0 is malformed: pooled/);
+  });
+
+  it("leaves the rows saved before it readable: the marker is optional", () => {
+    expect(committed.length).toBeGreaterThan(0);
+    expect(committed.every((r) => r.pooled === undefined || r.corpus === "snapshot")).toBe(true);
+  });
+});
+
+// CTO review round 1 (PR 191): the grades were made on another search than the saved one, so the row
+// carries how many of its shown cards were never graded, and the page gives the floor and the ceiling.
+describe("pooledMetrics with ungraded cards: the floor and the ceiling", () => {
+  const withUngraded = [
+    { id: "A", ranks: [4, 1], returned: 20, unjudged: 2 }, // 2 right, 2 ungraded of 5: floor 2/5, ceiling 4/5
+    { id: "C", ranks: [], returned: 20, unjudged: 1 }, //      0 right, 1 ungraded of 5: floor 0, ceiling 1/5
+    { id: "D", ranks: [1], returned: 1, unjudged: 0 }, //      1 of 1
+  ];
+
+  it("counts the ungraded cards and the share if every one of them were right", () => {
+    const m = pooledMetrics(withUngraded);
+    expect(m.rightInTop).toBeCloseTo((2 / 5 + 0 + 1) / 3, 12);
+    expect(m.unjudged).toBe(3);
+    expect(m.ceiling).toBeCloseTo((4 / 5 + 1 / 5 + 1) / 3, 12);
+  });
+
+  it("has no ceiling when a question's ungraded count was not saved (rows before the review)", () => {
+    const m = pooledMetrics([{ id: "A", ranks: [1], returned: 20 }]);
+    expect(m.unjudged).toBeNull();
+    expect(m.ceiling).toBeNull();
+  });
+
+  it("refuses a pooled row whose right and ungraded cards are more than it showed", () => {
+    const bad = row({
+      corpus: "snapshot",
+      pooled: { round: "slim", mode: "hybrid", top: 5, dimensions: 256, gradedDimensions: 512 },
+      perQuery: [
+        { id: "Q1", ranks: [2, null], returned: 20, unjudged: 5 },
+        { id: "Q2", ranks: [1], returned: 7, unjudged: 0 },
+      ],
+    });
+    expect(() => assertSavable(bad)).toThrow(/Q1: 1 right and 5 ungraded in a top 5 of 5/);
+    const good = { ...bad, perQuery: [{ id: "Q1", ranks: [2, null], returned: 20, unjudged: 4 }, { id: "Q2", ranks: [1], returned: 7, unjudged: 0 }] };
+    expect(() => assertSavable(good)).not.toThrow();
+    expect(parseResultRows([good])[0]!.pooled!.gradedDimensions).toBe(512);
   });
 });

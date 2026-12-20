@@ -8,6 +8,11 @@ precision, are in `eval/results.json`. Rows are never edited. A changed gold set
   gold set `eval/gold-fixture.ts` (30 queries, 57 right answers, labelled by reading the ads, no
   pooling). Anyone can reproduce these rows with no keys. They will look better than real ads:
   the corpus is ours and cleaner. The `snapshot` series (real ads) starts in PR 6b.
+- **Corpus** `snapshot (slim round, labels: hybrid top 5)`: the frozen real-ads snapshot, scored on
+  the 15 slim questions whose hybrid top 5 was graded (PR 6c, 6d). Recall is 100% for the pooled
+  run by construction, so these rows leave the recall cells out (`— (pooled)`) and give the
+  headline in the last cell: right in the top 5 (per question, right ÷ shown, then the mean),
+  hit@5, the question count and the vector size searched.
 - **Metrics**, at job level: recall@10 (right answers found in the top 10 cards, averaged per
   answer), hit@10 (queries with at least one right answer in the top 10), MRR (1 / rank of the
   first right card, within the 20 returned). The group columns are recall@10 per query group.
@@ -68,3 +73,5 @@ whether the search understands. Units are cards (copies of one ad count once). p
 | 2026-12-15 | ccb6447 | fixture | text | 8c6b97bdc810 | 30 | 96.5% | 96.7% | 0.840 | 85.7% | 100.0% | 100.0% | 100.0% | none |
 | 2026-12-15 | b20e26d | fixture | text | 8c6b97bdc810 | 30 | 94.7% | 96.7% | 0.904 | 78.6% | 100.0% | 100.0% | 100.0% | none |
 | 2026-12-15 | 771bc2e | fixture | text | 8c6b97bdc810 | 30 | 96.5% | 96.7% | 0.904 | 85.7% | 100.0% | 100.0% | 100.0% | none |
+| 2026-12-20 | 7e9759d | snapshot (slim round, labels: hybrid top 5) | hybrid | b1a15d52c2c5 | 15 | — (pooled) | — (pooled) | 0.741 | — | — | — | — | right in top 5 49.3% · hit@5 80.0% · 15 questions · 256 dims · snapshot eval.chunks (33604 vectors, 256 dims cut at query time from eval.chunks' 512) + eval.query_cache |
+| 2026-12-20 | 12c875c | snapshot (slim round, labels: hybrid top 5) | hybrid | b1a15d52c2c5 | 15 | — (pooled) | — (pooled) | 0.741 | — | — | — | — | right in top 5 49.3% (a floor: 22 of 71 cards ungraded; 78.7% if all were right) · hit@5 80.0% · 15 questions · 256 dims · graded at 512 dims · snapshot eval.chunks (33604 vectors, 256 dims cut at query time from eval.chunks' 512) + eval.query_cache |

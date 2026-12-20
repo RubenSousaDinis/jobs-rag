@@ -26,7 +26,7 @@ import { readCorpus } from "../src/lib/rag/corpus";
 import { search, type SearchResult, type SearchVariant } from "../src/lib/rag/search";
 import { loadFixtureCorpus } from "../src/lib/rag/test-support/corpus";
 import type { GoldQuery } from "./gold-fixture";
-import { assertSavable, parseResultRows, RESULTS_JSON, type SavedRow } from "./results";
+import { assertSavable, parseResultRows, pooledMarkdownRow, RESULTS_JSON, type SavedRow } from "./results";
 import {
   DEPTH,
   EXAMPLE_ID,
@@ -192,6 +192,8 @@ export interface RunOptions {
   noCache: boolean;
   /** An eval variant of the search (PR 6b); absent: the app's search. */
   variant?: SearchVariant;
+  /** Score a gold query with no right answer as 0 instead of refusing it (the slim round, PR 6d). */
+  allowNoAnswers?: boolean;
 }
 
 /** `runFixtureEval` for any corpus `sql` reads: the snapshot's runs go through here (PR 6b). */
@@ -205,7 +207,7 @@ export async function runGoldEval(sql: Sql, gold: readonly GoldQuery[], mode: Mo
     }
     queries.push({
       query: q,
-      score: scoreQuery(q, result.jobs.map(cardIds)),
+      score: scoreQuery(q, result.jobs.map(cardIds), K, { allowNoAnswers: o.allowNoAnswers }),
       returned: result.jobs.length,
       top: result.jobs.slice(0, K).map((j) => topCard(j, q.answers)),
     });
@@ -303,6 +305,9 @@ export function formatRun(run: ModeRun, labels: ReadonlyMap<string, string>, k: 
 export { RESULTS_JSON };
 export const RESULTS_MD = path.join("docs", "eval-results.md");
 
+/** docs/eval-results.md's line for a row: a pooled row has its own (pooledMarkdownRow). */
+export const resultsMarkdownRow = (r: ResultRow): string => (r.pooled ? pooledMarkdownRow(r) : markdownRow(r));
+
 /** The saved rows as they are in the file, unchecked; an absent file is no rows. */
 async function readRawResults(file: string): Promise<unknown[]> {
   try {
@@ -338,5 +343,5 @@ export async function appendResults(rows: readonly ResultRow[], files = { json: 
     if (err.code === "ENOENT") return `${MARKDOWN_HEADER}\n`;
     throw err;
   });
-  await writeFile(files.md, `${md.endsWith("\n") ? md : `${md}\n`}${rows.map(markdownRow).join("\n")}\n`);
+  await writeFile(files.md, `${md.endsWith("\n") ? md : `${md}\n`}${rows.map(resultsMarkdownRow).join("\n")}\n`);
 }

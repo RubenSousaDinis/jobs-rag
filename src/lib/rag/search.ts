@@ -22,6 +22,7 @@ import type { Sql } from "postgres";
 import { andFilters, filterConditions, hasFilters, parseSearchRequest, type Filters } from "./filters";
 import { collapseCopies, fuseChunks, groupByJob, sectionOf, topChunks, type ChunkHit, type Grouping } from "./group";
 import { embedFailureKind, embedQuery, QUERY_EMBED_TIMEOUT_MS, vectorLiteral, type QueryEmbedder } from "./query-cache";
+import { EMBEDDING_DIMENSIONS, EMBEDDING_REQUEST_DIMENSIONS } from "../embedding-config";
 import type { JobCard, SearchResult, Stage, TermInfo } from "./search-schema";
 import { StageClock } from "./stage-clock";
 
@@ -129,10 +130,32 @@ export function closenessOf(x: { words: readonly TermInfo[]; textHits: number; b
 export type TextVariant = "chunk-df" | "job-df" | "all-then-any";
 export const TEXT_VARIANTS: readonly TextVariant[] = ["chunk-df", "job-df", "all-then-any"];
 
+/**
+ * How the vector side reads the chunks' vectors (PR 6d, #113). Eval only: the pilot's schema eval
+ * never ran migration 0004, so its column still holds Voyage's 512 values, and the 512 → 256 cut is
+ * measured on it without rewriting them.
+ *
+ *   stored      today: the column holds EMBEDDING_DIMENSIONS values; the query is cut to match.
+ *   native-512  the query uncut against the column as stored: the search before PR 1g.
+ *   cut-256     both cut at query time the way PR 1g cuts them: the query by toStoredVector, the
+ *               chunks by migration 0004's own expression (cut256Expr), so the eval can build an
+ *               HNSW index on that expression and walk it as the deployed search walks its column.
+ */
+export type VectorVariant = "stored" | "native-512" | "cut-256";
+
+/**
+ * Migration 0004's cut of a 512-d column, as SQL over `column` (a fixed name, never input). The
+ * query and the eval's HNSW index (eval/real.ts, ensureCut256Index) both build it here, so the
+ * planner's expression match cannot drift between them.
+ */
+export const cut256Expr = (column: "c.embedding" | "embedding"): string =>
+  `l2_normalize(subvector(${column}, 1, ${EMBEDDING_DIMENSIONS}))::halfvec(${EMBEDDING_DIMENSIONS})`;
+
 /** An eval variant of the search. Absent fields are the defaults, which are what the app runs. */
 export interface SearchVariant {
   text?: TextVariant;
   grouping?: Grouping;
+  vectors?: VectorVariant;
 }
 
 export interface SearchDeps {
@@ -729,11 +752,12 @@ export async function vectorSide(
   filters: Filters,
   now: Date,
   path: "hnsw" | "exact",
+  vectors: VectorVariant = "stored",
 ): Promise<VectorHit[]> {
   const rows = await sql.begin(async (tx) => {
     const t = tx as unknown as Sql;
     await vectorSettings(t, path);
-    return t<(ChunkRow & { similarity: number })[]>`${vectorQuery(sql, embedding, filters, now, path)}`;
+    return t<(ChunkRow & { similarity: number })[]>`${vectorQuery(sql, embedding, filters, now, path, vectors)}`;
   });
   // Clamped: float16 storage can put a self-match a hair past 1.
   return rows.map((r) => ({ ...toHit(r), similarity: Math.max(-1, Math.min(1, Number(r.similarity))) }));
@@ -770,15 +794,17 @@ export async function explainTextSide(sql: Sql, query: string, filters: Filters,
   return explainTextTerms(sql, chosen, filters, now);
 }
 
-function vectorQuery(sql: Sql, embedding: readonly number[], filters: Filters, now: Date, path: "hnsw" | "exact") {
+function vectorQuery(sql: Sql, embedding: readonly number[], filters: Filters, now: Date, path: "hnsw" | "exact", vectors: VectorVariant = "stored") {
   // The path is part of the statement text on purpose (see vectorSettings): one prepared statement
-  // per path, never one plan shared by both.
+  // per path, never one plan shared by both. The column expression is a fixed string, never input.
+  const column = sql.unsafe(vectors === "cut-256" ? cut256Expr("c.embedding") : "c.embedding");
+  const literal = vectorLiteral(embedding, vectors === "native-512" ? EMBEDDING_REQUEST_DIMENSIONS : EMBEDDING_DIMENSIONS);
   return sql`
     select /* vector:${sql.unsafe(path === "hnsw" ? "hnsw" : "exact")} */ c.id, c.job_id,
-           1 - (c.embedding <=> ${vectorLiteral(embedding)}::halfvec) as similarity
+           1 - (${column} <=> ${literal}::halfvec) as similarity
     from chunks c
     where c.embedding is not null ${andFilters(sql, filters, "c", "chunks", now)}
-    order by c.embedding <=> ${vectorLiteral(embedding)}::halfvec
+    order by ${column} <=> ${literal}::halfvec
     limit ${SEARCH_DEPTH}`;
 }
 
@@ -867,7 +893,9 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
     return deps.signal ? AbortSignal.any([deps.signal, deadline]) : deadline;
   };
   const embedding = wantsVector && deps.embedder
-    ? timed("embed", () => embedQuery(sql, deps.embedder!, query, { noCache: request.noCache, signal: embedStepSignal() })).then(
+    ? timed("embed", () =>
+        embedQuery(sql, deps.embedder!, query, { noCache: request.noCache, signal: embedStepSignal(), uncut: deps.variant?.vectors === "native-512" }),
+      ).then(
         (e) => ({ ok: true as const, e }),
         // The kind only: the message can quote the provider's response, and the result is public.
         (err: unknown) => ({ ok: false as const, detail: embedFailureKind(err) }),
@@ -903,7 +931,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
           candidates = await timed("candidates", () => countCandidates(sql, f, now));
           if (candidates < EXACT_SCAN_MAX_CANDIDATES) path = "exact";
         }
-        return timed("vector", () => vectorSide(sql, embedded.embedding, f, now, path!));
+        return timed("vector", () => vectorSide(sql, embedded.embedding, f, now, path!, deps.variant?.vectors));
       })()
     : Promise.resolve([] as VectorHit[]);
   let retried: SearchResult["terms"]["retried"] = null;

@@ -117,7 +117,7 @@ export async function embedQuery(
   sql: Sql,
   embedder: QueryEmbedder,
   text: string,
-  options: { noCache?: boolean; model?: string; signal?: AbortSignal } = {},
+  options: { noCache?: boolean; model?: string; signal?: AbortSignal; uncut?: boolean } = {},
 ): Promise<QueryEmbedding> {
   const { signal } = options;
   signal?.throwIfAborted();
@@ -126,7 +126,8 @@ export async function embedQuery(
 
   // The embedder answers in Voyage's dimension, and that is what the cache keeps; search gets the
   // stored dimension's cut (toStoredVector, PR 1g), the same cut every chunk went through.
-  const cut = (raw: number[]) => toStoredVector(raw);
+  // `uncut`: the eval's native-512 variant (search.ts, VectorVariant), which searches Voyage's vector as it is.
+  const cut = (raw: number[]) => (options.uncut ? raw : toStoredVector(raw));
   if (options.noCache) {
     const { embedding, tokens } = await untilAborted(embedder(normalised, signal), signal);
     vectorLiteral(embedding, EMBEDDING_REQUEST_DIMENSIONS);

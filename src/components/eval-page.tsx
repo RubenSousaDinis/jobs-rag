@@ -6,7 +6,7 @@
 // gold file is rendered as text, never as HTML.
 
 import type { ReactNode } from "react";
-import { questionCount, type SavedRow } from "../../eval/results";
+import { pooledMetrics, questionCount, type SavedRow } from "../../eval/results";
 import { DEPTH, K } from "../../eval/score";
 import type { TriedEntry } from "../../eval/tried";
 import type { GoldQuery } from "../../eval/gold-fixture";
@@ -520,6 +520,288 @@ function SeriesStanding({ s, all, golds, repoUrl }: { s: Series; all: readonly S
       <ModesTable s={s} />
       <KindsTable s={s} gold={goldFor(s, golds)} />
     </>
+  );
+}
+
+// ---- 1, for a pooled series (PR 6d, #72) ----
+// Only the top `pooled.top` jobs of one search were graded, so every job graded right is in that
+// search's top 5 by construction and its recall reads ~100% whatever it did. The series leads with
+// what such grades can measure (pooledMetrics), and is kept out of every recall-shaped table.
+
+const isPooled = (s: Series): boolean => s.head.pooled !== undefined && s.head.perQuery !== undefined;
+
+function pooledOf(r: Run) {
+  return r.perQuery && r.pooled ? pooledMetrics(r.perQuery, r.pooled.top) : null;
+}
+
+function gradedBy(p: NonNullable<Run["pooled"]>): string {
+  return p.mode === "hybrid" ? `the top ${p.top} jobs of the site’s search` : `the top ${p.top} jobs of ${modeInWords(p.mode) ?? p.mode}`;
+}
+
+function PooledStanding({ s, all, repoUrl }: { s: Series; all: readonly Series[]; repoUrl: string | null }) {
+  const row = s.head;
+  const p = row.pooled!;
+  const m = pooledOf(row)!;
+  const q = m.questions;
+  const hits = Math.round(m.hitAtTop * q);
+  const top = `top ${p.top}`;
+  return (
+    <div className="pooled">
+      <h3 className="sub" id={s.id}>
+        On real ads
+      </h3>
+      <p className="series-what">
+        {corpusWhat(s.corpus, s.stats)} · {n(q)} questions · {gradedBy(p)} graded by hand
+      </p>
+      <WhichNumbers s={s} />
+      <dl className="stats">
+        <Stat
+          name={`Right in the ${top}`}
+          value={pct(m.rightInTop)}
+          questions={q}
+          sentence={`Of the ${n(m.shown)} jobs shown in the ${top} of the ${n(q)} questions, ${n(m.right)} were graded right.`}
+          machine={
+            <>
+              the mean of {q} shares, each right ÷ shown
+              <br />
+              one more right job in a full {top} moves it {movesBy(q * p.top)} points
+            </>
+          }
+        />
+        <Stat
+          name="MRR"
+          value={dec3(m.mrr)}
+          questions={q}
+          sentence="1.000 would mean the first result is always a right answer. 0.500 is the score when the first right answer is always second."
+          machine={
+            <>
+              the mean of {q} values of 1 ÷ rank
+              <br />
+              looks at all {s.depth} results returned
+            </>
+          }
+        />
+        <Stat
+          name={`hit@${p.top}`}
+          value={pct(m.hitAtTop)}
+          questions={q}
+          sentence={`${n(hits)} of the ${n(q)} questions had at least one job graded right in the ${top}.`}
+          machine={
+            <>
+              {hits} ÷ {q} = {dec4(m.hitAtTop)}
+              <br />
+              one question more or less moves it {movesBy(q)} points
+            </>
+          }
+        />
+      </dl>
+      <Denominators row={row} />
+      <FloorNotice row={row} />
+      <p className="run-line machine">
+        latest run {row.date} · commit <Commit commit={row.commit} repoUrl={repoUrl} /> · {row.mode} · corpus {s.corpus} · gold {s.gold.version} · {p.round} round,{" "}
+        {p.mode} {top} graded · {p.dimensions} dims · vectors {row.vectors ? row.vectors : "not recorded"}
+      </p>
+      <Caution s={s} all={all} />
+      <p className="sec-lead sm one-row">Three questions or so of each kind are too few for a number per kind, so this series has one overall row.</p>
+    </div>
+  );
+}
+
+/** The headline's denominators in one line (CTO review, PR 191): questions, the unanswered, the short lists. */
+function Denominators({ row }: { row: Run }) {
+  const p = row.pooled!;
+  const m = pooledOf(row)!;
+  const q = m.questions;
+  const none = row.perQuery!.filter((x) => x.ranks.length === 0);
+  const fewer = row.perQuery!.filter((x) => x.returned < p.top);
+  const hits = Math.round(m.hitAtTop * q);
+  return (
+    <p className="sec-lead sm denominators">
+      {n(q)} {plural(q, "question", "questions")}.
+      {none.length
+        ? ` ${n(none.length)} ${plural(none.length, "has", "have")} no right answer and ${plural(none.length, "counts", "count")} as 0 (hit@${p.top}: ${n(hits)} of ${n(q)}).`
+        : ""}
+      {fewer.length
+        ? ` ${n(fewer.length)} ${plural(fewer.length, "shows", "show")} fewer than ${p.top} jobs (${fewer.map((x) => `${x.id}: ${x.returned}`).join(", ")}), hence ${n(m.shown)} cards, not ${n(q * p.top)}.`
+        : ""}
+    </p>
+  );
+}
+
+/**
+ * Beside the headline (CTO review, PR 191): the grades come from one search's top cards, and a card
+ * this row shows that nobody graded counts as not right, so its number is a floor. The ungraded count
+ * and the ceiling are read from the row; a row saved without them gets no figure.
+ */
+function FloorNotice({ row }: { row: Run }) {
+  const p = row.pooled!;
+  const m = pooledOf(row)!;
+  const recall = "Recall is not shown: only graded jobs can be right, so for the graded search it would read near 100% whatever the search did.";
+  if (m.unjudged === null || m.ceiling === null) {
+    return (
+      <div className="notice floor" role="note">
+        <strong>Why recall is not shown here.</strong>Only {gradedBy(p)} were graded. {recall} A job the search shows that nobody graded counts as not right.
+      </div>
+    );
+  }
+  const other = p.gradedDimensions !== undefined && p.gradedDimensions !== p.dimensions;
+  return (
+    <div className="notice floor" role="note">
+      <strong>This number is a floor.</strong>
+      {other
+        ? `The grades were made on ${gradedBy(p)} at ${p.gradedDimensions} dimensions. This row is ${p.mode === "hybrid" ? "the search the site runs" : "that search"}, at ${p.dimensions}. `
+        : `The grades were made on ${gradedBy(p)}. `}
+      {`${n(m.unjudged)} of its ${n(m.shown)} shown cards were never graded and count as not right, so ${pct(m.rightInTop)} is a floor: between ${pct(m.rightInTop)} and ${pct(m.ceiling)} if every ungraded card were right. `}
+      {recall}
+    </div>
+  );
+}
+
+function PooledWorked({ all, golds }: { all: readonly Series[]; golds: readonly GoldSet[] }) {
+  const s = all.find(isPooled);
+  if (!s) return null;
+  const row = s.head;
+  const p = row.pooled!;
+  const m = pooledOf(row)!;
+  const shownOf = (x: { returned: number }) => Math.min(p.top, x.returned);
+  const rightOf = (x: { ranks: (number | null)[] }) => x.ranks.filter((r): r is number => r !== null && r <= p.top);
+  // A question with right and not-right jobs among those shown shows both halves of the share.
+  const pick = row.perQuery!.find((x) => rightOf(x).length > 0 && rightOf(x).length < shownOf(x)) ?? row.perQuery!.find((x) => rightOf(x).length > 0);
+  if (!pick) return null;
+  const q = goldFor(s, golds)?.find((g) => g.id === pick.id);
+  const shown = shownOf(pick);
+  const right = new Set(rightOf(pick));
+  const ranks = pick.ranks.filter((r): r is number => r !== null);
+  const first = Math.min(...ranks);
+  const fewer = row.perQuery!.find((x) => x.returned < p.top);
+  const fewerRight = fewer ? rightOf(fewer).length : 0;
+  const fewerShown = fewer ? shownOf(fewer) : 0;
+  const fewerWords =
+    fewerRight === fewerShown ? (fewerShown === 1 ? "graded right" : "all graded right") : fewerRight === 0 ? "none graded right" : `${fewerRight} of them graded right`;
+  const top = `top ${p.top}`;
+  return (
+    <div className="pooled-worked">
+      <h3 className="sub" id="worked-real">
+        On real ads: right in the {top}, worked through
+      </h3>
+      <dl className="defs">
+        <div>
+          <dt>Right in the {top}</dt>
+          <dd>
+            For each question, the share of the jobs shown in the {top} that a person graded right: worth a look, or one they would apply to. Then the mean over the
+            questions, so each question weighs the same.
+          </dd>
+        </div>
+        <div>
+          <dt>hit@{p.top}</dt>
+          <dd>The share of questions with at least one job graded right in the {top}.</dd>
+        </div>
+      </dl>
+      <p className="sec-lead">
+        The real ads cannot be shown: they belong to the employers who wrote them. What was saved is where the jobs graded right sat. Run of {row.date}.
+      </p>
+      <p className="asked">
+        <span className="q-id">{pick.id}</span>
+        {q ? `“${q.query}”` : null}
+      </p>
+      <ol className="worked">
+        {Array.from({ length: shown }, (_, i) => i + 1).map((rank) => (
+          <li key={rank} className={right.has(rank) ? "right" : undefined}>
+            <span className="pos">{rank}</span>
+            <span className="w-job">{right.has(rank) ? <b>A job graded right</b> : "A job not graded right"}</span>
+            {right.has(rank) ? <span className="verdict verdict-strong">Right</span> : null}
+          </li>
+        ))}
+      </ol>
+      <dl className="calc">
+        <div>
+          <dt>Right in the {top}</dt>
+          <dd>
+            {right.size} of the {shown} jobs shown were graded right: {right.size} ÷ {shown} = {pct(right.size / shown)}. The mean of the {m.questions} such shares is{" "}
+            {pct(m.rightInTop)}.
+            {fewer
+              ? ` When the search shows fewer than ${p.top} jobs, the share is out of what it showed: ${fewer.id} showed ${fewerShown}, ${fewerWords}, so ${fewerRight} ÷ ${fewerShown}.`
+              : ""}
+          </dd>
+        </div>
+        <div>
+          <dt>MRR</dt>
+          <dd>
+            Its first right job is {ordinal(first)}: 1 ÷ {first} = {dec3(1 / first)}.
+          </dd>
+        </div>
+        <div>
+          <dt>hit@{p.top}</dt>
+          <dd>At least one job in its {top} was graded right, so it counts as a hit.</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
+function PooledRuns({ s, repoUrl }: { s: Series; repoUrl: string | null }) {
+  const runs = [...s.runs].reverse();
+  const name = seriesName(s.corpus);
+  const p = s.head.pooled!;
+  const top = `top ${p.top}`;
+  return (
+    <>
+      <h3 className="sub" id={`${s.id}-runs`}>
+        {name}: {n(runs.length)} {plural(runs.length, "run", "runs")}
+      </h3>
+      <p className="run-line machine">
+        corpus {s.corpus} · gold {s.gold.version} · <FilePath path={s.gold.file} repoUrl={repoUrl} /> · {n(s.gold.queries)} questions · {gradedBy(p)} graded
+      </p>
+      <table className="tbl pooled-runs" aria-label={`${name}: the saved runs, newest first`}>
+        <thead>
+          <tr>
+            <th scope="col">Run</th>
+            <th scope="col" className="num">
+              Questions
+            </th>
+            <th scope="col" className="num">
+              Right in the {top}
+            </th>
+            <th scope="col" className="num">
+              MRR
+            </th>
+            <th scope="col" className="num">
+              hit@{p.top}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {runs.map((r) => {
+            const m = pooledOf(r);
+            return (
+              <tr key={r.at}>
+                <th scope="row">
+                  {r.date}
+                  <span className="sub-line machine">
+                    commit <Commit commit={r.commit} repoUrl={repoUrl} /> · {r.mode}
+                    {r.pooled ? ` · ${r.pooled.dimensions} dims` : ""}
+                  </span>
+                </th>
+                <td className="num">{m ? n(m.questions) : <None why="not a graded-top run" />}</td>
+                <td className="num">{m ? pct(m.rightInTop) : <None why="not a graded-top run" />}</td>
+                <td className="num">{m ? dec3(m.mrr) : <None why="not a graded-top run" />}</td>
+                <td className="num">{m ? pct(m.hitAtTop) : <None why="not a graded-top run" />}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+function PooledQuestionsNote({ s }: { s: Series }) {
+  const p = s.head.pooled!;
+  return (
+    <p className="sec-lead muted pooled-note">
+      {seriesName(s.corpus)}: each question’s ranks are saved in eval/results.json. Only the top {p.top} jobs were graded, so a strip of {s.depth} would mostly
+      show jobs nobody graded; it is not drawn here.
+    </p>
   );
 }
 
@@ -1134,7 +1416,8 @@ function KindExample({ g, gold }: { g: GoldQuery["group"]; gold: readonly GoldQu
 function Gold({ all, golds, repoUrl }: { all: readonly Series[]; golds: readonly GoldSet[]; repoUrl: string | null }) {
   const onlyText = all.every((s) => s.modes.every((m) => m === "text"));
   const fixture = all.find((s) => s.corpus === "fixture");
-  const first = all[0]!;
+  const first = all.find((s) => !isPooled(s));
+  const pooled = all.find(isPooled);
   return (
     <>
       {all.map((s) => {
@@ -1194,6 +1477,14 @@ function Gold({ all, golds, repoUrl }: { all: readonly Series[]; golds: readonly
                   the file.
                 </p>
               </div>
+            ) : isPooled(s) ? (
+              <div className="prose">
+                <p>
+                  <b>Who decided the right answers.</b> One person graded the top {s.head.pooled!.top} jobs the site’s search returned for each question: 2 for a job
+                  they would apply to or exactly what was asked, 1 for one worth a look, 0 for the rest. A job graded 1 or 2 is a right answer. Jobs the search did not
+                  show in its top {s.head.pooled!.top} were never graded, so this series cannot say what the search missed.
+                </p>
+              </div>
             ) : s.corpus === "snapshot" ? (
               <div className="prose">
                 <p>
@@ -1227,10 +1518,18 @@ function Gold({ all, golds, repoUrl }: { all: readonly Series[]; golds: readonly
           </li>
         ) : null}
         <li>One person decided what a right answer is. Another person would draw some of the lines elsewhere.</li>
-        <li>
-          The sample is small. With {n(first.gold.answers)} right answers, one answer more or less moves recall@{first.k} by {movesBy(first.gold.answers)} points,
-          so a change of a point or two between two runs is one or two answers, not a trend.
-        </li>
+        {first ? (
+          <li>
+            The sample is small. With {n(first.gold.answers)} right answers, one answer more or less moves recall@{first.k} by {movesBy(first.gold.answers)} points,
+            so a change of a point or two between two runs is one or two answers, not a trend.
+          </li>
+        ) : null}
+        {pooled ? (
+          <li>
+            On real ads the sample is smaller still: {n(pooled.gold.queries)} questions, so one question more or less with a right job in the top{" "}
+            {pooled.head.pooled!.top} moves hit@{pooled.head.pooled!.top} by {movesBy(pooled.gold.queries)} points.
+          </li>
+        ) : null}
         <li>They measure the search, not the reasons a CV match writes. Those are not measured yet.</li>
       </ul>
     </>
@@ -1334,11 +1633,17 @@ export function EvalPage({ rows, tried, golds, repoUrl }: EvalPageProps) {
               : "The latest saved run. One series so far: one set of questions over one set of ads."}
           </p>
           {all.map((s) => (
-            <SeriesStanding key={s.id} s={s} all={all} golds={golds} repoUrl={repoUrl} />
+            isPooled(s) ? <PooledStanding key={s.id} s={s} all={all} repoUrl={repoUrl} /> : <SeriesStanding key={s.id} s={s} all={all} golds={golds} repoUrl={repoUrl} />
           ))}
         </>,
       )}
-      {sec("numbers", <Worked all={all} golds={golds} />)}
+      {sec(
+        "numbers",
+        <>
+          <Worked all={all} golds={golds} />
+          <PooledWorked all={all} golds={golds} />
+        </>,
+      )}
       {sec(
         "runs",
         <>
@@ -1347,7 +1652,7 @@ export function EvalPage({ rows, tried, golds, repoUrl }: EvalPageProps) {
             with the same way of searching.<span className="wide-only"> On a wide screen the margin adds recall for each kind of question.</span>
           </p>
           {all.map((s) => (
-            <SeriesRuns key={s.id} s={s} repoUrl={repoUrl} />
+            isPooled(s) ? <PooledRuns key={s.id} s={s} repoUrl={repoUrl} /> : <SeriesRuns key={s.id} s={s} repoUrl={repoUrl} />
           ))}
           <p className="sec-lead sm muted">
             A run saved at a commit marked <code>+dirty</code> had changes that were not committed.
@@ -1372,7 +1677,7 @@ export function EvalPage({ rows, tried, golds, repoUrl }: EvalPageProps) {
           </p>
           <StripKey k={k} />
           {all.map((s) => (
-            <SeriesQuestions key={s.id} s={s} golds={golds} />
+            isPooled(s) ? <PooledQuestionsNote key={s.id} s={s} /> : <SeriesQuestions key={s.id} s={s} golds={golds} />
           ))}
         </>,
       )}

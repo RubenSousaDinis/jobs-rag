@@ -72,6 +72,11 @@ export const POOL_RUNS: readonly PoolRun[] = [
  * right and MRR; recall returns when other rankings are pooled.
  */
 export const SLIM_DEPTH = 5;
+/**
+ * The vector size the slim pool's hybrid searched at: `pnpm eval:pool --slim` ran on 2026-12-17,
+ * before PR 1g cut the search to 256 (#113). A row scored on these grades at another size says so.
+ */
+export const SLIM_POOLED_AT_DIMENSIONS = 512;
 export const SLIM_RUNS: readonly PoolRun[] = [{ name: "hybrid", mode: "hybrid", variant: {}, depth: SLIM_DEPTH }];
 
 export type PoolScope = "all" | "text-only" | "slim";

@@ -45,6 +45,12 @@ describe("scoreQuery", () => {
     expect(() => scoreQuery(q([]), cards("a"))).toThrow(/Q has no answers/);
   });
 
+  it("a query with no answers, when the caller keeps it on purpose (the slim round, PR 6d), scores 0 everywhere", () => {
+    const s = scoreQuery(q([]), cards("a", "b"), K, { allowNoAnswers: true });
+    expect(s).toMatchObject({ ranks: [], found: 0, answers: 0, recall: 0, hit: false, reciprocalRank: 0 });
+    expect(summarise([s, scoreQuery(q(["a"]), cards("a"))])).toMatchObject({ queries: 2, answers: 1, recallAtK: 1, hitAtK: 0.5, mrr: 0.5 });
+  });
+
   it("fewer than k cards: recall is divided by the answers, never by k or by the cards", () => {
     // 3 cards, 4 answers, 2 found: recall 2/4, not 2/10 or 2/3.
     const s = scoreQuery(q(["a", "b", "c", "d"]), cards("a", "x", "b"));

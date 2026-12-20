@@ -23,6 +23,19 @@
 //   Keyless once eval.query_cache holds the gold queries (pnpm eval:seed-queries). Reads schema eval
 //   only. With no labels yet it says so and exits 1. --save refuses variant and strict runs: the
 //   /eval page can't tell them from the baseline rows yet (PR 6b part 2).
+//
+// PR 6d: the slim round and the 512 → 256 check (#72, #113):
+//
+//   pnpm eval --corpus snapshot --mode hybrid [--dims 256|512] [--save]
+//       The labelled round is read off the labels (eval/real.ts, labelledRound): while only the 15
+//       SLIM_IDS are labelled, the run is those 15, a question with no right answer included (at 0),
+//       and it also prints the pooled headline: right in the top 5, hit@5, MRR (pooledMetrics).
+//       --dims  the size the vector side searches at, default EMBEDDING_DIMENSIONS (256, deployed).
+//               On the pilot eval.chunks still holds 512 values (no migration 0004 there): 512 searches
+//               them as stored, 256 cuts both sides at query time as PR 1g does, through an HNSW
+//               index on the cut that the first such run adds to schema eval (ensureCut256Index).
+//       --save  in the slim round, only for the pooled mode (hybrid) at the deployed size: the row is
+//               marked `pooled`, and /eval leads with what its labels can measure. Refuses --dims 512.
 // Not here: the 512 vs 1,024 dimension variant (needs a re-embed, a Voyage spend).
 
 import { execFileSync } from "node:child_process";
@@ -36,15 +49,34 @@ import {
   formatRun,
   GOLD_FIXTURE_FILE,
   prepareVectors,
+  resultsMarkdownRow,
   runFixtureEval,
   runGoldEval,
   savedExample,
   savedQueries,
 } from "../eval/run";
-import { goldVersion, K, markdownRow, MODES, resultRow, type Mode } from "../eval/score";
-import { GOLD_REAL } from "../eval/gold-real";
+import { goldVersion, K, MODES, resultRow, type Mode, type SavedQuery } from "../eval/score";
+import { GOLD_REAL, SLIM_IDS } from "../eval/gold-real";
 import { answersFromLabels, goldAndLabelsVersion, goldRealVersion, GOLD_REAL_FILE, LABELS_FILE, readLabels } from "../eval/labels";
-import { cacheOnlyEmbedder, missingQueryVectors, scorableGold, snapshotCorpusStats, snapshotNow, unjudgedInTop } from "../eval/real";
+import {
+  cacheOnlyEmbedder,
+  chunkVectorDimensions,
+  CUT_256_INDEX,
+  ensureCut256Index,
+  labelledRound,
+  missingQueryVectors,
+  scorableGold,
+  snapshotCorpusStats,
+  snapshotNow,
+  unjudgedInTop,
+  vectorVariantFor,
+} from "../eval/real";
+import { pooledMetrics, POOLED_TOP } from "../eval/results";
+import { SLIM_POOLED_AT_DIMENSIONS } from "../eval/pool";
+
+/** A pooled run's saved ranks with each question's count of ungraded cards in the top 5 (CTO review, PR 191). */
+const withUnjudged = (qs: SavedQuery[], byQuery: ReadonlyMap<string, number>): SavedQuery[] => qs.map((q) => ({ ...q, unjudged: byQuery.get(q.id) ?? 0 }));
+import { EMBEDDING_DIMENSIONS, EMBEDDING_REQUEST_DIMENSIONS } from "../src/lib/embedding-config";
 import { assertSnapshotReady, readManifest, snapshotConnection } from "../eval/snapshot";
 import { resolveDatabaseUrl } from "../src/lib/db/config";
 import { GROUPINGS, type Grouping } from "../src/lib/rag/group";
@@ -52,7 +84,7 @@ import { TEXT_VARIANTS, type TextVariant } from "../src/lib/rag/search";
 
 const USAGE =
   "usage: pnpm eval --corpus fixture [--mode text|vector|hybrid] [--save]\n" +
-  "       pnpm eval --corpus snapshot [--mode text|vector|hybrid] [--variant chunk-df|job-df|all-then-any] [--grouping best-chunk|top3-sum] [--strict] [--save]";
+  "       pnpm eval --corpus snapshot [--mode text|vector|hybrid] [--variant chunk-df|job-df|all-then-any] [--grouping best-chunk|top3-sum] [--strict] [--dims 256|512] [--save]";
 
 interface Args {
   corpus: "fixture" | "snapshot";
@@ -61,6 +93,7 @@ interface Args {
   text: TextVariant;
   grouping: Grouping;
   strict: boolean;
+  dims: number;
 }
 
 function parseArgs(argv: readonly string[]): Args {
@@ -70,6 +103,7 @@ function parseArgs(argv: readonly string[]): Args {
   let text: TextVariant = "chunk-df";
   let grouping: Grouping = "best-chunk";
   let strict = false;
+  let dims = EMBEDDING_DIMENSIONS;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (a === "--corpus") corpus = argv[++i] ?? null;
@@ -85,17 +119,21 @@ function parseArgs(argv: readonly string[]): Args {
       const g = argv[++i];
       if (!GROUPINGS.includes(g as Grouping)) throw new Error(`--grouping takes ${GROUPINGS.join(", ")}\n${USAGE}`);
       grouping = g as Grouping;
+    } else if (a === "--dims") {
+      const d = Number(argv[++i]);
+      if (d !== EMBEDDING_DIMENSIONS && d !== EMBEDDING_REQUEST_DIMENSIONS) throw new Error(`--dims takes ${EMBEDDING_DIMENSIONS} or ${EMBEDDING_REQUEST_DIMENSIONS}\n${USAGE}`);
+      dims = d;
     } else if (a === "--strict") strict = true;
     else if (a === "--save") save = true;
     else throw new Error(`unknown argument ${a}\n${USAGE}`);
   }
   if (corpus !== "fixture" && corpus !== "snapshot") throw new Error(USAGE);
-  const variantAsked = text !== "chunk-df" || grouping !== "best-chunk" || strict;
-  if (corpus === "fixture" && variantAsked) throw new Error(`--variant, --grouping and --strict are for --corpus snapshot\n${USAGE}`);
+  const variantAsked = text !== "chunk-df" || grouping !== "best-chunk" || strict || dims !== EMBEDDING_DIMENSIONS;
+  if (corpus === "fixture" && variantAsked) throw new Error(`--variant, --grouping, --strict and --dims are for --corpus snapshot\n${USAGE}`);
   if (save && variantAsked) {
-    throw new Error("--save refuses variant and --strict runs: /eval would show them as the baseline (PR 6b part 2 teaches it the difference)");
+    throw new Error(`--save refuses variant, --strict and --dims ${EMBEDDING_REQUEST_DIMENSIONS} runs: /eval would show them as the baseline, and only the deployed search is saved`);
   }
-  return { corpus, mode, save, text, grouping, strict };
+  return { corpus, mode, save, text, grouping, strict, dims };
 }
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -146,7 +184,7 @@ async function main() {
     }
     if (save) {
       await appendResults(rows);
-      for (const r of rows) console.log(`saved: ${markdownRow(r)}`);
+      for (const r of rows) console.log(`saved: ${resultsMarkdownRow(r)}`);
     }
   } finally {
     await db.drop();
@@ -156,15 +194,20 @@ async function main() {
 /** `pnpm eval --corpus snapshot`: the real gold set on the frozen snapshot. Keyless, $0. */
 async function snapshotMain(args: Args) {
   const labels = await readLabels(GOLD_REAL);
-  const state = answersFromLabels(labels, GOLD_REAL, goldRealVersion(), args.strict ? 2 : 1);
+  const round = labelledRound(labels);
+  const slim = round.round === "slim";
+  // The slim round graded hybrid's top 5 only (PR 6c, eval/pool.ts SLIM_RUNS): a saved row of another
+  // mode would be scored by labels it did not earn.
+  if (slim && args.save && args.mode !== "hybrid") throw new Error("the slim round's labels are hybrid's top 5: --save needs --mode hybrid");
+  const state = answersFromLabels(labels, round.gold, goldRealVersion(), args.strict ? 2 : 1);
   if (!state.ok) throw new Error(state.reason);
   const manifest = await readManifest();
   if (!manifest) throw new Error("no eval/snapshot-manifest.json: run pnpm eval:snapshot first");
   const handle = snapshotConnection(resolveDatabaseUrl(process.env));
   try {
     await assertSnapshotReady(handle.sql);
-    const gold = await scorableGold(handle.sql, GOLD_REAL, state.answers);
-    const missing = await missingQueryVectors(handle.sql, GOLD_REAL);
+    const gold = await scorableGold(handle.sql, round.gold, state.answers, slim);
+    const missing = await missingQueryVectors(handle.sql, round.gold);
     let modes: Mode[] = args.mode ? [args.mode] : [...MODES];
     if (missing.length && modes.some((m) => m !== "text")) {
       if (args.mode) throw new Error(`${missing.length} gold queries have no vector in eval.query_cache: run pnpm eval:seed-queries`);
@@ -173,19 +216,29 @@ async function snapshotMain(args: Args) {
     }
     const version = goldAndLabelsVersion();
     const corpusStats = await snapshotCorpusStats(handle.sql, manifest.capturedOn);
-    const variant = { text: args.text, grouping: args.grouping };
+    const column = await chunkVectorDimensions(handle.sql);
+    const vectors = vectorVariantFor(column, args.dims);
+    if (vectors === "cut-256" && modes.some((m) => m !== "text")) {
+      if (await ensureCut256Index(handle.sql)) console.log(`built eval.${CUT_256_INDEX}: HNSW on the 256-d cut of eval.chunks' ${column}-d vectors (additive, eval only)`);
+    }
+    const variant = { text: args.text, grouping: args.grouping, vectors };
+    const dimsLabel = vectors === "cut-256" ? `${args.dims} dims cut at query time from eval.chunks' ${column}` : `${args.dims} dims`;
     const date = new Date().toISOString().slice(0, 10);
     const commit = args.save ? commitLabel() : "unsaved";
     const rows = [];
+    console.log(`round: ${round.round} (${round.gold.length} questions${slim ? `, ${SLIM_IDS.length} SLIM_IDS, labels from hybrid's top ${POOLED_TOP}` : ""}) · vectors: ${dimsLabel}`);
     console.log(`labels: ${state.labelled} judgements · right answer = grade ≥ ${args.strict ? 2 : 1}`);
-    if (state.noRelevant.length) console.log(`left out, no right answer in the pool: ${state.noRelevant.join(", ")}`);
+    if (state.noRelevant.length) {
+      console.log(slim ? `no right answer in the pool, kept at 0: ${state.noRelevant.join(", ")}` : `left out, no right answer in the pool: ${state.noRelevant.join(", ")}`);
+    }
     for (const m of modes) {
       const run = await runGoldEval(handle.sql, gold, m, m === "text" ? null : cacheOnlyEmbedder, {
         now: snapshotNow(manifest.capturedOn),
         noCache: false,
         variant,
+        allowNoAnswers: slim,
       });
-      console.log(`\n== ${m} · ${args.text} · ${args.grouping} · gold ${version} · ${gold.length} queries`);
+      console.log(`\n== ${m} · ${args.text} · ${args.grouping} · ${dimsLabel} · gold ${version} · ${gold.length} queries`);
       // Ids and ranks only: the snapshot's titles are real ads' titles, kept out of logs that get pasted.
       for (const r of run.queries) {
         const mark = r.score.recall === 1 ? "✓" : r.score.hit ? "~" : "✗";
@@ -198,6 +251,20 @@ async function snapshotMain(args: Args) {
       console.log(`corpus: ${corpusStats.jobs} jobs at ${corpusStats.boards} companies, captured ${corpusStats.capturedOn}`);
       const u = await unjudgedInTop(handle.sql, run.queries, labels.labels, K);
       console.log(`unjudged in the top ${K}: ${u.unjudged} of ${u.cards} cards (scored as not relevant; variants pool only their top 5)`);
+      const pooled = slim && m === "hybrid";
+      let pooledQueries: SavedQuery[] | null = null;
+      if (pooled) {
+        const p = pooledMetrics(savedQueries(run), POOLED_TOP);
+        const u5 = await unjudgedInTop(handle.sql, run.queries, labels.labels, POOLED_TOP);
+        console.log(
+          `${m} pooled · right in the top ${POOLED_TOP} ${pct(p.rightInTop)} (${p.right} of ${p.shown} cards shown) · hit@${POOLED_TOP} ${pct(p.hitAtTop)} · MRR ${p.mrr.toFixed(3)} · ${p.questions} questions · ${dimsLabel}`,
+        );
+        console.log(`unjudged in the top ${POOLED_TOP}: ${u5.unjudged} of ${u5.cards} cards (scored as not right: the labels are hybrid's top ${POOLED_TOP} at 512, before PR 1g)`);
+        // The bound the pool's bias allows: every unjudged card in the top 5 counted as right.
+        const b = pooledMetrics(withUnjudged(savedQueries(run), u5.byQuery), POOLED_TOP);
+        console.log(`if every unjudged card in the top ${POOLED_TOP} were right: right in the top ${POOLED_TOP} ${pct(b.ceiling!)} (an upper bound, not a measurement)`);
+        pooledQueries = withUnjudged(savedQueries(run), u5.byQuery);
+      }
       rows.push(
         resultRow(
           {
@@ -205,18 +272,32 @@ async function snapshotMain(args: Args) {
             commit,
             corpus: "snapshot",
             mode: m,
-            vectors: m === "text" ? "none" : `snapshot eval.chunks (${manifest.counts.chunksWithVector} vectors) + eval.query_cache`,
+            vectors: m === "text" ? "none" : `snapshot eval.chunks (${manifest.counts.chunksWithVector} vectors, ${dimsLabel}) + eval.query_cache`,
             goldFile: `${GOLD_REAL_FILE}+${LABELS_FILE}`,
             goldVersion: version,
           },
           s,
-          { perQuery: savedQueries(run), corpusStats },
+          {
+            perQuery: pooledQueries ?? savedQueries(run),
+            corpusStats,
+            ...(pooled
+              ? {
+                  pooled: {
+                    round: round.round,
+                    mode: "hybrid" as const,
+                    top: POOLED_TOP,
+                    dimensions: args.dims,
+                    ...(args.dims !== SLIM_POOLED_AT_DIMENSIONS ? { gradedDimensions: SLIM_POOLED_AT_DIMENSIONS } : {}),
+                  },
+                }
+              : {}),
+          },
         ),
       );
     }
     if (args.save) {
       await appendResults(rows);
-      for (const r of rows) console.log(`saved: ${markdownRow(r)}`);
+      for (const r of rows) console.log(`saved: ${resultsMarkdownRow(r)}`);
     }
   } finally {
     await handle.close();

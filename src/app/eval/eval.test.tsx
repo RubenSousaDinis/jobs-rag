@@ -106,23 +106,42 @@ describe("the committed eval/results.json, as the route renders it", () => {
     expect(dynamic).toBe("force-static");
   });
 
-  it("section 1: the latest row's three numbers, 55 of 57 and 29 of 30", () => {
-    expect(page.text("#standing .stat-n")).toEqual(["96.5%", "96.7%", "0.904"]);
-    expect(page.text("#standing .stat-s").slice(0, 2)).toEqual([
+  it("section 1: the real row first, on its pooled headline (PR 6d), and never recall", () => {
+    expect(page.text("#standing h3")).toEqual(["On real ads", "On synthetic ads"]);
+    expect(page.text("#standing .pooled .stat dt")).toEqual(["Right in the top 5", "MRR", "hit@5"]);
+    expect(page.text("#standing .pooled .stat-n")).toEqual(["49.3%", "0.741", "80.0%"]);
+    expect(page.text("#standing .pooled .stat-q")).toEqual(["on 15 questions", "on 15 questions", "on 15 questions"]);
+    expect(page.text("#standing .pooled .stat-s")[0]).toBe("Of the 71 jobs shown in the top 5 of the 15 questions, 33 were graded right.");
+    expect(page.one("#standing .pooled .run-line")).toContain("latest run 2026-12-20 · commit 12c875c · hybrid · corpus snapshot");
+    // CTO review round 1 (PR 191): the floor, from the counts the row saved, and the denominators.
+    expect(page.one("#standing .pooled .floor")).toContain(
+      "The grades were made on the top 5 jobs of the site’s search at 512 dimensions. This row is the search the site runs, at 256. " +
+        "22 of its 71 shown cards were never graded and count as not right, so 49.3% is a floor: between 49.3% and 78.7% if every ungraded card were right.",
+    );
+    expect(page.one("#standing .pooled .denominators")).toBe(
+      "15 questions. 1 has no right answer and counts as 0 (hit@5: 12 of 15). 1 shows fewer than 5 jobs (F01: 1), hence 71 cards, not 75.",
+    );
+    expect(page.one("#standing .pooled")).not.toMatch(/recall@10|90\.0%/);
+  });
+
+  it("section 1: the synthetic series' three numbers, 55 of 57 and 29 of 30", () => {
+    expect(page.text("#standing .stat-n").slice(3)).toEqual(["96.5%", "96.7%", "0.904"]);
+    expect(page.text("#standing .stat-s").slice(3, 5)).toEqual([
       "55 of the 57 right answers came back in the top 10 results.",
       "29 of the 30 questions got at least one right answer in the top 10.",
     ]);
-    expect(page.text("#standing .stat-m")[0]).toBe("55 ÷ 57 = 0.9649one answer more or less moves it 1.8 points");
-    expect(page.one("#standing .series-what")).toBe("199 job ads this project wrote itself, at 19 invented companies · 30 questions · 57 right answers");
-    expect(page.one("#standing .shown")).toBe(
+    expect(page.text("#standing .stat-m")[3]).toBe("55 ÷ 57 = 0.9649one answer more or less moves it 1.8 points");
+    expect(page.text("#standing .series-what").at(-1)).toBe("199 job ads this project wrote itself, at 19 invented companies · 30 questions · 57 right answers");
+    expect(page.text("#standing .shown").at(-1)).toBe(
       "These three numbers are for word search only, the one way of searching with a run. The site itself runs both searches fused, and that has no run yet.",
     );
-    expect(page.one("#standing .notice strong")).toBe("These numbers are higher than real ads will give.");
+    // A real-ads series exists now, so the synthetic caution says the real one is the result (handoff 6.2).
+    expect(page.text("#standing .notice strong").at(-1)).toBe("Higher than the numbers on real ads, as expected.");
   });
 
   it("section 2: M05 is the worked example, right answers at 2 and 4, the third at 11", () => {
     expect(page.one("#numbers .asked")).toBe("M05“crop insurance that pays farmers quickly after a drought”");
-    const right = [...page.d.querySelectorAll("#numbers ol.worked li.right .pos")].map((e) => e.textContent);
+    const right = [...page.d.querySelector("#numbers ol.worked")!.querySelectorAll("li.right .pos")].map((e) => e.textContent);
     expect(right).toEqual(["2", "4"]);
     expect(page.body).toContain("ranks 2, 4, 11 · 11 is below the top 10 · first at 2 → 1 ÷ 2 = 0.500");
     expect(page.body).toContain("The first right answer is second, so this question scores 1 ÷ 2 = 0.500. The mean of the 30 such scores is 0.904.");
@@ -132,10 +151,10 @@ describe("the committed eval/results.json, as the route renders it", () => {
   });
 
   it("section 2 and 5: M10 is the one question with none found", () => {
-    expect(page.text("#numbers h3")).toEqual(["One question, worked through", "And one the search missed"]);
+    expect(page.text("#numbers h3")).toEqual(["One question, worked through", "And one the search missed", "On real ads: right in the top 5, worked through"]);
     expect(page.body).toContain("Its one right answer is not among the 20 jobs returned. recall@10: 0 of 1. hit@10: no. MRR: 0.");
     expect(page.text("#questions p.missed")[0]).toBe("29 of the 30 questions found at least one right answer in the top 10. One found none: M10.");
-    expect(page.d.querySelector('#questions p.missed a[href="#s1-q-M10"]')).not.toBeNull();
+    expect(page.d.querySelector('#questions p.missed a[href="#s2-q-M10"]')).not.toBeNull();
     expect(page.d.querySelectorAll("#questions .tag-none")).toHaveLength(1);
   });
 
@@ -146,8 +165,11 @@ describe("the committed eval/results.json, as the route renders it", () => {
   });
 
   it("section 3: one row per saved run, newest first, with the change in points", () => {
-    expect(page.one("#runs h3")).toBe(`Synthetic ads: ${rows.length} runs`);
-    expect(page.d.querySelectorAll("#runs table.runs tbody tr")).toHaveLength(rows.length);
+    const synthetic = rows.filter((r) => r.corpus === "fixture").length;
+    // Two real runs: the first saved without ungraded counts, the second with them (PR 191 review). Same numbers.
+    expect(page.text("#runs h3")).toEqual(["Real ads: 2 runs", `Synthetic ads: ${synthetic} runs`]);
+    expect(page.d.querySelectorAll("#runs table.runs tbody tr")).toHaveLength(synthetic);
+    expect(page.text("#runs table.pooled-runs tbody td")).toEqual(["15", "49.3%", "0.741", "80.0%", "15", "49.3%", "0.741", "80.0%"]);
     expect(page.d.querySelector("#runs details.rows-more")).toBeNull();
   });
 
@@ -171,8 +193,8 @@ describe("the committed eval/results.json, as the route renders it", () => {
   });
 
   it("section 6: the gold table counts 30 questions and 57 right answers from the gold file", () => {
-    expect(page.text("#gold h3")[0]).toBe("Synthetic ads: 30 questions, 57 right answers");
-    expect(page.text("#gold table.gold tr.total td")).toEqual(["30", "57"]);
+    expect(page.text("#gold h3").slice(0, 2)).toEqual(["Real ads: 15 questions, 50 right answers", "Synthetic ads: 30 questions, 57 right answers"]);
+    expect(page.text("#gold table.gold tr.total td")).toEqual(["15", "50", "30", "57"]);
     expect(page.body).toContain("The synthetic corpus is small: 199 ads, about ten for each company.");
   });
 
@@ -190,9 +212,12 @@ describe("the committed eval/results.json, as the route renders it", () => {
       [2, "7Run it yourself"],
     ]);
     expect(h.filter(([l]) => l === 3).map(([, t]) => t)).toEqual([
+      "On real ads",
       "On synthetic ads",
       "One question, worked through",
       "And one the search missed",
+      "On real ads: right in the top 5, worked through",
+      "Real ads: 2 runs",
       "Synthetic ads: 7 runs",
       "Rare words count for more in word search",
       "Rare words only, with no credit for repeating a word",
@@ -201,6 +226,7 @@ describe("the committed eval/results.json, as the route renders it", () => {
       "Rerank",
       "Contextual retrieval",
       "Synthetic ads: word search only, run of 2026-12-15",
+      "Real ads: 15 questions, 50 right answers",
       "Synthetic ads: 30 questions, 57 right answers",
       "What these numbers do not say",
     ]);
@@ -433,9 +459,9 @@ describe("a second mode present (hybrid next to text)", () => {
 });
 
 describe("the question count beside each headline number (CEO decision 2026-12-17, PR 12d)", () => {
-  it("the committed file: every headline number says it rests on the row's 30 questions", () => {
+  it("the committed file: every headline number says it rests on its row's questions, 15 real and 30 synthetic", () => {
     const page = parse(renderToStaticMarkup(<Eval />));
-    expect(page.text("#standing .stat-q")).toEqual(["on 30 questions", "on 30 questions", "on 30 questions"]);
+    expect(page.text("#standing .stat-q")).toEqual(["on 15 questions", "on 15 questions", "on 15 questions", "on 30 questions", "on 30 questions", "on 30 questions"]);
     // The count sits right after the number it qualifies, so a screen reader hears them together.
     const first = page.d.querySelector("#standing .stat-n")!;
     expect(first.nextElementSibling?.classList.contains("stat-q")).toBe(true);
@@ -536,8 +562,11 @@ describe("the number formats of handoff 5.6", () => {
 
 describe("the real gold file is the current one", () => {
   it("the committed rows' gold version is the gold file's, so the questions can be listed", () => {
-    const [g] = currentGolds();
-    expect(readResultRows().at(-1)!.gold.version).toBe(g!.version);
+    const golds = currentGolds();
+    for (const corpus of ["fixture", "snapshot"]) {
+      const latest = readResultRows().filter((r) => r.corpus === corpus).at(-1)!;
+      expect(latest.gold.version).toBe(golds.find((g) => g.corpus === corpus)!.version);
+    }
   });
 });
 
@@ -621,5 +650,120 @@ describe("boundaries and rules pinned in review round 1", () => {
     expect(snap.one("#numbers p.muted")).toBe("No saved run carries a worked example yet. It appears with the next saved run of the synthetic series.");
     const fix = render({ rows: [row(example(20))], golds: [GOLD_SET] });
     expect(fix.d.querySelector("#numbers ol.worked")).not.toBeNull();
+  });
+});
+
+// ---- the real snapshot's pooled row (PR 6d, #72; PRD 003 criteria 1 and 2) ----
+// Only the top 5 of one search was graded, so recall is 100% for it by construction: the row leads
+// with "right in the top 5", MRR and hit@5, each with its question count. Invented numbers:
+//   R01 right at 1 and 3 of 20 returned: 2 of 5 · R02 no right job: 0 of 5 · R03 one job returned, right: 1 of 1
+//   right in the top 5 = (2/5 + 0 + 1) / 3 = 46.7% · hit@5 = 2/3 = 66.7% · MRR = (1 + 0 + 1) / 3 = 0.667
+
+const REAL_GOLD: GoldQuery[] = [
+  { id: "R01", group: "meaning", query: "invented real-series question one", answers: ["r1", "r2"] },
+  { id: "R02", group: "exact-term", query: "invented real-series question two", answers: [] },
+  { id: "R03", group: "filter", query: "invented real-series question three", answers: ["r3"] },
+];
+const REAL_SET: GoldSet = { corpus: "snapshot", version: "test-real-1", queries: REAL_GOLD };
+const pooledRow = (over: Partial<SavedRow> = {}) =>
+  row({
+    date: "2031-02-02",
+    commit: "bbbb002",
+    corpus: "snapshot",
+    mode: "hybrid",
+    gold: { file: "eval/gold-real.ts+eval/gold-real-labels.json", version: "test-real-1", queries: 3, answers: 3 },
+    vectors: "snapshot vectors, 256 dims",
+    recallAtK: 1,
+    hitAtK: 2 / 3,
+    mrr: 2 / 3,
+    perGroupRecall: { meaning: 1, "exact-term": 0, filter: 1, cv: 0 },
+    // Ungraded in the top 5: R01 2, R02 1, R03 0. Ceiling = (4/5 + 1/5 + 1) / 3 = 66.7%.
+    perQuery: [
+      { id: "R01", ranks: [3, 1], returned: 20, unjudged: 2 },
+      { id: "R02", ranks: [], returned: 20, unjudged: 1 },
+      { id: "R03", ranks: [1], returned: 1, unjudged: 0 },
+    ],
+    corpusStats: { jobs: 4000, boards: 150, capturedOn: "2031-01-15" },
+    pooled: { round: "slim", mode: "hybrid", top: 5, dimensions: 256, gradedDimensions: 512 },
+    ...over,
+  });
+
+describe("the real snapshot's pooled row", () => {
+  const page = render({ rows: [row({ perQuery: RANKS_A }), pooledRow()], golds: [GOLD_SET, REAL_SET] });
+
+  it("leads with right in the top 5, MRR and hit@5, each on its question count, and never with recall", () => {
+    expect(page.text("#standing .pooled .stat dt")).toEqual(["Right in the top 5", "MRR", "hit@5"]);
+    expect(page.text("#standing .pooled .stat-n")).toEqual(["46.7%", "0.667", "66.7%"]);
+    expect(page.text("#standing .pooled .stat-q")).toEqual(["on 3 questions", "on 3 questions", "on 3 questions"]);
+    expect(page.text("#standing .pooled .stat-s")[0]).toBe("Of the 11 jobs shown in the top 5 of the 3 questions, 3 were graded right.");
+    expect(page.text("#standing .pooled .stat-s")[2]).toBe("2 of the 3 questions had at least one job graded right in the top 5.");
+    expect(page.one("#standing .pooled")).not.toMatch(/recall@10|100\.0%/);
+  });
+
+  it("is apart from the synthetic series, first, with its date, commit and how the labels were made", () => {
+    expect(page.text("#standing h3")).toEqual(["On real ads", "On synthetic ads"]);
+    expect(page.one("#standing .pooled .run-line")).toContain("latest run 2031-02-02 · commit bbbb002 · hybrid · corpus snapshot");
+    expect(page.one("#standing .pooled .series-what")).toBe(
+      "4,000 real job ads from 150 public boards, copied once on 2031-01-15 and not changed since · 3 questions · the top 5 jobs of the site’s search graded by hand",
+    );
+    expect(page.one("#standing .pooled .notice strong")).toBe("This number is a floor.");
+  });
+
+  // CTO review round 1 (PR 191): the grades were made on another search than the one shown.
+  it("says beside the headline that the grades were made at 512, the row is the deployed 256, and gives the floor and the ceiling from the row", () => {
+    expect(page.one("#standing .pooled .floor")).toBe(
+      // The strong is a block heading, so its text joins the next sentence with no space (as every notice on the page).
+      "This number is a floor.The grades were made on the top 5 jobs of the site’s search at 512 dimensions. This row is the search the site runs, at 256. " +
+        "3 of its 11 shown cards were never graded and count as not right, so 46.7% is a floor: between 46.7% and 66.7% if every ungraded card were right. " +
+        "Recall is not shown: only graded jobs can be right, so for the graded search it would read near 100% whatever the search did.",
+    );
+    const after = page.d.querySelector("#standing .pooled dl.stats")!.nextElementSibling!;
+    expect(after.classList.contains("denominators")).toBe(true);
+    expect(after.nextElementSibling!.classList.contains("floor")).toBe(true);
+  });
+
+  it("explains the denominators in one line: the question with no right answer, and the one that showed fewer than 5", () => {
+    expect(page.one("#standing .pooled .denominators")).toBe(
+      "3 questions. 1 has no right answer and counts as 0 (hit@5: 2 of 3). 1 shows fewer than 5 jobs (R03: 1), hence 11 cards, not 15.",
+    );
+  });
+
+  it("gives no floor figure for a pooled row saved without ungraded counts, rather than an invented one", () => {
+    const old = render({
+      rows: [pooledRow({ perQuery: pooledRow().perQuery!.map((q) => ({ id: q.id, ranks: q.ranks, returned: q.returned })), pooled: { round: "slim", mode: "hybrid", top: 5, dimensions: 256 } })],
+      golds: [REAL_SET],
+    });
+    expect(old.one("#standing .pooled .floor")).not.toMatch(/never graded|between/);
+    expect(old.one("#standing .pooled .floor strong")).toBe("Why recall is not shown here.");
+  });
+
+  it("has one overall row: no table by kind of question or by way of searching", () => {
+    expect(page.d.querySelectorAll("#standing .pooled table")).toHaveLength(0);
+    expect(page.one("#standing .pooled .one-row")).toBe("Three questions or so of each kind are too few for a number per kind, so this series has one overall row.");
+  });
+
+  it("works one question through right in the top 5, from its ranks alone", () => {
+    expect(page.one("#numbers #worked-real")).toBe("On real ads: right in the top 5, worked through");
+    expect(page.one("#numbers .pooled-worked .asked")).toBe("R01“invented real-series question one”");
+    const right = [...page.d.querySelectorAll("#numbers .pooled-worked ol.worked li.right .pos")].map((e) => e.textContent);
+    expect(right).toEqual(["1", "3"]);
+    expect(page.text("#numbers .pooled-worked ol.worked li")).toHaveLength(5);
+    const calc = page.one("#numbers .pooled-worked dl.calc");
+    expect(calc).toContain("2 of the 5 jobs shown were graded right: 2 ÷ 5 = 40.0%.");
+    expect(calc).toContain("The mean of the 3 such shares is 46.7%.");
+    expect(calc).toContain("When the search shows fewer than 5 jobs, the share is out of what it showed: R03 showed 1, graded right, so 1 ÷ 1.");
+    expect(calc).toContain("Its first right job is first: 1 ÷ 1 = 1.000.");
+  });
+
+  it("lists its runs with the pooled numbers, and leaves its questions out of the recall strips", () => {
+    expect(page.text("#runs h3")).toEqual(["Real ads: 1 run", "Synthetic ads: 1 run"]);
+    expect(page.text("#runs table.pooled-runs tbody td")).toEqual(["3", "46.7%", "0.667", "66.7%"]);
+    expect(page.one("#runs table.pooled-runs")).not.toContain("100.0%");
+    expect(page.one("#questions .pooled-note")).toContain("Real ads:");
+  });
+
+  it("says who graded the real answers, and what that cannot measure", () => {
+    expect(page.body).toContain("One person graded the top 5 jobs the site’s search returned for each question");
+    expect(page.body).not.toContain("each returned their top 20");
   });
 });
