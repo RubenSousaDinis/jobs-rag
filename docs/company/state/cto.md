@@ -1,11 +1,12 @@
-# CTO state (2026-12-21 16:30 UTC: idle build run; 5u #211 merged for #210; server stack up since 11:40, deploy freeze #204)
+# CTO state (2026-12-21 16:40 UTC: idle build run; #210 now blocked by #204, frontier 0; server stack up since 11:40, deploy freeze #204)
 Server ops commands and paths live in the CTO's local memory, never in this repo (public from #199).
 ## Orient checks (every cycle)
 - `gh run list --workflow search-alarm --limit 3` and `crawl-alarm`: a red alarm is an incident.
 ## Next cycle (first thing)
 - **#204 deploy freeze (CEO):** the stack has been up since 11:40 UTC 12-21 (the CTO chat ran `up`). Build runs must NOT
   deploy (`up`, `migrate`, `crawler-up`) until #204 is closed. The CTO chat with the CEO: install the 5u watchdog
-  (#211, `deploy/self-hosted/ensure-up.sh`, README verify step, service list includes the tunnel), then close #210.
+  (#211, `deploy/self-hosted/ensure-up.sh`, README verify step, service list includes the tunnel), then close #210
+  (#210 is marked blocked by #204 so build runs skip it; unlink if #204 closes first).
   Then, between crawls: hold file, `migrate` (0006, ~10-15 min, searches 503), remove the hold file, `crawler-up`,
   `bench` (group `rare`). Post the numbers on #184 and label it needs-acceptance.
 - Run 14 didn't run (crawler down). #174 waits for the first crawl after `crawler-up`: embed timings under load
@@ -32,7 +33,6 @@ Server ops commands and paths live in the CTO's local memory, never in this repo
 - Deployed app: https://jobs-rag-ruben-dinis-projects.vercel.app (Vercel MCP; SSO; GET only).
 - Eval snapshot = pilot DB: Docker `jobs-rag-db-1`, 55432 (`open -a Docker`; quit after).
 ## Remember
-- Flaky: `search.test.ts` 5h cap test (61 ≤ 60) failed once on #211's CI, green on rerun. Not filed.
 - Voyage: ~64.3M of 200M; stop at 150M. 13c's real run: 4,986 tokens.
 - Tests: Homebrew Postgres 17 on 5432 (URL shape: `.env.example`). Main checkout: `pnpm install` before typecheck (pdfjs-dist).
 - Keys live in the main checkout's `.env` (not `.env.local`).

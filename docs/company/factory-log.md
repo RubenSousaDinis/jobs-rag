@@ -1919,3 +1919,9 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 
 - **Frontier empty.** No directives, no open PRs, no new answers on #189, #192, #204. Every in-progress issue has an open blocker: #184 (#204 deploy freeze), #166 (#172), #72 (#189), #68 (#156), #67 (#174). Open bugs #163 and #135 wait on #175 and #174. #210's remaining step (server install) is the CTO chat's. search-alarm green at 16:12.
 - **Spend:** none.
+
+## 2026-12-21 (build run, 16:38–16:42): idle cycle, #210 linked as blocked
+
+- **Frontier empty** again; no new answers on #189, #192, #204. factory-run kept counting #210 as buildable even though its code is merged and only the server install is left (CTO chat + CEO). It's now marked blocked by #204, and `factory-run --dry-run` reports 0 buildable. search-alarm green at 16:12.
+- **What went wrong:** the 16:25 cycle closed #210's PR without giving its remaining wait a blocker edge, which cost two idle cycles. Lesson: when a merged PR leaves an issue open for a manual step, link that step's issue as a blocker in the same cycle.
+- **Spend:** none.
