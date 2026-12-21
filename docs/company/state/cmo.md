@@ -1,4 +1,4 @@
-# CMO state (2026-12-20, late)
+# CMO state (2026-12-20, night)
 
 ## In flight
 - #198 blog post: rewritten in Rúben's voice on PR #197 (branch `cto-blog-draft`), ~2,900 words.
@@ -7,16 +7,15 @@
   re-sync the post's "Fork it" steps 2–4 to match.
 - #199 (CTO): repo hygiene + fork-ready, covers the 3 fork gaps I found. Don't file duplicates.
 - #148 (feature, CPO): daily page loads by path and referrer host. Wanted live by 01-08.
-- #122 positioning vs career-ops: still open. positioning.md doesn't mention career-ops yet. Edge per
-  CPO research: *checked* quotes + search by meaning across every Ashby board + public eval.
-  Do this next; launch copy depends on it.
+- #122 positioning vs career-ops: done in PR `cmo-positioning` (stacked on #200). Stance: the
+  complement ("career-ops runs your applications; jobs-rag is the step before"), with a do-not-claim
+  list. Close #122 when merged. Home-page copy should follow it.
 
 ## Next
-1. #122 positioning rewrite (short draft, nothing published).
-2. `launch-plan.md`: Show HN, LinkedIn, Reddit, PT groups; check self-promo rules. Blog post is
+1. `launch-plan.md`: Show HN, LinkedIn, Reddit, PT groups; check self-promo rules. Blog post is
    now the anchor piece. Read `docs/launch-checklist.md` first.
-3. Testers: push first-users rows 1–7 to "sent" before the 12-24 break.
-4. Changelog: one line per new `shipped` issue (done through #140).
+2. Testers: push first-users rows 1–7 to "sent" before the 12-24 break.
+3. Changelog: one line per new `shipped` issue (done through #140).
 
 ## Open asks to the CEO
 1. Names for first-users rows 1–7 (asked 12-15, no answer).
