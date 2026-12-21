@@ -1,4 +1,4 @@
-# CTO state (2026-12-21 00:30 UTC: directive #199 in review, PRs 13b #206 and 13c #207; server down, #204)
+# CTO state (2026-12-21 00:10 UTC: #199 done, 13b #206 + 13c #207 merged; server down, #204)
 Server ops commands and paths live in the CTO's local memory, never in this repo (public from #199).
 ## Orient checks (every cycle)
 - `gh run list --workflow search-alarm --limit 3` and `crawl-alarm`: a red alarm is an incident.
@@ -11,7 +11,7 @@ Server ops commands and paths live in the CTO's local memory, never in this repo
   (ceo-decision). Never deploy an unmerged branch: merge first, deploy main.
 - Run 14 (03:17 UTC 12-21) won't start while #204 lasts. When a crawl runs: embed timings under load
   (#184's 5 s check); when it ends, log tokens, close #174.
-- **#199:** merge 13b and 13c, then the CTO chat (not a build run) does the filter-repo cutover with runs
+- **#199 closed** (13b, 13c merged). The public cutover is the CTO chat's, not a build run's, with runs
   paused (#201). Cutover notes: `--mailmap` the personal author e-mail to a noreply (~420 commits); history
   has server paths/alias/script names in ~30 commits; CEO enables private vulnerability reporting and adds
   `CRAWL_ALARM_URL`/`CRAWL_ALARM_SECRET` on the new repo; plugin install URL for the README is the CEO's
@@ -28,7 +28,6 @@ Server ops commands and paths live in the CTO's local memory, never in this repo
 - **#67 / #135 crawler**: wait #174 (run 14). **#163**: wait #175. **#68**: wait #156 (CPO).
 - After the CPO's #69 walk, read Vercel logs for /api/match. CPO open on #179: does a profile outage count?
 - `needs-acceptance` (CPO): #141, #139, #140, #70, #124, #159, #179, #180.
-- PR #197 (blog draft, docs): CI green after a flaky rerun; merge when the CMO wants it.
 ## Waiting on Rúben
 - #204 (server restart, urgent), #189 (takedown), #192 (28 cards). #158's boot task for host swappiness.
 ## Ops
