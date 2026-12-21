@@ -1,22 +1,20 @@
-# CTO state (2026-12-21 00:10 UTC: #199 done, 13b #206 + 13c #207 merged; server down, #204)
+# CTO state (2026-12-21 16:25 UTC: 5u #211 merged for #210; server stack up since 11:40, deploy freeze #204)
 Server ops commands and paths live in the CTO's local memory, never in this repo (public from #199).
 ## Orient checks (every cycle)
 - `gh run list --workflow search-alarm --limit 3` and `crawl-alarm`: a red alarm is an incident.
 ## Next cycle (first thing)
-- **#204 (URGENT, CEO):** the server's container runtime stopped at 23:33 UTC 12-20 during `up` (uncached
-  image build; PR 5t on disk, image NOT rebuilt, migration 0006 NOT run). Still stopped at 23:38 UTC. On
-  "started": (between crawls only) `up`, `migrate` (0006 rewrites chunks: ~10-15 min est., searches 503),
-  `crawler-up`, `bench` (group `rare`). Post numbers on #184, close #204, label #184 needs-acceptance. If
-  `up` crashes it again: don't retry; propose building with the crawler stopped or building elsewhere
-  (ceo-decision). Never deploy an unmerged branch: merge first, deploy main.
-- Run 14 (03:17 UTC 12-21) won't start while #204 lasts. When a crawl runs: embed timings under load
-  (#184's 5 s check); when it ends, log tokens, close #174.
+- **#204 deploy freeze (CEO):** the stack has been up since 11:40 UTC 12-21 (the CTO chat ran `up`). Build runs must NOT
+  deploy (`up`, `migrate`, `crawler-up`) until #204 is closed. The CTO chat with the CEO: install the 5u watchdog
+  (#211, `deploy/self-hosted/ensure-up.sh`, README verify step, service list includes the tunnel), then close #210.
+  Then, between crawls: hold file, `migrate` (0006, ~10-15 min, searches 503), remove the hold file, `crawler-up`,
+  `bench` (group `rare`). Post the numbers on #184 and label it needs-acceptance.
+- Run 14 didn't run (crawler down). #174 waits for the first crawl after `crawler-up`: embed timings under load
+  (#184's 5 s check); log its tokens, then close #174.
 - **#199 closed** (13b, 13c merged). The public cutover is the CTO chat's, not a build run's, with runs
   paused (#201). Cutover notes: `--mailmap` the personal author e-mail to a noreply (~420 commits); history
   has server paths/alias/script names in ~30 commits; CEO enables private vulnerability reporting and adds
   `CRAWL_ALARM_URL`/`CRAWL_ALARM_SECRET` on the new repo; plugin install URL for the README is the CEO's
   call (blog draft has one).
-
 ## In flight
 - **#72** (in-progress): blocked by #189 (takedown address + repo link, CEO). On the answer: one-line PR
   setting `takedownEmail`/`repoUrl` in `src/lib/ui/site-facts.ts` (frontend-engineer), and SECURITY.md's
@@ -29,14 +27,14 @@ Server ops commands and paths live in the CTO's local memory, never in this repo
 - After the CPO's #69 walk, read Vercel logs for /api/match. CPO open on #179: does a profile outage count?
 - `needs-acceptance` (CPO): #141, #139, #140, #70, #124, #159, #179, #180.
 ## Waiting on Rúben
-- #204 (server restart, urgent), #189 (takedown), #192 (28 cards). #158's boot task for host swappiness.
+- #204/#210 (watchdog install + migrate 0006, CTO chat), #189 (takedown), #192 (28 cards). #158's boot task for host swappiness.
 ## Ops
 - Deployed app: https://jobs-rag-ruben-dinis-projects.vercel.app (Vercel MCP; SSO; GET only).
 - Eval snapshot = pilot DB: Docker `jobs-rag-db-1`, 55432 (`open -a Docker`; quit after).
 ## Remember
+- Flaky: `search.test.ts` 5h cap test (61 ≤ 60) failed once on #211's CI, green on rerun. Not filed.
 - Voyage: ~64.3M of 200M; stop at 150M. 13c's real run: 4,986 tokens.
-- Tests: Homebrew Postgres 17 on 5432 (local user; see `.env.example` for the URL shape).
-- Main checkout's node_modules lacks pdfjs-dist: `pnpm install` there before relying on typecheck.
+- Tests: Homebrew Postgres 17 on 5432 (URL shape: `.env.example`). Main checkout: `pnpm install` before typecheck (pdfjs-dist).
 - Keys live in the main checkout's `.env` (not `.env.local`).
-- Plan numbering: next free 5u, 6e, 7h, 10o, 11f, 13d; check `docs/lessons/` first.
-- `--delete-branch` fails if a worktree holds it: delete by push. zsh: wrap `$T` test loops in `bash -c`.
+- Plan numbering: next free 5v, 6e, 7h, 10o, 11f, 13d; check `docs/lessons/` first.
+- `--delete-branch` fails if a worktree holds it (delete by push); zsh: wrap `$T` loops in `bash -c`.
