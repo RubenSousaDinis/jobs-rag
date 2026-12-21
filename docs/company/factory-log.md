@@ -1381,7 +1381,7 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **The machine (CTO over SSH, with one sudo step by Rúben):**
   - jobs-rag runs in its own compose on the server: database, service, and a `cloudflared`
     container on the compose network.
-[line removed before the repo went public]
+  - Operated through a root-owned script with fixed subcommands and NOPASSWD for that path only.
     Same pattern as vagas.
   - The `.env` secrets were generated on the server and never printed.
   - Tunnel `jobs-rag` (its own, created with this Mac's `cloudflared` login). The hostname is in
@@ -1925,3 +1925,13 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Frontier empty** again; no new answers on #189, #192, #204. factory-run kept counting #210 as buildable even though its code is merged and only the server install is left (CTO chat + CEO). It's now marked blocked by #204, and `factory-run --dry-run` reports 0 buildable. search-alarm green at 16:12.
 - **What went wrong:** the 16:25 cycle closed #210's PR without giving its remaining wait a blocker edge, which cost two idle cycles. Lesson: when a merged PR leaves an issue open for a manual step, link that step's issue as a blocker in the same cycle.
 - **Spend:** none.
+
+## 2026-12-21 (build run, 23:02–23:45): directive #217 done, CMO PRs #215 and #216 merged
+
+- **Frontier:** directive #217 (CEO: the goal is learning and being useful to others; no doc says the owner will apply to jobs with this). Two open CMO docs PRs. No answers on #189, #192, #204. No buildable issues.
+- **CMO #215 (positioning vs career-ops) and #216 (launch plan + community-rules note): merged, 0 rejections.** Docs only, CI green. #216 conflicted with #215 on the CMO state file; resolved on its branch keeping #216's newer state.
+- **PR #218 (CTO, docs + guard): merged.** 14 files: goal line in CLAUDE.md, spec §1 (learning first; "goal 3 in older sections" keeps §20's references valid; goal 2 dropped), vision and positioning audiences, plan's 01-26 row (now the CPO's launch review), growth.md's "number behind it" removed for the CMO to replace, launch plan, blog draft's "why" paragraph, PRDs 001/003/006 and lesson 10j ("hiring manager" as audience → learner/visitor), decision row. The public-hygiene guard now fails on `re-?apply|appl(y|ies|ying) to ashby`; 2 new test cases; break-it (pattern neutered) fails 2 tests.
+  - Done by the CTO directly: a docs-scope directive with exact strings, cheaper than an engineer context.
+- **Spend:** Anthropic $0; Voyage 0 (total ~64.3M). No subagents.
+- **What went wrong:** #218's first CI attempt failed on an unrelated timing flake (`search-embed-deadline.test.ts`, fast path); green on rerun. Third timing flake in two days: filed bug #219.
+- **Follow-ups:** CPO and CMO to review the reframing of their docs; history scrub decided at the cutover (#201).
