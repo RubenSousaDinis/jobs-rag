@@ -747,3 +747,20 @@ describe("--fixtures", () => {
     expect(after.chunks).toBe(before.chunks);
   });
 });
+
+describe("boards (PR 13c, --boards)", () => {
+  it("fetches only the chosen boards and leaves every other board as it was", async () => {
+    await addCompanies("acme", "globex", "initech");
+    for (const [slug, start] of [["acme", 100], ["globex", 200], ["initech", 300]] as const) {
+      ashby.boards.set(slug, board(jobsFor(slug, start, 2)));
+    }
+
+    const summary = await crawl({ boards: ["globex", "initech"] });
+
+    expect(summary.status).toBe("ok");
+    expect([...ashby.calls].sort()).toEqual(["globex", "initech"]);
+    expect(await count("jobs", db.sql`where company_slug = 'acme'`)).toBe(0);
+    expect(await count("jobs")).toBe(4);
+    expect(await company("acme")).toMatchObject({ last_crawled_at: null, etag: null });
+  });
+});

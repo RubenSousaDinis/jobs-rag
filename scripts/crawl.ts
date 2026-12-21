@@ -1,7 +1,9 @@
-// `pnpm crawl [--limit N] [--dry-run] [--refetch] [--fixtures <dir>] [--max-tokens N | --no-embed]`.
+// `pnpm crawl [--limit N] [--boards a,b] [--dry-run] [--refetch] [--fixtures <dir>] [--max-tokens N | --no-embed]`.
 // PR 3; lesson 01; spec §5.3.
 //
 //   pnpm crawl --limit 20               20 live boards from Ashby (md5(slug) order), politely
+//   pnpm crawl --boards acme,globex     only these boards (slugs already in `companies`; PR 13c).
+//                                        An unknown or blocked slug stops the run before any request
 //   pnpm crawl --fixtures fixtures/synthetic   no network: <dir>/<slug>.json answers each board
 //   pnpm crawl --fixtures fixtures/synthetic --dry-run   print the plan, write nothing
 //   pnpm crawl --refetch --no-embed      no If-None-Match: every board answers 200, so a normaliser
@@ -18,7 +20,6 @@
 // nothing left it still crawls, writes new chunks pending and flags the run (token-ceiling.ts).
 // Exits non-zero when the run is `aborted` or `failed`.
 
-import path from "node:path";
 import { systemClock } from "../src/lib/ashby/client";
 import { runCrawl } from "../src/lib/crawl/crawl";
 import { crawlReportLines, readDatabaseCounts } from "../src/lib/crawl/report";
@@ -28,44 +29,10 @@ import { EMBEDDING_MODEL_LABEL } from "../src/lib/embedding-config";
 import { crawlEmbedPlan, isConfigError } from "../src/lib/rag/embed-preflight";
 import { connect } from "../src/lib/db/client";
 import { resolveDatabaseUrl } from "../src/lib/db/config";
-
-interface Args {
-  limit: number | null;
-  dryRun: boolean;
-  fixtures: string | null;
-  maxTokens: number | null;
-  noEmbed: boolean;
-  refetch: boolean;
-}
-
-const USAGE = "usage: pnpm crawl [--limit N] [--dry-run] [--refetch] [--fixtures <dir>] [--max-tokens N | --no-embed]";
-
-function parseArgs(argv: readonly string[]): Args {
-  const args: Args = { limit: null, dryRun: false, fixtures: null, maxTokens: null, noEmbed: false, refetch: false };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === "--dry-run") args.dryRun = true;
-    else if (a === "--refetch") args.refetch = true;
-    else if (a === "--limit") {
-      const n = Number(argv[++i]);
-      if (!Number.isInteger(n) || n < 1) throw new Error("--limit needs a positive integer");
-      args.limit = n;
-    } else if (a === "--fixtures") {
-      const dir = argv[++i];
-      if (!dir) throw new Error("--fixtures needs a directory");
-      args.fixtures = path.resolve(dir);
-    } else if (a === "--max-tokens") {
-      const n = Number(argv[++i]?.replace(/_/g, ""));
-      if (!Number.isInteger(n) || n < 1) throw new Error("--max-tokens needs a positive integer");
-      args.maxTokens = n;
-    } else if (a === "--no-embed") args.noEmbed = true;
-    else throw new Error(`unknown argument: ${a}\n${USAGE}`);
-  }
-  return args;
-}
+import { parseCrawlArgs, resolveBoards, UnknownBoardsError } from "../src/lib/crawl/cli";
 
 async function main(): Promise<void> {
-  const args = parseArgs(process.argv.slice(2));
+  const args = parseCrawlArgs(process.argv.slice(2));
   // Before anything connects: a run that would embed never starts without a budget and a ceiling.
   const { apiKey, tokenCeiling } = crawlEmbedPlan(process.env, args);
   const embed = apiKey ? voyageEmbedder({ apiKey, fetch }) : undefined;
@@ -77,6 +44,7 @@ async function main(): Promise<void> {
   const handle = connect(resolveDatabaseUrl(process.env), { max: 4 });
   const started = Date.now();
   try {
+    const boards = args.boards ? await resolveBoards(handle.sql, args.boards) : null;
     const summary = await runCrawl(
       {
         sql: handle.sql,
@@ -89,6 +57,7 @@ async function main(): Promise<void> {
         limit: args.limit,
         dryRun: args.dryRun,
         slugs: args.fixtures ? await fixtureSlugs(args.fixtures) : null,
+        boards,
         minGapMs: args.fixtures ? 0 : undefined,
         maxEmbedTokens: args.maxTokens,
         tokenCeiling,
@@ -107,6 +76,6 @@ async function main(): Promise<void> {
 
 main().catch((err: unknown) => {
   // A missing or wrong setting is one readable line; anything else keeps its stack.
-  console.error(isConfigError(err) ? err.message : err);
+  console.error(isConfigError(err) || err instanceof UnknownBoardsError ? err.message : err);
   process.exit(1);
 });

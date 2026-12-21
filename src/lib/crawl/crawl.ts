@@ -98,6 +98,12 @@ export interface CrawlOptions {
    * created with `source = 'seed'`. Without it, every non-blocked company is crawled.
    */
   slugs?: readonly string[] | null;
+  /**
+   * Live runs only (`pnpm crawl --boards`, PR 13c): fetch just these known companies, checked by
+   * the caller (cli.ts, resolveBoards). Unlike `slugs`, no row is created. Takedowns still cover
+   * every blocked board: naming boards never delays one.
+   */
+  boards?: readonly string[] | null;
   /** Spacing between request starts. Fixture runs pass 0: there is no server to be polite to. */
   minGapMs?: number;
   model?: string;
@@ -277,7 +283,7 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
         .filter((c) => c.status !== "blocked")
         .slice(0, options.limit ?? undefined);
     } else {
-      companies = await loadCompaniesToFetch(sql, { limit: options.limit ?? null });
+      companies = await loadCompaniesToFetch(sql, { slugs: options.boards ?? null, limit: options.limit ?? null });
     }
     counters.tenants = companies.length;
     log(
