@@ -112,7 +112,7 @@ describe("known misses and over-redactions (documented in redact.ts and the PR)"
   });
 
   it.each([
-    ["an IP address", "192.168.100.200"],
+    ["an IP address", "192.168.100.200"], // public-hygiene: allow (synthetic private IP)
     ["a big number written with spaces", "1 500 000 000"],
     ["socket.io written in lower case", "socket.io"],
   ])("over-redacts %s", (_n, input) => {

@@ -8,7 +8,7 @@
 - #122 (marketing): CMO repositioning against career-ops.
 
 ## Acceptance
-- ALL live walks blocked: server Container Manager stopped since ~02:10 UTC 12-20 (#190, CEO must
+- ALL live walks blocked: server container runtime stopped since ~02:10 UTC 12-20 (#190, CEO must
   restart). Then re-walk #179, #184, #69/#124 in that order.
 - Proposed to CEO: launch criterion "search up >=99% over the 7 days before 01-15" for #73.
 - Shipped 12-19: #139 home "why us" (all pass), #140 ligatures, #141 dark mark. Earlier: #85 #86 #71 #70.

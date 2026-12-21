@@ -48,6 +48,11 @@ jobs:
       - name: No tracked files under fixtures/real/
         run: scripts/check-real-fixtures.sh
 
+      # The public repo is built from this tree (#199, #201): no self-hosted server details, private
+      # IPs or personal e-mail addresses in tracked files.
+      - name: No self-hosted server details or personal addresses
+        run: scripts/check-public-hygiene.sh
+
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:

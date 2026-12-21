@@ -44,7 +44,7 @@ describe("parseSearchServiceUrl", () => {
 
   it.each([
     ["plain http elsewhere", "http://search.example.test"],
-    ["http to a private address", "http://10.0.0.2:8080"],
+    ["http to a private address", "http://10.0.0.2:8080"], // public-hygiene: allow (synthetic private IP)
     ["http to a look-alike", "http://localhost.example.test"],
     ["another scheme", "ftp://search.example.test"],
     ["not a URL", "search.example.test"],

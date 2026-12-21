@@ -43,7 +43,7 @@ the full-text index 1,626), started from `deploy/self-hosted/compose.yaml` itsel
 | Service boot warm-up | 6,970 pages (54.5 MB) in 1,136 ms | measured | the service's log line |
 | Database restart, no service | 6,970 / 6,970 (autoprewarm: 7,207 of 7,207 blocks) | measured | `pg_buffercache`, Postgres log |
 | Service boot again (already warm) | 6,970 pages in 51 ms | measured | the service's log line |
-| Production (server, 708 MB, spinning disks) | seconds, not minutes | estimated | not run; the CTO deploys |
+| Production (self-hosted server, 708 MB, spinning disks) | seconds, not minutes | estimated | not run; the CTO deploys |
 
 What lost: warming by searches (the 12-minute outage above), and a cron job that runs a few searches
 (it warms only the pages those searches touch). The service's own warm-up stays even with

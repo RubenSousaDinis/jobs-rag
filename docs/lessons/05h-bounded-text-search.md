@@ -13,7 +13,7 @@ has 487,041, about 15× more, and every search on the live app timed out at the 
 
 The cost of "score every match" grows with the number of matches, and the number of matches grows
 with the corpus. For "backend engineer payments" on the production database (measured by the CTO,
-Postgres 17 on a spinning-disk server): "payment" is in 15,219 passages, "backend" in 15,466,
+Postgres 17 on a spinning-disk self-hosted server): "payment" is in 15,219 passages, "backend" in 15,466,
 "engineer" in 193,542. Scoring all three words' passages read 203,668 rows and took **92.7 s**.
 Dropping "engineer" as too common (lesson 05) still leaves ~30,000 rows: ~10 s by linear scaling.
 Each row costs a random disk read plus its `tsvector`, unpacked again for every query word.

@@ -10,9 +10,9 @@
 //   reads    blocks read from outside shared buffers per relation (heap, indexes, TOAST), from
 //            pg_statio, for one textSide() call in two states:
 //              cold  every page of `scale` evicted and the OS cache dropped;
-//              nas   the same, then the heap and indexes read back into the OS cache, TOAST not:
+//              srv   the same, then the heap and indexes read back into the OS cache, TOAST not:
 //                    what is left to read is what the server reads from disk.
-//   nas est  warm textSide() time + TOAST reads in the `nas` state × 10 ms. GIN and heap reads are
+//   srv est  warm textSide() time + TOAST reads in the `srv` state × 10 ms. GIN and heap reads are
 //            taken as cached, as on the server (shared_buffers 2 GB, prewarmed at boot), but still
 //            counted: heap pages touched is the number to watch if the heap ever outgrows them.
 //
@@ -49,7 +49,7 @@ import {
 import { CV_BENCH_QUERIES } from "./search-bench-cv-queries";
 import { BENCH_QUERIES } from "./search-bench-queries";
 
-const NAS_READ_MS = 10;
+const SERVER_READ_MS = 10;
 // `--schema` benches a copy of the stand-in built another way (e.g. a storage experiment); the
 // copy's chunks shadow scale's, and term_stats / corpus_stats still come from scale.
 const SCHEMA = process.argv.includes("--schema") ? process.argv[process.argv.indexOf("--schema") + 1]! : "scale";
@@ -90,7 +90,7 @@ async function evict(sql: Sql): Promise<void> {
 }
 
 /** server-like: heap and every index of scale.chunks back in the OS cache; TOAST left on disk. */
-async function nasState(sql: Sql): Promise<void> {
+async function serverState(sql: Sql): Promise<void> {
   await evict(sql);
   await sql`select pg_prewarm(c.oid, 'read') from pg_class c
             where c.oid = ${CHUNKS}::regclass
@@ -143,7 +143,7 @@ async function main(): Promise<void> {
     await sql`create extension if not exists pg_buffercache schema scale`;
     await sql`create extension if not exists pg_prewarm`;
     const now = new Date("2026-12-14T00:00:00Z");
-    console.log("| id | kept | probes | probe ms | plan (tier:slice) | main warm ms | rows | fallback | wall warm ms | cold reads h/i/t | cold ms | nas reads h/i/t | nas ms | server est ms |");
+    console.log("| id | kept | probes | probe ms | plan (tier:slice) | main warm ms | rows | fallback | wall warm ms | cold reads h/i/t | cold ms | server reads h/i/t | server ms | server est ms |");
     console.log("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
     for (const q of queries) {
       const { request } = parseSearchRequest({ query: q.query, filters: q.filters });
@@ -177,10 +177,10 @@ async function main(): Promise<void> {
       // Cold and server-like first, then warm (three runs, the median).
       await evict(sql);
       const cold = await timedTextSide(sql, terms, f, now, opts);
-      await nasState(sql);
-      const nas = await timedTextSide(sql, terms, f, now, opts);
+      await serverState(sql);
+      const srv = await timedTextSide(sql, terms, f, now, opts);
       const warmRuns = [0, 1, 2].map(() => 0);
-      let noisy = cold.noisy || nas.noisy;
+      let noisy = cold.noisy || srv.noisy;
       for (let i = 0; i < 3; i++) {
         const run = await timedTextSide(sql, terms, f, now, opts);
         warmRuns[i] = run.ms;
@@ -191,10 +191,10 @@ async function main(): Promise<void> {
       const mainMs = Number(/Execution Time: ([\d.]+) ms/.exec(explain.join("\n"))?.[1] ?? NaN);
       const rows = Number(/actual time=[\d.]+\.\.[\d.]+ rows=(\d+)/.exec(explain[0] ?? "")?.[1] ?? NaN);
       const fallback = rows < Math.min(SEARCH_DEPTH, TEXT_CANDIDATES / 2) && plan.some((p) => p.slice < 1);
-      const est = warmRuns[1]! + nas.io.toast * NAS_READ_MS;
+      const est = warmRuns[1]! + srv.io.toast * SERVER_READ_MS;
       const planText = plan.map((p) => `${tiers.indexOf(p.tsquery)}:${p.slice === 1 ? "1" : p.slice.toFixed(3)}`).join(" ");
       console.log(
-        `| ${q.id}${noisy ? " (noisy)" : ""} | ${terms.length} | ${probes.length} | ${probes.reduce((a, b) => a + b, 0).toFixed(0)} | ${planText} | ${mainMs.toFixed(0)} | ${rows} | ${fallback ? "yes" : "no"} | ${warmRuns[1]!.toFixed(0)} | ${cold.io.heap}/${cold.io.idx}/${cold.io.toast} | ${cold.ms.toFixed(0)} | ${nas.io.heap}/${nas.io.idx}/${nas.io.toast} | ${nas.ms.toFixed(0)} | ${est.toFixed(0)} |`,
+        `| ${q.id}${noisy ? " (noisy)" : ""} | ${terms.length} | ${probes.length} | ${probes.reduce((a, b) => a + b, 0).toFixed(0)} | ${planText} | ${mainMs.toFixed(0)} | ${rows} | ${fallback ? "yes" : "no"} | ${warmRuns[1]!.toFixed(0)} | ${cold.io.heap}/${cold.io.idx}/${cold.io.toast} | ${cold.ms.toFixed(0)} | ${srv.io.heap}/${srv.io.idx}/${srv.io.toast} | ${srv.ms.toFixed(0)} | ${est.toFixed(0)} |`,
       );
       plans.push(`## ${q.id} "${q.query}" sizes=${sizes.join(",")}`, ...explain, "");
     }

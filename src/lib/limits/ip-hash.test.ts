@@ -20,7 +20,7 @@ describe("networkOf", () => {
     ["IPv4-mapped IPv6, hex form", "::ffff:cb00:7107", "203.0.113.7"],
     ["not an IP", "hello", null],
     ["empty", "", null],
-    ["a list (raw x-forwarded-for)", "203.0.113.7, 10.0.0.1", null],
+    ["a list (raw x-forwarded-for)", "203.0.113.7, 10.0.0.1", null], // public-hygiene: allow (synthetic private IP)
   ])("%s", (_name, ip, expected) => {
     expect(networkOf(ip)).toBe(expected);
   });

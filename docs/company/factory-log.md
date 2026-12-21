@@ -1433,11 +1433,11 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
   - The CTO seeded `eval.query_cache` with the key: **358 Voyage tokens.** Sourcing `.env` was refused
     by the permission classifier until the CEO approved it in chat.
   - 74 + 4 tool calls; ~470k tokens.
-- **PR 11c started (CEO's OK, 12-15):** DB memory cap 1 → 2 GB (`.env` on the machine; server had
+- **PR 11c started (CEO's OK, 12-15):** DB memory cap 1 → 2 GB (`.env` on the machine; the server had
   2.2 GB available). New fixed subcommands in the root-owned ops script (`tenants-sync`,
   `crawl-full`, `embed-full`, `run-logs`, `run-stop`, `embed-dry`, `runs`, `size`), installed by the
   CEO with sudo. The first attempt ran on his Mac (macOS has no `root` group, nothing changed):
-  briefs for the CEO must say "on the server" with `ssh server` as step one.
+  briefs for the CEO must say "on the server", with logging in to it as step one.
   - tenants:sync: 3,568 boards (+6). Crawl run 7, text-only: 3,395 ok, 132 × 304, 41 × 404;
     **jobs +53,467 (57,536 total), 486,137 chunks, 453,822 pending; 2,627 s; DB 1.3 GB.**
     The crawler container peaked at ~213 MB of 768 MB.
@@ -1506,7 +1506,7 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
   GIN-only tiers, ai, 1 round; reported loss: broad queries keep 1–4% of the old 200 chunks).
 - **Incident: every search on the deployed app failed (503 at the 4 s deadline) once the corpus
   reached 487k chunks.** Found 12-17 23:47 by the CTO when the CEO asked to query. Measured through
-  a read-only `deploy-server.sh diag` (installed by the CEO; runs `deploy/self-hosted/diag.sql` on the
+  a read-only `diag` subcommand of the ops script (installed by the CEO; runs `deploy/self-hosted/diag.sql` on the
   server, not in git): spinning-disk RAID1, ~10 ms a random read; hot set = HNSW 577 MB + GIN 131 MB +
   heap 825 MB + TOAST 676 MB vs 512 MB shared_buffers. Vector search 8–9 s cold; old text side 92.7 s.
 - **Fixes so far:** DB memory 2 → 2.5 → **3 GB, shared_buffers 2 GB** (CEO OK, `.env` on the server);
@@ -1514,7 +1514,7 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
   Measured warm: vector search ~18 ms, text ranked read ~90 ms. **Still: 3 of 4 app searches hit the
   deadline** (one 2,385 ms). PR 5i (stage-timing log line) briefed to find the slow stage; suspect
   the details stage reading TOAST.
-[line removed before the repo went public]
+- Server memory after: ~0.9 GB available (another app ~0.5 GB also there). Watch it.
 - The by-hand crawl (run 11, 12-17 23:35) was stopped during the diagnosis; corpus still as of 12-15.
 - Lesson for briefs: PRs 5–5g were tuned on a 33k-chunk pilot on a laptop SSD; nothing measured
   the 15× corpus on the target disks before it went live. Full-size measurements belong before the
@@ -1525,7 +1525,7 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Merged (all #68):** #109 5i stage timings, #110 1e prewarm hot set, #112 5j late text fetch,
   #113 1g 256-dim vectors (Matryoshka cut of Voyage 512, halfvec inline), #114 1g fix (golden
   fingerprint ignored id order inside RRF ties; flaky 2 of 5 before, 5 of 5 after).
-- server after migration 0004: HNSW 577 -> 352 MB, TOAST 676 -> 289 MB, embeddings inline.
+- Server after migration 0004: HNSW 577 -> 352 MB, TOAST 676 -> 289 MB, embeddings inline.
 - Not yet measured: live search latency and the quality cost of the 256 cut (needs #72 labels).
 - Log gap: review rounds for these five PRs were not recorded before a context clear; see each PR.
 
@@ -1733,8 +1733,8 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
   - A dynamic import of test-support in the stand-in path only, plus `--help`.
   - A guard test walks the static imports against the dockerignore rules and `dependencies`. CTO break-it: restoring the static import fails it.
   - Known limits: static imports only, and the guard ignores the order of dockerignore rules.
-  - **Real run:** I deployed main to the server and ran `deploy-server.sh bench`. Exit 0, 54 searches.
-- **Measurements (server, 57,638 jobs / 486,137 chunks):**
+  - **Real run:** I deployed main to the server and ran the ops script's `bench`. Exit 0, 54 searches.
+- **Measurements (self-hosted server, 57,638 jobs / 486,137 chunks):**
 
   | Searches | n | Total p50 | Total p95 | Text p95 |
   |---|---|---|---|---|
@@ -1766,7 +1766,7 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Review:** no reviewer subagents. The diff was 4 lines of config plus a test, so I read it all myself.
 - **Spend:** Anthropic $0. Voyage 0 tokens (running total ~62.8M).
 - **What went wrong:**
-  - `deploy-server.sh ps` fails with a Go template parse error. I used `stats`, and mapped cgroups to containers through `/proc`.
+  - The ops script's `ps` fails with a Go template parse error. I used `stats`, and mapped cgroups to containers through `/proc`.
   - The engineer found Docker Desktop running since 2026-12-18 (not started this cycle) and left it running. Not quit here because the shared local Postgres stand-in may still be in use.
   - `memswap_limit` = `mem_limit` should already forbid swap, yet the db swapped. Unverified guess: the server kernel lacks swap accounting. Watch Shmem.
 - **Brief lessons:** "don't start Docker; `docker compose config` needs no daemon" worked. Naming the exact lines and the out-of-scope services kept it to 23 calls.
@@ -1849,7 +1849,7 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
   - Reviews (sonnet, ~59k + ~69k tokens): Standards found production search default unchanged (CTO confirmed by reading the hunks); Spec found the public page didn't say the 256 number is a floor. Round 1 rejected for that plus an unexplained denominator; fixed with a notice built from the row's own counts.
   - CTO: real run reproduced both numbers exactly on the pilot ($0); targeted suites 572/572, lint clean; break-its (rank 6 counted, divide by 5, drop the no-answer question) failed 2/6/5 tests.
   - The snapshot lives in the pilot DB (Docker, 55432). Docker Desktop started cleanly this time (~20 s); CTO quit it at the end.
-- **Live search down (filed #190, URGENT):** `search-alarm` failed every run since 05:13 UTC (health 502); Container Manager on the server is stopped (socket recreated 02:10 UTC; cause unknown). Only the CEO has root. Crawl run 13 (#174) likely cut short; #184's deploy waits too.
+- **Live search down (filed #190, URGENT):** `search-alarm` failed every run since 05:13 UTC (health 502); the container runtime on the server is stopped (socket recreated 02:10 UTC; cause unknown). Only the CEO has root. Crawl run 13 (#174) likely cut short; #184's deploy waits too.
 - **Filed:** #189 (takedown address and repo link for /about, blocks #72's acceptance), #190 (server), #192 (grade 28 cards).
 - **Spend:** Anthropic $0; Voyage 0.
 - **What went wrong:** the search alarm had been red for 14 h before a build run noticed: the alarm notifies by a failed workflow only, and the orient step didn't read it. Orient now checks `gh run list --workflow search-alarm` (state file).
@@ -1859,8 +1859,8 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 
 ## 2026-12-20 (build run, 21:50–22:05): server incident closed, PR 5s deployed
 
-- **Frontier:** no directives. #190 answered (CEO started Container Manager; chat CTO brought db, service, cloudflared up). No answers on #189, #192, #172, #156. Nothing buildable: every open feature waits on the CEO or the CPO.
-- **Crawl run 13:** died with Container Manager at ~02:10 UTC after 1,588,201 Voyage tokens; its row still says `running` until the next crawl marks it failed. Next crawl 03:17 UTC 12-21 (run 14). #174 now waits on run 14.
+- **Frontier:** no directives. #190 answered (CEO started the container runtime; chat CTO brought db, service, cloudflared up). No answers on #189, #192, #172, #156. Nothing buildable: every open feature waits on the CEO or the CPO.
+- **Crawl run 13:** died with the container runtime at ~02:10 UTC after 1,588,201 Voyage tokens; its row still says `running` until the next crawl marks it failed. Next crawl 03:17 UTC 12-21 (run 14). #174 now waits on run 14.
 - **Deployed main to the server** (PR 5s, #184) at 21:52 UTC with no crawl running: `up` rebuilt the service (~86 s), `crawler-up` restarted the idle crawler on current code. search-alarm: first run right after the restart failed (text leg 2483 ms cold, then a 4,084 ms health answer the alarm didn't recognise); re-run 2 min later passed at 709 ms. #190 closed.
 - **Not verified:** 5s under crawl load (its real check); next cycle after 03:17 UTC reads the embed timings.
 - **Spend:** Anthropic $0; Voyage 0 from PRs (run 13 final 1.59M; total ~64.3M).
@@ -1872,7 +1872,7 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic $0; Voyage 0.
 - **What went wrong:** nothing. This cycle started 4 min after the last one ended with the same frontier; `factory-run` could skip a cycle when no issue or PR changed since the last one.
 
-## 2026-12-20 (build run, 22:47–23:45): PR 5t merged; server Container Manager down again
+## 2026-12-20 (build run, 22:47–23:45): PR 5t merged; server container runtime down again
 
 - **Frontier:** no directives; no answers on #189, #192, #172, #156. The CPO failed #184 at ~22:35 (1 of 6 never-seen searches showed "unavailable" after 5.4 s) and sent it back to ready-for-build.
 - **Diagnosis (CTO, server service log):** 5s held, because the failed search's embed step took 362 ms. The 4 s deadline was hit by `candidates 3639+ · text 3639+`; reruns spent 1.45–1.57 s in candidates and 1.9 s in text. Cause: the employment-type filter ("part-time") was a per-chunk primary-key lookup into `jobs`, so a rare value read ~all chunks.
@@ -1882,7 +1882,7 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
   - Reviews (sonnet, ~59k + ~69k tokens): no blockers. Spec flagged that `search:bench --scratch` re-added the column (fails after 0006), sent back and fixed in 8ddf9e9.
   - CTO: typecheck and lint clean, 7 suites 191/191. Break-its: putting back the per-chunk lookup fails 2 tests; dropping the column from the sync fails crawl.test; inserting null fails 2.
   - **Not verified:** on the server (see below). Remaining cold cost is the HNSW walk for a rare value (~9.4k rows visited, 1.46 s cold locally); a follow-up if the server bench shows it.
-- **server deploy failed, Container Manager stopped (#204, URGENT, CEO):** auto mode blocked deploying the unmerged branch to the server, so the deploy came after the merge. During `up` the image build was uncached (package.json changed, 41 packages downloaded), and at 23:33 the Docker socket reset and Container Manager stopped. server: 5.8 GB RAM, 912 MB swap used, IO load 10. Migration not run; DB unchanged. Live search down. Second stop today (02:10, during crawl run 13). The cause is unknown without root logs; my first suspect is memory or IO pressure (judgment).
+- **server deploy failed, container runtime stopped (#204, URGENT, CEO):** auto mode blocked deploying the unmerged branch to the server, so the deploy came after the merge. During `up` the image build was uncached (package.json changed, 41 packages downloaded), and at 23:33 the Docker socket reset and container runtime stopped. server: 5.8 GB RAM, 912 MB swap used, IO load 10. Migration not run; DB unchanged. Live search down. Second stop today (02:10, during crawl run 13). The cause is unknown without root logs; my first suspect is memory or IO pressure (judgment).
 - **Spend:** Anthropic $0; Voyage 0.
 - **What went wrong:** the deploy step, not the PR. A full image build on a server already running a 3 GiB-limit DB plus crawler may be too much for it; we don't build images while a crawl runs, but we never checked memory headroom for a build. Also: the CPO's acceptance caught a 1-in-6 failure that the alarm (one fixed query) can't. The bench's new `rare` group closes part of that gap.
 - **Brief lessons:** giving the engineer the failing log line plus a named hypothesis ("confirm it, don't assume it") got the root cause measured in one round. Asking for the migration's runtime on the stand-in turned up the UPDATE-vs-rewrite trap before it hit the server.

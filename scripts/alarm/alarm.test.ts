@@ -336,6 +336,10 @@ describe(".github/workflows/crawl-alarm.yml keeps its rules", () => {
     expect(code).toMatch(/^permissions:\n {2}contents: read\n\n/m);
     expect(code).toMatch(/timeout-minutes: [1-3]\n/);
     expect(code).toMatch(/cron: "41 7,19 \* \* \*"/);
+    // Only our repo runs it (#199): a fork's job is skipped, so it neither fails nor reads a secret.
+    // Exactly one `if:`, at job level, and it names the repository, never a secret.
+    const ifs = [...code.matchAll(/^(\s*)if:\s*(.+)$/gm)].map((m) => [m[1]!.length, m[2]!.trim()]);
+    expect(ifs).toEqual([[4, "github.repository == 'RubenSousaDinis/jobs-rag'"]]);
     const runs = [...code.matchAll(/run:\s*(.+)/g)].map((m) => m[1]!.trim());
     expect(runs).toEqual(["node scripts/alarm/crawl-alarm.mjs"]);
     for (const banned of ["setup-node", "npx", "pnpm", "npm ", "curl", "wget", "echo", "set -x"]) expect(code).not.toContain(banned);

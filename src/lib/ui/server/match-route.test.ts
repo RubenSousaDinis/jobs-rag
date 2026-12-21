@@ -171,10 +171,10 @@ describe("the visitor's address, read as the search page reads it (review round 
     expect(await outcomeFrom({ "x-real-ip": "198.51.100.1" }, client)).toMatchObject({ counted: false, outcome: { refusal: { reason: "rate_limited", scope: "ip" } } });
 
     expect(await outcomeFrom({ "x-real-ip": "198.51.100.2" }, client)).toMatchObject({ counted: true, limit: { used: 1 }, outcome: { status: "matched" } });
-    expect(await outcomeFrom({ "x-forwarded-for": "198.51.100.3, 10.0.0.1" }, client)).toMatchObject({ counted: true, limit: { used: 1 }, outcome: { status: "matched" } });
+    expect(await outcomeFrom({ "x-forwarded-for": "198.51.100.3, 10.0.0.1" }, client)).toMatchObject({ counted: true, limit: { used: 1 }, outcome: { status: "matched" } }); // public-hygiene: allow (synthetic private IP)
     // x-real-ip wins over x-forwarded-for: a forged forwarded entry doesn't move the visitor.
     expect(await outcomeFrom({ "x-real-ip": "198.51.100.4", "x-forwarded-for": "198.51.100.1" }, client)).toMatchObject({ counted: true, limit: { used: 1 } });
-    expect(await outcomeFrom({ "x-forwarded-for": "198.51.100.1, 10.0.0.1" }, client)).toMatchObject({ counted: false, outcome: { refusal: { reason: "rate_limited", scope: "ip" } } });
+    expect(await outcomeFrom({ "x-forwarded-for": "198.51.100.1, 10.0.0.1" }, client)).toMatchObject({ counted: false, outcome: { refusal: { reason: "rate_limited", scope: "ip" } } }); // public-hygiene: allow (synthetic private IP)
   });
 
   it("a request with no address header lands in the shared unknown bucket, with unreadable addresses", async () => {

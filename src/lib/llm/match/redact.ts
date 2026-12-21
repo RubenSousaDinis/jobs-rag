@@ -101,7 +101,7 @@ const MAX_PHONE_DIGITS = 15;
  *   - a run of 4-digit years ("2019 2020 2021"), and
  *   - two numbers joined by one hyphen, a range ("85000-95000", "94107-1234").
  * Over-redacts: a number of 9 to 15 digits in groups that is not a phone (a long ID, an IP
- * address "192.168.100.200", "1 500 000 000" written with spaces). Losing one of those costs the
+ * address in dotted quads, "1 500 000 000" written with spaces). Losing one of those costs the
  * match little; sending a phone costs the visitor more.
  */
 export function isPhone(candidate: string): boolean {

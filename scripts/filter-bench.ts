@@ -10,7 +10,7 @@
 //   - the whole search() in hybrid mode with a fake embedder (no Voyage call), cold and warm, its
 //     stage line and its top-10 job ids.
 // "Cold" here leaves the operating system's page cache warm: on macOS dropping it needs root. The
-// server's cold is colder; buffers read show what a cold run there would fetch.
+// The server's cold is colder; buffers read show what a cold run there would fetch.
 //
 // Flags: --plans <path> writes the full plans; --ids <path> writes each case's top-10 job ids as
 // JSON, to diff two runs (before and after a change). Reads no key, calls no API, writes nothing

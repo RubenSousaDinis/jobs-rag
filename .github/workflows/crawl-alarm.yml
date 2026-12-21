@@ -4,6 +4,9 @@
 # nothing answers. What it checks: scripts/alarm/judge.mjs.
 #
 # Rules this file keeps:
+#   - Forks: triggers are schedule and workflow_dispatch only (never pull_request_target), so a fork
+#     PR never runs it or sees its secrets. The job runs only in our repo (the `if:` below, #199): a
+#     fork with Actions on, or the renamed archive, skips it. In our repo a missing secret still fails.
 #   - No code is downloaded at run time: the runner's own Node runs scripts/alarm/*.mjs, which import
 #     only each other and node: built-ins (scripts/alarm/alarm.test.ts checks). No setup-node, no
 #     install. The one action, checkout, is pinned by commit.
@@ -34,6 +37,7 @@ concurrency:
 
 jobs:
   check:
+    if: github.repository == 'RubenSousaDinis/jobs-rag'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
