@@ -299,7 +299,7 @@ Changes to the plan as first written, and why:
 | Wed 2027-01-13 | **M6: full corpus.** All boards, daily schedule, eval and about pages | 11–12 | 12 draft |
 | Fri 2027-01-15 | **M7: public launch.** App public, **repository public**, README final | 13 | 01–07 final |
 | 01-16 → 01-25 | **Buffer**: slips first; then the edit pass on lessons 08–12; then the CV match panel | 15b | 08–12 final |
-| Tue 2027-01-26 | Ashby reapplication window opens | | |
+| Tue 2027-01-26 | Launch review: the CPO reports the vision's number and guardrails | | |
 | After 01-26 | Citation-support eval, compare modes, lesson 13, appendix A, PRs 15–17 | 14–18 | 13, A |
 
 ### What goal 3 costs, honestly

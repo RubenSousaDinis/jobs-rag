@@ -5,14 +5,16 @@ source for how things are built; this file owns who it's for, what success is, a
 
 ## Who it's for, in order
 
-1. **People who look at Rúben's work** (AI-engineering hiring managers, and Ashby from 2027-01-26).
-   They spend a few minutes, on a phone or a laptop. They need to see, in one visit, a real RAG product
-   that works on real data, a cited answer they can check, and a measured eval. They are the reason for
-   the launch date.
+1. **Engineers learning RAG** (learners and builders) who read the repository and its lessons
+   (spec §20), and try the live app to see what the lessons built. They spend a few minutes, on a
+   phone or a laptop. They need to see, in one visit, a real RAG product that works on real data, a
+   cited answer they can check, and a measured eval. The project exists mainly for them.
 2. **Job seekers** who want to search open jobs at companies that use Ashby in plain words
    ("remote staff backend in the EU, €120k+"), or paste a CV and see which jobs fit and why, with every
    reason quoted from the ad. They are the reason it's useful, and the proof it works.
-3. **Engineers learning RAG** who read the repository and its lessons (spec §20).
+
+(Reordered 2026-12-21 by CEO directive #217: the first audience used to be people reviewing Rúben's
+own job applications. The CPO owns this list and should review the reframing.)
 
 ## The problem
 
@@ -35,8 +37,8 @@ What already exists (*observed*, 2026-12-15), and so what's ours:
 
 **The number:** **300 searchers in the first 10 days after launch (2027-01-15 → 01-24)**, counted as
 the sum of each day's distinct rate-limit keys for `search`. A target, set by judgment, not a forecast.
-It stands in for the real goal: enough people use it that it reads as a live product when Rúben
-applies on 01-26. The salt rotates daily (spec §11), so this sums daily counts and can count one
+It stands in for the real goal: enough people use it that it reads as a live product that others
+can learn from and use. The salt rotates daily (spec §11), so this sums daily counts and can count one
 person twice. Accepted: we add no tracking to get a better number.
 
 Guardrails, each checked on launch day and on 01-26:

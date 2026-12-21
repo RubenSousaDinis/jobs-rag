@@ -3,7 +3,8 @@
 A public RAG app over open jobs from companies that use Ashby: search them in plain language, and
 match a CV against them with cited reasons. Each PR also ships a lesson, for a public learning resource.
 
-**The goal:** a public launch on 2027-01-15. From 2027-01-26 it's used to apply to AI jobs and to Ashby.
+**The goal:** a public launch on 2027-01-15 of a learning resource first (how a real RAG product is
+built, PR by PR) and a tool that's useful to anyone looking for a job.
 Every leader ranks work by how much it moves this goal, and says so when a request doesn't.
 
 This repo is built by a software factory of agents (the `software-factory` plugin, v0.3.0). Every

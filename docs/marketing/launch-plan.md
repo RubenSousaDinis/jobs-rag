@@ -1,8 +1,8 @@
 # Launch plan
 
 Written by the CMO on 2026-12-21. Launch: **Friday 2027-01-15**. Goal for 01-15 → 01-24: **300
-searchers** (sum of daily distinct search keys, `growth.md`). Behind it: a live product Rúben can
-point to when he applies from 01-26. Rúben publishes everything; this file makes each post a
+searchers** (sum of daily distinct search keys, `growth.md`). Behind it: a live product people learn
+from and use to look for jobs. Rúben publishes everything; this file makes each post a
 copy-paste. Positioning: `positioning.md` (the step before career-ops, reasons you can check).
 
 ## The constraint that shapes the launch

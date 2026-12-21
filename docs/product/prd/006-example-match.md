@@ -8,9 +8,9 @@ Status: **proposed by the CPO, 2026-12-15**, ready for build unless the CEO veto
   product apart.
 - **Evidence:** the match allows 3 a day per address and **30 a day in total** (`src/lib/limits/rules.ts`,
   *measured*), and the $2 day closes after about 20 answers at today's reservation (PR 10b, *measured*).
-  A hiring manager who opens the link in the afternoon of launch day meets "Today's matches are used
+  A visitor who opens the link in the afternoon of launch day meets "Today's matches are used
   up" (*judgment*: any launch post sends more than 10–30 people). Someone without a CV to hand (most
-  hiring managers) can't try it at all (*judgment*).
+  learners trying the app) can't try it at all (*judgment*).
 - **Confidence:** high that the cap binds on launch day; medium that an example is enough to convey
   the feature. What would change my mind: launch traffic under 30 visitors a day.
 - **Cost of being wrong:** building it costs ~0.5–1 day (*judgment*, the CTO estimates) and ~$0.08 a

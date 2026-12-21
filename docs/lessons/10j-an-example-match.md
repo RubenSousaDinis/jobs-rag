@@ -8,7 +8,7 @@
 
 The CV match is the feature that sets this site apart, and it is rationed: 3 matches a day per
 address, 30 a day in all, $2 of model calls a day. On launch day most visitors will meet "Today's
-matches are used up", and most hiring managers have no CV to hand anyway. So they never see it.
+matches are used up", and most people trying the app have no CV to hand anyway. So they never see it.
 
 The fix is to show a match that already happened. A synthetic CV's match is recorded once and
 served as a page to everyone, as often as they like, at no cost. Two ideas carry it. First,

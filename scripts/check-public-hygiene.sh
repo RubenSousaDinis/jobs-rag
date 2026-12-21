@@ -12,6 +12,8 @@
 #   - e-mail addresses, except reserved or obviously fake domains (anything with "example" in it,
 #     .invalid, .test, .tld, .localhost), GitHub noreply, and the two glued addresses the CV
 #     redaction tests need (x.pt, y.pt).
+#   - "reapply" or "apply to Ashby" (case-insensitive): the project is a learning resource and a
+#     tool for anyone job-hunting, not part of the owner's own applications (CEO directive #217).
 # Binary files are skipped (git grep -I). pnpm-lock.yaml is skipped: its base64 hashes can contain
 # any short word between "+" and "/".
 set -euo pipefail
@@ -52,6 +54,9 @@ email='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
 allowed='@([^:]*example[^:]*|[^:]*\.(invalid|test|tld|localhost)|([^:]*\.)?noreply\.github\.com|[xy]\.pt)$'
 flag 'an e-mail address (use one at example.com, or a GitHub noreply one):' \
   "$( (git grep -nIoE -e "$email" "${unless_marked[@]}" -- "${paths[@]}" || true) | (grep -vE "$allowed" || true))"
+
+flag 'a line about the owner applying to jobs (the goal is learning and being useful to others, #217):' \
+  "$(git grep -nIiE -e 're-?apply|appl(y|ies|ying) to ashby' -- "${paths[@]}" || true)"
 
 if [[ "$failed" -ne 0 ]]; then
   echo "The public repo is built from this tree (#199, #201): remove these before merging." >&2

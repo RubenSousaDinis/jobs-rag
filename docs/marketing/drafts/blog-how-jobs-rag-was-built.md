@@ -35,7 +35,7 @@ Two things.
 
 No chat, no accounts, no alerts. If the results are wrong, you edit the chips.
 
-[line removed before the repo went public]
+I'm building it mainly to learn, and so others can learn from it too. I wanted a RAG product that is live, measured and public (my last one had 583 chunks and one user), and the repo is a course: every PR ships a lesson on the RAG concept it built, and there are more than 40 so far. And I want it to be useful to anyone looking for a job, not just me.
 
 ## Who built it
 

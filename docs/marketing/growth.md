@@ -10,8 +10,9 @@ for the real goal, **interviews**.
 **300 searchers in the first 10 days, 2027-01-15 → 01-24** (CPO, `vision.md`): the sum of each
 day's distinct rate-limit keys for `search`. Daily-rotating salt, so one person can count twice.
 
-The number behind it: **interviews landed from applications citing jobs-rag, after 01-26.** Tracked
-by hand by the CEO. Target: not set; judgment says even 1 is the win.
+The number behind it used to be Rúben's own job applications; CEO directive #217 (2026-12-21)
+dropped that goal: the project is a learning resource first and a tool for anyone job-hunting. The
+CMO owns the replacement number.
 
 ## Funnel
 
@@ -38,7 +39,6 @@ asks the CPO for it, by referrer host too, live before 01-08 so testers give a b
 | 12-21 → 01-03 | 5 people from `first-users.md` ran a search and a match; 5 written reactions | count of replies |
 | 01-04 → 01-14 | 10 testers; fixes from their notes merged | count; issues closed |
 | 01-15 → 01-24 | 300 searchers (sum of daily keys) | rate-limit counters |
-| 01-26 → | Applications sent with the link | CEO's notes |
 
 ## Experiments
 

@@ -4,7 +4,7 @@ Status: **built** (PRs 5–5f, 7, 9a–9c) on the pilot and local only. Open: re
 eval (6b), the deployment (1b). Spec §3.1. Design: `design/07-search/handoff.md`,
 `design/10-match/handoff.md` (the parsed-filters part).
 
-- **User and job:** a job seeker (or a hiring manager trying the product) wants to find open jobs that
+- **User and job:** a job seeker (or a learner trying the product) wants to find open jobs that
   match what they'd say out loud, such as "remote staff backend in the EU, €120k+", across every
   Ashby board, without learning each board's filters.
 - **Flow:**

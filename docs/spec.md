@@ -16,14 +16,14 @@ the storage decision and the CTO's that followed). References to "§0" elsewhere
 - **Job seekers.** Company job boards are siloed and keyword-only. Nobody can ask "remote EU staff
   backend roles over €120k" across thousands of boards, or paste a CV and see which open jobs fit
   and *why*, with the reasons quoted from the ad.
-- **Rúben, goal 1 (AI engineering roles).** A live public RAG product with a measured eval. Closes
-  the "no production RAG" gap: vagas was private, 583 chunks, one user.
-[line removed before the repo went public]
-  Ashby's own public API, with product calls he made and can defend. Every result sends the
-  candidate to the Ashby-hosted apply page.
-- **Rúben, goal 3 (a public learning resource).** The repository teaches RAG and applied AI by
-  showing one real product being built, PR by PR, with every measurement kept, including the
-  ones that lost. Readers: engineers who can code and have not shipped retrieval. Design in §20.
+- **Learners and builders (the first goal: a public learning resource; "goal 3" in older sections).** The repository teaches
+  RAG and applied AI by showing one real product being built, PR by PR, with every measurement
+  kept, including the ones that lost. Readers: engineers who can code and have not shipped
+  retrieval. Design in §20.
+- **A live product, not a demo ("goal 1" in older sections; goal 2 was dropped on 2026-12-21, #217).** A public RAG product with a measured eval, on real data, so the
+  lessons describe something that runs (the earlier attempt, vagas, was private: 583 chunks, one
+  user). It's built on Ashby's public API, and every result sends the candidate to the
+  Ashby-hosted apply page.
 
 ## 2. Goals and non-goals
 
@@ -660,7 +660,7 @@ None checked for trademarks or domain availability.
 
 | Risk | Likelihood | Effect | Mitigation |
 |---|---|---|---|
-| Ashby objects to the aggregation | Unknown | Goal 2 lost; takedown | Blocking question 1; ATS-neutral name and code; takedown path |
+| Ashby objects to the aggregation | Unknown | The corpus is lost; takedown | Blocking question 1; ATS-neutral name and code; takedown path |
 | Location filter is wrong ("Remote" that means US-only) | High | Bad results on the most common query type | Region tags only where the string says so; unknowns shown, not hidden; filter-heavy gold queries measure it |
 | `function` rules misfile jobs | Medium | Filtered-out good jobs | Rules tested on the sample; `other` is never filtered out by default; Haiku classification as a cuttable PR |
 | Filtered HNSW is slow at 285k chunks | Medium | Search > 1 s | Denormalised columns, exact scan under 5k candidates, measured on the pilot before the full crawl |
@@ -919,7 +919,7 @@ All **(E)**, in working days.
 | **Total** | **~3.5** | **~1.25** | **~1.0** |
 
 - The plan goes from ~13 to **~16.5 working days before launch**, out of 21 weekdays between
-  12-14 and 01-15. With applications and the January contract in parallel, that is tight.
+  12-14 and 01-15. With the January contract in parallel, that is tight.
 - It is paid for by: the search UI moving from December to the first week of January, and the
   buffer losing ~1.25 of its days to lessons. PR 14 (citation-support eval) no longer fits before
   01-26 unless everything else lands on time.

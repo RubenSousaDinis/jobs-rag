@@ -2,15 +2,17 @@
 
 Seeded by the CMO on 2026-12-15, reworked against career-ops 2026-12-20 (#122), from `docs/spec.md` §1–3, §11, `docs/product/vision.md` and the
 factory log. Revenue is off the table (CLAUDE.md: everything free), so this positions for **use**
-and for **the people Rúben applies to**.
+and for **learners and job seekers**.
 
 ## Who it's for
 
-1. **Hiring managers for AI-engineering roles, and Ashby (from 2027-01-26).** They give it a few
-   minutes. They need to see, in one visit: real data, an answer they can check, a measured eval.
-   They are the goal; the other two audiences are the proof.
+1. **Engineers learning RAG** (learners and builders), who read the repository and its lessons and
+   try the live app. They give it a few minutes. They need to see, in one visit: real data, an answer
+   they can check, a measured eval. The project exists mainly for them.
 2. **Job seekers in tech, especially outside the US**, looking across many company boards at once.
-3. **Engineers learning RAG**, who read the repository and its lessons.
+
+(Reordered 2026-12-21 by CEO directive #217, which dropped Rúben's own job applications as a goal.
+The CMO owns this list and should review the reframing.)
 
 ## The problem, in their words
 
@@ -19,7 +21,7 @@ These are our words until a real user says theirs (*judgment*; replace after the
 - Job seeker: "Every company has its own board and its own search box. I can't ask for 'remote, EU,
   staff backend, €120k+' across all of them."
 - Job seeker: "Match tools give me a percentage. I can't tell why, or whether it's true."
-- Hiring manager: "Everyone says they've built RAG. Show me one that runs on real data and tells me
+- Learner: "Everyone says they've built RAG. Show me one that runs on real data and tells me
   how well it works."
 
 ## One-line promise

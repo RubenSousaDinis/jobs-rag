@@ -50,6 +50,8 @@ describe("check-public-hygiene.sh", () => {
     ["a 10/8 address", "host=10.0.4.7"],
     ["a 172.16/12 address", "bind 172.20.0.3:5432"],
     ["a personal e-mail address", "Write to someone@gmail.com"],
+    ["the owner reapplying", "I'm reapplying to Ashby in January."],
+    ["applying to Ashby", "A live product to show when he applies to Ashby."],
   ])("fails on %s", (_label, line) => {
     const r = runGuard({ "notes/plan.md": `ok line\n${line}\n` });
     expect(r.code).toBe(1);
