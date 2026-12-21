@@ -1914,3 +1914,8 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic $0; Voyage 0 (total ~64.3M).
 - **What went wrong:** issue #210 said both "copy to a root-owned path" and "cd to the script's own dir", which contradict each other. The brief corrected it before the engineer started. The CI's first attempt failed on an unrelated flaky test (`search.test.ts` 5h candidate cap, 61 ≤ 60). Not filed.
 - **Brief lessons:** naming the second-stack trap (a project-name mismatch means `up` creates an empty DB volume) got a README warning and compose-scoped `ps` in round 1. The brief asked for a real run but didn't say "with a relative path", and that's where the bug was.
+
+## 2026-12-21 (build run, 16:28–16:32): idle cycle
+
+- **Frontier empty.** No directives, no open PRs, no new answers on #189, #192, #204. Every in-progress issue has an open blocker: #184 (#204 deploy freeze), #166 (#172), #72 (#189), #68 (#156), #67 (#174). Open bugs #163 and #135 wait on #175 and #174. #210's remaining step (server install) is the CTO chat's. search-alarm green at 16:12.
+- **Spend:** none.
