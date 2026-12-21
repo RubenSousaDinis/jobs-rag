@@ -17,3 +17,7 @@ fixtures/real/
 
 # Agent worktrees
 .claude/worktrees/
+
+# Self-hosted watchdog (deploy/self-hosted/ensure-up.sh): maintenance hold file and its lock.
+.hold-ensure-up
+.ensure-up.lock/

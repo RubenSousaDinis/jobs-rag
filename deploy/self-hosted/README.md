@@ -169,6 +169,76 @@ By hand, from anywhere the service is reachable: `curl -H "Authorization: Bearer
 "https://<service-hostname>/v1/health?probe=search"`. The service runs at most one probe per 30 s;
 inside that window it answers the last result with its age (`ageMs`). About 360 minutes a month.
 
+## Watchdog: ensure-up (PR 5u)
+
+`restart: unless-stopped` did not bring the stack back after the Docker daemon itself restarted
+(#204: down 19 h and 12 h). `ensure-up.sh` runs every 5 minutes and, when the daemon is up, runs
+`docker compose up -d --no-build --no-recreate` for the core services that aren't running, then the
+same for the crawler (profile `schedule`). It never builds, pulls, migrates, stops or removes
+anything. When everything is running it writes nothing.
+
+**Install once, as root.** It runs as root, so run a root-owned copy, not the file in this
+user-writable folder (re-copy it after a change to the script):
+
+```sh
+sudo install -o root -g root -m 755 deploy/self-hosted/ensure-up.sh /usr/local/sbin/jobs-rag-ensure-up.sh
+```
+
+Then, in the host's task scheduler, a task **as root, every 5 minutes**:
+
+```sh
+ENSURE_UP_SERVICES="db service" /usr/local/sbin/jobs-rag-ensure-up.sh /path/to/the/repo
+```
+
+- The argument is the repo root (or set `JOBS_RAG_DIR`); compose runs from
+  `<repo>/deploy/self-hosted`, so it reads the same `compose.yaml` and `.env` as a deploy.
+- `ENSURE_UP_SERVICES`: the core services to keep up. Services the host adds outside this repo go
+  in this list too, e.g. `"db service tunnel"` when a `tunnel` service comes from an extra compose
+  file listed in `COMPOSE_FILE`.
+- **The compose files and project name must match the deploy's exactly.** If the deploy uses
+  `COMPOSE_FILE` or `COMPOSE_PROJECT_NAME`, set the same values on the task; they pass straight
+  through. With a different project, `up` creates a second stack with a new, empty database volume.
+- `ENSURE_UP_SCHEDULED=""` leaves the crawler alone (default `crawler`).
+
+**Verify the install once**, as root, with the task's variables (this also proves the host's
+Compose supports `ps --status running --services`):
+
+```sh
+cd /path/to/the/repo/deploy/self-hosted
+docker compose stop service
+docker compose --profile schedule ps --status running --services   # must not list service
+/usr/local/sbin/jobs-rag-ensure-up.sh /path/to/the/repo; echo "exit=$?"   # exit=0
+tail -n 1 ../../../ensure-up.log         # "... down: service; up core exit=0; up crawler exit=0"
+docker compose ps service                # running again; then the /v1/health check from "Start it"
+```
+
+If the log says `error: compose ps exit=N (...)`, the host's Compose is too old for `--status`: the
+watchdog starts nothing until that is fixed.
+
+**Maintenance: the hold file.** Before a `down`, a restore or a migration, stop the watchdog from
+fighting you, and remove the file afterwards:
+
+```sh
+touch /path/to/the/repo/.hold-ensure-up     # git-ignored
+# ... docker compose down / restore / migrate ...
+rm /path/to/the/repo/.hold-ensure-up
+```
+
+**The log** is `ensure-up.log` beside the repo folder (or `ENSURE_UP_LOG`), last 500 lines, one
+line per action, UTC:
+
+```text
+2026-12-21T10:05:01Z down: db service crawler; up core exit=0; up crawler exit=0
+2026-12-21T10:10:01Z skip: daemon not ready (docker info failed or took over 20s)
+2026-12-21T10:15:01Z down: service; up core exit=1 (Error response from daemon: ...); up crawler exit=0
+```
+
+`exit=` other than 0 means `up` failed (the script exits 1 so the scheduler can flag it); the
+brackets hold the last line it wrote to stderr. Run the same `docker compose up -d` by hand for the
+rest. Also logged: `skip: hold file`, `skip: lock held`
+(an earlier run is still busy; one `up` may take up to 15 min), `error: compose ps`. If the log is
+a symlink it is not written to.
+
 ## What it is not
 
 - Not the tunnel: that is set up on the host, outside this repository.
