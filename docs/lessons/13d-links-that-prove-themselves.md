@@ -52,10 +52,10 @@ Every number is measured, on 2026-12-22.
 | What | Value | Command |
 |---|---|---|
 | Lesson tags on GitHub before | 0 of the 41 that lessons link to | `git ls-remote --tags origin 'lesson-*'` |
-| Older tags with exactly one possible merge | @ONE@ of 41 | `pnpm lessons:tags`, without `tags.json` |
-| Older tags where a person had to choose | @MANY@ of 41 | same |
+| Older tags with exactly one possible merge | 33 of 41 | `pnpm lessons:tags`, without `tags.json` |
+| Older tags where a person had to choose | 8 of 41 | same |
 | Linked files missing at the chosen commit | 0 | `pnpm lessons:check` |
-| Links checked, with all tags made in a local copy | @LINKS@ links, @TAGS@ tags, 0 broken | `pnpm lessons:check --strict` |
+| Links checked, with all tags made in a local copy | 201 links, 42 tags, 0 broken | `pnpm lessons:check --strict` |
 
 **What lost.**
 
@@ -71,7 +71,7 @@ Every number is measured, on 2026-12-22.
 - **Don't trust local tags.** This repo's history was rewritten once. Old clones still hold three
   lesson tags that point at commits `main` doesn't have. The check reads tags from the remote, and
   the command pushes by commit, so no local tag is involved.
-- **"New" needs a second condition.** A typo such as `lesson-50` for `lesson-05` is also a tag `main`
+- **"New" needs a second condition.** A typo such as 50 for 05 is also a tag `main`
   has never seen. So a new tag must belong to a lesson file with that number, and that lesson must
   link to it.
 - **CI has almost no git history.** It downloads one commit. Fetching the other commits by their

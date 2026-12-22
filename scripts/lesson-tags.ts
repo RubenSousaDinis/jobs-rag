@@ -80,7 +80,7 @@ export function checkLessons(options: { cwd: string; mode: CheckMode; remote?: s
     // the next PR, which finds it on main, may not.
     const newHere = base && (mapped ? base.map[tag]?.commit !== mapped : !base.links.some((l) => l.tag === tag));
     if (mode === "after-merge" || newHere) {
-      waiting.push(`${tag}: not on ${remote} yet. After the merge: ${PUSH_COMMAND}`);
+      waiting.push(tag);
       lookups.set(tag, {
         commit: mapped ?? "HEAD",
         name: mapped ? `${mapped.slice(0, 7)}, the commit ${MAP_FILE} gives ${tag}` : "this branch's last commit",
@@ -219,7 +219,11 @@ export function pushTags(options: { cwd: string; remote?: string }): string[] {
 
 function runCheck(cwd: string, mode: CheckMode, remote: string): boolean {
   const { problems, waiting, links, tags } = checkLessons({ cwd, mode, remote });
-  if (waiting.length) console.log(`${waiting.length} tags to create:\n  ${waiting.join("\n  ")}`);
+  if (waiting.length) {
+    console.log(`${waiting.length} tags aren't on ${remote} yet: ${waiting.join(" ")}`);
+    console.log(`Their links were checked at the commit in ${MAP_FILE}, or in this branch for a new lesson.`);
+    console.log(`After the merge, on an up-to-date main: ${PUSH_COMMAND}`);
+  }
   if (problems.length) {
     console.error(`${problems.length} problems with the lessons' code links:\n\n${problems.join("\n\n")}`);
     return false;

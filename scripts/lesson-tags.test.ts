@@ -120,7 +120,7 @@ describe("checkLessons", () => {
     r.commit({ "docs/lessons/02-b.md": lesson("lesson-02"), "src/a.ts": "a" });
     const ok = checkLessons({ cwd: r.work, mode: "pr" });
     expect(ok.problems).toEqual([]);
-    expect(ok.waiting).toEqual([expect.stringContaining("lesson-02")]);
+    expect(ok.waiting).toEqual(["lesson-02"]);
 
     r.commit({ "docs/lessons/02-b.md": lesson("lesson-02", "src/typo.ts") });
     const { problems } = checkLessons({ cwd: r.work, mode: "pr" });
@@ -143,7 +143,7 @@ describe("checkLessons", () => {
     r.push();
     const main = checkLessons({ cwd: r.work, mode: "after-merge" });
     expect(main.problems).toEqual([]);
-    expect(main.waiting).toEqual([expect.stringContaining("pnpm lessons:tags --push")]);
+    expect(main.waiting).toEqual(["lesson-02"]);
 
     r.branch();
     r.commit({ "src/other.ts": "b" });
