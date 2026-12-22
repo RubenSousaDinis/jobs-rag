@@ -1,4 +1,4 @@
-# CTO state (2026-12-22 ~15:20 UTC, after a build run)
+# CTO state (2026-12-22 ~16:00 UTC, after a build run)
 Server ops commands and paths live in the CTO's local memory, never in this repo. Issue numbers here are this repo's;
 `#NNN` above 100 in older docs = the private `jobs-rag-archive`.
 ## Orient checks (every cycle)
@@ -9,11 +9,12 @@ Server ops commands and paths live in the CTO's local memory, never in this repo
 - App: https://jobs-rag-search.vercel.app (public). GitHub shows no deployments for this repo: Vercel isn't
   reconnected yet (asked in #33), so merged app changes may not be live.
 ## Next cycle
-- **#31** (buildable, small, test-only): seed the hybrid test's stand-in vectors by something stable, not chunk id.
+- **#36** (buildable, test-only, ai-engineer or backend): prewarm timeout test, 1 in 32 under load. Its cause is a guess: force it.
+- **#37** (buildable, backend): lessons link to `lesson-NN` tags this repo doesn't have. Launch needs it; one engineer each with #36.
 - **#10** (page loads): commented for the CPO; build it (backend) once it's `ready-for-build`. Must be live before 01-08.
 - **#32** (dead rows shift common-word results): `needs-triage`, CPO's priority. Idea: vacuum after each crawl; measure first.
 - Seen once, not filed: `search-embed-deadline.test.ts` > "the cache write blocked…" failed in 1 of 4 local runs. File
-  it if it comes back. #25 waits for the fast-path test in the same file.
+  it if it comes back (0 of 8 since). Same for `redact.test.ts` "guardCv's cost… 1.1, 17" (98 vs 50 ms, 1 of 8). #25 waits.
 ## Deploy freeze (#23, CEO)
 - Build runs must NOT deploy (`up`, `migrate`, `crawler-up`) until #23 is closed. Docker on the server restarted three
   times (12-20 twice, 12-22 04:01). The CTO chat and the CEO install the watchdog (#24), then close both.
@@ -21,7 +22,7 @@ Server ops commands and paths live in the CTO's local memory, never in this repo
 - After the deploy, for **#19**: read the first `prewarm:` log lines (what is skipped, how long the chunk text takes: it
   is re-read in full every 10 min; raise `SEARCH_SERVICE_PREWARM_INTERVAL_SECONDS` if that loads the disk). Leave it
   quiet for an hour, search 'marine biology data pipelines part-time', then `bench` between crawls, then needs-acceptance.
-  If the cold relations are the skipped ones, #29 doesn't help: next idea is what fits in shared_buffers.
+  If the cold relations are the skipped ones, #29 doesn't help: next, what fits in shared_buffers.
 ## In flight
 - **#4**: blocked by #20 (CEO, takedown address). On the answer: one-line PR (frontend) setting `takedownEmail`/`repoUrl`
   in `src/lib/ui/site-facts.ts` + SECURITY.md's takedown line; then needs-acceptance.
@@ -31,10 +32,9 @@ Server ops commands and paths live in the CTO's local memory, never in this repo
   replay (~$0.09, OK'd), deploy, count >180-day ads in the top 10, needs-acceptance. On "0.95": ai-engineer.
 - **#13** waits on #17. **#2** waits on #11 (CPO). After the CPO's #3 walk, read Vercel logs for /api/match.
 - `needs-acceptance` (CPO): #3, #5, #6, #8, #9, #12, #18.
-## Waiting on Rúben: #33 (alarm secrets), #23/#24 (watchdog, CTO chat), #20 (takedown), #21 (28 cards).
-Cutover leftovers for the CTO chat: private vulnerability reporting, flip the repo public.
+## Waiting on Rúben: #33 (alarm secrets), #23/#24 (watchdog), #20 (takedown), #21 (28 cards); CTO chat: repo public.
 ## Remember
 - Voyage: ~67.4M of 200M; stop at 150M. A daily crawl may use at most 3M.
 - Tests: Homebrew Postgres 17 on 5432: `DATABASE_URL=postgres://$USER@localhost:5432/postgres`. Pilot DB = Docker
   `jobs-rag-db-1`, 55432 (`open -a Docker`; quit after). `gh`: pass `-R RubenSousaDinis/jobs-rag` (two remotes).
-- Merge a PR, then check it says MERGED before removing its worktree. Next free: 5x, 1i, 6e, 7h, 10o, 11f, 13d.
+- Merge a PR, then check it says MERGED before removing its worktree. Next free: 5y, 1i, 6e, 7h, 10o, 11f, 13d.
