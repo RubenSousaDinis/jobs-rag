@@ -25,7 +25,7 @@ second half: ask whether the assertion was true at all, or only true for most se
   builds the fixture twice, with ids that never overlap, and compares every vector.
 - [`search.test.ts`](../../../../blob/lesson-5x/src/lib/rag/search.test.ts): the failing test now
   asserts what the ranking promises.
-- PR: #PRNUM (issue #31).
+- PR: #35 (issue #31).
 
 The failure wasn't a tie. The test expected the chunk nearest to the query to be first on its card.
 But the search is hybrid: Reciprocal Rank Fusion adds `1 / (60 + rank)` for each list a chunk is in,
