@@ -7,7 +7,7 @@
 // header and idle timeouts, error bodies that echo nothing, logs that hold no query.
 
 import postgres, { type Sql } from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../lib/db/test-support/db";
 import { readCorpus } from "../lib/rag/corpus";
 import { corpusSchema, searchResultSchema, type Corpus } from "../lib/rag/search-schema";
@@ -246,14 +246,14 @@ describe("answers", () => {
     expect(JSON.parse(res.body)).toEqual({ error: "invalid_request", issues: [{ path: ["query"], message: "empty after normalising" }] });
   });
 
-  it("logs one line per request (method, route, status, ms) and never the query, body, secret or IP", async () => {
+  it("logs one line for each of these requests (method, route, status, ms), and never the query, body, secret or IP", async () => {
     logs.length = 0;
     const marker = "MARKER-log-c41d";
     await postSearch(port, { query: `${marker} engineer`, mode: "text" }, secret);
     await postSearch(port, { query: 42, mode: marker }, secret);
     await postSearch(port, `{${marker}`, secret);
     await postSearch(port, { query: marker }, null, { authorization: `Bearer ${marker}` });
-    await request(port, { path: `/v1/health?q=${marker}` });
+    await request(port, { method: "POST", path: `/v1/health?q=${marker}` });
     await request(port, { path: `/${marker}` });
     await sleep(50); // the line is written on the response's close event
     // Plus one stage line for the one search that ran (PR 5i; its own tests below).
@@ -271,13 +271,46 @@ describe("answers", () => {
       "POST /v1/search 400",
       "POST /v1/search 400",
       "POST /v1/search 401",
-      "GET /v1/health 200",
+      "POST /v1/health 405",
       "GET other 404",
     ]);
+  });
+
+  it("doesn't log a health check that succeeded (PR 1h): every 30 s, they pushed the searches out of the log's tail", async () => {
+    logs.length = 0;
+    expect((await request(port, { path: "/v1/health" })).status).toBe(200);
+    expect((await request(port, { path: "/v1/health", headers: { authorization: "Bearer wrong" } })).status).toBe(401);
+    await vi.waitFor(() => expect(logs.length).toBeGreaterThan(0));
+    expect(logs).toEqual([expect.stringMatching(/^GET \/v1\/health 401 \d+ms$/)]);
   });
 });
 
 describe("a database error", () => {
+  it("a health 200 that hides a failed database read is still logged, with the error's kind (PR 1h)", async () => {
+    const logs: string[] = [];
+    const healthSecret = testSecret();
+    const service = createSearchService({
+      sql: db.sql,
+      embedder: null,
+      secret,
+      healthSecret,
+      log: (l) => logs.push(l),
+      // The probe answered, so the reply is a 200; health's own read of the database failed.
+      lastCrawl: () => Promise.reject(Object.assign(new Error("MARKER"), { code: "57P01" })),
+      searchProbe: async () => ({ ms: 7, vectorMs: 3, textMs: 4, rows: 9 }),
+    });
+    await new Promise<void>((r) => service.server.listen(0, "127.0.0.1", r));
+    const port = (service.server.address() as { port: number }).port;
+    try {
+      const res = await request(port, { path: "/v1/health?probe=search", headers: { authorization: `Bearer ${healthSecret}` } });
+      expect(res.status).toBe(200);
+      expect(JSON.parse(res.body).database).toBe("unreachable");
+    } finally {
+      await service.close(1_000); // every response has closed, so its line (if any) is written
+    }
+    expect(logs).toEqual([expect.stringMatching(/^GET \/v1\/health 200 \d+ms error=57P01$/)]);
+  });
+
   it("→ 503 {error: unavailable} with no message, stack or SQL; health says unreachable; the process lives on", async () => {
     const dead = postgres("postgres://x:y@127.0.0.1:1/none", { connect_timeout: 1, max: 2, onnotice: () => {} });
     const logs: string[] = [];
@@ -294,6 +327,7 @@ describe("a database error", () => {
       expect(health.status).toBe(503);
       expect(health.body).toBe('{"database":"unreachable"}');
       await sleep(50);
+      expect(logs.filter((l) => l.startsWith("GET /v1/health 503"))).toHaveLength(1); // a failed check is logged
       // The kind of error, for whoever reads the logs; not its message.
       const requests = logs.filter((l) => l.startsWith("POST "));
       expect(requests[0]).toMatch(/^POST \/v1\/search 503 \d+ms error=[A-Za-z0-9_]+$/);
