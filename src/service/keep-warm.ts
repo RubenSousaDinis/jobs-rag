@@ -1,5 +1,5 @@
 // When the warm-up runs: at boot, then again an interval after each run ends, until the service
-// stops. PR 1h; issue #19. What a run reads is prewarm.ts.
+// stops. PR 1h; issue #55. What a run reads is prewarm.ts.
 //
 // Why again: after an hour without searches the first one read from disk for 2-3 s a stage and hit
 // the 4 s deadline, though the boot warm-up had loaded everything. Something had left memory since.

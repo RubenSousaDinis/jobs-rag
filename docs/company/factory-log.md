@@ -2011,3 +2011,18 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic $0; Voyage 0 (total ~67.4M).
 - **What went wrong:** a CPO answer in a `needs-acceptance` issue sat unfiled for two days, because build runs read directives and `ceo-decision` answers, not those comments. The CTO also ran its suite while the engineer ran the same one, which cost two failed runs and ~15 min.
 - **Brief lessons:** ask who else the changed rule makes a liar: the brief listed the notices for failures and missed the cancel notice. Don't run a full suite until the engineer has reported.
+
+## 2026-12-22 (build run, 17:47–19:00 UTC): PR 5aa (#59, issue #47) merged; issue numbers changed
+
+- **Issue numbers:** nine issues were re-created on 12-22 (directive #58). In the entries above, 1→49, 2→50, 12→51, 14→52, 16→53, 18→54, 19→55, 21→56, 23→57. The entries keep the old numbers; the state file, the plan and two code comments now use the new ones. "GitHub #2, #14, #19, #23" in the 12-12 and 12-13 entries are PRs in the archive.
+- **Frontier:** #47 was the only buildable issue. No answers on #20, #33, #46, #56, #57.
+- **PR 5aa tests on a busy machine (#59, ai-engineer): merged, 0 rejections.** 35 tool calls, ~58 min, ~111k subagent tokens. Test-only.
+  - Cost limit: CPU time, best of five. The size ratio the issue suggested was measured and lost (115 of 400 false failures under load).
+  - Missing SIGTERM line: `tsx` kills a child that doesn't acknowledge the signal in time (12 of 40 stops under load; 0 of 40 without the wrapper). The engineer reported it and left the non-test code alone, as briefed.
+  - Review: read line by line instead of two review subagents (test-only). CTO: 98/98 clean; the original e-mail pattern fails 14 rows; no handler fails 1 test; a handler that doesn't exit fails 2. Every CI step passes on the Mac on the final head: 3,420 of 3,420, build ok.
+  - **Not verified:** Linux or the container; the CTO didn't repeat the 20 rounds under load. CI still doesn't run (#46).
+- **Filed:** #60 (`tsx` can cut the search service's stop short; inferred, to be proven first), #61 (vitest's `onTaskUpdate` timeout fails a green suite).
+- **Vercel** is connected to this repo again: its check passes on `main` after this merge.
+- **Spend:** Anthropic $0; Voyage 0 (total ~67.4M).
+- **What went wrong:** nothing was rejected. The load rounds took much of the 58 minutes (median load 80, then 181 with burners).
+- **Brief lessons:** listing possible causes as "none confirmed" and asking for a reproduction first worked: the likeliest guess (reading the output too early) was wrong. Asking for old against new in the same conditions gave the PR its proof.

@@ -1,4 +1,4 @@
-// The warm-up's schedule (PR 1h, issue #19): one run at boot, the next an interval after the last one
+// The warm-up's schedule (PR 1h, issue #55): one run at boot, the next an interval after the last one
 // ended, until stopped. A hand-driven timer and clock and a fake warm-up: no sleeping, no database.
 
 import type { Sql } from "postgres";
