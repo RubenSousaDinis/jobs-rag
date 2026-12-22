@@ -13,13 +13,14 @@ import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
 import { queryEmbedderFromEnv } from "../search/embedder";
 import { EMBEDDING_REQUEST_DIMENSIONS } from "../embedding-config";
 import { QUERY_EMBED_TIMEOUT_MS, type QueryEmbedder } from "./query-cache";
-import { search } from "./search";
+import { search, type SearchDeps } from "./search";
+import { StageClock } from "./stage-clock";
 import { fillStandInVectors, loadFixtureCorpus, standInVector, voyageAnswer } from "./test-support/corpus";
 
 let db: TestDatabase;
 const now = () => new Date(`${CORPUS_DATE}T12:00:00Z`);
 const SLOW_MS = 5_000;
-// The deadline plus room for the timer to fire and the promise chain to settle.
+// The deadline plus room, so a deadline that grows by more than this fails.
 const STEP_LIMIT_MS = QUERY_EMBED_TIMEOUT_MS + 200;
 
 beforeAll(async () => {
@@ -68,27 +69,51 @@ async function holdCacheLock(mode: "access exclusive" | "share"): Promise<() => 
   };
 }
 
+/**
+ * search(), and whether its embed step ended before a timer of STEP_LIMIT_MS started right after it.
+ * Compared by order, not by reading the clock (PR 5ab, #61): on a busy machine every timer in the
+ * process fires late, the deadline's too, and `timings.embed` passed the limit with nothing wrong.
+ * Node runs due timers in the order they expire, so a late process delays both and swaps neither.
+ */
+async function searchInTime(deps: SearchDeps, input: unknown) {
+  let limitPassed = false;
+  let inTime: boolean | undefined;
+  class Clock extends StageClock {
+    override end(stage: Parameters<StageClock["end"]>[0]): number {
+      if (stage === "embed") inTime = !limitPassed;
+      return super.end(stage);
+    }
+  }
+  const running = search({ ...deps, clock: new Clock() }, input);
+  const limit = setTimeout(() => (limitPassed = true), STEP_LIMIT_MS);
+  try {
+    return { r: await running, inTime };
+  } finally {
+    clearTimeout(limit);
+  }
+}
+
 describe("the embed step's deadline (acceptance 1)", () => {
   it("Voyage answering in 5 s: text-only, failure timeout, embed within the deadline", async () => {
     const embedder = queryEmbedderFromEnv({ VOYAGE_API_KEY: "dummy" }, slowVoyage(SLOW_MS))!;
-    const r = await search({ sql: db.sql, embedder, now }, { query: "backend engineer slow voyage" });
+    const { r, inTime } = await searchInTime({ sql: db.sql, embedder, now }, { query: "backend engineer slow voyage" });
     expect(r.mode).toMatchObject({ used: "text", degraded: { reason: "embedder-failed", detail: "timeout" } });
-    expect(r.timings.embed).toBeLessThanOrEqual(STEP_LIMIT_MS);
+    expect(inTime).toBe(true);
   });
 
   it("an embedder that ignores every signal: still bounded by the step", async () => {
     const deaf: QueryEmbedder = async () => (await sleep(SLOW_MS), { embedding: vector, tokens: 3 });
-    const r = await search({ sql: db.sql, embedder: deaf, now }, { query: "backend engineer deaf embedder" });
+    const { r, inTime } = await searchInTime({ sql: db.sql, embedder: deaf, now }, { query: "backend engineer deaf embedder" });
     expect(r.mode).toMatchObject({ used: "text", degraded: { reason: "embedder-failed", detail: "timeout" } });
-    expect(r.timings.embed).toBeLessThanOrEqual(STEP_LIMIT_MS);
+    expect(inTime).toBe(true);
   });
 
   it("the cache read blocked for 5 s: text-only, failure timeout, embed within the deadline", async () => {
     const release = await holdCacheLock("access exclusive");
     try {
-      const r = await search({ sql: db.sql, embedder: instant, now }, { query: "backend engineer locked cache" });
+      const { r, inTime } = await searchInTime({ sql: db.sql, embedder: instant, now }, { query: "backend engineer locked cache" });
       expect(r.mode).toMatchObject({ used: "text", degraded: { reason: "embedder-failed", detail: "timeout" } });
-      expect(r.timings.embed).toBeLessThanOrEqual(STEP_LIMIT_MS);
+      expect(inTime).toBe(true);
       // Cancelled in Postgres, not left waiting on the lock holding a pooled connection.
       let waiting = -1;
       for (let i = 0; i < 20 && waiting !== 0; i++) {
@@ -109,9 +134,9 @@ describe("the embed step's deadline (acceptance 1)", () => {
     // `share` lets the read through and blocks the insert.
     const release = await holdCacheLock("share");
     try {
-      const r = await search({ sql: db.sql, embedder: instant, now }, { query: "backend engineer locked write" });
+      const { r, inTime } = await searchInTime({ sql: db.sql, embedder: instant, now }, { query: "backend engineer locked write" });
       expect(r.mode).toMatchObject({ used: "hybrid", degraded: null });
-      expect(r.timings.embed).toBeLessThanOrEqual(STEP_LIMIT_MS);
+      expect(inTime).toBe(true);
     } finally {
       await release();
     }
