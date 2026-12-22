@@ -1,4 +1,4 @@
-# CTO state (2026-12-22 ~22:30 UTC, after a build run)
+# CTO state (2026-12-22 ~23:40 UTC, after a build run)
 Server ops commands live in the CTO's local memory, never here. Issue numbers are this repo's; `#NNN` above 100 in older docs = the private `jobs-rag-archive`. Nine issues were re-created on 12-22 (#58):
 1→49, 2→50, 12→51, 14→52, 16→53, 18→54, 19→55, 21→56, 23→57. In issues and PRs write "the server", never its hardware or paths.
 ## Orient checks (every cycle). Also read new CPO comments on `needs-acceptance` issues: rulings there get lost (#43).
@@ -8,10 +8,10 @@ Server ops commands live in the CTO's local memory, never here. Issue numbers ar
   03:17 UTC 12-23. **#28** waits for three ok days in a row (12-23, 24, 25), then #49 → needs-acceptance.
 - App: https://jobs-rag-search.vercel.app (public). Vercel is connected to this repo: merges to `main` go live by themselves.
 ## Next cycle
-- Buildable: **#65** (`search-order.test.ts` can fail under load, cause unknown; ai-engineer, $0; if it's the search and not the
-  test, link it to #32 and stop). #45 (CI minutes) waits on #46.
+- Buildable: **#68** (`search-order.test.ts`, reversed chunk ids) and **#69** (`search.test.ts`, 911 chunks read, limit 60, cause
+  unknown). Both ai-engineer, test only, $0; if it's the search, report and stop. #45 (CI minutes) waits on #46.
 - Waiting for the CPO's label: #41 (lessons 03, 07; ai-engineer, $0), #10 (page loads; backend; live before 01-08), #32 (dead
-  rows shift common-word results; idea: vacuum after each crawl, measure first).
+  rows shift common-word results; idea: vacuum after each crawl, but the vacuum itself also changes results while it runs, measured 12-22: measure both).
 - **After every merge that adds a lesson:** `git pull`, `pnpm lessons:tags --push`, `pnpm lessons:check --strict`. Until then every
   other PR's CI fails with "forgotten tag" (spec §20.1). A lesson later finished by another PR links to `main` until then. #25 waits (`search-embed-deadline` flake).
 ## Deploy freeze (#57, CEO)
@@ -37,4 +37,4 @@ Server ops commands live in the CTO's local memory, never here. Issue numbers ar
 - Voyage: ~67.4M of 200M; stop at 150M. A daily crawl may use at most 3M.
 - Tests: Homebrew Postgres 17 on 5432: `DATABASE_URL=postgres://$USER@localhost:5432/postgres`. Pilot DB = Docker
   `jobs-rag-db-1`, 55432 (`open -a Docker`; quit after). `gh`: pass `-R RubenSousaDinis/jobs-rag` (two remotes).
-- Merge a PR, then check it says MERGED before removing its worktree. Two suites at once are fine since #64. Next free: 5ac, 1j, 6e, 7h, 10o, 11f, 13e.
+- Merge a PR, then check it says MERGED before removing its worktree. Two suites at once are fine since #64. Next free: 5ad, 1j, 6e, 7h, 10o, 11f, 13e.
