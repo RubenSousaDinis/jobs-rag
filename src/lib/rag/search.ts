@@ -634,6 +634,12 @@ function textQuery(sql: Sql, terms: readonly TextTerm[], plan: readonly TierPlan
   // (candidateTiers) from the GIN index. A Limit over an Append of the tiers' scans stops pulling
   // rows once it has enough, and a tier it never reaches never runs. Inside the last tier read, the
   // rows come in heap order: see TEXT_CANDIDATES for what that costs the 5f guarantee.
+  //
+  // Each chunk once (`distinct on`, PR 5w, #27). The tiers are disjoint, but the index can put one
+  // chunk in two of them for a moment: new rows wait in the GIN pending list, and a vacuum moves them
+  // to the main index word by word, so a scan meanwhile finds a chunk whole in the list and with some
+  // of its words in the index. RRF adds a score per appearance, so those chunks jumped the queue. The
+  // distinct keys are the sort keys, which end in the unique (job_id, hash): no second sort.
   // No tier at all (every word in no chunk): one tier that matches nothing keeps the SQL valid.
   const tiers = (plan.length > 0 ? plan : [{ tsquery: candidateTiers(terms)[0]!, slice: 1 }]).map(
     (tier) => sql`(
@@ -652,12 +658,13 @@ function textQuery(sql: Sql, terms: readonly TextTerm[], plan: readonly TierPlan
       select * from (${tiers.reduce((a, b) => sql`${a} union all ${b}`)}) u
       limit ${candidates}
     )
-    select c.id, c.job_id,
-           exists (select 1 from t where t.rare and c.tsv @@ t.term) as rare
-    from cand c, q
-    order by (select sum(t.wt * (1 + ln(ts_rank_cd('{0.1, 0.2, 1, 1}', c.tsv, t.term))))
-              from t where c.tsv @@ t.term) desc,
-             ts_rank_cd(c.tsv, q.query) desc, c.position, c.job_id, c.hash
+    select distinct on (s.score, r.cover, c.position, c.job_id, c.hash) c.id, c.job_id, s.rare
+    from cand c, q,
+         lateral (select sum(t.wt * (1 + ln(ts_rank_cd('{0.1, 0.2, 1, 1}', c.tsv, t.term)))) as score,
+                         coalesce(bool_or(t.rare), false) as rare
+                  from t where c.tsv @@ t.term) s,
+         lateral (select ts_rank_cd(c.tsv, q.query) as cover) r
+    order by s.score desc, r.cover desc, c.position, c.job_id, c.hash
     limit ${SEARCH_DEPTH}`;
 }
 
