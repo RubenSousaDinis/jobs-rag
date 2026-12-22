@@ -42,7 +42,7 @@ afterAll(async () => {
 });
 
 describe("with a key", () => {
-  it("the profile call goes out through the real client with that key; a 401 is a failed profile step that counted", async () => {
+  it("the profile call goes out through the real client with that key; a 401 is a failed profile step that did not count (#43)", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", KEY);
     vi.stubEnv("LLM_MODE", "");
     vi.stubEnv("APP_DATABASE_URL", "");
@@ -58,7 +58,7 @@ describe("with a key", () => {
     );
     const lines = (await res.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l));
     const outcome = lines.find((l) => l.type === "outcome");
-    expect(outcome).toMatchObject({ counted: true, outcome: { status: "failed", step: "profile", failure: { reason: "api_error", status: 401 } } });
+    expect(outcome).toMatchObject({ counted: false, limit: { used: 0 }, outcome: { status: "failed", step: "profile", failure: { reason: "api_error", status: 401 } } });
     expect(calls).toEqual([{ url: "https://api.anthropic.com/v1/messages", auth: `Bearer ${KEY}`, beta: null }]);
     const rows = await tdb.sql<{ kind: string; outcome: string; cost_usd: string }[]>`select kind, outcome, cost_usd::text from llm_usage`;
     // A 4xx is settled at $0 (budget-rules.ts).

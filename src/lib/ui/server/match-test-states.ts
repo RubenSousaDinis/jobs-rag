@@ -465,6 +465,8 @@ export function matchTestLines(state: MatchTestState, now: Date): TimedLine[] {
   const resetsAt = nextDay(now).toISOString();
   const limit = { max: 3, used: 2, resetsAt };
   const counted = { counted: true, limit };
+  // A failure the visitor can't cause gives the address its slot back (issues #179 and #43).
+  const givenBack = { counted: false, limit: { ...limit, used: limit.used - 1 } };
   const timings = (p: Plan) => ({
     timings: {
       ...(p.profileMs !== undefined ? { profileMs: p.profileMs } : {}),
@@ -501,13 +503,12 @@ export function matchTestLines(state: MatchTestState, now: Date): TimedLine[] {
       ...more,
     });
   const profileFails = (failure: Extract<WireOutcome, { step: "profile" }>["failure"], ms: number, calls: ReturnType<typeof call>[] = []) =>
-    plan({ profileMs: ms, failedAt: "profile" }, { status: "failed", step: "profile", failure, message: "Your CV could not be read this time.", removed: removedSome, spend: { calls, totalUsd: total("0", ...calls.map((c) => c.costUsd)) } });
-  // Issue #179: a search service that couldn't serve the match gives the address its slot back.
+    plan({ profileMs: ms, failedAt: "profile" }, { status: "failed", step: "profile", failure, message: "Your CV could not be read this time.", removed: removedSome, spend: { calls, totalUsd: total("0", ...calls.map((c) => c.costUsd)) } }, failure.reason === "timeout" || failure.reason === "api_error" ? givenBack : counted);
   const searchFails = (reason: "unavailable" | "invalid_input") =>
     plan(
       { profileMs: 1_100, searchMs: reason === "unavailable" ? 10_000 : 300, failedAt: "search" },
       { status: "failed", step: "search", failure: { reason }, message: "The match could not run: search is unavailable.", removed: removedSome, spend: { calls: [PROFILE_CALL], totalUsd: total(PROFILE_CALL.costUsd) } },
-      reason === "unavailable" ? { counted: false, limit: { ...limit, used: limit.used - 1 } } : counted,
+      reason === "unavailable" ? givenBack : counted,
     );
 
   switch (state) {
@@ -524,8 +525,8 @@ export function matchTestLines(state: MatchTestState, now: Date): TimedLine[] {
     case "budget-month":
       return refused({ reason: "budget_exhausted", period: "month", resetsAt: nextMonth(now).toISOString() });
     case "budget-race":
-      // The budget refused the first call after the slot was taken: a refusal that counted.
-      return refused({ reason: "budget_exhausted", period: "day", resetsAt }, true, limit);
+      // The budget refused the first call after the slot was taken, and it was given back.
+      return refused({ reason: "budget_exhausted", period: "day", resetsAt }, false, givenBack.limit);
     case "counter":
       return refused({ reason: "unavailable", cause: "database" });
     case "config":

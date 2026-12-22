@@ -309,6 +309,19 @@ describe("state 24: the CV could not be read", () => {
   });
 });
 
+describe("state 24, #43: a profile failure that gave the slot back says it did not count", () => {
+  it.each([
+    [{ reason: "timeout" } as const, "no answer after 15 s · the request was stopped · 3 left today"],
+    [{ reason: "api_error", status: 529 } as const, "API error, status 529 · 3 left today"],
+    [{ reason: "api_error", status: null } as const, "the connection failed · 3 left today"],
+  ])("%j", (failure, why) => {
+    const r = profileNotice(failure, SOME, NO_CALLS, ctx(false, 3))!;
+    expect(r.sentence).toMatch(/Your CV is still in the box\. This did not use one of your matches\.$/);
+    expect(r.sentence).not.toContain("counted");
+    expect(r.why[0]).toBe(`claude-haiku-5-5 · ${why}`);
+  });
+});
+
 describe("state 27: cut off", () => {
   it("unreached jobs: some, one, none", () => {
     const r = cutOffNotice(3);

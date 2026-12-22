@@ -283,27 +283,29 @@ describe("refusals: one line, HTTP 200, the right count", () => {
   });
 });
 
-describe("failures after the slot: steps, then the outcome, counted", () => {
-  it.each<[string, Answer, string[], Record<string, unknown>]>([
+describe("failures after the slot: steps, then the outcome, and whether it counted", () => {
+  it.each<[string, Answer, string[], Record<string, unknown>, { counted: boolean; limit: { used: number } }]>([
     [
-      "the profile call fails",
+      "the profile call fails: the slot is given back (#43)",
       () => {
         throw Object.assign(new Error("overloaded"), { status: 529 });
       },
       ["profile:started", "profile:failed"],
       { status: "failed", step: "profile", failure: { reason: "api_error", status: 529 } },
+      { counted: false, limit: { used: 0 } },
     ],
     [
       "the answer is refused",
       (p) => (isAnswer(p) ? { ...answerFor(p), stop_reason: "refusal", content: [] } : profileResponse(PROFILE)),
       ["profile:started", "profile:done", "search:started", "search:done", "answer:started", "answer:failed"],
       { status: "matched", answer: { ok: false, failure: { reason: "model_refused" } } },
+      { counted: true, limit: { used: 1 } },
     ],
-  ])("%s", async (_name, answer, steps, outcome) => {
+  ])("%s", async (_name, answer, steps, outcome, window) => {
     const { client } = fakeMatchClient(answer);
     const lines = await linesOf(await handleMatchPost(post({ cv: TEST_CV }), deps(client)));
     expect(lines.slice(0, -1).map((l) => (l.type === "step" ? `${l.step}:${l.state}` : "?"))).toEqual(steps);
-    expect(last(lines)).toMatchObject({ counted: true, limit: { used: 1 }, outcome });
+    expect(last(lines)).toMatchObject({ ...window, outcome });
   });
 
   it("the search finds nothing inside the filters: no_jobs, counted", async () => {

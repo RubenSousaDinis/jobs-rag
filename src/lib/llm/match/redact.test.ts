@@ -161,6 +161,12 @@ describe("guardCv", () => {
     expect(guardCv("  Go\u0000developer\r\nRust\tC  ")).toEqual({ ok: true, cv: "Go developer\nRust\tC", removed: { emails: 0, phones: 0, links: 0 } });
   });
 
+  it("replaces a lone surrogate, which is not valid Unicode, and keeps a whole emoji (#43)", () => {
+    // JSON can carry one ("\\ud83d"), and the API rejects a body that holds it: without this, a CV
+    // could make the profile call fail at will and get the day's match back each time.
+    expect(guardCv("Go \ud83d dev \udc00 \u{1F680}")).toMatchObject({ ok: true, cv: "Go \ufffd dev \ufffd \u{1F680}" });
+  });
+
   it("redacts after the length check", () => {
     expect(guardCv("me: ana@example.com")).toEqual({ ok: true, cv: `me: ${E}`, removed: { emails: 1, phones: 0, links: 0 } });
   });

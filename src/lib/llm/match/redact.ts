@@ -149,18 +149,23 @@ export function redactContacts(input: string): Redaction {
 // and Postgres or JSON tooling down the line chokes on NUL. Tab and newline carry the CV's layout.
 const CONTROL_CHARS = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g;
 
+// Half of a surrogate pair on its own (with the u flag, a whole pair is one character and doesn't
+// match). JSON can carry one, it is not valid Unicode, and an API that rejects it would let a CV
+// fail the profile call on purpose, which gives the day's match back (match.ts, issue #43).
+const LONE_SURROGATES = /\p{Surrogate}/gu;
+
 export type CvRefusal = { reason: "cv_empty" } | { reason: "cv_too_long"; length: number; maxChars: number };
 
 export type GuardedCv = { ok: true; cv: string; removed: Redaction["removed"] } | ({ ok: false } & CvRefusal);
 
 /**
  * The guard, before any call: the length is checked on the text as sent (the limit the form shows),
- * then control characters become spaces (carriage returns become newlines), and the contact
- * details go.
+ * then control characters become spaces (carriage returns become newlines), lone surrogates become
+ * U+FFFD, and the contact details go.
  */
 export function guardCv(raw: string): GuardedCv {
   if (raw.length > MAX_CV_CHARS) return { ok: false, reason: "cv_too_long", length: raw.length, maxChars: MAX_CV_CHARS };
-  const cleaned = raw.replace(/\r\n?/g, "\n").replace(CONTROL_CHARS, " ");
+  const cleaned = raw.replace(/\r\n?/g, "\n").replace(CONTROL_CHARS, " ").replace(LONE_SURROGATES, "\ufffd");
   if (!cleaned.trim()) return { ok: false, reason: "cv_empty" };
   const { text, removed } = redactContacts(cleaned);
   return { ok: true, cv: text.trim(), removed };
