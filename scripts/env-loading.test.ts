@@ -1,6 +1,7 @@
 // The batch commands a fork runs read `.env.local` (PR 13c, #199), through Node's
-// --env-file-if-exists passed by tsx. The loader is Node's; what is ours, and tested here, is that
-// the quickstart's scripts ask for it and that tsx hands the flag on with the shell still winning.
+// --env-file-if-exists, passed by tsx or, for `pnpm service` (PR 1i), given to node itself. The loader
+// is Node's; what is ours, and tested here, is that the quickstart's scripts ask for it and that tsx
+// hands the flag on with the shell still winning.
 
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -30,7 +31,9 @@ describe("package.json", () => {
   it("loads .env.local, if present, for every quickstart batch command", async () => {
     const pkg = JSON.parse(await readFile(path.join(ROOT, "package.json"), "utf8")) as { scripts: Record<string, string> };
     for (const name of QUICKSTART_SCRIPTS) {
-      expect(pkg.scripts[name], name).toMatch(/^tsx --env-file-if-exists=\.env\.local scripts\//);
+      // `service` runs node itself, which has the same flag: see the Dockerfile's CMD (PR 1i).
+      const form = name === "service" ? /^node --env-file-if-exists=\.env\.local --import tsx scripts\// : /^tsx --env-file-if-exists=\.env\.local scripts\//;
+      expect(pkg.scripts[name], name).toMatch(form);
     }
   });
 });

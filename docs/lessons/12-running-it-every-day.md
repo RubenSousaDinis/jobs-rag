@@ -48,13 +48,17 @@ tree is tini, then tsx, then the scheduler, then a child running the crawl. A SI
 the whole chain, and any link that doesn't forward it leaves the crawl running, holding the lock,
 after Docker thinks it stopped it.
 
-So the crawl runs inside the scheduler's process. tsx does fork, but it relays SIGTERM to its child,
-and the child is the scheduler, which is the lock holder. Its handler logs one line and exits. The
-database ends the session, and a session-level advisory lock goes with it.
+So the crawl runs inside the scheduler's process. Its handler logs one line and exits. The database
+ends the session, and a session-level advisory lock goes with it.
 
-A test proves it end to end: start the wrapper, let the crawl hang in its embed call, send SIGTERM
-to the wrapper (not the child), then take the lock from another connection. Remove the handler's
-`process.exit(143)` and the test fails: the lock is still held when the test gives up waiting.
+At first the container started it with the `tsx` command, which forks. We relied on tsx to relay
+SIGTERM to its child. It does, but it also kills a child that hasn't reacted after about 30 ms more, so
+the handler wasn't certain to run. Since PR 1i the container runs `node --import tsx`: tini, then the
+scheduler, with nothing in between ([lesson 1i](1i-who-gets-the-signal.md)).
+
+A test proves it end to end: start the container's command, let the crawl hang in its embed call, send
+SIGTERM, then take the lock from another connection. In PR 11b, removing the handler's
+`process.exit(143)` made it fail: the lock was still held when the test gave up waiting.
 
 ### Crawl rows and embed rows
 
@@ -90,10 +94,16 @@ ceiling, or nothing answers. A failed workflow is what makes GitHub send the e-m
 | A real daily run: time, requests, tokens | **[11c]** | | |
 | The crawler container's memory | **[11c]** | | |
 
+> **2026-12-22, PR 1i:** the container no longer has the wrapper. The command in the two SIGTERM rows
+> now stops `node --import tsx` instead, so it doesn't reproduce them; the test at commit `56888c3`
+> still does.
+> With the new command the lock is free too, and the handler's line is there as well.
+
 ## Pitfalls
 
 - A process tree is easy to get wrong in your head. We checked that tsx relays SIGTERM with a
-  scratch script before building on it, rather than trusting the docs or memory.
+  scratch script before building on it. The check was true and not enough: it never tried a busy
+  child, which tsx kills ([lesson 1i](1i-who-gets-the-signal.md)).
 - `${VAR:?}` in a compose file fails `docker compose config` for every service, including the ones
   that don't need the variable. The check that the token cap is set lives in the script instead.
 - An HTTP error object can carry the URL in its message. Printing `err.message` in a public log
