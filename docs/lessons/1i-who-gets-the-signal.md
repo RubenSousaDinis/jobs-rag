@@ -40,7 +40,8 @@ On the search service it costs a visitor their answer.
 ## What was measured
 
 Each run holds one search on a database lock, blocks the service's event loop, sends SIGTERM to the
-start command, and then releases the lock. All of it on a busy Mac with 10 cores (load average 47 to 94).
+start command, and then releases the lock. The Mac has 10 cores and was busy: load average 71 to 94
+for the first two rows, 47 at the start of the third.
 
 | Where | Blocked for | `tsx` command: searches answered | `node --import tsx`: searches answered |
 |---|---|---|---|
