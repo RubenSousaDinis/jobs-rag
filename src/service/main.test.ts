@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { installProcessPolicy, startService } from "./main";
 import { sleep } from "./test-support/http";
 
-/** Runs `pnpm service`'s entry with exactly `env` (plus PATH), and collects its exit and output. */
+/** Runs scripts/service.ts, the entry of `pnpm service` and the container, through the `tsx` command (no signals here), with exactly `env` (plus PATH), and collects its exit and output. */
 function runEntry(env: Record<string, string>): Promise<{ code: number | null; out: string }> {
   return new Promise((resolve) => {
     const tsx = path.join(process.cwd(), "node_modules", ".bin", "tsx");

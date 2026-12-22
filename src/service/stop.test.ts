@@ -5,7 +5,6 @@
 
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../lib/db/test-support/db";
-import { shippedCommand } from "./test-support/shipped-command";
 import { stopWithSearchInFlight } from "./test-support/stop-in-flight";
 
 let db: TestDatabase;
@@ -19,11 +18,15 @@ afterAll(async () => {
 });
 
 it("SIGTERM to the container's command: the search in flight is answered, then exit 0", async () => {
-  // Busy for a second: many times the wrapper's 60 ms, so a wrapper loses the answer on a slow
-  // machine too. The correct command has nothing to race, however long the block.
-  const { status, code, out } = await stopWithSearchInFlight(shippedCommand("service"), db, 1_000);
+  const { status, code, out } = await stopWithSearchInFlight(db);
   // 503 is the service's own answer when a search passes its 4 s limit, which a machine under heavy
   // load can cause. A cut connection is null.
   expect([200, 503], out).toContain(status);
   expect(code, out).toBe(0);
+  expect(out).toContain("SIGTERM: finishing requests in flight");
+  // The search ended after the signal, by the service's own output: SIGTERM was sent while the service
+  // was blocked, and its last search line comes after "unblocked". Not compared with the "SIGTERM:
+  // finishing" line: a search that ran out of its 4 s while blocked can end just before that line.
+  const lastSearch = out.search(/Z search (?:deadline |error )?\d+ms(?![\s\S]*Z search (?:deadline |error )?\d+ms)/);
+  expect(lastSearch, out).toBeGreaterThan(out.lastIndexOf("TEST: unblocked"));
 }, 120_000);

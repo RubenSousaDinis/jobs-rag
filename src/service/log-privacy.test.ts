@@ -2,7 +2,7 @@
 // from PR 10a": the three phrases drafted from a CV pass through the service with the cache off).
 //
 // server.test.ts checks the log function the service is handed. This runs the real entry
-// (`scripts/service.ts`, as the container does) against a throwaway database holding the synthetic
+// (the container's start command, read from the Dockerfile) against a throwaway database holding the synthetic
 // fixture corpus, captures everything the process writes to stdout and stderr, sends requests
 // carrying a marker in every place a visitor controls (the query with `noCache: true` as the match
 // sends it, the filters, a malformed body, the bearer header, the path, the query string), then
@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../lib/db/test-support/db";
 import { loadFixtureCorpus } from "../lib/rag/test-support/corpus";
 import { postSearch, request, sleep, testSecret } from "./test-support/http";
+import { shippedCommand } from "./test-support/shipped-command";
 
 const MARKER = "MARKER-svc-log-7e2a";
 
@@ -26,10 +27,10 @@ const secret = testSecret();
 beforeAll(async () => {
   tdb = await createTestDatabase("svclog");
   await loadFixtureCorpus(tdb.sql);
-  const tsx = path.join(process.cwd(), "node_modules", ".bin", "tsx");
-  // Only PATH is inherited: no key from the developer's environment reaches the child.
-  const env = { PATH: process.env.PATH ?? "", DATABASE_URL: tdb.url, SEARCH_SERVICE_SECRET: secret, SEARCH_SERVICE_PORT: "0" };
-  child = spawn(tsx, ["scripts/service.ts"], { env: env as unknown as NodeJS.ProcessEnv, cwd: process.cwd(), stdio: "pipe" });
+  const [bin, ...args] = shippedCommand("service");
+  // Only PATH is inherited, this Node first: no key from the developer's environment reaches the child.
+  const env = { PATH: `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH ?? ""}`, DATABASE_URL: tdb.url, SEARCH_SERVICE_SECRET: secret, SEARCH_SERVICE_PORT: "0" };
+  child = spawn(bin!, args, { env: env as unknown as NodeJS.ProcessEnv, cwd: process.cwd(), stdio: "pipe" });
   child.stdout?.on("data", (c: Buffer) => (output += c.toString()));
   child.stderr?.on("data", (c: Buffer) => (output += c.toString()));
   for (let i = 0; i < 150 && port === 0; i++) {

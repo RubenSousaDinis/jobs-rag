@@ -5,12 +5,10 @@
 //   - SIGTERM to that command, as `docker compose stop` sends it (tini → node), reaches the script's
 //     own handler even when the crawl is busy: it says so, exits 143, and the crawl lock is free.
 
-import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { tryLock } from "../crawl/store";
-import { shippedCommand } from "../../service/test-support/shipped-command";
-import { BLOCK_LOOP } from "../../service/test-support/stop-in-flight";
+import { spawnShipped, type ShippedProcess } from "../../service/test-support/shipped-process";
 import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
 
 const FIXTURES = path.resolve("fixtures/synthetic");
@@ -31,37 +29,19 @@ beforeEach(async () => {
   await db.reset();
 });
 
-interface Spawned {
-  child: ChildProcess;
-  exited: Promise<number | null>;
-  output: () => string;
-}
-
-/** The container's command, with `--import <preload>` before the script and `args` after it, and exactly `env` (plus PATH). */
-function start(preload: string, args: string[], env: Record<string, string>): Spawned {
-  // The repo's `tsx` and this Node stand where the image has its own.
-  const PATH = [path.resolve("node_modules/.bin"), path.dirname(process.execPath), process.env.PATH ?? ""].join(path.delimiter);
-  const childEnv = { PATH, ...env } as unknown as NodeJS.ProcessEnv;
-  const command = shippedCommand("crawler");
-  const script = command.pop()!;
-  const child = spawn(command[0]!, [...command.slice(1), "--import", preload, script, ...args], { cwd: process.cwd(), env: childEnv, stdio: "pipe" });
-  let out = "";
-  child.stdout?.on("data", (c: Buffer) => (out += c.toString()));
-  child.stderr?.on("data", (c: Buffer) => (out += c.toString()));
-  const timer = setTimeout(() => child.kill("SIGKILL"), 45_000);
-  const exited = new Promise<number | null>((resolve) =>
-    child.on("exit", (code) => {
-      clearTimeout(timer);
-      resolve(code);
-    }),
-  );
-  return { child, exited, output: () => out };
+/** The crawler's shipped command with one preload, killed if it runs for 45 s. */
+function start(preload: string, args: string[], env: Record<string, string>): ShippedProcess {
+  const s = spawnShipped("crawler", { env, args, imports: [preload] });
+  const timer = setTimeout(() => void s.cleanUp(), 45_000);
+  void s.exited.then(() => clearTimeout(timer));
+  return s;
 }
 
 async function run(args: string[], env: Record<string, string>): Promise<{ code: number | null; out: string }> {
   const s = start(FENCE, args, env);
   const code = await s.exited;
-  return { code, out: s.output() };
+  await s.cleanUp();
+  return { code, out: s.out() };
 }
 
 const nowhere = () => {
@@ -127,32 +107,29 @@ describe("stopping the crawl", () => {
       CRAWL_DAILY_MAX_TOKENS: "1000000",
       VOYAGE_TOKEN_CEILING: "1000000",
       VOYAGE_API_KEY: "not-a-real-key",
-      NODE_OPTIONS: `--import=${BLOCK_LOOP}`,
-      TEST_BLOCK_LOOP_MS: "1000",
     });
     try {
       await waitFor("the crawl to hold the lock and wait on its embed call", async () =>
-        s.output().includes("FENCE") && (await db.sql`select 1 from crawl_runs where status = 'running'`).length === 1 ? true : null,
+        s.out().includes("FENCE") && (await db.sql`select 1 from crawl_runs where status = 'running'`).length === 1 ? true : null,
       ).catch((err: Error) => {
-        throw new Error(`${err.message}; the child printed:\n${s.output()}`);
+        throw new Error(`${err.message}; the child printed:\n${s.out()}`);
       });
       const refused = await tryLock(db.sql);
       expect(refused).toBeNull();
 
-      // Busy for a second, so a wrapper that kills a slow child (the `tsx` command, about 60 ms after
-      // the signal) fails here every time, not only on a loaded machine (issues #47, #60).
-      process.kill(Number(/TEST: script pid (\d+)/.exec(s.output())![1]), "SIGUSR2");
-      await waitFor("the crawl to be busy", async () => (s.output().includes("TEST: blocked") ? true : null));
-      s.child.kill("SIGTERM");
+      // Blocked when the signal is sent and for a second after, so a wrapper that kills a slow child
+      // (the `tsx` command, about 60 ms after the signal) fails here on an idle machine too
+      // (issues #47, #60).
+      await s.block();
+      await s.sigtermWhileBlocked();
       const code = await s.exited;
-      expect(s.output()).toMatch(/SIGTERM: stopping now/);
+      expect(s.out()).toMatch(/SIGTERM: stopping now/);
       expect(code).toBe(143);
 
       const unlock = await waitFor("the lock to be free", () => tryLock(db.sql), 10_000);
       await unlock();
     } finally {
-      if (s.child.exitCode === null && s.child.signalCode === null) s.child.kill("SIGKILL");
-      await s.exited;
+      await s.cleanUp();
     }
   }, 60_000);
 });

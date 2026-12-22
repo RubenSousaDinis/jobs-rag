@@ -1,6 +1,7 @@
 // The batch commands a fork runs read `.env.local` (PR 13c, #199), through Node's
-// --env-file-if-exists passed by tsx. The loader is Node's; what is ours, and tested here, is that
-// the quickstart's scripts ask for it and that tsx hands the flag on with the shell still winning.
+// --env-file-if-exists, passed by tsx or, for `pnpm service` (PR 1i), given to node itself. The loader
+// is Node's; what is ours, and tested here, is that the quickstart's scripts ask for it and that tsx
+// hands the flag on with the shell still winning.
 
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
