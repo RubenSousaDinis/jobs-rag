@@ -27,7 +27,7 @@ file of synchronous tests is one long block, however short each test is.
 - [`search-embed-deadline.test.ts`](../../../../blob/lesson-5ab/src/lib/rag/search-embed-deadline.test.ts):
   checks a deadline by order, not by the clock.
 - Three tests used a very short model timeout, or a 1 s wait, where the timeout was not their subject.
-- PR: [#63](https://github.com/RubenSousaDinis/jobs-rag/pull/63) (issue #61).
+- PR: [#64](https://github.com/RubenSousaDinis/jobs-rag/pull/64) (issue #61).
 
 ## What was measured
 
