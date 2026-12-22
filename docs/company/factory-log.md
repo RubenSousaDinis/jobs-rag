@@ -1949,3 +1949,21 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic $0; Voyage 0 (total ~64.3M).
 - **What went wrong:** the CTO's first test run used the `.env.example` role, which doesn't exist on the Homebrew Postgres; the state file now carries the working URL. #219 would have stayed "buildable" with nothing to build; wait issue #222 linked in the same cycle (last cycle's lesson).
 - **Brief lessons:** "diagnose first, it may not be timing" for the cap test led to the real cause (heap order) instead of a bumped bound.
+
+## 2026-12-22 (build run, 13:57–15:20 UTC): PRs 1h (#29) and 5w (#30) merged; first cycle in the new repo
+
+- **Frontier:** no directives, no new answers on #20, #21, #23. Nothing was buildable by label. Two checks found the work: the first CI run here had failed on a ranking test, and a live search for #19's own query still answered "unavailable".
+- **Crawl run 14 ended ok** (12-21 22:17 UTC): 3,568 boards, +2,799 / ~5,374 / -4,747 jobs, 2,969,844 Voyage tokens. #16 closed, #9 to needs-acceptance. Run 15 died at board 700 with the 04:01 Docker restart, 171,124 tokens. #28 now waits for three ok days in a row.
+- **#19, measured on the live app:** 'marine biology data pipelines part-time' gave 503 twice after at least 50 min without searches, then took 1.3 s. Candidates went from 3,266+ ms to 11 ms: disk reads, not the query plan PR 5t fixed. 8 other searches answered in 0.3–3.1 s.
+- **PR 1h keep-warm (#29, backend-engineer): merged after 1 rejection.** 29 tool calls, ~11 min. The boot warm-up repeats every 10 min on its own connection, logs ms and pages missing per relation, and successful health checks leave the log.
+  - Rejected for: a health 200 with an error behind it was no longer logged (found by the Spec review); stale test titles and compose comment; lesson over length and without its PR link.
+  - CTO: 142/142; 5 break-its each fail a test; real run with a 2 s interval, clean SIGTERM, bad interval refused.
+  - **Not verified:** any effect on the live server (deploy freeze, #23).
+- **PR 5w each chunk once (#30, ai-engineer): merged after 1 rejection.** 46 tool calls, ~51 min. The "flake" was a real ranking defect: while a vacuum moves new rows into the word index, a chunk was returned and scored twice. Forced: 17 of 480 wrong orders before, 0 of 480 after.
+  - Rejected for: a new test needing 5 searches inside a vacuum's window (flake risk); the same duplicates still using slots at the 2,000 cap, not disclosed (found by the Spec review); lesson numbers without commands.
+  - CTO: 361/361 in `src/lib/rag`; without the fix the new test reports 132 hits, not 117; ties broken by `c.id` fail the reversal test.
+  - **Not verified:** that an autovacuum did it in CI (likely, not in its logs); how often it happens live.
+- **Filed:** #31 (another flaky test, vectors seeded by chunk id), #32 (dead rows change up to 4 of 20 cards on common words until a vacuum), #33 (CEO: alarm secrets; neither alarm has run in this repo). Blocker links lost in the move are back: #24 on #23, #14 on #15.
+- **Spend:** Anthropic under $0.02 (estimate: 12 live searches, 7 distinct sentences through Haiku). Voyage: this run's few query embeddings aren't counted; total ~67.4M with crawls 14 and 15.
+- **What went wrong:** the CTO's dead-rows hypothesis for the flake was wrong; the brief called it unproven and listed others, and the engineer ruled it out with numbers. The CTO removed PR 30's worktree before seeing that its merge had failed on a conflict in the plan table; nothing was lost (the branch was pushed), but it cost a second CI run. The first version of the #19 comment claimed 4 h without searches; the log only showed 50 min; corrected right after.
+- **Brief lessons:** two parallel PRs that each add a row to the same table in `docs/plan.md` will conflict. Next time the CTO adds the rows in the cycle's docs PR.

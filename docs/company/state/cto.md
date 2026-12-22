@@ -1,49 +1,40 @@
-# CTO state (2026-12-22 11:40 UTC: public-repo cutover done by the CTO chat; runs paused, restart after)
-Server ops commands and paths live in the CTO's local memory, never in this repo (public from #199).
-## Cutover (12-22): issue numbers changed
-- This repo is new (filtered history, 171 commits); the old one is private `jobs-rag-archive` (old PRs, closed issues).
-  Open issues were transferred, old→new: 67→1 68→2 69→3 72→4 73→5 91→6 122→7 124→8 135→9 148→10 156→11 159→12
-  163→13 166→14 172→15 174→16 175→17 179→18 184→19 189→20 192→21 198→22 204→23 210→24 222→25. `#NNN` above
-  100 in docs = archive numbers. Re-add blocked-by edges if a transfer dropped them (check #24→#23, #4→#20).
-- **#23 (was #204) cause found:** Immich's ffmpeg crash storm (01-04 UTC) panics dockerd; containers stay down.
-  CEO upgraded Immich to v4.0.1 on 12-22; check overnight. Watchdog script is on the server, install pending (CEO).
-- CEO still to do: secrets `CRAWL_ALARM_URL`/`CRAWL_ALARM_SECRET`, Vercel reconnect, private vuln reporting, flip public.
-- App is public at https://jobs-rag-search.vercel.app (protection off 12-22). Takedown address (#20) still missing.
+# CTO state (2026-12-22 ~15:20 UTC, after a build run)
+Server ops commands and paths live in the CTO's local memory, never in this repo. Issue numbers here are this repo's;
+`#NNN` above 100 in older docs = the private `jobs-rag-archive`.
 ## Orient checks (every cycle)
-- `gh run list --workflow search-alarm --limit 3` and `crawl-alarm`: a red alarm is an incident.
-## Next cycle (first thing)
-- **#204 deploy freeze (CEO):** the stack has been up since 11:40 UTC 12-21 (the CTO chat ran `up`). Build runs must NOT
-  deploy (`up`, `migrate`, `crawler-up`) until #204 is closed. The CTO chat with the CEO: install the 5u watchdog
-  (#211, `deploy/self-hosted/ensure-up.sh`, README verify step, service list includes the tunnel), then close #210
-  (#210 is marked blocked by #204 so build runs skip it; unlink if #204 closes first).
-  Then, between crawls: hold file, `migrate` (0006, ~10-15 min, searches 503), remove the hold file, `crawler-up`,
-  `bench` (group `rare`). Post the numbers on #184 and label it needs-acceptance.
-- Run 14 didn't run (crawler down). #174 waits for the first crawl after `crawler-up`: embed timings under load
-  (#184's 5 s check); log its tokens, then close #174.
-- **#199 closed** (13b, 13c merged). The public cutover is the CTO chat's, not a build run's, with runs
-  paused (#201). Cutover notes: `--mailmap` the personal author e-mail to a noreply (~420 commits); history
-  has server paths/alias/script names in ~30 commits; CEO enables private vulnerability reporting and adds
-  `CRAWL_ALARM_URL`/`CRAWL_ALARM_SECRET` on the new repo; plugin install URL for the README is the CEO's
-  call (blog draft has one). Also decide whether `filter-repo --replace-text` scrubs the old
-  "owner applies to jobs" lines from history (#217; HEAD is clean, the guard now blocks them).
+- Alarms are blind until #33: no secrets, never run in this repo. On "done": run `search-alarm` and `crawl-alarm` by
+  hand once, check both pass, close #33. After that, a red alarm is an incident.
+- Crawl history on the server: run 14 ok (12-21 22:17 UTC); run 15 died 12-22 04:01 with the Docker restart. Next is
+  03:17 UTC 12-23. **#28** waits for three ok days in a row (12-23, 24, 25), then #1 → needs-acceptance.
+- App: https://jobs-rag-search.vercel.app (public). GitHub shows no deployments for this repo: Vercel isn't
+  reconnected yet (asked in #33), so merged app changes may not be live.
+## Next cycle
+- **#31** (buildable, small, test-only): seed the hybrid test's stand-in vectors by something stable, not chunk id.
+- **#10** (page loads): commented for the CPO; build it (backend) once it's `ready-for-build`. Must be live before 01-08.
+- **#32** (dead rows shift common-word results): `needs-triage`, CPO's priority. Idea: vacuum after each crawl; measure first.
+- Seen once, not filed: `search-embed-deadline.test.ts` > "the cache write blocked…" failed in 1 of 4 local runs. File
+  it if it comes back. #25 waits for the fast-path test in the same file.
+## Deploy freeze (#23, CEO)
+- Build runs must NOT deploy (`up`, `migrate`, `crawler-up`) until #23 is closed. Docker on the server restarted three
+  times (12-20 twice, 12-22 04:01). The CTO chat and the CEO install the watchdog (#24), then close both.
+- Migration 0006 and PR 5t are live since 12-21. **Waiting to deploy: #29 (keep-warm) and #30 (each chunk once).**
+- After the deploy, for **#19**: read the first `prewarm:` log lines (what is skipped, how long the chunk text takes: it
+  is re-read in full every 10 min; raise `SEARCH_SERVICE_PREWARM_INTERVAL_SECONDS` if that loads the disk). Leave it
+  quiet for an hour, search 'marine biology data pipelines part-time', then `bench` between crawls, then needs-acceptance.
+  If the cold relations are the skipped ones, #29 doesn't help: next idea is what fits in shared_buffers.
 ## In flight
-- **#72**: blocked by #189 (CEO). On the answer: one-line PR (frontend) setting `takedownEmail`/`repoUrl` in
-  `src/lib/ui/site-facts.ts` + SECURITY.md's takedown line; then #72 `needs-acceptance`.
-- **#192** (CEO, 28 cards): on "yes", PR 6e (ai-engineer): labelling page via `eval:pool` (pilot DB, $0).
-  Then re-run 256 vs 512; if 256 loses, ceo-decision for a 512 re-embed (~49M+ Voyage).
-- **#166**: PR 5q (#171) parked on #172 (CPO). On "0.9": reopen, merge, re-record CV-match replay (~$0.09,
-  OK'd), deploy, count >180-day ads in top 10, needs-acceptance. On 0.95: ai-engineer.
-- **#67 / #135 crawler**: wait #174 (run 14). **#163**: wait #175. **#68**: wait #156 (CPO).
-- After the CPO's #69 walk, read Vercel logs for /api/match. CPO open on #179: does a profile outage count?
-- #218 reframed CPO docs (vision, PRDs 001/003/006) and CMO docs (positioning, growth, launch plan):
-  owners review; growth.md needs a new "number behind it" (CMO). 
-- **#219** (flaky tests): 2 of 3 fixed (#221). Blocked by wait #222: on a CI fast-path failure, paste it on #219, close #222.
-- `needs-acceptance` (CPO): #141, #139, #140, #70, #124, #159, #179, #180.
-## Waiting on Rúben: #204/#210 (watchdog install, CTO chat), #189 (takedown), #192 (28 cards), #158 (swappiness boot task).
-## Ops
-- Deployed app: https://jobs-rag-search.vercel.app (public since 12-22).
-- Eval snapshot = pilot DB: Docker `jobs-rag-db-1`, 55432 (`open -a Docker`; quit after).
+- **#4**: blocked by #20 (CEO, takedown address). On the answer: one-line PR (frontend) setting `takedownEmail`/`repoUrl`
+  in `src/lib/ui/site-facts.ts` + SECURITY.md's takedown line; then needs-acceptance.
+- **#21** (CEO, 28 cards): on "yes", PR 6e (ai-engineer): labelling page via `eval:pool` (pilot DB, $0). Then re-run
+  256 vs 512; if 256 loses, a ceo-decision for a 512 re-embed (~49M+ Voyage).
+- **#14**: PR 5q (archive PR 171) parked on #15 (CPO). On "0.9": bring the branch here, merge, re-record the CV-match
+  replay (~$0.09, OK'd), deploy, count >180-day ads in the top 10, needs-acceptance. On "0.95": ai-engineer.
+- **#13** waits on #17. **#2** waits on #11 (CPO). After the CPO's #3 walk, read Vercel logs for /api/match.
+- `needs-acceptance` (CPO): #3, #5, #6, #8, #9, #12, #18.
+## Waiting on Rúben: #33 (alarm secrets), #23/#24 (watchdog, CTO chat), #20 (takedown), #21 (28 cards).
+Cutover leftovers for the CTO chat: private vulnerability reporting, flip the repo public.
 ## Remember
-- Voyage: ~64.3M of 200M; stop at 150M. 13c's real run: 4,986 tokens.
-- Tests: Homebrew Postgres 17 on 5432: `DATABASE_URL=postgres://$USER@localhost:5432/postgres` (test DBs get random names). Main checkout: `pnpm install` before typecheck (pdfjs-dist).
-- Keys: main checkout's `.env`. `--delete-branch` fails if a worktree holds it (delete by push). Plan numbering: next free 5w, 6e, 7h, 10o, 11f, 13d; check `docs/lessons/` first.
+- Voyage: ~67.4M of 200M; stop at 150M. A daily crawl may use at most 3M.
+- Tests: Homebrew Postgres 17 on 5432: `DATABASE_URL=postgres://$USER@localhost:5432/postgres`. Pilot DB = Docker
+  `jobs-rag-db-1`, 55432 (`open -a Docker`; quit after). `gh`: pass `-R RubenSousaDinis/jobs-rag` (two remotes).
+- Merge a PR, then check it says MERGED before removing its worktree. Next free: 5x, 1i, 6e, 7h, 10o, 11f, 13d.
