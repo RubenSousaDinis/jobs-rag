@@ -116,3 +116,10 @@ The first sizing, kept for the record:
 - Until then every environment is the local Docker Postgres. The code stays plain Postgres, so the
   production target is one `DATABASE_URL`. No Neon project is created before the decision.
 
+## 2026-12-22: the public repo is a new repo with filtered history (#199, #217)
+
+- `jobs-rag` is new: main's history rewritten with `git filter-repo` (server paths, alias and script names, the
+  owner's job-application lines, and a photo app's name removed; the personal author e-mail mailmapped to a GitHub
+  noreply). Final tree identical to the old main. The old repo is private `jobs-rag-archive`: old PRs and closed
+  issues live there. The 25 open issues were transferred and renumbered (map in `docs/company/state/cto.md`).
+
