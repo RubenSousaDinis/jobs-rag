@@ -165,8 +165,8 @@ Changes to the plan as first written, and why:
   - *PR 1b:* the pages against the remote search service over HTTP, and `x-real-ip` as Vercel sets
     it. A server without `IP_HASH_SECRET` shows every search as "paused" (the limiter fails closed,
     the search degrades to words only): the deploy checklist sets the secret first.
-  - *PR 4c:* regenerate the `results`, `explain` and `results-meaning` screenshots on real vectors,
-    then tag `lesson-08`.
+  - *PR 4c:* regenerate the `results`, `explain` and `results-meaning` screenshots on real vectors.
+    `lesson-08` doesn't wait for them: it is tagged on PR 7's merge (`docs/lessons/tags.json`).
   - *PR 6b's list:* the page tells the job's facts passage from the ad by its section name and its
     opening sentence (handoff section 0, item 8). A field on the passage saying who wrote it would
     be sturdier; add it when the chunk rule is next touched.
@@ -369,8 +369,8 @@ Risk levels follow `~/.claude/CLAUDE.md`: 🔴 read line by line, 🟡 read the 
 | 17 | Turnstile on `/match` ✂ | Bot check before the CV match | 🟡 | 0.5 | — | — |
 | 18 | Compare modes ✂ | Vector, text and hybrid side by side for one query, loaded on demand | 🟡 | 0.5 | — | 08 (adds to) |
 
-Days include each PR's lesson draft, which starts as the PR description's Lesson section. Rúben's edit pass (~0.2 per lesson) is counted separately in the cost table above. Every PR that completes a lesson also adds
-the tag `lesson-NN` on its merge commit.
+Days include each PR's lesson draft, which starts as the PR description's Lesson section. Rúben's edit pass (~0.2 per lesson) is counted separately in the cost table above. After merging
+a PR that completes a lesson, the CTO tags it (`pnpm lessons:tags --push`, spec §20.1).
 
 ✂ = cuttable. None of 14–18 is needed for launch.
 
@@ -572,7 +572,7 @@ and a contract between two deploys. Design: spec §14.
 - **Verify:** the results table in the PR; scoring unit tests.
 - **Not verified:** answer quality (PR 14).
 - **Needs Rúben:** ~2 hours of labelling the snapshot gold set. No one else can do it.
-- **Lesson 07** (measuring retrieval), tag `lesson-07`.
+- **Lesson 07** (measuring retrieval), tag `lesson-07` once it covers the real snapshot.
 
 ### PR 7 — Search UI, no LLM 🟡
 
@@ -660,7 +660,7 @@ at the free tier's rate limit.
     with `pnpm crawl --refetch`, which embeds nothing for a tags-only change.
 - **Verify:** the `crawl_runs` rows for three consecutive days; the measurements table; one forced
   failure of the health check.
-- **Lesson 12** draft (what changed at full size: the estimates of spec §13–14 beside the measured values), tag `lesson-12`.
+- **Lesson 12** draft (what changed at full size: the estimates of spec §13–14 beside the measured values), tag `lesson-12` once it is complete.
 - **Stop and say so if:** Ashby returns 429s (A1); the database passes 4 GB (A3, raised from 3 GB
   by the pilot's sizes); p95 > 1 s (A4); the run won't finish by 01-13 (then launch on the boards
   embedded so far); the running Voyage total nears 150 M tokens.
@@ -687,7 +687,7 @@ at the free tier's rate limit.
   - [ ] No real ad text in any commit: `git log -p` searched for three marker phrases taken from real ads in `fixtures/real/`.
   - [ ] No secret in history (a secret scanner run over the whole history).
   - [ ] Fresh clone on a clean machine: the README's no-keys commands run; `pnpm eval --corpus fixture` reproduces the committed row.
-  - [ ] Lessons 01–07 edited; 08–12 present and marked "Draft"; tags `lesson-01` to `lesson-12` pushed.
+  - [ ] Lessons 01–07 edited; 08–12 present and marked "Draft"; `pnpm lessons:check --strict` passes (spec §20.1).
   - [ ] Repository switched to public (Rúben does this himself).
 - **Verify:** the checklist with a link or screenshot per line.
 

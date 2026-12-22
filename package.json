@@ -44,6 +44,8 @@
     "storage:report": "tsx scripts/storage-report.ts",
     "measure:hop": "tsx scripts/measure-hop.ts",
     "measure:cold-limit": "tsx scripts/measure-cold-limit.ts",
+    "lessons:check": "tsx scripts/lesson-tags.ts check",
+    "lessons:tags": "tsx scripts/lesson-tags.ts tags",
     "match:example": "tsx scripts/match-example.ts"
   },
   "dependencies": {

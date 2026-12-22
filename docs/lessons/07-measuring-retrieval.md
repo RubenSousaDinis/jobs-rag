@@ -2,7 +2,7 @@
 
 # 07. Measuring retrieval
 
-> Not tagged yet: the `lesson-07` tag lands with PR 6b, when the real snapshot's numbers exist.
+> Not tagged yet: the links go to `main` until this lesson covers the real snapshot's numbers too.
 > This draft covers the half that needs no keys: the harness and the synthetic corpus.
 
 ## The concept
