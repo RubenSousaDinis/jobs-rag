@@ -1979,3 +1979,20 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic $0; Voyage 0 (total ~67.4M).
 - **What went wrong:** 42 of 53 lesson files use a `lesson-NN` tag and this repo has none (only 01, 02 and 09 were ever made, in the old one): filed #37. Found by the CTO after merging; it matters before launch, since the lessons are the product.
 - **Brief lessons:** "first confirm whether the test asserts something the ranking doesn't promise" got the false assertion fixed; a stable seed alone would have hidden it. For tests with real timeouts, ask for a repeat run under load in the brief.
+
+## 2026-12-22 (build run, 16:02–17:00 UTC): PRs 5y (#39, bug #36) and 13d (#40, bug #37) merged; 41 lesson tags pushed
+
+- **Frontier:** no directives; no answers on #20, #21, #23, #33. #10 still has no `ready-for-build`. #36 and #37 were the only buildable issues and ran in parallel.
+- **PR 5y warm-up timeout test (#39, ai-engineer): merged, 0 rejections.** 19 tool calls, ~22 min, ~108k subagent tokens. Test-only.
+  - Cause, from the engineer's server log: in 6 of 100 old-test runs the test's own 1 ms limit cancelled `begin` (4) or the `set local` that lifts it (2). The limit is now 500 ms, with no fixed sleep.
+  - Review: 26 lines, read line by line instead of two review subagents. CTO: 24 runs at four at a time pass; without the lift 3 of 3 fail.
+  - **Not verified:** the loops on a GitHub runner. The old test itself never gave the "user request" wording; only the reduced loops did.
+- **PR 13d lesson tags (#40, backend-engineer): merged after 1 rejection.** 38 tool calls, ~37 min over two rounds.
+  - Rejected for: a tag for lesson 12, which isn't finished (tags never move); a mapped commit outside `main` passed the check; seven link forms were skipped silently; `--push` planned a second time; docs that disagreed. The first three came from the two review subagents.
+  - CTO: 41/41; on a squashed local copy 41 tags created, then 0, `--strict` ok; the off-main commit and all seven link forms fail.
+  - **On GitHub:** 41 tags pushed, `--strict` finds 199 links to 41 tags, none broken; 4 linked files opened at their tag through the API. The CI step takes 2–3 s.
+  - A commits-only fetch (`--filter=tree:0`), the CTO's suggestion, worked on the Mac and crashed git on the CI runner. CI fetches the full history instead (~1 MB).
+- **Filed:** #41 (lessons 03, 07 and 12 aren't finished; CPO's priority).
+- **Spend:** Anthropic $0; Voyage 0 (total ~67.4M).
+- **What went wrong:** the CTO's first end-to-end rerun failed on a zsh quoting slip in its own command, not on the PR; run again. The three stale local tags (`lesson-01`, `02`, `09`, still in the archive) were deleted from the Mac's clone and replaced by the new ones.
+- **Brief lessons:** asking for the end-to-end on a *squashed* copy mattered: unsquashed, the PR's own lesson had three possible commits and `--strict` failed.
