@@ -35,6 +35,7 @@ export function checkLessons(options: { cwd: string; mode: CheckMode; remote?: s
   const { cwd, mode, remote = "origin" } = options;
   const docs = readDocs(cwd, "HEAD");
   const state = readRemote(cwd, remote);
+  ensureMainHistory(cwd, remote, state.main);
   const problems = docs.malformed.map(
     (m) =>
       `${m.file}:${m.line}  ${m.target}\n    names a lesson tag in a form this check can't follow, or that GitHub can't.` +
@@ -44,7 +45,6 @@ export function checkLessons(options: { cwd: string; mode: CheckMode; remote?: s
 
   let base: Docs | undefined;
   if (mode === "pr") {
-    ensureCommits(cwd, remote, [state.main]);
     base = readDocs(cwd, state.main);
   }
 
@@ -106,7 +106,6 @@ export function checkLessons(options: { cwd: string; mode: CheckMode; remote?: s
 
   const mappedCommits = Object.values(docs.map).map((m) => m.commit);
   ensureCommits(cwd, remote, [...mappedCommits, ...[...lookups.values()].map((l) => l.commit).filter((c) => c !== "HEAD")]);
-  if (mappedCommits.length) ensureMainHistory(cwd, remote, state.main);
   for (const [tag, { commit }] of Object.entries(docs.map)) {
     if (isOnMain(cwd, commit, state.main)) continue;
     problems.push(

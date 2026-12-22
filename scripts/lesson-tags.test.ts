@@ -277,7 +277,6 @@ describe("checkLessons with the committed map", () => {
       git(r.root, "clone", "-q", "--depth=1", "--no-tags", "-b", "pr", `file://${r.remote}`, dir);
       return checkLessons({ cwd: path.join(r.root, dir), mode: "pr" }).problems;
     };
-    git(r.remote, "config", "uploadpack.allowFilter", "true");
     expect(check(onMain, "ci-good")).toEqual([]);
     const problems = check(side, "ci-bad");
     expect(problems).toHaveLength(1);

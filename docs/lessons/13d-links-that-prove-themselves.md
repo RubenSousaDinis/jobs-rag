@@ -23,11 +23,11 @@ The idea that solves it: **allow what is new, not what is missing**. A pull requ
 - [`lesson-links.ts`](../../../../blob/lesson-13d/scripts/lesson-links.ts): finds the links in a
   text. It resolves each one as GitHub does, so a missing `../` is caught too.
 - [`lesson-git.ts`](../../../../blob/lesson-13d/scripts/lesson-git.ts): asks the remote for its tags,
-  fetches only the commits it lacks, and lists the files in each.
+  fetches the commits it lacks, and lists the files in each.
 - [`lesson-tags.ts`](../../../../blob/lesson-13d/scripts/lesson-tags.ts): the check and the tag
   command.
 - [`tags.json`](../../../../blob/lesson-13d/docs/lessons/tags.json): the commit agreed for each of
-  the 41 older tags, with the reason.
+  the 40 older tags, with the reason.
 - PR: 13d (issue #37).
 
 What the check does when a tag is missing depends on where it runs:
@@ -47,24 +47,30 @@ stops, and a person chooses.
 
 ## What was measured
 
-Every number is measured, on 2026-12-22.
+Everything was run on 2026-12-22, before any tag existed. The letter says which command gave it.
 
-| What | Value | Command |
-|---|---|---|
-| Lesson tags on GitHub before | 0 of the 41 that lessons link to | `git ls-remote --tags origin 'lesson-*'` |
-| Older tags with exactly one possible merge | 33 of 41 | `pnpm lessons:tags`, without `tags.json` |
-| Older tags where a person had to choose | 8 of 41 | same |
-| Linked files missing at the chosen commit | 0 | `pnpm lessons:check` |
-| Links checked, with all tags made in a local copy | 201 links, 42 tags, 0 broken | `pnpm lessons:check --strict` |
+| Variant | Metric | Value | Measured / estimated | Command |
+|---|---|---|---|---|
+| Before | Lesson tags on GitHub, for the 41 that lessons linked to | 0 | Measured | A |
+| Chosen: a person decides when several merges fit | Broken links, of 199 to 41 tags | 0 | Measured | B |
+| | Older tags with one possible merge / several | 31 / 9 | Measured | C |
+| | Time of the check in CI | @SECS@ s | Measured | the step's time in the PR's CI run |
+| Lost: always take the first merge | Broken links | 8 | Measured | D |
+| Lost: always take the last merge | Broken links | 0 | Measured | D |
+| | Tags on a different commit from the chosen one, of 40 | 7 | Measured | D |
+| Lost: link to `main`, with no tags | Linked files that already differ on `main`, of 144 | 67 | Measured | E |
+| Lost: allow a missing tag for an hour | | not run | | |
 
-**What lost.**
+- **A:** `git ls-remote --tags origin 'lesson-*'`
+- **B:** `pnpm lessons:check`; after the push of the tags to a local copy, `pnpm lessons:check --strict`
+- **C:** remove `docs/lessons/tags.json`, commit, run `pnpm lessons:tags`
+- **D:** put each lesson's first or last merge in `tags.json`, commit, run `pnpm lessons:check`
+- **E:** a throwaway script, not committed: it compared each linked file at its tag with `main`
 
-- *Link to `main`.* No tags to manage, but the code under the link drifts away from the text.
-- *Always take the first merge.* Lesson 01 was started in one pull request and finished in the next.
-  At the first one, four of the files it links don't exist.
-- *Always take the last merge.* Lesson 09 gained two sections about later work. The last merge is a
-  different state of the project from the one the lesson teaches.
-- *Allow a missing tag for an hour.* The same commit would pass and then fail with no change to it.
+**Why they lost.** The first merge breaks lessons that took more than one pull request, such as 01 and
+10. The last merge has no broken link, so the check can't object, but lesson 09 would then show the
+project two features later than the one it teaches. Links to `main` never break and slowly become
+wrong. A time limit would make the same commit pass now and fail later with no change to it.
 
 ## Pitfalls
 
@@ -74,9 +80,11 @@ Every number is measured, on 2026-12-22.
 - **"New" needs a second condition.** A typo such as 50 for 05 is also a tag `main`
   has never seen. So a new tag must belong to a lesson file with that number, and that lesson must
   link to it.
-- **CI has almost no git history.** It downloads one commit. Fetching the other commits by their
-  exact ids takes about a second and a half. Using the same `--depth=1` in a developer's full clone
-  would cut its history, so the script only does that when the clone is already shallow.
+- **A link the check can't read must fail.** The first version skipped links such as `raw/` or
+  `blob/Lesson-02`. A skipped link looks the same as a good one, so now it is reported.
+- **CI has almost no git history.** It downloads one commit, so the script fetches the rest of
+  `main`. We first fetched only the list of commits, without files, to save time. It passed the tests
+  and crashed git on the CI machine. The full history was about 1 MB more: measure before saving.
 - **A path that exists can still be the wrong code.** The check knows the file is there. It doesn't
   know the text still describes it. That is why a person chose when several merges fit.
 

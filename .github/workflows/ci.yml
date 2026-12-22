@@ -60,8 +60,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      # Lessons link to code at git tags. Reads the tags from GitHub and fetches only the commits it
-      # needs. A PR may add a lesson before its tag exists; on main, right after the merge, a missing
+      # Lessons link to code at git tags. Reads the tags from GitHub and fetches main's history
+      # (about 1 MB more). A PR may add a lesson before its tag exists; on main, right after the merge, a missing
       # tag is only reported, and the next PR fails on it (docs/spec.md §20.1). Forks have no tags.
       - name: Lessons link to tags and files that exist
         if: github.repository == 'RubenSousaDinis/jobs-rag'

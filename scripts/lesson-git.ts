@@ -48,25 +48,20 @@ export function readRemote(cwd: string, remote: string): RemoteState {
   return { main, tags };
 }
 
-/** Fetches only the commits this clone lacks. Writes no branch or tag. */
+/** Fetches the commits this clone lacks, and only those. Writes no branch or tag. */
 export function ensureCommits(cwd: string, remote: string, shas: Iterable<string>): void {
   const missing = [...new Set(shas)].filter((sha) => !gitOk(cwd, "cat-file", "-e", `${sha}^{commit}`));
-  if (missing.length === 0) return;
-  // --depth on a full clone would cut its history, so it is only for clones that are already shallow.
-  const depth = isShallow(cwd) ? ["--depth=1"] : [];
-  git(cwd, "fetch", "-q", "--no-tags", "--no-write-fetch-head", ...depth, remote, ...missing);
+  if (missing.length) git(cwd, "fetch", "-q", "--no-tags", "--no-write-fetch-head", remote, ...missing);
 }
 
 /**
- * Makes `main`'s list of commits complete, so "is this commit on main" has an answer. A full clone
- * already has it. A shallow one (CI) gets the commits without their files, which takes about a
- * second. Call it after `ensureCommits`: that one fetches files, and skips commits it already sees.
+ * Gives this clone all of `main`, so every merge can be read and "is this commit on main" has an
+ * answer. CI's clone is shallow: the rest of the history adds about 1 MB to it. Fetching only the
+ * commits (`--filter=tree:0`) looks cheaper, but crashed git on the CI runner.
  */
 export function ensureMainHistory(cwd: string, remote: string, main: string): void {
+  if (isShallow(cwd)) git(cwd, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--unshallow", remote, main);
   ensureCommits(cwd, remote, [main]);
-  if (isShallow(cwd)) {
-    git(cwd, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--unshallow", "--filter=tree:0", remote, main);
-  }
 }
 
 export function isOnMain(cwd: string, commit: string, main: string): boolean {
