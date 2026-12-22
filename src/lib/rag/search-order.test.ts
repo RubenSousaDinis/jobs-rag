@@ -32,9 +32,52 @@ const QUERIES = ["engineer", "manager", "customer support associate", "senior ba
 /** What a reader of the result sees, without the ids that are allowed to change. */
 const shape = (r: SearchResult) => r.jobs.map((j) => ({ job: j.jobId, chunks: (j.matchedChunks ?? []).map((c) => c.text) }));
 
+const sql_cols = "id, job_id, position, heading, text, hash, model, embedding, function, seniority, workplace, countries, regions, salary_max_eur, published_at";
+
+/**
+ * Writes every chunk back, in `order`, into an index that holds live rows only and has nothing left
+ * for a vacuum to do. `id` is the expression for the new ids.
+ *
+ * The index sizes tiers by its entries, dead rows' included (tierSize), so a leftover dead copy
+ * changes the hits whatever the order or the ids: that is issue #32, not what these tests are about.
+ * A delete or an update and a vacuum leave them behind when another session here (an autovacuum
+ * worker, say) holds an old enough snapshot (PR 5ac, #65). A truncate starts new, empty files, so no
+ * dead row can stay. One transaction: the temp table lives on one connection.
+ */
+async function rewriteChunks(order: string, id = "id"): Promise<void> {
+  await db.sql.begin(async (tx) => {
+    await tx.unsafe(`create temp table moved on commit drop as select ${sql_cols} from chunks`);
+    await tx.unsafe(`truncate chunks`);
+    await tx.unsafe(`insert into chunks (${sql_cols}) select ${sql_cols.replace(/^id/, id)} from moved order by ${order}`);
+  });
+  // Moves the new rows out of the GIN pending list and refreshes the statistics. Left there, the next
+  // autovacuum would move them during the searches, and rows count twice meanwhile (PR 5ae, #68).
+  await db.sql.unsafe(`vacuum analyze chunks`);
+}
+
+/** Fails unless the index holds each tier's live rows and nothing else. */
+async function expectOnlyLiveEntries(tiers: readonly string[]): Promise<void> {
+  const entries = await db.sql.begin(async (tx) => {
+    const sizes: (number | null)[] = [];
+    for (const tier of tiers) sizes.push(await tierSize(tx as unknown as typeof db.sql, tier));
+    return sizes;
+  });
+  const live: number[] = [];
+  for (const tier of tiers) live.push((await db.sql<{ n: number }[]>`select count(*)::int as n from chunks where tsv @@ to_tsquery('simple', ${tier})`)[0]!.n);
+  expect(entries, "index entries per tier: only live rows").toEqual(live);
+}
+
+// This used to reverse the ids with an update of every row. The next autovacuum then moved the new
+// rows into the word index while the old copies were still in it: "engineer" went from 573 entries to
+// 2,292, past the candidate cap, and the search read other chunks (#32). The ids had no part in it
+// (PR 5ae, #68). Now both sides are written the same way, so only the ids differ.
 it("reversing every chunk id changes no ranking and no matched passage", async () => {
   const run = (query: string) => search({ sql: db.sql, embedder: null, now }, { query, mode: "text", noCache: true });
-  const before = await Promise.all(QUERIES.map(run));
+  const runAll = async () => {
+    const results = await Promise.all(QUERIES.map(run));
+    for (const r of results) await expectOnlyLiveEntries(candidateTiers(r.terms.kept));
+    return results;
+  };
   // The tie is real, asserted so a corpus change can't make this test vacuous: in "engineer"'s
   // top 200, more chunks share a score than not.
   const [tie] = await db.sql<{ tied: number }[]>`
@@ -43,11 +86,21 @@ it("reversing every chunk id changes no ranking and no matched passage", async (
   expect(tie!.tied).toBeGreaterThan(100);
 
   const [top] = await db.sql<{ max: string }[]>`select max(id)::text as max from chunks`;
-  // New ids are all above the old ones (no key collides mid-update) and in the opposite order.
-  await db.sql`update chunks set id = ${Number(top!.max) + 1_000_000} - id`;
-  const after = await Promise.all(QUERIES.map(run));
-
-  for (let i = 0; i < QUERIES.length; i++) expect(shape(after[i]!), QUERIES[i]).toEqual(shape(before[i]!));
+  // A snapshot older than both rewrites, held to the end, as in the next test: the session that
+  // would keep an update's dead rows in the index is always here.
+  const other = connect(db.url, { max: 1 });
+  try {
+    await other.sql.begin("isolation level repeatable read", async (snapshot) => {
+      await snapshot`select 1`;
+      await rewriteChunks("job_id, hash");
+      const before = await runAll();
+      await rewriteChunks("job_id, hash", `${Number(top!.max) + 1_000_000} - id`); // the opposite order
+      const after = await runAll();
+      for (let i = 0; i < QUERIES.length; i++) expect(shape(after[i]!), QUERIES[i]).toEqual(shape(before[i]!));
+    });
+  } finally {
+    await other.close();
+  }
 });
 
 // PR 5h: when the candidate cap binds, which chunks of the last tier are read must not depend on
@@ -65,29 +118,9 @@ it("with the candidate cap binding, rewriting the table in another physical orde
     const byId = new Map(rows.map((r) => [Number(r.id), r.k]));
     return hits.map((h) => byId.get(h.id));
   };
-  // The index sizes tiers by its entries, dead rows' included (tierSize), so a leftover dead copy
-  // changes the hits whatever the order: that is issue #32, not what this test is about. A delete
-  // and a vacuum leave them behind when another session here (an autovacuum worker, say) holds an
-  // old enough snapshot; the likely reason this test failed beside a busy suite, not proven (PR 5ac,
-  // #65). A truncate starts new, empty files, so no dead row can stay. One transaction: the temp
-  // table lives on one connection.
   const rewrite = async (order: "asc" | "desc") => {
-    await db.sql.begin(async (tx) => {
-      await tx.unsafe(`create temp table moved on commit drop as select ${sql_cols} from chunks`);
-      await tx.unsafe(`truncate chunks`);
-      await tx.unsafe(`insert into chunks (${sql_cols}) select ${sql_cols} from moved order by job_id ${order}, hash ${order}`);
-    });
-    // Moves the new rows out of the GIN pending list (see the test below) and refreshes the statistics.
-    await db.sql.unsafe(`vacuum analyze chunks`);
-    const tiers = candidateTiers(terms);
-    const entries = await db.sql.begin(async (tx) => {
-      const sizes: (number | null)[] = [];
-      for (const tier of tiers) sizes.push(await tierSize(tx as unknown as typeof db.sql, tier));
-      return sizes;
-    });
-    const live: number[] = [];
-    for (const tier of tiers) live.push((await db.sql<{ n: number }[]>`select count(*)::int as n from chunks where tsv @@ to_tsquery('simple', ${tier})`)[0]!.n);
-    expect(entries, "index entries per tier: only live rows").toEqual(live);
+    await rewriteChunks(`job_id ${order}, hash ${order}`);
+    await expectOnlyLiveEntries(candidateTiers(terms));
   };
   // What a scan of the cut tier meets first: the rows a cut in table order would take.
   const metFirst = async () => (await db.sql<{ id: string }[]>`select id::text from chunks where tsv @@ to_tsquery('simple', 'engin & !python') order by ctid limit ${CAP}`).map((r) => r.id);
@@ -164,5 +197,3 @@ it("a vacuum moving new rows into the word index changes no ranking and no match
     await vacuum.close();
   }
 }, 60_000);
-
-const sql_cols = "id, job_id, position, heading, text, hash, model, embedding, function, seniority, workplace, countries, regions, salary_max_eur, published_at";
