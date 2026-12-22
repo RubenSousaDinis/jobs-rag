@@ -516,7 +516,8 @@ function combinations<T>(xs: readonly T[], m: number): T[][] {
  * one, and so on down to those holding any word. Disjoint, and together exactly the chunks holding
  * any word, so when they fit TEXT_CANDIDATES nothing changes. When they don't, the cap is filled
  * from the top tier down and only the last tier it reaches is cut: a chunk with more of the query's
- * words is never left out for one with fewer.
+ * words is never left out for one with fewer. The index can briefly break "disjoint", while a vacuum
+ * moves new rows into it: see textQuery.
  *
  * The tiers come from the GIN index alone (AND, OR and NOT of posting lists), so choosing the
  * candidates reads no table row: the heap is read for the candidates only.
@@ -640,6 +641,9 @@ function textQuery(sql: Sql, terms: readonly TextTerm[], plan: readonly TierPlan
   // to the main index word by word, so a scan meanwhile finds a chunk whole in the list and with some
   // of its words in the index. RRF adds a score per appearance, so those chunks jumped the queue. The
   // distinct keys are the sort keys, which end in the unique (job_id, hash): no second sort.
+  // Not covered: this runs after the cap. When the words match more than `candidates` chunks, a
+  // duplicate still takes a slot, and tierSize counts it, so the set read can change until the
+  // vacuum ends, as it does with dead rows.
   // No tier at all (every word in no chunk): one tier that matches nothing keeps the SQL valid.
   const tiers = (plan.length > 0 ? plan : [{ tsquery: candidateTiers(terms)[0]!, slice: 1 }]).map(
     (tier) => sql`(

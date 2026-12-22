@@ -29,21 +29,34 @@ The fix in [`search.ts`](../../../../blob/lesson-05w/src/lib/rag/search.ts) keep
 [`search-order.test.ts`](../../../../blob/lesson-05w/src/lib/rag/search-order.test.ts) runs a vacuum
 throttled to a crawl (`vacuum_cost_delay`), which holds the index mid-move while it searches.
 
+- PR: [#30](https://github.com/RubenSousaDinis/jobs-rag/pull/30) (issue #27).
+
 ## What was measured
 
-| Check | Before | After |
-|---|---|---|
-| Passages returned mid-move (117 match) | 132 | 117 |
-| Searches with a changed order, vacuum or list flush looping beside them | 17 of 480, all CI's exact order | 0 of 480 |
-| The test file on fresh databases | 1 CI failure; 0 of 25 locally, under CPU load | 0 of 25 fail |
-| Fixture eval, text mode | recall@10 96.5%, MRR 0.904 | the same, line for line |
-| Median time, 10 queries, 62,440 passages | 9–49 ms | mostly within 2 ms; worst +7 ms on one run, +2 ms on another |
+Every number is measured, on a laptop with Postgres 17.9. The letter says which command produced it.
+
+| Check | Before | After | Command |
+|---|---|---|---|
+| Passages returned mid-move (117 match) | 132 | 117 | A |
+| The test file on 25 fresh databases | 0 fail, under CPU load (CI had failed once) | 0 fail | A, repeated |
+| Fixture eval, text mode | recall@10 96.5%, MRR 0.904 | the same, line for line | B |
+| Searches with a changed order, vacuum or list flush looping beside them | 17 of 480, all CI's exact order | 0 of 480 | C |
+| Median time, 10 queries, 62,440 passages | 9–49 ms | mostly within 2 ms; the worst query +7 ms in each of two runs | C |
+
+- **A:** `pnpm vitest run src/lib/rag/search-order.test.ts`. For "before", remove `distinct on (…)`.
+- **B:** `pnpm eval --corpus fixture`
+- **C:** throwaway scripts, not committed, so no command reruns these. The first looped `vacuum` or
+  `select gin_clean_pending_list(…)` on a fresh fixture database while searching. The second copied
+  the fixture 40 times and timed the old and new code in turn.
 
 **What lost.** The first theory was *dead rows*: the test updates every row, and tier sizes count the
 old copies. It is a real effect, but it couldn't cause this failure: the query matches 117 passages
 and the cap is 2,000. Computing the rare-word flag after the cut, to save work, was slower.
 
-**What stays open.** Past the cap, dead rows do move results a little. On the 62,440-passage copy,
+**What stays open.** The fix runs after the 2,000-passage cap. When a query matches more than that,
+a duplicate still uses up a slot, and tier sizes count it, so the passages read can still change
+mid-move. That comes from reading the query; it wasn't measured. Past the cap, dead rows also move
+results a little (command C). On the 62,440-passage copy,
 with 20% of rows updated and not vacuumed, 8 queries kept 16 to 20 of their 20 cards, always with
 the same first card. A vacuum restores the clean order exactly.
 

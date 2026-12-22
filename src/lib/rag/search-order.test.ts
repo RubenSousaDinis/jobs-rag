@@ -125,7 +125,9 @@ it("a vacuum moving new rows into the word index changes no ranking and no match
     }
     await db.sql`select pg_cancel_backend(${backend!.pid})`;
     await vacuuming;
-    expect(checked).toBe(5); // the window was open for whole searches, or this proved nothing
+    // One search inside the window proves it (without the fix each returns 132 hits, not 117); none
+    // would prove nothing. Up to five, but not required: a slow runner may fit fewer.
+    expect(checked).toBeGreaterThanOrEqual(1);
   } finally {
     await vacuum.close();
   }
