@@ -160,12 +160,11 @@ describe("states 3 to 7: refused before the match", () => {
 });
 
 describe("state 8: cancelled", () => {
-  it("counts, and says the window when it is known", () => {
-    const c = cancelledNotice({ used: 2, left: 1 });
+  it("says it usually counts, and gives no number: the page can't know how the match ends (#43)", () => {
+    const c = cancelledNotice();
     expect(c.heading).toBe("Match cancelled.");
-    expect(c.sentence).toBe("Your CV is still in the box. The cancelled match counted as one of today’s 3: the limit counts starts, not answers.");
-    expect(c.why).toEqual(["2 of 3 used · 1 left today"]);
-    expect(cancelledNotice(null).why).toEqual([]);
+    expect(c.sentence).toBe("Your CV is still in the box. The cancelled match usually still counts as one of today’s 3: it goes on without you, and only some failures on our side give it back.");
+    expect(c.why).toEqual([]);
   });
 });
 
@@ -281,7 +280,7 @@ describe("state 23: slow, and the wait's words", () => {
     expect(WAIT_WORDS.slow).toBe("Writing the reasons gives up 60 seconds after it started, and the page then shows the jobs without reasons. The whole match takes 90 seconds at the very most.");
     expect(WAIT_WORDS.slowAfterS).toBe(20);
     expect(WAIT_WORDS.steps(199).map((s) => s.name)).toEqual(["Reading your CV", "Searching 199 jobs", "Writing the reasons"]);
-    expect(WAIT_WORDS.cancelNote).toBe("Cancelling stops the wait and brings back the form with your CV. The match still counts as one of today’s 3.");
+    expect(WAIT_WORDS.cancelNote).toBe("Cancelling stops the wait and brings back the form with your CV. The match usually still counts as one of today’s 3.");
   });
 });
 

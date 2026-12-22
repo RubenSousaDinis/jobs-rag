@@ -27,17 +27,25 @@
 // When is the day's match counted? At the start, after the CV passes the guard and before the first
 // model call. Whether a match that fails later keeps it depends on whose fault the failure is.
 //
-//   Given back, because the visitor can't cause it:
+//   Given back, as failures on our side:
 //     - the profile call times out, or the API errors or can't be reached (issue #43);
 //     - the budget or the ledger refuses the profile call after the slot was taken: nothing was
 //       sent (issue #43);
 //     - the search service can't serve the match, `unavailable` (issue #179).
+//   We know of no way for a visitor to cause these, but it isn't ruled out. For a 4xx: it can be our
+//   own fault (the request's shape, the API account), so it is given back too. The known way for a CV
+//   to cause one, a lone surrogate, is closed in redact.ts; another may exist. For a timeout: nobody
+//   has measured whether a CV can slow the call enough. The site's 30 a day bounds what is left.
 //   Kept, because the visitor's own input can cause it at will, after a paid call: the model refuses
 //   the CV, its profile is unusable, the search calls the filters `invalid_input`. Given back, those
 //   would let one address try without limit and use up the site's day.
+//   Kept too: a failure at the answer step, because the visitor still gets the jobs; no jobs found,
+//   which is a result; and an internal fault after the slot was taken (a bug), unless the slot had
+//   already gone back.
 //
-// Only the address's slot goes back. The global slot, the ledger row and the budget caps keep every
-// attempt. When giving it back fails, the outcome says the attempt counted.
+// Only the address's slot goes back. The site's slot stays for every match that took one. The ledger
+// has a row for every call that was sent, and none for a call the budget or the ledger refused. When
+// giving the slot back fails, the outcome says the attempt counted.
 
 import type { Sql } from "postgres";
 import { describeRefusal } from "../../limits/messages";
@@ -193,8 +201,8 @@ export type MatchOutcome =
   /**
    * Nothing was sent and nothing spent: the CV, the configuration, the budget or a limit said no.
    * `counted` is false, also when the budget or the ledger refused the profile call after the slot
-   * was taken (a race, or a ledger that went away): the address gets it back. True only when that
-   * give-back failed.
+   * was taken (a race, or a ledger that went away) and the address got it back. True when that
+   * refusal's slot was not given back: the give-back failed, or the run brought its own window.
    */
   | {
       status: "refused";
@@ -211,8 +219,9 @@ export type MatchOutcome =
       failure: ProfileFailure;
       message: string;
       /**
-       * False for `timeout` and `api_error`: the address got its slot back and `limit` says so
-       * (issue #43). `model_refused` and `invalid_output` still count.
+       * False when the address got its slot back, for `timeout` or `api_error`; `limit` then says so
+       * (issue #43). True for those two when the give-back failed or the run brought its own window,
+       * and always for `model_refused` and `invalid_output`.
        */
       counted: boolean;
       removed: RemovedCounts;
@@ -226,8 +235,9 @@ export type MatchOutcome =
       failure: { reason: "unavailable" | "invalid_input" };
       message: string;
       /**
-       * False when the search service couldn't serve the match (`unavailable`): the address got its
-       * slot back and `limit` says so (issue #179). `invalid_input` still counts.
+       * False when the address got its slot back because the search service couldn't serve the match
+       * (`unavailable`); `limit` then says so (issue #179). True when that give-back failed or the
+       * run brought its own window, and always for `invalid_input`.
        */
       counted: boolean;
       removed: RemovedCounts;
@@ -342,7 +352,10 @@ async function budgetedCall(
 interface RunState {
   /** The visitor's window once the slot is taken, and again once it is given back. */
   limit: MatchLimit | null;
-  /** True while this attempt holds one of the day's matches. */
+  /**
+   * True from the moment a slot is taken until the address gets it back. Also true for a run with its
+   * own window (`ownWindow`), which holds no visitor's slot and has none to give back.
+   */
   counted: boolean;
 }
 
@@ -433,8 +446,8 @@ async function run(
   }
   if (!budgetRead.ok) return refused(budgetRead, null);
 
-  // 4. The day's match (3 per address, 30 for the site): taken here, given back only for a
-  // failure the visitor can't cause (header).
+  // 4. The day's match (3 per address, 30 for the site): taken here, given back only for
+  // some failures on our side (header).
   // A scheduled run brings its own window instead and takes no visitor's slot.
   let limit: MatchLimit;
   let ipHash: string | null;
@@ -482,7 +495,7 @@ async function run(
   const profiled = await budgetedCall(budget, "cv_profile", profileRequest, ipHash, deps.timeouts?.profileMs ?? PROFILE_TIMEOUT_MS, log);
   if (!profiled.ok) {
     endProfile("failed");
-    // None of these is the visitor's doing: a timeout, an API error, or a refusal by the budget.
+    // A timeout, an API error, or a refusal by the budget or the ledger: treated as ours (header).
     await giveBack();
     // A budget refusal at the first call is a refusal: nothing was sent and nothing spent.
     if (profiled.failure.reason === "not_allowed") return refused(profiled.failure.refusal, limit);
@@ -508,7 +521,7 @@ async function run(
   if (!found.ok) {
     endSearch("failed");
     log({ step: "search", kind: found.reason });
-    // No jobs for a reason that isn't the visitor's: the address gets its slot back. Not for
+    // Search being down is a failure on our side: the address gets its slot back. Not for
     // `invalid_input`, which the visitor's filters can cause at will after a paid profile call.
     if (found.reason === "unavailable") await giveBack();
     return { status: "failed", step: "search", failure: { reason: found.reason }, message: MESSAGES.searchFailed, counted: state.counted, removed, profile, searches: found.searches, spend, limit, timings: timed() };

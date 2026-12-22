@@ -13,7 +13,7 @@ import type { WireOutcome, WireOutcomeLine, WireStepEvent } from "./wire";
 /**
  * Did the attempt use one of the visitor's daily matches? One that ended with a result did, "no jobs"
  * included. A refusal and a failure say so themselves: they can end before the slot is taken, and
- * one the visitor can't cause gives it back (match.ts header, issues #179 and #43).
+ * some failures on our side give it back (match.ts header, issues #179 and #43).
  */
 export function countedOf(o: MatchOutcome): boolean {
   switch (o.status) {

@@ -344,7 +344,7 @@ describe("the wait", () => {
     expect(said.filter((t) => t === "Taking longer than usual.")).toHaveLength(1);
   });
 
-  it("8 · Cancel: aborts, back to the form with the CV, and the match counted", async () => {
+  it("8 · Cancel: aborts, back to the form with the CV, and no count the page can't know (#43)", async () => {
     // Step 1 started and done, step 2 started.
     answerSteps(linesOf("result").slice(0, 3));
     show();
@@ -356,8 +356,8 @@ describe("the wait", () => {
     expect(signal.aborted).toBe(true);
     expect(box().value).toBe(CV);
     expect(banner().getAttribute("role")).toBe("status");
-    expect(banner().textContent).toBe("Match cancelled.Your CV is still in the box. The cancelled match counted as one of today’s 3: the limit counts starts, not answers.2 of 3 used · 1 left today");
-    expect(document.getElementById("left")!.textContent).toBe("3 a day per address · 1 left today");
+    expect(banner().textContent).toBe("Match cancelled.Your CV is still in the box. The cancelled match usually still counts as one of today’s 3: it goes on without you, and only some failures on our side give it back.");
+    expect(document.getElementById("left")!.textContent).toBe("3 a day per address");
     await focusLandsOn(banner);
   });
 

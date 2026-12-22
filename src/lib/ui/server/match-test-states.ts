@@ -465,7 +465,7 @@ export function matchTestLines(state: MatchTestState, now: Date): TimedLine[] {
   const resetsAt = nextDay(now).toISOString();
   const limit = { max: 3, used: 2, resetsAt };
   const counted = { counted: true, limit };
-  // A failure the visitor can't cause gives the address its slot back (issues #179 and #43).
+  // Some failures on our side give the address its slot back (issues #179 and #43).
   const givenBack = { counted: false, limit: { ...limit, used: limit.used - 1 } };
   const timings = (p: Plan) => ({
     timings: {

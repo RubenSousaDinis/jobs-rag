@@ -302,12 +302,15 @@ export function refusalMessage(r: LimiterRefusal, counted = false): string {
   return `${notice.heading} ${notice.sentence}`;
 }
 
-/** State 8: the visitor cancelled. The match counted: the limit counts starts. */
-export function cancelledNotice(window: { used: number; left: number } | null): MatchNotice {
+/**
+ * State 8: the visitor cancelled. The match goes on, on the server, and may still give its slot back
+ * (match.ts header). The page has stopped listening, so it claims no count and shows no number.
+ */
+export function cancelledNotice(): MatchNotice {
   return {
     heading: HEADINGS.cancelled,
-    sentence: `Your CV is still in the box. The cancelled match counted as one of ${TODAYS}: the limit counts starts, not answers.`,
-    why: window ? [`${window.used} of ${MATCHES_A_DAY} used · ${window.left} left today`] : [],
+    sentence: `Your CV is still in the box. The cancelled match usually still counts as one of ${TODAYS}: it goes on without you, and only some failures on our side give it back.`,
+    why: [],
     action: null,
   };
 }
@@ -510,5 +513,5 @@ export const WAIT_WORDS = {
   keepOpen: "Keep this tab open: the result arrives here and is saved nowhere. Meanwhile you can",
   searchLink: "search the jobs in a new tab",
   cancel: "Cancel",
-  cancelNote: `Cancelling stops the wait and brings back the form with your CV. The match still counts as one of ${TODAYS}.`,
+  cancelNote: `Cancelling stops the wait and brings back the form with your CV. The match usually still counts as one of ${TODAYS}.`,
 } as const;

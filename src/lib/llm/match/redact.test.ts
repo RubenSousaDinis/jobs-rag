@@ -162,8 +162,8 @@ describe("guardCv", () => {
   });
 
   it("replaces a lone surrogate, which is not valid Unicode, and keeps a whole emoji (#43)", () => {
-    // JSON can carry one ("\\ud83d"), and the API rejects a body that holds it: without this, a CV
-    // could make the profile call fail at will and get the day's match back each time.
+    // JSON can carry one ("\\ud83d"), and an API that rejects it would let a CV fail the
+    // profile call on purpose, which gives the day's match back. The real API's answer is untested.
     expect(guardCv("Go \ud83d dev \udc00 \u{1F680}")).toMatchObject({ ok: true, cv: "Go \ufffd dev \ufffd \u{1F680}" });
   });
 

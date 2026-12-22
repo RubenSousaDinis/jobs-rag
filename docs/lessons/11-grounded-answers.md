@@ -77,6 +77,10 @@ so in that race a slot is still lost. The outcome says so (`counted: true`), and
 common case takes none. The same rule for the page: how many matches are left is read from the
 limiter's counters without taking one.
 
+> **2026-12-22, PR 5z:** in that race the address now gets its slot back, and the outcome says
+> `counted: false`. It says true only if giving the slot back fails. See
+> [lesson 5z](5z-whose-fault-is-a-failure.md).
+
 **Don't abort a match the visitor walked away from.** The obvious design ties the model call to the
 request: the tab closes, the call is aborted, nothing more is spent. Here it is the expensive
 choice. A call cut off midway may still be billed, and we can't know for how much, so the ledger

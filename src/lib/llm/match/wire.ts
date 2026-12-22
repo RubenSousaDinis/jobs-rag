@@ -227,7 +227,7 @@ export const outcomeLineSchema = z.strictObject({
   outcome: wireOutcomeSchema,
   /**
    * Did this attempt use one of the day's matches? True once the slot is taken, unless it was given
-   * back: for a failure the visitor can't cause (the profile call timing out or erroring, the budget
+   * back: for a failure on our side (the profile call timing out or erroring, the budget
    * refusing it, search being down; match.ts header, issues #179 and #43). The page's "this did /
    * did not count".
    */

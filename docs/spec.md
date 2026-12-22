@@ -444,10 +444,15 @@ The answer model is an env var; `llm_usage` records which model actually answere
 | Any page | Vercel's DDoS mitigation + up to 3 WAF rules on Hobby **(D)** | | |
 
 A CV match takes its slot before the first model call. The address gets the slot back when the match
-fails for a reason the visitor can't cause: the profile call times out, errors or can't be reached;
-the budget or the ledger refuses that call; or search is down. A CV the model refuses, an unusable
-profile, filters the search rejects and "no jobs" still count. The site's 30 a day and the ledger
-keep every attempt (issues #179 and #43).
+fails on our side: the profile call times out, errors (any status) or can't be reached; the budget or
+the ledger refuses that call; or search is down. A CV the model refuses, an unusable profile, filters
+the search rejects and "no jobs" still count (issues #179 and #43).
+
+- A failure at the answer step still counts: the visitor gets the jobs.
+- An internal fault after the slot was taken keeps it, unless the slot had already gone back.
+- The site's 30 a day keeps every match that took a slot. The ledger has a row for every call sent,
+  and none for a call the budget or the ledger refused.
+- That a CV can cause a 4xx or a timeout isn't ruled out. The site's 30 a day bounds it.
 
 **Cost ceiling**
 
