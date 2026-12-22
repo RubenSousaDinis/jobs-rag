@@ -3,7 +3,7 @@
 // lesson tags that point at commits from before the repo's history was rewritten.
 
 import { execFileSync } from "node:child_process";
-import { LESSONS_DIR, MAP_FILE, TEMPLATE_FILE, findLessonLinks, parseTagMap } from "./lesson-links";
+import { LESSONS_DIR, MAP_FILE, TEMPLATE_FILE, findLessonLinks, findMentions, parseTagMap } from "./lesson-links";
 import type { LessonLink, MalformedLink, TagMap } from "./lesson-links";
 
 export function git(cwd: string, ...args: string[]): string {
@@ -70,6 +70,8 @@ export interface Docs {
   files: string[];
   links: LessonLink[];
   malformed: MalformedLink[];
+  /** Every lesson tag named anywhere in a file, with that file. */
+  mentions: Map<string, string>;
   map: TagMap;
 }
 
@@ -79,9 +81,11 @@ export function readDocs(cwd: string, commit: string): Docs {
     .split("\0")
     .filter(Boolean);
   const files = listed.filter((f) => f.endsWith(".md") && f !== TEMPLATE_FILE);
-  const docs: Docs = { files, links: [], malformed: [], map: {} };
+  const docs: Docs = { files, links: [], malformed: [], mentions: new Map(), map: {} };
   for (const file of files) {
-    const found = findLessonLinks(file, git(cwd, "show", `${commit}:${file}`));
+    const text = git(cwd, "show", `${commit}:${file}`);
+    const found = findLessonLinks(file, text);
+    for (const tag of findMentions(text)) if (!docs.mentions.has(tag)) docs.mentions.set(tag, file);
     docs.links.push(...found.links);
     docs.malformed.push(...found.malformed);
   }

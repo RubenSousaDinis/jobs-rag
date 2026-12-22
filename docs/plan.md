@@ -369,8 +369,8 @@ Risk levels follow `~/.claude/CLAUDE.md`: 🔴 read line by line, 🟡 read the 
 | 17 | Turnstile on `/match` ✂ | Bot check before the CV match | 🟡 | 0.5 | — | — |
 | 18 | Compare modes ✂ | Vector, text and hybrid side by side for one query, loaded on demand | 🟡 | 0.5 | — | 08 (adds to) |
 
-Days include each PR's lesson draft, which starts as the PR description's Lesson section. Rúben's edit pass (~0.2 per lesson) is counted separately in the cost table above. Every PR that completes a lesson also adds
-the tag `lesson-NN` on its merge commit.
+Days include each PR's lesson draft, which starts as the PR description's Lesson section. Rúben's edit pass (~0.2 per lesson) is counted separately in the cost table above. After merging
+a PR that completes a lesson, the CTO tags it (`pnpm lessons:tags --push`, spec §20.1).
 
 ✂ = cuttable. None of 14–18 is needed for launch.
 
@@ -687,7 +687,7 @@ at the free tier's rate limit.
   - [ ] No real ad text in any commit: `git log -p` searched for three marker phrases taken from real ads in `fixtures/real/`.
   - [ ] No secret in history (a secret scanner run over the whole history).
   - [ ] Fresh clone on a clean machine: the README's no-keys commands run; `pnpm eval --corpus fixture` reproduces the committed row.
-  - [ ] Lessons 01–07 edited; 08–12 present and marked "Draft"; tags `lesson-01` to `lesson-12` pushed.
+  - [ ] Lessons 01–07 edited; 08–12 present and marked "Draft"; `pnpm lessons:check --strict` passes (spec §20.1).
   - [ ] Repository switched to public (Rúben does this himself).
 - **Verify:** the checklist with a link or screenshot per line.
 

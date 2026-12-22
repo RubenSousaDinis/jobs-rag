@@ -754,10 +754,24 @@ One lesson per concept, each tied to the PR that built it: `docs/lessons/NN-topi
 4. **Pitfalls**: what went wrong on the way, as it happened.
 5. **Try it**: one exercise, 10–20 minutes, with the command to run and what to look for.
 
-**Tags: recommended.** `lesson-NN` is a git tag on the merge commit of the PR that completes the
+**Tags.** `lesson-NN` is a git tag on the merge commit of the PR that completes the
 lesson. `git checkout lesson-04` gives the repository as it was when vector search first worked.
 Lessons link to files at their tag, so the links never rot.
 
+**Who tags, and when.** The CTO, right after merging the PR that completes a lesson: `git pull` on
+`main`, then `pnpm lessons:tags` to see the table, then `pnpm lessons:tags --push`. The command finds
+the merge commit from the lesson file's history and creates every missing tag.
+
+- The author links to `lesson-NN` in the PR, before the tag exists. NN is the start of the lesson's
+  file name. If a later PR will complete the lesson, leave the tag links out until that PR.
+- CI (`pnpm lessons:check`) fails when a link's tag, or its path at that tag, doesn't exist. For a tag
+  that is new in the PR it checks the paths in the PR's own files instead. On `main` a missing tag is
+  only reported. On the next PR it fails, so a forgotten tag blocks merges until someone runs the
+  command.
+- When several merges fit, the command doesn't guess. The choice goes in `docs/lessons/tags.json`
+  with its reason. Tags never move.
+- Tags are read from GitHub and pushed by commit, so an old local `lesson-*` tag has no effect. Don't
+  use `git push --tags`: it would publish those.
 - Rejected: a branch per lesson. Branches need rebasing whenever an early step gets a fix, and drift.
 - Cost of tags: one command per PR. Known limit: a later bug fix doesn't reach an earlier tag. Each
   lesson says so in one line and points at `main` for the current code.

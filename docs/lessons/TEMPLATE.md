@@ -11,7 +11,8 @@ How to use this template (spec §20.1, §20.7):
 - 600–1,000 words. Plain English, short sentences. Define a term once, then keep using it.
 - Every number is real and marked measured or estimated, with the command that produced it.
 - Code is copied from the repo at the lesson's tag (`lesson-NN`), never retyped. Link to files
-  at the tag, not at main.
+  at the tag, not at main. The tag doesn't exist until the PR is merged: that's expected, CI allows
+  it, and the CTO creates it after the merge (spec §20.1).
 - Negative results get the same space as wins. "It tied" is a result.
 - Delete this comment block.
 -->

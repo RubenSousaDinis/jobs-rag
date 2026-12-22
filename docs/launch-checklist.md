@@ -32,7 +32,7 @@ waits.
 | [ ] | Licence texts of the fonts embedded in the design mocks are present, or the fonts removed | CTO | A file listing each font and its licence, or a diff removing them |
 | [ ] | The links in `design/*-research.md` verified or removed (they were written from memory) | CPO | Each link opened; dead or wrong ones removed in a PR |
 | [ ] | Lessons 01–07 edited; 08–12 present and marked "Draft" | Rúben (edit), CTO (presence) | `docs/lessons/`: 01–07 without the Draft line, 08–12 with it |
-| [ ] | Tags `lesson-01` to `lesson-12` pushed | CTO | `git ls-remote --tags origin 'lesson-*'` lists all twelve |
+| [ ] | Every tag the lessons and the README link to is pushed, and every link works | CTO | `pnpm lessons:tags --push` (spec §20.1), then `pnpm lessons:check --strict` prints `ok`. Lesson 03 isn't written and 07 isn't tagged: neither is linked |
 | [ ] | PRDs 001–006 each `shipped` on the deployed app | CPO | Their issues closed with the `shipped` label |
 
 ## 2. Launch day
