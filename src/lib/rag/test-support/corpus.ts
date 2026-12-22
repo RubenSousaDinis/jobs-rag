@@ -1,7 +1,8 @@
 // The fixture corpus in a test database, and stand-in vectors for it. PR 5.
 //
-// Stand-in vectors are pseudo-random unit vectors seeded by the chunk's (job id, hash): they have no
-// meaning, so they prove what the vector side does (plans, filters, row counts, fusion), never how well it ranks.
+// Stand-in vectors are pseudo-random unit vectors seeded by the chunk's (job id, hash): they have
+// no meaning, so they prove what the vector side does (plans, filters, row counts, fusion), never how
+// well it ranks.
 // Every number measured with them is labelled "stand-in vectors". They must never reach the shared
 // `jobsrag` database: a chunk with a vector is skipped by `pnpm embed` for good, so a fake one there
 // would never be replaced by a real one. `fillStandInVectors` refuses that database by name.
