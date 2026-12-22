@@ -1,0 +1,236 @@
+// PR 13d (#37): the lesson-link check and the tag command, over a small real git repo. Each case
+// builds a "GitHub" (a bare repo) and a working clone in a temp folder, commits lessons, and runs
+// the same functions the CLI runs. No mocks: tags, shallow clones and pushes are real git.
+
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { checkLessons, planTags, pushTags } from "./lesson-tags";
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+const IDENTITY = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"];
+
+function git(cwd: string, ...args: string[]): string {
+  return execFileSync("git", [...IDENTITY, ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+}
+
+/** A bare remote and a clone whose `main` holds one tagged-to-be lesson, 01. */
+function setup() {
+  const root = mkdtempSync(path.join(os.tmpdir(), "lesson-tags-"));
+  dirs.push(root);
+  const remote = path.join(root, "github.git");
+  const work = path.join(root, "work");
+  git(root, "init", "-q", "--bare", "-b", "main", remote);
+  git(root, "init", "-q", "-b", "main", work);
+  git(work, "remote", "add", "origin", remote);
+
+  const repo = {
+    root,
+    remote,
+    work,
+    /** Commits `files` (null deletes one) on the current branch and returns the commit. */
+    commit(files: Record<string, string | null>, message = "change"): string {
+      for (const [name, text] of Object.entries(files)) {
+        const file = path.join(work, name);
+        if (text === null) rmSync(file);
+        else {
+          mkdirSync(path.dirname(file), { recursive: true });
+          writeFileSync(file, text);
+        }
+      }
+      git(work, "add", "-A");
+      git(work, "commit", "-q", "-m", message);
+      return git(work, "rev-parse", "HEAD");
+    },
+    push: () => git(work, "push", "-q", "origin", "HEAD:main"),
+    branch: () => git(work, "checkout", "-q", "-b", "pr"),
+    tagRemote: (tag: string, sha: string) => git(work, "push", "-q", "origin", `${sha}:refs/tags/${tag}`),
+    /** What CI has: HEAD only, no history, no tags. */
+    shallowClone(): string {
+      const dir = path.join(root, "ci");
+      git(root, "clone", "-q", "--depth=1", "--no-tags", `file://${remote}`, dir);
+      return dir;
+    },
+  };
+  return repo;
+}
+
+/** A lesson that links one file and its own tree at a tag. */
+const lesson = (tag: string, file = "src/a.ts") =>
+  `# Lesson\n\n> Code at tag [\`${tag}\`](../../../../tree/${tag}).\n\nSee [\`a\`](../../../../blob/${tag}/${file}#L10).\n`;
+
+describe("checkLessons", () => {
+  it("passes when the tag is on the remote and holds every linked path", () => {
+    const r = setup();
+    const sha = r.commit({ "docs/lessons/01-a.md": lesson("lesson-01"), "src/a.ts": "a" });
+    r.push();
+    r.tagRemote("lesson-01", sha);
+    // The file is gone from main since: the link still works, because it points at the tag.
+    r.branch();
+    r.commit({ "src/a.ts": null });
+    const result = checkLessons({ cwd: r.work, mode: "pr" });
+    expect(result.problems).toEqual([]);
+    expect(result.links).toBe(2);
+  });
+
+  it("fails when a linked file isn't in the tag, naming file, line, tag and path", () => {
+    const r = setup();
+    const sha = r.commit({ "docs/lessons/01-a.md": lesson("lesson-01", "src/gone.ts"), "src/a.ts": "a" });
+    r.push();
+    r.tagRemote("lesson-01", sha);
+    const { problems } = checkLessons({ cwd: r.work, mode: "pr" });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("docs/lessons/01-a.md:5");
+    expect(problems[0]).toContain("lesson-01");
+    expect(problems[0]).toContain("src/gone.ts");
+    expect(problems[0]).toContain("Fix:");
+  });
+
+  it("reads the remote's tags, not a stale tag of the same name in the clone", () => {
+    const r = setup();
+    const old = r.commit({ "src/old.ts": "old" });
+    const sha = r.commit({ "docs/lessons/01-a.md": lesson("lesson-01"), "src/a.ts": "a" });
+    r.push();
+    git(r.work, "tag", "lesson-01", old);
+    r.tagRemote("lesson-01", sha);
+    expect(checkLessons({ cwd: r.work, mode: "pr" }).problems).toEqual([]);
+    expect(git(r.work, "rev-parse", "lesson-01")).toBe(old);
+  });
+
+  it("follows an annotated tag to its commit", () => {
+    const r = setup();
+    r.commit({ "docs/lessons/01-a.md": lesson("lesson-01"), "src/a.ts": "a" });
+    r.push();
+    git(r.work, "tag", "-a", "lesson-01", "-m", "annotated");
+    git(r.work, "push", "-q", "origin", "refs/tags/lesson-01");
+    expect(checkLessons({ cwd: r.work, mode: "strict" }).problems).toEqual([]);
+  });
+
+  it("lets a PR add a lesson before its tag exists, and checks its links in the branch", () => {
+    const r = setup();
+    r.commit({ "README.md": "x" });
+    r.push();
+    r.branch();
+    r.commit({ "docs/lessons/02-b.md": lesson("lesson-02"), "src/a.ts": "a" });
+    const ok = checkLessons({ cwd: r.work, mode: "pr" });
+    expect(ok.problems).toEqual([]);
+    expect(ok.waiting).toEqual([expect.stringContaining("lesson-02")]);
+
+    r.commit({ "docs/lessons/02-b.md": lesson("lesson-02", "src/typo.ts") });
+    const { problems } = checkLessons({ cwd: r.work, mode: "pr" });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("src/typo.ts");
+  });
+
+  it("lets a later PR complete a lesson that had no tag link on main", () => {
+    const r = setup();
+    r.commit({ "docs/lessons/02-b.md": "# Draft, not tagged yet\n", "src/a.ts": "a" });
+    r.push();
+    r.branch();
+    r.commit({ "docs/lessons/02-b.md": lesson("lesson-02") });
+    expect(checkLessons({ cwd: r.work, mode: "pr" }).problems).toEqual([]);
+  });
+
+  it("keeps main green right after the merge, then fails the next PR if the tag was forgotten", () => {
+    const r = setup();
+    const merged = r.commit({ "docs/lessons/02-b.md": lesson("lesson-02"), "src/a.ts": "a" });
+    r.push();
+    const main = checkLessons({ cwd: r.work, mode: "after-merge" });
+    expect(main.problems).toEqual([]);
+    expect(main.waiting).toEqual([expect.stringContaining("pnpm lessons:tags --push")]);
+
+    r.branch();
+    r.commit({ "src/other.ts": "b" });
+    const next = checkLessons({ cwd: r.work, mode: "pr" });
+    expect(next.problems).toHaveLength(1);
+    expect(next.problems[0]).toContain("docs/lessons/02-b.md:3");
+    expect(next.problems[0]).toContain("pnpm lessons:tags --push");
+
+    r.tagRemote("lesson-02", merged);
+    expect(checkLessons({ cwd: r.work, mode: "pr" }).problems).toEqual([]);
+  });
+
+  it.each(["pr", "after-merge"] as const)("fails in %s mode on a tag that no lesson owns", (mode) => {
+    const r = setup();
+    r.commit({ "README.md": "x" });
+    r.push();
+    r.branch();
+    r.commit({ "docs/lessons/02-b.md": lesson("lesson-20"), "src/a.ts": "a" });
+    const { problems } = checkLessons({ cwd: r.work, mode });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("docs/lessons/20-");
+  });
+
+  it("fails on a link with the wrong number of ../, which GitHub would answer with a 404", () => {
+    const r = setup();
+    const sha = r.commit({ "docs/lessons/01-a.md": "[a](../../../blob/lesson-01/src/a.ts)", "src/a.ts": "a" });
+    r.push();
+    r.tagRemote("lesson-01", sha);
+    const { problems } = checkLessons({ cwd: r.work, mode: "pr" });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("docs/lessons/01-a.md:1");
+  });
+
+  it("checks the README's links too", () => {
+    const r = setup();
+    r.commit({ "README.md": "x" });
+    r.push();
+    r.branch();
+    r.commit({ "README.md": "\n[01](../../tree/lesson-01)" });
+    expect(checkLessons({ cwd: r.work, mode: "pr" }).problems[0]).toContain("README.md:2");
+  });
+
+  it("works in a shallow clone with no tags, which is what CI has", () => {
+    const r = setup();
+    const sha = r.commit({ "docs/lessons/01-a.md": lesson("lesson-01"), "src/a.ts": "a" });
+    r.commit({ "src/a.ts": null });
+    r.push();
+    r.tagRemote("lesson-01", sha);
+    const ci = r.shallowClone();
+    expect(checkLessons({ cwd: ci, mode: "pr" })).toMatchObject({ problems: [], links: 2 });
+  });
+});
+
+describe("checkLessons with the committed map", () => {
+  const map = (commit: string) => JSON.stringify({ "lesson-01": { commit, why: "merged there" } });
+
+  it("accepts a mapped tag in the PR that adds the map, checks it at that commit, and not after", () => {
+    const r = setup();
+    const right = r.commit({ "docs/lessons/01-a.md": lesson("lesson-01"), "src/a.ts": "a" });
+    const wrong = r.commit({ "src/a.ts": null });
+    r.push();
+    r.branch();
+    r.commit({ "docs/lessons/tags.json": map(right) });
+    const pr = checkLessons({ cwd: r.work, mode: "pr" });
+    expect(pr.problems).toEqual([]);
+    expect(pr.waiting).toHaveLength(1);
+    expect(checkLessons({ cwd: r.work, mode: "strict" }).problems).toHaveLength(1);
+
+    r.commit({ "docs/lessons/tags.json": map(wrong) });
+    expect(checkLessons({ cwd: r.work, mode: "pr" }).problems[0]).toContain("src/a.ts");
+
+    r.commit({ "docs/lessons/tags.json": map(right) });
+    r.push();
+    expect(checkLessons({ cwd: r.work, mode: "after-merge" }).problems).toEqual([]);
+    r.commit({ "src/b.ts": "b" });
+    expect(checkLessons({ cwd: r.work, mode: "pr" }).problems).toHaveLength(1);
+  });
+
+  it("fails when the tag on the remote isn't the commit the map agreed", () => {
+    const r = setup();
+    const agreed = r.commit({ "docs/lessons/01-a.md": lesson("lesson-01"), "src/a.ts": "a" });
+    const other = r.commit({ "docs/lessons/tags.json": map(agreed) });
+    r.push();
+    r.tagRemote("lesson-01", other);
+    const { problems } = checkLessons({ cwd: r.work, mode: "pr" });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain(agreed.slice(0, 7));
+    expect(problems[0]).toContain(other.slice(0, 7));
+  });
+});
