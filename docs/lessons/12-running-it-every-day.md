@@ -95,7 +95,8 @@ ceiling, or nothing answers. A failed workflow is what makes GitHub send the e-m
 | The crawler container's memory | **[11c]** | | |
 
 > **2026-12-22, PR 1i:** the container no longer has the wrapper. The command in the two SIGTERM rows
-> now stops `node --import tsx` instead, so it doesn't reproduce them; the code at tag `lesson-12` does.
+> now stops `node --import tsx` instead, so it doesn't reproduce them; the test at commit `56888c3`
+> still does.
 > With the new command the lock is free too, and the handler's line is there as well.
 
 ## Pitfalls
