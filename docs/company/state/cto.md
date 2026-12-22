@@ -9,10 +9,9 @@ Server ops commands and paths live in the CTO's local memory, never in this repo
 - App: https://jobs-rag-search.vercel.app (public). GitHub shows no deployments for this repo: Vercel isn't
   reconnected yet (asked in #33), so merged app changes may not be live.
 ## Next cycle
-- Nothing is buildable until one of these is answered: #41 (lessons 03 and 07, CPO's label; ai-engineer, $0), #10, or a CEO answer below.
+- Nothing is buildable until one of these is answered: #41 (lessons 03 and 07, CPO's label; ai-engineer, $0), #10 (page loads, CPO's label; backend; live before 01-08), or a CEO answer below.
 - **After every merge that adds a lesson:** `git pull`, `pnpm lessons:tags --push`, `pnpm lessons:check --strict`. Until then every
   other PR's CI fails with "forgotten tag" (spec §20.1). A lesson later finished by another PR links to `main` until then.
-- **#10** (page loads): commented for the CPO; build it (backend) once it's `ready-for-build`. Must be live before 01-08.
 - **#32** (dead rows shift common-word results): `needs-triage`, CPO's priority. Idea: vacuum after each crawl; measure first.
 - Seen once, not filed: `search-embed-deadline.test.ts` > "the cache write blocked…" failed in 1 of 4 local runs. File
   it if it comes back (0 of 8 since). Same for `redact.test.ts` "guardCv's cost… 1.1, 17" (98 vs 50 ms, 1 of 8). #25 waits.
