@@ -17,7 +17,9 @@ export default defineConfig({
     include: ["src/**/*.test.ts", "src/**/*.test.tsx", "scripts/**/*.test.ts", "eval/**/*.test.ts"],
     // Without it, a file of synchronous tests can fail a green run (#61); the file says how.
     setupFiles: ["src/test/yield-between-tests.ts"],
-    // postgres.js closes a connection after 1 s idle (it reads this variable; its default is never).
+    // postgres.js reads this: close a connection after 1 s idle (its default is never). One suite's
+    // idle pools peaked at 62 to 77 of Postgres' 100 connections, so a second suite on the same
+    // server was refused some and real tests failed. With this, 38 to 48 (PR 5ab).
     env: { PGIDLE_TIMEOUT: "1" },
     // Database tests share one Postgres; running files in parallel is fine (each makes its own
     // database), but keep the timeout generous for the first migration on a cold container.
