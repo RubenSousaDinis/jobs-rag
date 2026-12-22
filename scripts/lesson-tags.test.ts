@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { findLessonLinks } from "./lesson-links";
 import { checkLessons, planTags, pushTags } from "./lesson-tags";
 
 const dirs: string[] = [];
@@ -177,6 +178,44 @@ describe("checkLessons", () => {
     expect(problems[0]).toContain("docs/lessons/01-a.md:1");
   });
 
+  it.each([
+    "../../../../raw/lesson-01/src/a.ts",
+    "../../../../blame/lesson-01/src/a.ts",
+    "../../../../commits/lesson-01",
+    "../../../../releases/tag/lesson-01",
+    "../../../../blob/refs/tags/lesson-01/src/a.ts",
+    "../../../../blob/Lesson-01/src/a.ts",
+    "../../blob/lesson-01/src/a.ts",
+    "../../../../blob/lesson-01/src/%zz.ts",
+    "https://raw.githubusercontent.com/RubenSousaDinis/jobs-rag/lesson-01/src/a.ts",
+    "http://github.com/RubenSousaDinis/jobs-rag/blob/lesson-01/src/a.ts",
+    "https://www.github.com/RubenSousaDinis/jobs-rag/blob/lesson-01/src/a.ts",
+  ])("fails on a tag link in a form it can't check: %s", (target) => {
+    const { links, malformed } = findLessonLinks("docs/lessons/01-a.md", `Text\n[a](${target})`);
+    expect(links).toEqual([]);
+    expect(malformed).toEqual([{ file: "docs/lessons/01-a.md", line: 2, target }]);
+  });
+
+  it.each([
+    "  [a]: ../../../../blob/lesson-01/src/a.ts",
+    "> [a]: ../../../../blob/lesson-01/src/a.ts",
+    '<a href="../../../../blob/lesson-01/src/a.ts">a</a>',
+    "See https://github.com/RubenSousaDinis/jobs-rag/blob/lesson-01/src/a.ts?plain=1#L3",
+  ])("finds the link however it is written: %s", (text) => {
+    expect(findLessonLinks("docs/lessons/01-a.md", text).links).toMatchObject([{ tag: "lesson-01", path: "src/a.ts" }]);
+  });
+
+  it("leaves alone links that only look like a tag: files on main, and other sites", () => {
+    const text = [
+      "[a](../../scripts/lesson-tags.ts)",
+      "[b](images/lesson-01.png)",
+      "[c](../../../../blob/main/scripts/lesson-git.ts)",
+      "[d](https://example.com/lesson-01)",
+      "[e](https://github.com/someone/course/tree/lesson-01)",
+    ].join("\n");
+    expect(findLessonLinks("docs/lessons/01-a.md", text)).toEqual({ links: [], malformed: [] });
+  });
+
   it("checks the README's links too", () => {
     const r = setup();
     r.commit({ "README.md": "x" });
@@ -222,6 +261,30 @@ describe("checkLessons with the committed map", () => {
     expect(checkLessons({ cwd: r.work, mode: "pr" }).problems).toHaveLength(1);
   });
 
+  it("fails in the PR, from a shallow clone, when a mapped commit isn't on main", () => {
+    const r = setup();
+    const onMain = r.commit({ "docs/lessons/01-a.md": lesson("lesson-01"), "src/a.ts": "a" });
+    r.commit({ "src/b.ts": "b" });
+    r.push();
+    // Has every linked file, and is on the remote, but only on a side branch.
+    git(r.work, "checkout", "-q", "-b", "side");
+    const side = r.commit({ "src/side.ts": "s" });
+    git(r.work, "push", "-q", "origin", "side");
+    git(r.work, "checkout", "-q", "-b", "pr", "main");
+    const check = (commit: string, dir: string) => {
+      r.commit({ "docs/lessons/tags.json": map(commit) });
+      git(r.work, "push", "-q", "-f", "origin", "pr");
+      git(r.root, "clone", "-q", "--depth=1", "--no-tags", "-b", "pr", `file://${r.remote}`, dir);
+      return checkLessons({ cwd: path.join(r.root, dir), mode: "pr" }).problems;
+    };
+    git(r.remote, "config", "uploadpack.allowFilter", "true");
+    expect(check(onMain, "ci-good")).toEqual([]);
+    const problems = check(side, "ci-bad");
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain(side.slice(0, 7));
+    expect(problems[0]).toContain("isn't on main");
+  });
+
   it("fails when the tag on the remote isn't the commit the map agreed", () => {
     const r = setup();
     const agreed = r.commit({ "docs/lessons/01-a.md": lesson("lesson-01"), "src/a.ts": "a" });
@@ -242,7 +305,7 @@ describe("planTags and pushTags", () => {
     const added = r.commit({ "docs/lessons/01-a.md": lesson("lesson-01"), "src/a.ts": "a" }, "PR 1");
     r.commit({ "src/b.ts": "b" });
     r.push();
-    expect(planTags({ cwd: r.work })).toMatchObject([{ tag: "lesson-01", state: "ready", commit: added }]);
+    expect(planTags({ cwd: r.work }).tags).toMatchObject([{ tag: "lesson-01", state: "ready", commit: added }]);
   });
 
   it("skips the commit that started a lesson when the files it links came later", () => {
@@ -250,7 +313,7 @@ describe("planTags and pushTags", () => {
     r.commit({ "docs/lessons/01-a.md": `${lesson("lesson-01")}draft` });
     const completed = r.commit({ "docs/lessons/01-a.md": lesson("lesson-01"), "src/a.ts": "a" });
     r.push();
-    expect(planTags({ cwd: r.work })).toMatchObject([{ state: "ready", commit: completed }]);
+    expect(planTags({ cwd: r.work }).tags).toMatchObject([{ state: "ready", commit: completed }]);
   });
 
   it("doesn't guess between several commits that fit; the map decides", () => {
@@ -258,13 +321,13 @@ describe("planTags and pushTags", () => {
     const first = r.commit({ "docs/lessons/01-a.md": lesson("lesson-01"), "src/a.ts": "a" });
     const second = r.commit({ "docs/lessons/01-a.md": `${lesson("lesson-01")}\nMore.` });
     r.push();
-    const [plan] = planTags({ cwd: r.work });
+    const [plan] = planTags({ cwd: r.work }).tags;
     expect(plan?.state).toBe("unclear");
     expect(plan?.why).toContain(first.slice(0, 7));
     expect(plan?.why).toContain(second.slice(0, 7));
 
     r.commit({ "docs/lessons/tags.json": JSON.stringify({ "lesson-01": { commit: first, why: "typo fix after" } }) });
-    expect(planTags({ cwd: r.work })).toMatchObject([{ state: "ready", commit: first, why: "typo fix after" }]);
+    expect(planTags({ cwd: r.work }).tags).toMatchObject([{ state: "ready", commit: first, why: "typo fix after" }]);
   });
 
   it("refuses a mapped commit that isn't on main", () => {
@@ -274,7 +337,7 @@ describe("planTags and pushTags", () => {
     r.branch();
     const side = r.commit({ "src/b.ts": "b" });
     r.commit({ "docs/lessons/tags.json": JSON.stringify({ "lesson-01": { commit: side, why: "x" } }) });
-    const [plan] = planTags({ cwd: r.work });
+    const [plan] = planTags({ cwd: r.work }).tags;
     expect(plan).toMatchObject({ state: "unclear" });
     expect(plan?.why).toContain("isn't on main");
   });
@@ -285,7 +348,7 @@ describe("planTags and pushTags", () => {
     r.push();
     r.branch();
     r.commit({ "docs/lessons/02-b.md": lesson("lesson-02"), "src/a.ts": "a" });
-    expect(planTags({ cwd: r.work })).toMatchObject([
+    expect(planTags({ cwd: r.work }).tags).toMatchObject([
       { tag: "lesson-02", state: "not merged" },
       { tag: "lesson-07", state: "not linked" },
     ]);
@@ -298,11 +361,23 @@ describe("planTags and pushTags", () => {
     r.push();
     r.tagRemote("lesson-01", one);
     git(r.work, "tag", "lesson-02", one); // stale, as in clones from before the history rewrite
-    expect(pushTags({ cwd: r.work })).toEqual(["lesson-02"]);
+    expect(pushTags({ cwd: r.work, plan: planTags({ cwd: r.work }) })).toEqual(["lesson-02"]);
     expect(git(r.remote, "rev-parse", "lesson-01", "lesson-02").split("\n")).toEqual([one, two]);
     expect(git(r.work, "rev-parse", "lesson-02")).toBe(one);
-    expect(pushTags({ cwd: r.work })).toEqual([]);
+    expect(pushTags({ cwd: r.work, plan: planTags({ cwd: r.work }) })).toEqual([]);
     expect(checkLessons({ cwd: r.work, mode: "strict" }).problems).toEqual([]);
+  });
+
+  it("pushes the plan it was given, not a second reading of the remote", () => {
+    const r = setup();
+    r.commit({ "docs/lessons/01-a.md": lesson("lesson-01"), "src/a.ts": "a" });
+    r.push();
+    const plan = planTags({ cwd: r.work });
+    // Another lesson is merged after the table was printed.
+    r.commit({ "docs/lessons/02-b.md": lesson("lesson-02") });
+    r.push();
+    expect(pushTags({ cwd: r.work, plan })).toEqual(["lesson-01"]);
+    expect(git(r.remote, "tag")).toBe("lesson-01");
   });
 
   it("refuses to push from a clone that is behind main", () => {
@@ -311,7 +386,7 @@ describe("planTags and pushTags", () => {
     r.commit({ "docs/lessons/01-a.md": lesson("lesson-01"), "src/a.ts": "a" });
     r.push();
     git(r.work, "checkout", "-q", "-B", "behind", old);
-    expect(() => pushTags({ cwd: r.work })).toThrow(/git pull/);
+    expect(() => pushTags({ cwd: r.work, plan: planTags({ cwd: r.work }) })).toThrow(/git pull/);
   });
 });
 

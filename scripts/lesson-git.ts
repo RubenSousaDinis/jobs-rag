@@ -57,6 +57,22 @@ export function ensureCommits(cwd: string, remote: string, shas: Iterable<string
   git(cwd, "fetch", "-q", "--no-tags", "--no-write-fetch-head", ...depth, remote, ...missing);
 }
 
+/**
+ * Makes `main`'s list of commits complete, so "is this commit on main" has an answer. A full clone
+ * already has it. A shallow one (CI) gets the commits without their files, which takes about a
+ * second. Call it after `ensureCommits`: that one fetches files, and skips commits it already sees.
+ */
+export function ensureMainHistory(cwd: string, remote: string, main: string): void {
+  ensureCommits(cwd, remote, [main]);
+  if (isShallow(cwd)) {
+    git(cwd, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--unshallow", "--filter=tree:0", remote, main);
+  }
+}
+
+export function isOnMain(cwd: string, commit: string, main: string): boolean {
+  return gitOk(cwd, "merge-base", "--is-ancestor", commit, main);
+}
+
 export function isShallow(cwd: string): boolean {
   return git(cwd, "rev-parse", "--is-shallow-repository").trim() === "true";
 }

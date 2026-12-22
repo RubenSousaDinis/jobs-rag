@@ -177,7 +177,7 @@ reads first, and [docs/factory.md](docs/factory.md) explains the setup and how t
 ## 4. The learning path
 
 One lesson per concept, in `docs/lessons/`, each tagged `lesson-NN` on the commit that completed
-it. The table is the core path; the lessons of the smaller PRs in between (05g, 1d, 7c, …) are in
+it (an incomplete one has no tag yet). The table is the core path; the lessons of the smaller PRs in between (05g, 1d, 7c, …) are in
 the same folder.
 
 | # | Lesson | Built in PR | Runs with no keys | Status |
@@ -193,7 +193,7 @@ the same folder.
 | 09 | [A public LLM endpoint: rate limits, budgets, what to do when the money runs out](docs/lessons/09-limits-and-budget.md) | 8 | Yes | Draft · tag [`lesson-09`](../../tree/lesson-09) |
 | 10 | [Query understanding: plain words → filters with structured output](docs/lessons/10-query-to-filters.md) | 9 | Replay | Draft · tag [`lesson-10`](../../tree/lesson-10) |
 | 11 | [Grounded answers: citations from `search_result` blocks, refusals, fallbacks](docs/lessons/11-grounded-answers.md) | 10 | Replay | Draft · tag [`lesson-11`](../../tree/lesson-11) |
-| 12 | [Running it every day: a schedule, a lock, and an alarm that can't leak](docs/lessons/12-running-it-every-day.md) (the full-size part, from 5,000 to 60,000 jobs, is not written) | 11b | Yes | Draft, incomplete · tag [`lesson-12`](../../tree/lesson-12) |
+| 12 | [Running it every day: a schedule, a lock, and an alarm that can't leak](docs/lessons/12-running-it-every-day.md) (the full-size part, from 5,000 to 60,000 jobs, is not written) | 11b | Yes | Draft, incomplete · untagged |
 | 13 | Measuring answers: does each citation support its claim? | 14 | Replay | Not written |
 
 Every lesson uses the same five headings: [docs/lessons/TEMPLATE.md](docs/lessons/TEMPLATE.md).

@@ -6,8 +6,7 @@
 
 # 12. Running it every day: a schedule, a lock, and an alarm that can't leak
 
-> Code at tag [`lesson-12`](../../../../tree/lesson-12). Later fixes don't reach this tag; see `main`
-> for the current code.
+> Code on [`main`](../../../../tree/main), until this lesson is complete and gets its tag.
 
 ## The concept
 

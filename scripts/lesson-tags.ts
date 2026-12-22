@@ -13,7 +13,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { ensureCommits, git, gitOk, isShallow, pathsAt, readDocs, readRemote } from "./lesson-git";
+import { ensureCommits, ensureMainHistory, git, gitOk, isOnMain, isShallow, pathsAt, readDocs, readRemote } from "./lesson-git";
 import type { Docs } from "./lesson-git";
 import { LESSONS_DIR, MAP_FILE, findLessonLinks, ownLesson } from "./lesson-links";
 import type { LessonLink } from "./lesson-links";
@@ -37,7 +37,7 @@ export function checkLessons(options: { cwd: string; mode: CheckMode; remote?: s
   const state = readRemote(cwd, remote);
   const problems = docs.malformed.map(
     (m) =>
-      `${m.file}:${m.line}  ${m.target}\n    names a lesson tag but doesn't lead to it on GitHub.` +
+      `${m.file}:${m.line}  ${m.target}\n    names a lesson tag in a form this check can't follow, or that GitHub can't.` +
       `\n    Fix: from ${LESSONS_DIR}/ write ../../../../blob/lesson-NN/<path>; from the README, ../../blob/lesson-NN/<path>.`,
   );
   const waiting: string[] = [];
@@ -104,7 +104,17 @@ export function checkLessons(options: { cwd: string; mode: CheckMode; remote?: s
     }
   }
 
-  ensureCommits(cwd, remote, [...lookups.values()].map((l) => l.commit).filter((c) => c !== "HEAD"));
+  const mappedCommits = Object.values(docs.map).map((m) => m.commit);
+  ensureCommits(cwd, remote, [...mappedCommits, ...[...lookups.values()].map((l) => l.commit).filter((c) => c !== "HEAD")]);
+  if (mappedCommits.length) ensureMainHistory(cwd, remote, state.main);
+  for (const [tag, { commit }] of Object.entries(docs.map)) {
+    if (isOnMain(cwd, commit, state.main)) continue;
+    problems.push(
+      `${MAP_FILE}  ${tag}\n    its commit ${commit.slice(0, 7)} isn't on main.` +
+        `\n    Fix: use the commit of main that merged the lesson (\`git log main -- <lesson file>\`).`,
+    );
+  }
+
   for (const [tag, { commit, name, fix }] of lookups) {
     for (const link of brokenAt(cwd, commit, byTag.get(tag) ?? [])) {
       problems.push(`${link.file}:${link.line}  ${tag}  ${link.path}\n    this path isn't in ${name}.\n    Fix: ${fix}`);
@@ -132,8 +142,14 @@ export interface TagPlan {
   why: string;
 }
 
+export interface TagTable {
+  /** `main` on the remote when the table was made. */
+  main: string;
+  tags: TagPlan[];
+}
+
 /** Every tag the lessons and the README use, and the commit of `main` it belongs on. */
-export function planTags(options: { cwd: string; remote?: string }): TagPlan[] {
+export function planTags(options: { cwd: string; remote?: string }): TagTable {
   const { cwd, remote = "origin" } = options;
   if (isShallow(cwd)) throw new Error("this clone has no history: run `git fetch --unshallow` first");
   const docs = readDocs(cwd, "HEAD");
@@ -153,7 +169,7 @@ export function planTags(options: { cwd: string; remote?: string }): TagPlan[] {
     if (plans.some((p) => p.tag === tag)) continue;
     plans.push({ tag, lesson: file, links: 0, state: "not linked", why: `named in ${file}, but no link uses it` });
   }
-  return plans.sort((a, b) => (a.tag < b.tag ? -1 : 1));
+  return { main: state.main, tags: plans.sort((a, b) => (a.tag < b.tag ? -1 : 1)) };
 }
 
 function placeTag(
@@ -167,7 +183,7 @@ function placeTag(
   const mapped = docs.map[tag];
   if (mapped) {
     const { commit, why } = mapped;
-    if (!gitOk(cwd, "merge-base", "--is-ancestor", commit, main)) {
+    if (!isOnMain(cwd, commit, main)) {
       return { state: "unclear", why: `the map's commit ${commit.slice(0, 7)} isn't on main` };
     }
     const broken = brokenAt(cwd, commit, links);
@@ -204,17 +220,18 @@ function pushArgs(remote: string, plans: readonly TagPlan[]): string[] {
   return ready.length ? ["push", "--atomic", remote, ...ready.map((p) => `${p.commit}:refs/tags/${p.tag}`)] : [];
 }
 
-/** Creates every missing tag whose commit is known. Returns their names. */
-export function pushTags(options: { cwd: string; remote?: string }): string[] {
-  const { cwd, remote = "origin" } = options;
-  const { main } = readRemote(cwd, remote);
-  if (!gitOk(cwd, "merge-base", "--is-ancestor", main, "HEAD")) {
+/**
+ * Creates the plan's missing tags whose commit is known, and returns their names. It takes the plan
+ * instead of making one, so what is pushed is what the person read.
+ */
+export function pushTags(options: { cwd: string; plan: TagTable; remote?: string }): string[] {
+  const { cwd, plan, remote = "origin" } = options;
+  if (!gitOk(cwd, "merge-base", "--is-ancestor", plan.main, "HEAD")) {
     throw new Error(`this branch is behind main on ${remote}, so a new lesson could be missed: run \`git pull\` first`);
   }
-  const plans = planTags(options);
-  const args = pushArgs(remote, plans);
+  const args = pushArgs(remote, plan.tags);
   if (args.length) git(cwd, ...args);
-  return plans.filter((p) => p.state === "ready").map((p) => p.tag);
+  return plan.tags.filter((p) => p.state === "ready").map((p) => p.tag);
 }
 
 function runCheck(cwd: string, mode: CheckMode, remote: string): boolean {
@@ -233,14 +250,15 @@ function runCheck(cwd: string, mode: CheckMode, remote: string): boolean {
 }
 
 function runTags(cwd: string, push: boolean, remote: string): boolean {
-  const plans = planTags({ cwd, remote });
+  const plan = planTags({ cwd, remote });
+  const plans = plan.tags;
   console.log("| Tag | State | Commit | Merged as | Links | Why |\n|---|---|---|---|---|---|");
   for (const p of plans) {
     const subject = p.commit ? git(cwd, "log", "-1", "--format=%s", p.commit).trim().replaceAll("|", "\\|") : "";
     console.log(`| ${p.tag} | ${p.state} | ${p.commit?.slice(0, 7) ?? ""} | ${subject} | ${p.links} | ${p.why} |`);
   }
   if (push) {
-    const pushed = pushTags({ cwd, remote });
+    const pushed = pushTags({ cwd, remote, plan });
     console.log(`\ncreated ${pushed.length} tags on ${remote}${pushed.length ? `: ${pushed.join(" ")}` : ""}`);
   } else {
     const args = pushArgs(remote, plans);
