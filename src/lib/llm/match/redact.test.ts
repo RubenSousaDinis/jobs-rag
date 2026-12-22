@@ -175,9 +175,20 @@ describe("guardCv", () => {
 // The guard runs before the rate limit, so its cost is paid for every request, refused or not.
 // Two patterns used to be quadratic on long runs of their own characters (350 to 580 ms per call
 // on these inputs; prose costs about 1.5 ms). Measured after the fix: under 5 ms each, locally.
-// The bound is loose for CI; a quadratic pattern lands far above it.
+//
+// A busy machine must not fail this (issue #47). So the cost is CPU time, which doesn't count the
+// time spent waiting for a core, and the best of five, because CPU time still counts a garbage
+// collection or compilation that lands on one sample. A quadratic pattern is over the bound in all
+// five. (A ratio between two input sizes was tried: too noisy, see lesson 05v.)
 describe("guardCv's cost on hostile input", () => {
   const BOUND_MS = 50;
+  const SAMPLES = 5;
+  const cpuMs = (run: () => void): number => {
+    const before = process.cpuUsage();
+    run();
+    const { user, system } = process.cpuUsage(before);
+    return (user + system) / 1000;
+  };
   const fill = (unit: string, head = "") => (head + unit.repeat(Math.ceil(MAX_CV_CHARS / unit.length))).slice(0, MAX_CV_CHARS);
   it.each([
     ["a", fill("a")],
@@ -204,9 +215,9 @@ describe("guardCv's cost on hostile input", () => {
   ])("%s, %#", (_n, text) => {
     expect(text).toHaveLength(MAX_CV_CHARS);
     guardCv(text); // warm up the compiled patterns
-    const start = performance.now();
-    guardCv(text);
-    expect(performance.now() - start).toBeLessThan(BOUND_MS);
+    let best = Infinity;
+    for (let i = 0; i < SAMPLES && best >= BOUND_MS; i++) best = Math.min(best, cpuMs(() => guardCv(text)));
+    expect(best).toBeLessThan(BOUND_MS);
   });
 
   it("still finds a second address glued to the first (the bounded local part)", () => {

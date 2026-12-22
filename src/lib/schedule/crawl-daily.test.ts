@@ -2,9 +2,10 @@
 // a throwaway database, with every network request fenced or held. PR 11b.
 //   - its settings are refused in one line before it connects;
 //   - `--once` crawls (the synthetic fixtures) and reports a held lock;
-//   - SIGTERM to the tsx wrapper reaches the process that holds the crawl lock: the lock is free
+//   - SIGTERM to the tsx wrapper ends the process that holds the crawl lock: the lock is free
 //     afterwards. tsx runs the script in a child process, so this is what `docker compose stop`
-//     (tini → tsx → node) depends on.
+//     (tini → tsx → node) depends on;
+//   - the script's own SIGTERM handler says so and exits 143, tested without the wrapper (below).
 
 import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
@@ -37,10 +38,15 @@ interface Spawned {
   output: () => string;
 }
 
-/** `tsx --import <preload> scripts/crawl-daily.ts ...args` with exactly `env` (plus PATH). */
-function start(preload: string, args: string[], env: Record<string, string>): Spawned {
+/** The container's command: the tsx wrapper, which runs the script in a child process. */
+const WRAPPED = [TSX];
+/** The same script and loader in one process, so a signal reaches the script's own handler. */
+const UNWRAPPED = [process.execPath, "--import", "tsx"];
+
+/** `<command> --import <preload> scripts/crawl-daily.ts ...args` with exactly `env` (plus PATH). */
+function start(preload: string, args: string[], env: Record<string, string>, [bin, ...binArgs] = WRAPPED): Spawned {
   const childEnv = { PATH: process.env.PATH ?? "", ...env } as unknown as NodeJS.ProcessEnv;
-  const child = spawn(TSX, ["--import", preload, "scripts/crawl-daily.ts", ...args], { cwd: process.cwd(), env: childEnv, stdio: "pipe" });
+  const child = spawn(bin, [...binArgs, "--import", preload, "scripts/crawl-daily.ts", ...args], { cwd: process.cwd(), env: childEnv, stdio: "pipe" });
   let out = "";
   child.stdout?.on("data", (c: Buffer) => (out += c.toString()));
   child.stderr?.on("data", (c: Buffer) => (out += c.toString()));
@@ -115,38 +121,47 @@ describe("--once", () => {
   }, 40_000);
 });
 
-describe("stopping the container's command", () => {
-  it(
-    "SIGTERM to the tsx wrapper reaches the crawl that holds the lock: it stops and the lock is free",
-    async () => {
-      // A key, so the crawl embeds; the held fetch keeps it inside its first embed call, lock held.
-      const s = start(HANG, ["--once", "--fixtures", FIXTURES], {
-        DATABASE_URL: db.url,
-        CRAWL_DAILY_MAX_TOKENS: "1000000",
-        VOYAGE_TOKEN_CEILING: "1000000",
-        VOYAGE_API_KEY: "not-a-real-key",
+describe("stopping the crawl", () => {
+  /** Starts a crawl, stops it with SIGTERM while it holds the lock, and checks the lock is free after. */
+  async function stopWhileLocked(command: string[]): Promise<{ code: number | null; out: string }> {
+    // A key, so the crawl embeds; the held fetch keeps it inside its first embed call, lock held.
+    const s = start(
+      HANG,
+      ["--once", "--fixtures", FIXTURES],
+      { DATABASE_URL: db.url, CRAWL_DAILY_MAX_TOKENS: "1000000", VOYAGE_TOKEN_CEILING: "1000000", VOYAGE_API_KEY: "not-a-real-key" },
+      command,
+    );
+    try {
+      await waitFor("the crawl to hold the lock and wait on its embed call", async () =>
+        s.output().includes("FENCE") && (await db.sql`select 1 from crawl_runs where status = 'running'`).length === 1 ? true : null,
+      ).catch((err: Error) => {
+        throw new Error(`${err.message}; the child printed:\n${s.output()}`);
       });
-      try {
-        await waitFor("the crawl to hold the lock and wait on its embed call", async () =>
-          s.output().includes("FENCE") && (await db.sql`select 1 from crawl_runs where status = 'running'`).length === 1 ? true : null,
-        ).catch((err: Error) => {
-          throw new Error(`${err.message}; the child printed:\n${s.output()}`);
-        });
-        const refused = await tryLock(db.sql);
-        expect(refused).toBeNull();
+      const refused = await tryLock(db.sql);
+      expect(refused).toBeNull();
 
-        s.child.kill("SIGTERM"); // the wrapper's pid, as tini would signal it
-        const code = await s.exited;
-        expect(code).not.toBe(0);
-        expect(s.output()).toMatch(/SIGTERM: stopping now/);
+      s.child.kill("SIGTERM");
+      const code = await s.exited;
 
-        const unlock = await waitFor("the lock to be free", () => tryLock(db.sql), 10_000);
-        await unlock();
-      } finally {
-        if (s.child.exitCode === null && s.child.signalCode === null) s.child.kill("SIGKILL");
-        await s.exited;
-      }
-    },
-    60_000,
-  );
+      const unlock = await waitFor("the lock to be free", () => tryLock(db.sql), 10_000);
+      await unlock();
+      return { code, out: s.output() };
+    } finally {
+      if (s.child.exitCode === null && s.child.signalCode === null) s.child.kill("SIGKILL");
+      await s.exited;
+    }
+  }
+
+  // Not asserted: the handler's log line. tsx forwards the signal, waits 30 ms for the child to
+  // acknowledge it, then sends SIGKILL, so on a busy machine the handler may never run (issue #47).
+  it("SIGTERM to the tsx wrapper, as tini sends it, ends the crawl that holds the lock: the lock is free", async () => {
+    const { code } = await stopWhileLocked(WRAPPED);
+    expect(code).not.toBe(0);
+  }, 60_000);
+
+  it("SIGTERM to the crawl itself: it says it is stopping, exits 143, and the lock is free", async () => {
+    const { code, out } = await stopWhileLocked(UNWRAPPED);
+    expect(out).toMatch(/SIGTERM: stopping now/);
+    expect(code).toBe(143);
+  }, 60_000);
 });
