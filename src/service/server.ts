@@ -142,7 +142,7 @@ export interface ServiceDeps {
    * Null or absent: details are never served. Must differ from `secret` (main.ts checks).
    */
   healthSecret?: string | null;
-  /** One line per request: method, route, status, milliseconds; and one per search, its stages (PR 5i). */
+  /** One line per request but a successful health check: method, route, status, milliseconds; and one per search, its stages (PR 5i). */
   log: (line: string) => void;
   limits?: Partial<ServiceLimits>;
   /** Health's probe; default `readLastCrawl(sql)`. Tests pass a slow or counting one. */
@@ -419,6 +419,9 @@ export function createSearchService(deps: ServiceDeps): SearchService {
     res.on("close", () => {
       const ms = Math.round(performance.now() - started);
       const status = res.writableFinished ? String(res.statusCode) : "aborted";
+      // The container's health check asks every 30 s: logged, its successes fill the last 100 lines
+      // in under an hour and push the search timings out (PR 1h). Its failures are logged.
+      if (method === "GET" && route === "/v1/health" && status === "200") return;
       deps.log(`${method} ${route} ${status} ${ms}ms${kind ? ` error=${kind}` : ""}`);
     });
     const reply = (r: Reply) => {

@@ -1,5 +1,5 @@
-// Reading everything a search touches into memory when the service starts. PR 1d, widened in
-// PR 1e; issue #68.
+// Reading everything a search touches into memory. PR 1d, widened in PR 1e; issue #68. When it runs
+// (at boot, then on an interval) is keep-warm.ts, PR 1h.
 //
 // Why: the corpus database sits on spinning disks (~10 ms a random read). PR 1d warmed the two
 // search indexes; the stage log (PR 5i) then showed every other stage cold-read bound too: terms,
@@ -71,22 +71,35 @@ export interface WarmedRelation {
   pages: number;
 }
 
+/** A relation read by this run. A slow one was on disk; a statement waiting on a lock is slow too. */
+export interface TimedRelation extends WarmedRelation {
+  ms: number;
+}
+
+export interface LoadedRelation extends TimedRelation {
+  /**
+   * Pages that were not in shared buffers, so Postgres had to ask the OS for them. Whether the OS
+   * had them in its own cache or went to the disk is not visible from here: `ms` tells.
+   */
+  read: number;
+}
+
 export interface PrewarmResult {
   /** Read into shared buffers, in load order. */
-  loaded: WarmedRelation[];
+  loaded: LoadedRelation[];
   /** Left out because shared_buffers could not hold them. */
   skipped: WarmedRelation[];
   budgetPages: number;
   /** The chunk text's TOAST relation, read into the OS page cache; null when chunks has none. */
-  toast: (WarmedRelation & { error?: undefined }) | { name: string; error: string } | null;
+  toast: (TimedRelation & { error?: undefined }) | { name: string; error: string } | null;
 }
 
-export type Prewarm = (sql: Sql) => Promise<PrewarmResult>;
+/** `signal` (PR 1h): the service is stopping; the statement running is cancelled in Postgres. */
+export type Prewarm = (sql: Sql, signal?: AbortSignal) => Promise<PrewarmResult>;
 
 /**
- * Runs `fn` in its own transaction with no statement timeout. The service's pool cancels statements
- * after the request deadline (4 s); a warm-up is meant to run longer. `local`: the limit comes back
- * when the transaction ends, before the connection returns to the pool. One transaction per
+ * Runs `fn` in its own transaction with no statement timeout. The service's connections cancel
+ * statements after the request deadline (4 s); a warm-up is meant to run longer. One transaction per
  * relation, so its lock is released as soon as it is read, not held for the whole warm-up.
  */
 const untimed = <T>(sql: Sql, fn: (tx: Sql) => Promise<T>): Promise<T> =>
@@ -95,9 +108,12 @@ const untimed = <T>(sql: Sql, fn: (tx: Sql) => Promise<T>): Promise<T> =>
     return fn(tx as unknown as Sql);
   }) as Promise<T>;
 
-/** Reads the search's relations into memory; `budgetPages` overrides shared_buffers (tests). */
+/**
+ * Reads the search's relations into memory; `budgetPages` overrides shared_buffers (tests). Every
+ * statement takes the signal, so a stopping service cancels the one running in Postgres.
+ */
 export function prewarmSearchRelations(options: { budgetPages?: number } = {}): Prewarm {
-  return async (sql) => {
+  return async (sql, signal) => {
     // Untimed too: pg_relation_size waits for any lock a concurrent reindex holds.
     const inventory = await untimed(sql, async (tx) => {
       const relations = await tx<CatalogRelation[]>`
@@ -106,25 +122,35 @@ export function prewarmSearchRelations(options: { budgetPages?: number } = {}): 
                (pg_relation_size(c.oid) / current_setting('block_size')::int)::int as pages
         from pg_class t
         join pg_class c on c.oid = t.oid or c.oid in (select indexrelid from pg_index where indrelid = t.oid)
-        where t.oid = any(array(select to_regclass(name) from unnest(${[...SEARCH_TABLES]}::text[]) as name))`;
+        where t.oid = any(array(select to_regclass(name) from unnest(${[...SEARCH_TABLES]}::text[]) as name))`.signal(signal);
       // pg_settings gives shared_buffers in blocks, the unit pg_prewarm counts in.
       const [settings] = await tx<{ buffers: number }[]>`
-        select setting::int as buffers from pg_settings where name = 'shared_buffers'`;
+        select setting::int as buffers from pg_settings where name = 'shared_buffers'`.signal(signal);
       const [toast] = await tx<{ name: string }[]>`
         select reltoastrelid::regclass::text as name
-        from pg_class where oid = to_regclass('chunks') and reltoastrelid <> 0`;
+        from pg_class where oid = to_regclass('chunks') and reltoastrelid <> 0`.signal(signal);
       return { relations, buffers: settings!.buffers, toast };
     });
     const { relations, buffers } = inventory;
     const budgetPages = options.budgetPages ?? buffers;
     const plan = planPrewarm(relations, budgetPages);
 
-    const loaded: WarmedRelation[] = [];
+    const loaded: LoadedRelation[] = [];
     for (const r of plan.load) {
-      const [row] = await untimed(sql, (tx) => tx<{ pages: string }[]>`
-        select pg_prewarm(${r.name}::regclass, 'buffer') as pages`);
-      // pg_prewarm returns bigint, which postgres.js hands over as a string.
-      loaded.push({ name: r.name, pages: Number(row!.pages) });
+      loaded.push(
+        await untimed(sql, async (tx) => {
+          const started = performance.now();
+          const [row] = await tx<{ pages: string }[]>`select pg_prewarm(${r.name}::regclass, 'buffer') as pages`.signal(signal);
+          const ms = Math.round(performance.now() - started);
+          // This transaction's own counters: exact and immediate, where the pg_statio views lag and
+          // add up every session. A block fetched but not hit was not in shared buffers.
+          const [blocks] = await tx<{ read: number }[]>`
+            select (pg_stat_get_xact_blocks_fetched(oid) - pg_stat_get_xact_blocks_hit(oid))::int as read
+            from (select ${r.name}::regclass::oid as oid) r`.signal(signal);
+          // pg_prewarm returns bigint, which postgres.js hands over as a string.
+          return { name: r.name, pages: Number(row!.pages), ms, read: blocks!.read };
+        }),
+      );
     }
 
     // Best-effort: a failure here leaves the buffers warm and is reported, not thrown.
@@ -133,9 +159,13 @@ export function prewarmSearchRelations(options: { budgetPages?: number } = {}): 
     const t = inventory.toast;
     if (t) {
       try {
-        const [row] = await untimed(sql, (tx) => tx<{ pages: string }[]>`
-          select pg_prewarm(${t.name}::regclass, 'read') as pages`);
-        toast = { name: t.name, pages: Number(row!.pages) };
+        // No count of cold pages here: 'read' mode goes past shared buffers and their counters, so
+        // the milliseconds are the only sign of whether the OS still had them.
+        toast = await untimed(sql, async (tx) => {
+          const started = performance.now();
+          const [row] = await tx<{ pages: string }[]>`select pg_prewarm(${t.name}::regclass, 'read') as pages`.signal(signal);
+          return { name: t.name, pages: Number(row!.pages), ms: Math.round(performance.now() - started) };
+        });
       } catch (err) {
         toast = { name: t.name, error: errorKind(err) };
       }
@@ -148,35 +178,21 @@ export function prewarmSearchRelations(options: { budgetPages?: number } = {}): 
 // 8 kB pages: Postgres' default block size, and the pgvector image's.
 const mb = (pages: number) => ((pages * 8192) / 1_048_576).toFixed(1).replace(/\.0$/, "");
 
-/** The one summary line: pages and MB per destination, the time, what was skipped, each relation. */
+/**
+ * The one summary line, and the diagnosis of what had gone cold (PR 1h): `<name> <pages>p <ms>ms`
+ * per relation, plus `<n> read` when that many of its pages were not in shared buffers any more.
+ */
 export function prewarmSummary(r: PrewarmResult, ms: number): string {
-  const pages = r.loaded.reduce((sum, w) => sum + w.pages, 0);
+  const sum = (of: (w: LoadedRelation) => number) => r.loaded.reduce((total, w) => total + of(w), 0);
+  const pages = sum((w) => w.pages);
   const toast = !r.toast
     ? "no chunk text to read"
     : r.toast.error !== undefined
       ? `chunk text not read (${r.toast.error})`
-      : `chunk text ${r.toast.pages} pages (${mb(r.toast.pages)} MB) into the OS cache`;
+      : `chunk text ${r.toast.pages} pages (${mb(r.toast.pages)} MB) into the OS cache in ${r.toast.ms} ms`;
   const skipped = r.skipped.length
-    ? `skipped past ${r.budgetPages} buffers: ${r.skipped.map((s) => `${s.name} ${s.pages}`).join(", ")}`
+    ? `skipped past ${r.budgetPages} buffers: ${r.skipped.map((s) => `${s.name} ${s.pages}p`).join(", ")}`
     : "skipped none";
-  const each = r.loaded.map((w) => `${w.name} ${w.pages}`).join(", ");
-  return `prewarm: ${pages} pages (${mb(pages)} MB) into shared buffers, ${toast}, in ${ms} ms; ${skipped}; ${each}`;
-}
-
-/**
- * Runs the warm-up and logs one line, or the failure's kind (never its message). Never rejects: a
- * cold cache makes searches slow, not impossible.
- */
-export async function warmOnBoot(
-  sql: Sql,
-  deps: { prewarm: Prewarm; log: (line: string) => void; now?: () => number },
-): Promise<void> {
-  const now = deps.now ?? (() => performance.now());
-  const started = now();
-  try {
-    const result = await deps.prewarm(sql);
-    deps.log(prewarmSummary(result, Math.round(now() - started)));
-  } catch (err) {
-    deps.log(`prewarm failed: ${errorKind(err)}; searches read from disk until the cache warms`);
-  }
+  const each = r.loaded.map((w) => `${w.name} ${w.pages}p ${w.ms}ms${w.read ? ` ${w.read} read` : ""}`).join(", ");
+  return `prewarm: ${pages} pages (${mb(pages)} MB) into shared buffers, ${sum((w) => w.read)} were not there, ${toast}, total ${ms} ms; ${skipped}; ${each}`;
 }

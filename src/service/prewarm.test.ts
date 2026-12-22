@@ -1,13 +1,13 @@
 // The boot warm-up (PR 1d, widened to every relation a search reads in PR 1e): what it reads, where
 // it stops, what it logs, and that the service neither waits for it nor dies of it. A real Postgres (own database, migrated as in
-// production), no keys.
+// production), no keys. The schedule itself: keep-warm.test.ts.
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { connect } from "../lib/db/client";
 import { createTestDatabase, type TestDatabase } from "../lib/db/test-support/db";
 import { startService } from "./main";
 import { prewarmSearchRelations } from "./prewarm";
-import { request, sleep, testSecret } from "./test-support/http";
+import { request, sleep, testSecret, within } from "./test-support/http";
 
 let db: TestDatabase;
 const secret = testSecret();
@@ -116,6 +116,29 @@ describe("prewarmSearchRelations", () => {
     expect(result.toast).toHaveProperty("pages");
   });
 
+  it("gives each relation its milliseconds, and how many pages were not in shared buffers (PR 1h)", async () => {
+    // A btree build writes its pages past shared buffers, so a new index is cold until read.
+    await db.sql`insert into term_stats (word, ndoc) select 'pr1h' || n, 1 from generate_series(1, 5000) n`;
+    await db.sql`create index term_stats_pr1h_idx on term_stats (word, ndoc)`;
+    try {
+      const index = async () => (await prewarmAll(db.sql)).loaded.find((r) => r.name === "term_stats_pr1h_idx")!;
+      const cold = await index();
+      const warm = await index();
+      expect(cold.pages).toBeGreaterThan(10);
+      expect(cold.read).toBeGreaterThan(cold.pages / 2);
+      expect(cold.read).toBeLessThanOrEqual(cold.pages);
+      expect(cold.ms).toBeGreaterThan(0);
+      // Not "0": other test files share this server's buffers and may push a page out in between.
+      expect(warm.pages).toBe(cold.pages);
+      expect(warm.read).toBeLessThan(cold.pages / 2);
+      const toast = (await prewarmAll(db.sql)).toast;
+      expect(toast).toHaveProperty("ms");
+    } finally {
+      await db.sql`drop index term_stats_pr1h_idx`;
+      await db.sql`truncate term_stats`;
+    }
+  });
+
   it("is not cut off by the service's statement timeout", async () => {
     // The service's pool cancels any statement after 4 s; reading 700 MB from spinning disks takes
     // longer, so the warm-up must lift the limit for itself. Stand-in for the slow read: another
@@ -138,6 +161,71 @@ describe("prewarmSearchRelations", () => {
       await slow.close();
       await locker.close();
     }
+  });
+});
+
+describe("startService keeps warm while it runs (PR 1h)", () => {
+  it("schedules the next warm-up with the interval from the environment, and stopping drops it", async () => {
+    const scheduled: { fn: () => void; ms: number }[] = [];
+    let dropped = 0;
+    let calls = 0;
+    const service = await startService(
+      { ...env(), SEARCH_SERVICE_PREWARM_INTERVAL_SECONDS: "45" },
+      {
+        log: () => {},
+        prewarm: async () => (calls++, { loaded: [], skipped: [], budgetPages: 0, toast: null }),
+        setTimer: (fn, ms) => (scheduled.push({ fn, ms }), () => dropped++),
+      },
+    );
+    await vi.waitFor(() => expect(scheduled).toHaveLength(1));
+    expect(scheduled[0]!.ms).toBe(45_000);
+    scheduled[0]!.fn();
+    await vi.waitFor(() => expect(scheduled).toHaveLength(2));
+    expect(calls).toBe(2);
+    await service.stop();
+    expect(dropped).toBe(1);
+  });
+
+  it("refuses to start with a bad interval, before connecting", async () => {
+    await expect(startService({ ...env(), SEARCH_SERVICE_PREWARM_INTERVAL_SECONDS: "10m" })).rejects.toThrow(
+      /SEARCH_SERVICE_PREWARM_INTERVAL_SECONDS/,
+    );
+  });
+
+  it("warms on its own connection, not the searches', and stopping cancels a run stuck in Postgres", async () => {
+    const name = "pr1h-stop";
+    const backends = () => db.sql<{ name: string; waiting: boolean }[]>`
+      select application_name as name, wait_event_type = 'Lock' as waiting
+      from pg_stat_activity where datname = current_database() and application_name like ${name + "%"}`;
+    const locker = connect(db.url, { max: 1 });
+    let unlock!: () => void;
+    const held = new Promise<void>((r) => (unlock = r));
+    let locked!: () => void;
+    const ready = new Promise<void>((r) => (locked = r));
+    const lock = locker.sql.begin(async (tx) => {
+      await tx`lock table jobs in access exclusive mode`;
+      locked();
+      await held;
+    });
+    const logs: string[] = [];
+    try {
+      await ready;
+      const service = await startService(env(), { log: (l) => logs.push(l), applicationName: name });
+      await vi.waitFor(async () => expect(await backends()).toEqual([{ name: `${name}-prewarm`, waiting: true }]), { timeout: 10_000 });
+      // The lock is still held: only a cancelled statement lets this finish and the backend go.
+      await service.stop();
+      await vi.waitFor(async () => expect(await backends()).toEqual([]), { timeout: 2_000 });
+      expect(logs).toEqual([]);
+    } finally {
+      unlock();
+      await lock;
+      await locker.close();
+    }
+  });
+
+  it("stop doesn't wait for a warm-up that never ends", async () => {
+    const service = await startService(env(), { log: () => {}, prewarm: () => new Promise(() => {}) });
+    await within(service.stop(), 3_000, "stop");
   });
 });
 
@@ -165,7 +253,7 @@ describe("startService warms on boot", () => {
       const lines = logs.filter((l) => l.startsWith("prewarm"));
       expect(lines).toHaveLength(1);
       expect(lines[0]).toMatch(
-        /^prewarm: \d+ pages \(\d+(\.\d)? MB\) into shared buffers, chunk text \d+ pages \(\d+(\.\d)? MB\) into the OS cache, in \d+ ms; skipped none; chunks_embedding_hnsw_idx \d+, chunks_tsv_idx \d+, jobs \d+, .*chunks \d+/,
+        /^prewarm: \d+ pages \(\d+(\.\d)? MB\) into shared buffers, \d+ were not there, chunk text \d+ pages \(\d+(\.\d)? MB\) into the OS cache in \d+ ms, total \d+ ms; skipped none; chunks_embedding_hnsw_idx \d+p \d+ms( \d+ read)?, chunks_tsv_idx \d+p \d+ms( \d+ read)?, jobs \d+p \d+ms.*, chunks \d+p \d+ms/,
       );
       expect(calls).toBe(1);
     } finally {
