@@ -443,6 +443,17 @@ The answer model is an env var; `llm_usage` records which model actually answere
 | CV match | 3 / day | 30 / day | "Today's matches are used up" |
 | Any page | Vercel's DDoS mitigation + up to 3 WAF rules on Hobby **(D)** | | |
 
+A CV match takes its slot before the first model call. The address gets the slot back when the match
+fails on our side: the profile call times out, errors (any status) or can't be reached; the budget or
+the ledger refuses that call; or search is down. A CV the model refuses, an unusable profile, filters
+the search rejects and "no jobs" still count (issues #179 and #43).
+
+- A failure at the answer step still counts: the visitor gets the jobs.
+- An internal fault after the slot was taken keeps it, unless the slot had already gone back.
+- The site's 30 a day keeps every match that took a slot. The ledger has a row for every call sent,
+  and none for a call the budget or the ledger refused.
+- That a CV can cause a 4xx or a timeout isn't ruled out. The site's 30 a day bounds it.
+
 **Cost ceiling**
 
 - `llm_usage` sums the day and the month. **$2/day and $40/month** hard stops for Anthropic calls,
@@ -605,7 +616,8 @@ browser ─ Vercel: pages, rate limits, both LLM steps
   (plain JSON, validated by zod on both sides) travel over HTTPS.
 - **Crawl and embedding** run on a schedule next to the corpus database (§5.3).
 - **When the service is down or slow** (5 s timeout): a typed `unavailable` result, and the page
-  says search is temporarily down. The limit slot already taken is not given back.
+  says search is temporarily down. The search's limit slot already taken is not given back; a CV
+  match's is (§11).
 - **Client IP for the limits:** read from the header Vercel sets itself. PR 1b proves a visitor
   can't forge it.
 - **To measure in PR 1b:** what the hop Vercel → tunnel → service adds to a search (E: 30–100 ms),

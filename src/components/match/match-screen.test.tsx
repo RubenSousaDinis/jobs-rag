@@ -344,7 +344,7 @@ describe("the wait", () => {
     expect(said.filter((t) => t === "Taking longer than usual.")).toHaveLength(1);
   });
 
-  it("8 · Cancel: aborts, back to the form with the CV, and the match counted", async () => {
+  it("8 · Cancel: aborts, back to the form with the CV, and no count the page can't know (#43)", async () => {
     // Step 1 started and done, step 2 started.
     answerSteps(linesOf("result").slice(0, 3));
     show();
@@ -356,8 +356,8 @@ describe("the wait", () => {
     expect(signal.aborted).toBe(true);
     expect(box().value).toBe(CV);
     expect(banner().getAttribute("role")).toBe("status");
-    expect(banner().textContent).toBe("Match cancelled.Your CV is still in the box. The cancelled match counted as one of today’s 3: the limit counts starts, not answers.2 of 3 used · 1 left today");
-    expect(document.getElementById("left")!.textContent).toBe("3 a day per address · 1 left today");
+    expect(banner().textContent).toBe("Match cancelled.Your CV is still in the box. The cancelled match usually still counts as one of today’s 3: it goes on without you, and only some failures on our side give it back.");
+    expect(document.getElementById("left")!.textContent).toBe("3 a day per address");
     await focusLandsOn(banner);
   });
 
@@ -414,13 +414,14 @@ describe("each ending reaches the page with its heading (6.1)", () => {
     ["limit-site", "Today’s matches are used up for everyone.", "and this did not use one of yours."],
     ["budget-day", "Matching is paused until tomorrow.", "This did not use one of your matches."],
     ["budget-month", "Matching is paused until 1 January.", "$40 a month · back on 2027-01-01 at 00:00 UTC"],
-    ["budget-race", "Matching is paused until tomorrow.", "This attempt counted as one of today’s 3."],
+    ["budget-race", "Matching is paused until tomorrow.", "This did not use one of your matches."],
     ["counter", "Matching is unavailable right now.", "limits unreachable · no model was called"],
     ["config", "Matching is unavailable right now.", "This deployment is not set up to run matches"],
     ["call-cap", "Matching is unavailable right now.", "That is a fault in this site, not in your CV."],
     ["profile-refused", "Your CV could not be read this time.", "The same text is likely to be declined again."],
-    ["profile-timeout", "Your CV could not be read this time.", "claude-haiku-5-5 · no answer after 15 s · the request was stopped · 1 left today"],
-    ["profile-error", "Your CV could not be read this time.", "claude-haiku-5-5 · API error, status 529 · 1 left today"],
+    ["profile-timeout", "Your CV could not be read this time.", "claude-haiku-5-5 · no answer after 15 s · the request was stopped · 2 left today"],
+    ["profile-error", "Your CV could not be read this time.", "claude-haiku-5-5 · API error, status 529 · 2 left today"],
+    ["profile-error", "Your CV could not be read this time.", "This did not use one of your matches."],
     ["profile-invalid", "Your CV could not be read this time.", "answer not usable: not the expected fields"],
     ["search-down", "The match could not run: search is unavailable.", "This did not use one of your matches."],
     ["search-invalid", "The match could not run: search is unavailable.", "If filters are on, switch them off before you match again."],

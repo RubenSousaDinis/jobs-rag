@@ -30,7 +30,6 @@ import {
   leftLine,
   matchAgainLine,
   MATCH_NEEDS_CV,
-  MATCHES_A_DAY,
   noJobsNotice,
   notSavedNotice,
   profileNotice,
@@ -82,7 +81,7 @@ const STEP_INDEX = { profile: 0, search: 1, answer: 2 } as const;
 type FormNoticeSource =
   | { type: "refusal"; refusal: LimiterRefusal; counted: boolean }
   | { type: "outcome"; outcome: Exclude<WireOutcome, { status: "matched" | "refused" }>; counted: boolean; filtered: boolean }
-  | { type: "cancelled"; window: { used: number; left: number } | null }
+  | { type: "cancelled" }
   | { type: "internal"; counted: boolean | null };
 
 type View =
@@ -101,7 +100,7 @@ function formNotice(src: FormNoticeSource, left: number | null, now: Date | null
     case "refusal":
       return refusalNotice(src.refusal, { counted: src.counted, left, now });
     case "cancelled":
-      return cancelledNotice(src.window);
+      return cancelledNotice();
     case "internal":
       return internalNotice(src.counted);
     case "outcome": {
@@ -144,7 +143,6 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
 
   const run = useRef(0);
   const abort = useRef<AbortController | null>(null);
-  const stepSeen = useRef(false);
   const announced = useRef<string | null>(null);
   const slowSaid = useRef(false);
   const h1 = useRef<HTMLHeadingElement>(null);
@@ -262,7 +260,6 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
-    stepSeen.current = false;
     slowSaid.current = false;
     const sentFilters = filters;
     setView({ kind: "wait", startedAt: Date.now(), steps: freshSteps() });
@@ -293,7 +290,6 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
         }
         const line = parsed.line;
         if (line.type === "step") {
-          stepSeen.current = true;
           const i = STEP_INDEX[line.step];
           setView((v) => {
             if (v.kind !== "wait") return v;
@@ -317,12 +313,10 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
   const cancel = () => {
     run.current++;
     abort.current?.abort();
-    // Once a step line came, the server had taken the day's match (match.ts: the slot comes before
-    // the first step), so the window is the one before, plus this one. Before that, it is unknown.
-    const window = stepSeen.current && left !== null ? { used: MATCHES_A_DAY - left + 1, left: Math.max(0, left - 1) } : null;
-    if (window) setLeft(window.left);
-    else setLeft(null);
-    showForm({ type: "cancelled", window }, "banner");
+    // The match goes on, on the server: it may not have taken a slot yet, and it can still give one
+    // back (match.ts header). This page no longer hears about it, so what is left is unknown.
+    setLeft(null);
+    showForm({ type: "cancelled" }, "banner");
   };
 
   const onSubmit = (e: FormEvent) => {

@@ -716,6 +716,8 @@ the day's match is taken after the CV is checked and before the first model call
 of it, and it is kept whatever happens next. `{n} left today` at the end of a reason line is left out
 while the count is unknown (5.1).
 
+**2026-12-22 (PR 5z):** the "kept whatever happens next" rule, and "Counts?" and the wording of states 5 to 9, 24 and 30, are superseded where they differ: see `docs/spec.md` §11 for what counts, and `src/lib/llm/match/words.ts` for the words.
+
 | # | State (`status`, and what selects it) | Where | Heading | Sentence | Reason line (machine) | Action | Counts? |
 |---|---|---|---|---|---|---|---|
 | 1 | Empty CV (`refused`, `cv_empty`) | error under the box, focus in the box | | `Paste your CV first: there is nothing to match yet.` | | | No: checked in the browser, and again by the server before the limit |

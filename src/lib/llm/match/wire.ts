@@ -226,9 +226,10 @@ export const outcomeLineSchema = z.strictObject({
   type: z.literal("outcome"),
   outcome: wireOutcomeSchema,
   /**
-   * Did this attempt use one of the day's matches? True from the moment the slot was taken, so a
-   * match that failed after it is counted (match.ts, header), except a search the service couldn't
-   * serve, which gives the slot back (issue #179). The page's "this did / did not count".
+   * Did this attempt use one of the day's matches? True once the slot is taken, unless it was given
+   * back: for a failure on our side (the profile call timing out or erroring, the budget
+   * refusing it, search being down; match.ts header, issues #179 and #43). The page's "this did /
+   * did not count".
    */
   counted: z.boolean(),
   /** The visitor's window, when the limiter answered. Absent for a refusal before it (CV, config, budget). */
