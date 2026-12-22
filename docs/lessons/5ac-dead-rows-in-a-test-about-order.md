@@ -34,6 +34,12 @@ PR: [#67](https://github.com/RubenSousaDinis/jobs-rag/pull/67) (issue #65).
 
 ## What was measured
 
+All values are measured, on 22 December 2026, on a 10-core Mac with Postgres 17. The probes and loops that
+counted failures were temporary and are not in the repo. The first table is easy to see again: in the
+test, change `truncate chunks` to `delete from chunks` and run
+`pnpm vitest run src/lib/rag/search-order.test.ts`. It fails with 92 and 1,078 entries where 46 and 539
+are live.
+
 The search reads the size of each group of candidates from the index, and the index counts dead rows
 too. From those sizes it decides how much to read. In all five failures of the first watched run, one of
 the two vacuums had left 1,561 dead rows, one for every live row:
@@ -90,5 +96,8 @@ delete from t;
 vacuum verbose t;
 ```
 
-Find "dead but not yet removable". Now `commit` in the second session and vacuum again. Then repeat it with
-`truncate t` instead of `delete`, and explain why the snapshot no longer matters.
+Find "dead but not yet removable". Now `commit` in the second session and vacuum again: the rows go.
+
+Then fill the table again (`insert into t select generate_series(1, 1000);`), open the snapshot in the second
+session again, and use `truncate t` instead of `delete`. Vacuum, and explain why the snapshot no longer
+matters.

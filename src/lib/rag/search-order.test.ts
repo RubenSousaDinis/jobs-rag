@@ -67,9 +67,10 @@ it("with the candidate cap binding, rewriting the table in another physical orde
   };
   // The index sizes tiers by its entries, dead rows' included (tierSize), so a leftover dead copy
   // changes the hits whatever the order: that is issue #32, not what this test is about. A delete
-  // and a vacuum left them behind when any other session here (an autovacuum worker, say) held a
-  // snapshot, and beside a busy suite this test failed (PR 5ac, #65). A truncate starts new, empty
-  // files, so no dead row can stay. One transaction: the temp table lives on one connection.
+  // and a vacuum leave them behind when another session here (an autovacuum worker, say) holds an
+  // old enough snapshot; the likely reason this test failed beside a busy suite, not proven (PR 5ac,
+  // #65). A truncate starts new, empty files, so no dead row can stay. One transaction: the temp
+  // table lives on one connection.
   const rewrite = async (order: "asc" | "desc") => {
     await db.sql.begin(async (tx) => {
       await tx.unsafe(`create temp table moved on commit drop as select ${sql_cols} from chunks`);
