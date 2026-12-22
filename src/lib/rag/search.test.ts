@@ -848,7 +848,14 @@ describe("vector side, on stand-in vectors", () => {
     }
     expect(both).toBeGreaterThan(0); // some chunk is in both lists, so a swap would show
     const card = r.jobs.find((j) => j.jobId === target.jobId)!;
-    expect(card.matchedChunks![0]).toMatchObject({ id: target.id, vectorRank: 1 });
+    // The nearest chunk is on its job's card at vector rank 1, but not always first there: a chunk
+    // at vector rank 3 and text rank 1 has the higher fused score (issue #31). Fused order is what
+    // the card promises.
+    expect(card.matchedChunks!.find((c) => c.id === target.id)).toMatchObject({ vectorRank: 1 });
+    for (const j of r.jobs) {
+      const scores = j.matchedChunks!.map((c) => c.score);
+      expect(scores).toEqual([...scores].sort((a, b) => b - a));
+    }
   });
 
   it("with HNSW forced and a filter matching < 1% of chunks, returns every matching row, as the exact scan does", async () => {

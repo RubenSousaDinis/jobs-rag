@@ -17,10 +17,9 @@ import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
 import type { SearchRequestInput } from "./filters";
 import { search, type SearchResult } from "./search";
 import { EMBEDDING_REQUEST_DIMENSIONS } from "../embedding-config";
-import { loadFixtureCorpus, standInVector } from "./test-support/corpus";
+import { fillStandInVectors, loadFixtureCorpus, seedOf, standInVector } from "./test-support/corpus";
 
 const GOLDEN = path.join(import.meta.dirname, "test-support", "late-text-golden.json");
-const seedOf = (s: string) => parseInt(createHash("md5").update(s).digest("hex").slice(0, 8), 16);
 
 // The vector side on the exact path: HNSW is approximate and its graph depends on the order rows
 // were inserted, so one hybrid query in ten gave different cards on two builds of the old code.
@@ -43,10 +42,7 @@ let db: TestDatabase;
 beforeAll(async () => {
   db = await createTestDatabase("late");
   await loadFixtureCorpus(db.sql);
-  const rows = await db.sql<{ id: string; key: string }[]>`select id, job_id::text || ':' || hash as key from chunks`;
-  for (const r of rows) {
-    await db.sql`update chunks set embedding = ${`[${standInVector(seedOf(r.key)).join(",")}]`}::halfvec where id = ${r.id}`;
-  }
+  await fillStandInVectors(db.sql);
 }, 180_000);
 
 afterAll(async () => {
