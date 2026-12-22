@@ -1,11 +1,13 @@
 // The fixture corpus in a test database, and stand-in vectors for it. PR 5.
 //
-// Stand-in vectors are pseudo-random unit vectors seeded by chunk id: they have no meaning, so they
-// prove what the vector side does (plans, filters, row counts, fusion), never how well it ranks.
+// Stand-in vectors are pseudo-random unit vectors seeded by the chunk's (job id, hash): they have
+// no meaning, so they prove what the vector side does (plans, filters, row counts, fusion), never how
+// well it ranks.
 // Every number measured with them is labelled "stand-in vectors". They must never reach the shared
 // `jobsrag` database: a chunk with a vector is skipped by `pnpm embed` for good, so a fake one there
 // would never be replaced by a real one. `fillStandInVectors` refuses that database by name.
 
+import { createHash } from "node:crypto";
 import path from "node:path";
 import type { Sql } from "postgres";
 import { systemClock } from "../../ashby/client";
@@ -44,6 +46,11 @@ export function standInVector(seed: number, dimensions = EMBEDDING_DIMENSIONS): 
   return v.map((x) => x / norm);
 }
 
+/** A 32-bit seed for `standInVector` from any text. */
+export function seedOf(text: string): number {
+  return parseInt(createHash("md5").update(text).digest("hex").slice(0, 8), 16);
+}
+
 /** A vector close to `base` (cosine ≈ 0.99), for a query that should find one chunk first. */
 export function near(base: readonly number[], seed: number): number[] {
   const noise = standInVector(seed, base.length);
@@ -61,15 +68,23 @@ export function voyageAnswer(stored: readonly number[]): number[] {
   return [...stored, ...new Array<number>(EMBEDDING_REQUEST_DIMENSIONS - stored.length).fill(0)];
 }
 
-/** Writes a stand-in vector into every chunk without one. Refuses the shared `jobsrag` database. */
+/**
+ * Writes a stand-in vector into every chunk without one. Refuses the shared `jobsrag` database.
+ *
+ * Seeded by (job id, hash), which is unique and the same on every build, never by chunk id: the
+ * crawl's two workers hand out other ids each time, so id seeds gave each build other neighbours
+ * and a test that failed on about 1 build in 100 (PR 5x, issue #31).
+ */
 export async function fillStandInVectors(sql: Sql, batch = 500): Promise<number> {
   const [db] = await sql<{ name: string }[]>`select current_database() as name`;
   if (db?.name === "jobsrag") throw new Error("refusing to write stand-in vectors into jobsrag");
   let written = 0;
   for (;;) {
-    const ids = (await sql<{ id: string }[]>`select id from chunks where embedding is null order by id limit ${batch}`).map((r) => Number(r.id));
-    if (ids.length === 0) return written;
-    const vectors = ids.map((id) => `[${standInVector(id).join(",")}]`);
+    const rows = await sql<{ id: string; key: string }[]>`
+      select id, job_id::text || ':' || hash as key from chunks where embedding is null order by id limit ${batch}`;
+    if (rows.length === 0) return written;
+    const ids = rows.map((r) => Number(r.id));
+    const vectors = rows.map((r) => `[${standInVector(seedOf(r.key)).join(",")}]`);
     await sql`
       update chunks c set embedding = v.e::halfvec
       from (select unnest(${ids}::int8[]) as id, unnest(${vectors}::text[]) as e) v
