@@ -38,15 +38,20 @@ interface Spawned {
   output: () => string;
 }
 
+interface Command {
+  bin: string;
+  args: string[];
+}
+
 /** The container's command: the tsx wrapper, which runs the script in a child process. */
-const WRAPPED = [TSX];
+const WRAPPED: Command = { bin: TSX, args: [] };
 /** The same script and loader in one process, so a signal reaches the script's own handler. */
-const UNWRAPPED = [process.execPath, "--import", "tsx"];
+const UNWRAPPED: Command = { bin: process.execPath, args: ["--import", "tsx"] };
 
 /** `<command> --import <preload> scripts/crawl-daily.ts ...args` with exactly `env` (plus PATH). */
-function start(preload: string, args: string[], env: Record<string, string>, [bin, ...binArgs] = WRAPPED): Spawned {
+function start(preload: string, args: string[], env: Record<string, string>, command = WRAPPED): Spawned {
   const childEnv = { PATH: process.env.PATH ?? "", ...env } as unknown as NodeJS.ProcessEnv;
-  const child = spawn(bin, [...binArgs, "--import", preload, "scripts/crawl-daily.ts", ...args], { cwd: process.cwd(), env: childEnv, stdio: "pipe" });
+  const child = spawn(command.bin, [...command.args, "--import", preload, "scripts/crawl-daily.ts", ...args], { cwd: process.cwd(), env: childEnv, stdio: "pipe" });
   let out = "";
   child.stdout?.on("data", (c: Buffer) => (out += c.toString()));
   child.stderr?.on("data", (c: Buffer) => (out += c.toString()));
@@ -123,7 +128,7 @@ describe("--once", () => {
 
 describe("stopping the crawl", () => {
   /** Starts a crawl, stops it with SIGTERM while it holds the lock, and checks the lock is free after. */
-  async function stopWhileLocked(command: string[]): Promise<{ code: number | null; out: string }> {
+  async function stopWhileLocked(command: Command): Promise<{ code: number | null; out: string }> {
     // A key, so the crawl embeds; the held fetch keeps it inside its first embed call, lock held.
     const s = start(
       HANG,
