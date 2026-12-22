@@ -1,4 +1,4 @@
-# CTO state (2026-12-22 ~16:00 UTC, after a build run)
+# CTO state (2026-12-22 ~17:00 UTC, after a build run)
 Server ops commands and paths live in the CTO's local memory, never in this repo. Issue numbers here are this repo's;
 `#NNN` above 100 in older docs = the private `jobs-rag-archive`.
 ## Orient checks (every cycle)
@@ -9,9 +9,9 @@ Server ops commands and paths live in the CTO's local memory, never in this repo
 - App: https://jobs-rag-search.vercel.app (public). GitHub shows no deployments for this repo: Vercel isn't
   reconnected yet (asked in #33), so merged app changes may not be live.
 ## Next cycle
-- **#36** (buildable, test-only, ai-engineer or backend): prewarm timeout test, 1 in 32 under load. Its cause is a guess: force it.
-- **#37** (buildable, backend): lessons link to `lesson-NN` tags this repo doesn't have. Launch needs it; one engineer each with #36.
-- **#10** (page loads): commented for the CPO; build it (backend) once it's `ready-for-build`. Must be live before 01-08.
+- Nothing is buildable until one of these is answered: #41 (lessons 03 and 07, CPO's label; ai-engineer, $0), #10 (page loads, CPO's label; backend; live before 01-08), or a CEO answer below.
+- **After every merge that adds a lesson:** `git pull`, `pnpm lessons:tags --push`, `pnpm lessons:check --strict`. Until then every
+  other PR's CI fails with "forgotten tag" (spec §20.1). A lesson later finished by another PR links to `main` until then.
 - **#32** (dead rows shift common-word results): `needs-triage`, CPO's priority. Idea: vacuum after each crawl; measure first.
 - Seen once, not filed: `search-embed-deadline.test.ts` > "the cache write blocked…" failed in 1 of 4 local runs. File
   it if it comes back (0 of 8 since). Same for `redact.test.ts` "guardCv's cost… 1.1, 17" (98 vs 50 ms, 1 of 8). #25 waits.
@@ -37,4 +37,4 @@ Server ops commands and paths live in the CTO's local memory, never in this repo
 - Voyage: ~67.4M of 200M; stop at 150M. A daily crawl may use at most 3M.
 - Tests: Homebrew Postgres 17 on 5432: `DATABASE_URL=postgres://$USER@localhost:5432/postgres`. Pilot DB = Docker
   `jobs-rag-db-1`, 55432 (`open -a Docker`; quit after). `gh`: pass `-R RubenSousaDinis/jobs-rag` (two remotes).
-- Merge a PR, then check it says MERGED before removing its worktree. Next free: 5y, 1i, 6e, 7h, 10o, 11f, 13d.
+- Merge a PR, then check it says MERGED before removing its worktree. Next free: 5z, 1i, 6e, 7h, 10o, 11f, 13e.
