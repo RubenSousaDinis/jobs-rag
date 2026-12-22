@@ -314,12 +314,85 @@ describe("limits: 3 per address per day, 30 for the site, through PR 8's limiter
     expect(calls).toHaveLength(0);
   });
 
-  it("a match that fails still uses the day's slot (counted at the start)", async () => {
-    const { client } = fake(() => {
-      throw Object.assign(new Error("boom"), { status: 500 });
+  /** The address's count and the site's, from the real table. */
+  const counts = async () => {
+    const rows = await limitRows();
+    return { address: rows.find((r) => r.key.includes(":ip:"))?.count, site: rows.find((r) => r.key.endsWith(":global"))?.count };
+  };
+  const apiError = (status?: number) => () => {
+    throw Object.assign(new Error("boom"), status === undefined ? {} : { status });
+  };
+
+  it.each<[string, Answer, Record<string, unknown>]>([
+    ["the API answers 529", apiError(529), { reason: "api_error", status: 529 }],
+    ["the API answers 401", apiError(401), { reason: "api_error", status: 401 }],
+    ["the connection fails (no status)", apiError(), { reason: "api_error", status: null }],
+    ["the call times out", (_p, o) => hangsUntilAborted(o.signal), { reason: "timeout" }],
+  ])("#43: the profile step fails because %s: the address gets its slot back; the site's slot and the ledger row stay", async (_name, answer, failure) => {
+    const { client } = fake(answer);
+    const o = await matchCv(deps(client, { timeouts: { profileMs: 50 } }), { cv: CV, ip: IP });
+    expect(o).toMatchObject({ status: "failed", step: "profile", failure, counted: false, limit: { max: 3, used: 0 } });
+    expect(countedOf(o)).toBe(false);
+    expect(await counts()).toEqual({ address: 0, site: 1 });
+    expect((await usageRows()).map((r) => [r.kind, r.outcome])).toEqual([["cv_profile", "error"]]);
+  });
+
+  it("#43: after three outages the address still has all three of today's matches, and an earlier match stays counted", async () => {
+    const down = fake(apiError(500)).client;
+    for (let i = 0; i < 3; i++) expect(await matchCv(deps(down), { cv: CV, ip: IP })).toMatchObject({ status: "failed", step: "profile", limit: { used: 0 } });
+    const { client } = fake();
+    expect((await matchCv(deps(client), { cv: CV, ip: IP })).status).toBe("matched");
+    expect(await matchCv(deps(down), { cv: CV, ip: IP })).toMatchObject({ counted: false, limit: { used: 1 } });
+    for (let i = 0; i < 2; i++) expect((await matchCv(deps(client), { cv: CV, ip: IP })).status).toBe("matched");
+    expect(await matchCv(deps(client), { cv: CV, ip: IP })).toMatchObject({ status: "refused", refusal: { reason: "rate_limited", scope: "ip" } });
+  });
+
+  it.each<[string, Answer, Record<string, unknown>]>([
+    ["model_refused", () => profileResponse("", { stop_reason: "refusal", stop_details: { type: "refusal", category: null }, content: [] }), { reason: "model_refused" }],
+    ["invalid_output", () => profileResponse("not json"), { reason: "invalid_output" }],
+  ])("#43: %s at the profile step still counts (a paid call the visitor's text can cause at will)", async (_name, answer, failure) => {
+    const o = await matchCv(deps(fake(answer).client), { cv: CV, ip: IP });
+    expect(o).toMatchObject({ status: "failed", step: "profile", failure, counted: true, limit: { used: 1 } });
+    expect(countedOf(o)).toBe(true);
+    expect(await counts()).toEqual({ address: 1, site: 1 });
+  });
+
+  /** The real database, except that giving a slot back does `instead`. */
+  const giveBackDoes = (instead: () => Promise<unknown[]>) =>
+    new Proxy(tdb.sql, {
+      apply: (target, self, args: Parameters<typeof tdb.sql>) => (String(args[0]).includes("count = count - 1") ? instead() : Reflect.apply(target, self, args)),
     });
-    for (let i = 0; i < 3; i++) expect(await matchCv(deps(client), { cv: CV, ip: IP })).toMatchObject({ status: "failed", step: "profile" });
-    expect(await matchCv(deps(client), { cv: CV, ip: IP })).toMatchObject({ status: "refused", refusal: { reason: "rate_limited" } });
+
+  it.each<[string, () => Promise<unknown[]>, MatchErrorEvent[]]>([
+    ["the database fails", async () => Promise.reject(Object.assign(new Error("gone"), { code: "ECONNREFUSED" })), [{ step: "limit", kind: "ECONNREFUSED" }]],
+    ["no row is found", async () => [], []],
+  ])("#43: the slot can't be given back (%s): the outcome says it counted, with the count unchanged", async (_name, instead, logged) => {
+    const o = await matchCv(deps(fake(apiError(529)).client, { sql: giveBackDoes(instead) }), { cv: CV, ip: IP });
+    expect(o).toMatchObject({ status: "failed", step: "profile", counted: true, limit: { used: 1 } });
+    expect(await counts()).toEqual({ address: 1, site: 1 });
+    expect(events).toEqual([{ step: "profile", kind: "http_529" }, ...logged]);
+  });
+
+  it.each<[string, Answer | undefined, Partial<MatchDeps>, "profile" | "search"]>([
+    ["profile", apiError(529), {}, "profile"],
+    ["search", undefined, { search: { search: async () => ({ ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" }) } }, "search"],
+  ])("#43: something throws after the %s step gave the slot back: the internal failure says it did not count, and the slot goes back once", async (_name, answer, over, failing) => {
+    // One earlier match today, so a second give-back would show as 0.
+    await matchCv(deps(fake().client), { cv: CV, ip: IP });
+    // The step's own duration is read first; the next reading, after the give-back, throws.
+    let broken = false;
+    const brokenClock = {
+      now: () => {
+        if (broken) throw new RangeError("bug");
+        return nowMs;
+      },
+    };
+    const onStep = (e: MatchStepEvent) => {
+      if (e.step === failing && e.state === "failed") broken = true;
+    };
+    const o = await matchCv(deps(fake(answer).client, { ...over, clock: brokenClock, onStep }), { cv: CV, ip: IP });
+    expect(o).toMatchObject({ status: "failed", step: "internal", counted: false, limit: { used: 1 } });
+    expect(await counts()).toEqual({ address: 1, site: 2 });
   });
 
   it("#179: a match the search service couldn't serve gives the address its slot back; the site's slot and the Haiku spend stay", async () => {
@@ -405,6 +478,15 @@ describe("a scheduled run's own window (the daily example, PR 10l)", () => {
     ]);
   });
 
+  it("#43: an outage at the profile step has no visitor slot to give back: its own window comes back unchanged", async () => {
+    const { client } = fake(() => {
+      throw Object.assign(new Error("boom"), { status: 529 });
+    });
+    const o = await matchCv(deps(client, { env: {}, ownWindow: own }), { cv: CV, ip: null });
+    expect(o).toMatchObject({ status: "failed", step: "profile", counted: true, limit: own });
+    expect(await limitRows()).toEqual([]);
+  });
+
   it("still runs inside the day's budget: a spent day refuses before any call", async () => {
     const { client, calls } = fake();
     await tdb.sql`insert into llm_usage (at, kind, model, cost_usd, outcome) values (${new Date(nowMs).toISOString()}::timestamptz, 'cv_answer', 'claude-opus-5-5', '1.999000', 'ok')`;
@@ -467,7 +549,7 @@ describe("the budget: checked before each call, through callClaude", () => {
     expect(events).toEqual([{ step: "ledger", kind: "ECONNREFUSED" }]);
   });
 
-  it("the race the read can't close: spent between the read and the reservation, the slot is lost and the outcome says it counted", async () => {
+  it("the race the read can't close: spent between the read and the reservation, nothing is sent, so the address gets its slot back (#43)", async () => {
     // Another request's spend lands while this one takes its slot (the limiter's transaction).
     let raced = false;
     const racing = new Proxy(tdb.sql, {
@@ -482,9 +564,26 @@ describe("the budget: checked before each call, through callClaude", () => {
     });
     const { client, calls } = fake();
     const o = await matchCv(deps(client, { sql: racing }), { cv: CV, ip: IP });
-    expect(o).toMatchObject({ status: "refused", refusal: { reason: "budget_exhausted", period: "day" }, counted: true, limit: { max: 3, used: 1 } });
+    expect(o).toMatchObject({ status: "refused", refusal: { reason: "budget_exhausted", period: "day" }, counted: false, limit: { max: 3, used: 0 } });
     expect(calls).toHaveLength(0);
-    expect((await limitRows()).map((r) => r.count)).toEqual([1, 1]);
+    // The site's slot stays; keys sort global before ip.
+    expect((await limitRows()).map((r) => r.count)).toEqual([1, 0]);
+  });
+
+  it("#43: the ledger goes away after the slot was taken: nothing is sent, and the address gets its slot back", async () => {
+    // The limiter's transaction is the first one; the second is the ledger's reservation.
+    let begun = 0;
+    const ledgerDown = new Proxy(tdb.sql, {
+      get(target, prop, receiver) {
+        if (prop !== "begin" || ++begun === 1) return Reflect.get(target, prop, receiver);
+        return async () => Promise.reject(Object.assign(new Error("gone"), { code: "ECONNREFUSED" }));
+      },
+    });
+    const { client, calls } = fake();
+    const o = await matchCv(deps(client, { sql: ledgerDown }), { cv: CV, ip: IP });
+    expect(o).toMatchObject({ status: "refused", refusal: { reason: "unavailable", cause: "database" }, counted: false, limit: { max: 3, used: 0 } });
+    expect(calls).toHaveLength(0);
+    expect((await limitRows()).map((r) => r.count)).toEqual([1, 0]);
   });
 
   it("room for the profile but not the answer's worst case: the jobs, without reasons", async () => {

@@ -11,17 +11,15 @@ import type { CvRefusal } from "./redact";
 import type { WireOutcome, WireOutcomeLine, WireStepEvent } from "./wire";
 
 /**
- * Did the attempt use one of the visitor's daily matches? Every outcome that got as far as a step
- * did (the slot is taken before the profile call and kept on failure, match.ts header). A refusal
- * and an internal failure can end on either side of the slot, and a search the service couldn't
- * serve gives it back (issue #179): those three say which.
+ * Did the attempt use one of the visitor's daily matches? One that ended with a result did, "no jobs"
+ * included. A refusal and a failure say so themselves: they can end before the slot is taken, and
+ * one the visitor can't cause gives it back (match.ts header, issues #179 and #43).
  */
 export function countedOf(o: MatchOutcome): boolean {
   switch (o.status) {
     case "refused":
-      return o.counted;
     case "failed":
-      return o.step === "internal" || o.step === "search" ? o.counted : true;
+      return o.counted;
     case "no_jobs":
     case "matched":
       return true;

@@ -25,14 +25,19 @@
 //     is not stored. The page renders it as escaped text (spec §20.5).
 //
 // When is the day's match counted? At the start, after the CV passes the guard and before the first
-// model call; a match that fails later still uses it. Every attempt that reaches the profile call
-// can spend money, and a slot given back on failure would let a client that makes the model fail
-// (an injected CV, a refusal) try without limit. Spec §14 makes the same choice for search ("The
-// limit slot already taken is not given back").
+// model call. Whether a match that fails later keeps it depends on whose fault the failure is.
 //
-// One exception (issue #179, the CPO's requirement): when the search service can't serve the match
-// (`unavailable`), the address gets its slot back. A visitor can't cause that outage, so it can't be
-// used to try without limit; the global slot, the ledger row and the budget caps all keep it.
+//   Given back, because the visitor can't cause it:
+//     - the profile call times out, or the API errors or can't be reached (issue #43);
+//     - the budget or the ledger refuses the profile call after the slot was taken: nothing was
+//       sent (issue #43);
+//     - the search service can't serve the match, `unavailable` (issue #179).
+//   Kept, because the visitor's own input can cause it at will, after a paid call: the model refuses
+//   the CV, its profile is unusable, the search calls the filters `invalid_input`. Given back, those
+//   would let one address try without limit and use up the site's day.
+//
+// Only the address's slot goes back. The global slot, the ledger row and the budget caps keep every
+// attempt. When giving it back fails, the outcome says the attempt counted.
 
 import type { Sql } from "postgres";
 import { describeRefusal } from "../../limits/messages";
@@ -181,14 +186,15 @@ export interface MatchedJob {
 
 /**
  * Every outcome after the slot was taken carries the visitor's window (`limit`) and the steps'
- * durations (`timings`). The two outcomes that can end on either side of the slot, a refusal and an
- * internal failure, say which with `counted`.
+ * durations (`timings`). The outcomes that may or may not use the slot, a refusal and every failure,
+ * say which with `counted`.
  */
 export type MatchOutcome =
   /**
    * Nothing was sent and nothing spent: the CV, the configuration, the budget or a limit said no.
-   * `counted` is false unless the slot was already taken (the budget or the ledger refused the
-   * profile call after the read-only check passed: a race, or a ledger that went away).
+   * `counted` is false, also when the budget or the ledger refused the profile call after the slot
+   * was taken (a race, or a ledger that went away): the address gets it back. True only when that
+   * give-back failed.
    */
   | {
       status: "refused";
@@ -198,12 +204,17 @@ export type MatchOutcome =
       /** Known once the limiter answered: after the slot, or when this address's window is full. */
       limit?: MatchLimit;
     }
-  /** A step before the jobs failed. The day's match is used; the profile call may have cost money. */
+  /** A step before the jobs failed. The profile call may have cost money. */
   | {
       status: "failed";
       step: "profile";
       failure: ProfileFailure;
       message: string;
+      /**
+       * False for `timeout` and `api_error`: the address got its slot back and `limit` says so
+       * (issue #43). `model_refused` and `invalid_output` still count.
+       */
+      counted: boolean;
       removed: RemovedCounts;
       spend: MatchSpend;
       limit: MatchLimit;
@@ -329,7 +340,10 @@ async function budgetedCall(
 
 /** What `run` learned that the catch in `matchCv` needs if something throws later. */
 interface RunState {
+  /** The visitor's window once the slot is taken, and again once it is given back. */
   limit: MatchLimit | null;
+  /** True while this attempt holds one of the day's matches. */
+  counted: boolean;
 }
 
 /** Matches one CV against the open jobs. Never throws. */
@@ -348,14 +362,12 @@ export async function matchCv(deps: MatchDeps, input: MatchInput): Promise<Match
       // Nor is a broken progress listener (a closed stream, for one): the match runs to its end.
     }
   };
-  const state: RunState = { limit: null };
+  const state: RunState = { limit: null, counted: false };
   try {
     return await run(deps, input, log, step, state);
   } catch (error) {
     log({ step: "internal", kind: errorKind(error) });
-    return state.limit
-      ? { status: "failed", step: "internal", message: MESSAGES.internal, counted: true, limit: state.limit }
-      : { status: "failed", step: "internal", message: MESSAGES.internal, counted: false };
+    return { status: "failed", step: "internal", message: MESSAGES.internal, counted: state.counted, ...(state.limit ? { limit: state.limit } : {}) };
   }
 }
 
@@ -391,12 +403,12 @@ async function run(
     };
   }
   const { cv, removed } = guarded;
-  const refused = (refusal: Refusal, limit: MatchLimit | null): MatchOutcome => ({
+  const refused = (refusal: Refusal, window: MatchLimit | null): MatchOutcome => ({
     status: "refused",
     refusal,
     message: describeRefusal("cv_match", refusal).message,
-    counted: limit !== null,
-    ...(limit ? { limit } : {}),
+    counted: state.counted,
+    ...(window ? { limit: window } : {}),
   });
 
   // 2. Configuration: an answer model this code can't price is refused before the slot is taken.
@@ -409,7 +421,7 @@ async function run(
   // 3. The budget, read only, before the slot (PR 10c). Without this a spent day refused at the
   // profile call, after the visitor's daily match was taken: "used up" twice over. The read decides
   // nothing: the reservation in callClaude still does, so a request that races another past this
-  // check can still lose its slot to a refusal there. That is rare; the common case takes none.
+  // check can still be refused there. It then gets its slot back (step 5); the common case takes none.
   const profileRequest = buildProfileRequest(cv);
   let budgetRead: Awaited<ReturnType<typeof budgetAllows>>;
   try {
@@ -421,7 +433,8 @@ async function run(
   }
   if (!budgetRead.ok) return refused(budgetRead, null);
 
-  // 4. The day's match (3 per address, 30 for the site): taken here, kept on failure (header).
+  // 4. The day's match (3 per address, 30 for the site): taken here, given back only for a
+  // failure the visitor can't cause (header).
   // A scheduled run brings its own window instead and takes no visitor's slot.
   let limit: MatchLimit;
   let ipHash: string | null;
@@ -436,7 +449,7 @@ async function run(
     if (!slot.ok) {
       // A full address window is still a known window: the page can say when it opens again.
       const full = slot.reason === "rate_limited" && slot.scope === "ip" ? { max: MATCHES_PER_DAY, used: MATCHES_PER_DAY, resetsAt: slot.retryAt } : null;
-      return { ...refused(slot, null), ...(full ? { limit: full } : {}) };
+      return refused(slot, full);
     }
     const window = slot.windows.find((w) => w.scope === "ip");
     if (!window) throw new Error("LIMITS.cv_match has no per-address rule");
@@ -444,6 +457,16 @@ async function run(
     ipHash = slot.ipHash;
   }
   state.limit = limit;
+  state.counted = true;
+  /** Gives the address its slot back, at most once. Nothing changes when it can't. */
+  const giveBack = async () => {
+    if (ipHash === null || !state.counted) return;
+    const used = await giveBackAddressSlot({ sql: deps.sql, onError: (e) => log({ step: "limit", kind: errorKind(e) }) }, "cv_match", ipHash, limit.resetsAt);
+    if (used === null) return;
+    limit = { ...limit, used };
+    state.limit = limit;
+    state.counted = false;
+  };
 
   const budget: BudgetDeps<MatchRequest, MatchResponse> = {
     sql: deps.sql,
@@ -459,10 +482,11 @@ async function run(
   const profiled = await budgetedCall(budget, "cv_profile", profileRequest, ipHash, deps.timeouts?.profileMs ?? PROFILE_TIMEOUT_MS, log);
   if (!profiled.ok) {
     endProfile("failed");
-    // A budget refusal at the first call is a refusal: nothing was sent and nothing spent. The slot
-    // is taken by now, so it counted.
+    // None of these is the visitor's doing: a timeout, an API error, or a refusal by the budget.
+    await giveBack();
+    // A budget refusal at the first call is a refusal: nothing was sent and nothing spent.
     if (profiled.failure.reason === "not_allowed") return refused(profiled.failure.refusal, limit);
-    return { status: "failed", step: "profile", failure: profiled.failure, message: MESSAGES.profileFailed, removed, spend, limit, timings: timed() };
+    return { status: "failed", step: "profile", failure: profiled.failure, message: MESSAGES.profileFailed, counted: state.counted, removed, spend, limit, timings: timed() };
   }
   spend = addCall(spend, profiled.call);
   const read = readProfileResponse(profiled.response);
@@ -470,7 +494,8 @@ async function run(
     endProfile("failed");
     log({ step: "profile", kind: read.reason === "model_refused" ? "model_refused" : `invalid_output_${read.detail}` });
     const failure: ProfileFailure = read.reason === "model_refused" ? { reason: "model_refused", category: read.category } : { reason: "invalid_output", detail: read.detail };
-    return { status: "failed", step: "profile", failure, message: MESSAGES.profileFailed, removed, spend, limit, timings: timed() };
+    // The slot stays taken: this call was paid for, and a CV can be written to cause it.
+    return { status: "failed", step: "profile", failure, message: MESSAGES.profileFailed, counted: state.counted, removed, spend, limit, timings: timed() };
   }
   endProfile("done");
   // The model could still write a contact detail into a query (it saw only placeholders, but it can
@@ -485,17 +510,8 @@ async function run(
     log({ step: "search", kind: found.reason });
     // No jobs for a reason that isn't the visitor's: the address gets its slot back. Not for
     // `invalid_input`, which the visitor's filters can cause at will after a paid profile call.
-    // The global slot and the ledger row stay, so the site's caps still see this attempt.
-    let counted = true;
-    if (found.reason === "unavailable" && ipHash !== null) {
-      const used = await giveBackAddressSlot({ sql: deps.sql, onError: (e) => log({ step: "limit", kind: errorKind(e) }) }, "cv_match", ipHash, limit.resetsAt);
-      if (used !== null) {
-        counted = false;
-        limit = { ...limit, used };
-        state.limit = limit;
-      }
-    }
-    return { status: "failed", step: "search", failure: { reason: found.reason }, message: MESSAGES.searchFailed, counted, removed, profile, searches: found.searches, spend, limit, timings: timed() };
+    if (found.reason === "unavailable") await giveBack();
+    return { status: "failed", step: "search", failure: { reason: found.reason }, message: MESSAGES.searchFailed, counted: state.counted, removed, profile, searches: found.searches, spend, limit, timings: timed() };
   }
   endSearch("done");
   if (found.jobs.length === 0) {

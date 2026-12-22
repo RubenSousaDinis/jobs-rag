@@ -128,8 +128,8 @@ export async function readWindows(
  * window's end, `resetsAt` from takeSlot, so a give-back just after midnight can't touch the new
  * day). The global window keeps its slot: the site-wide cap counts work that was paid for.
  * Returns the address window's count after the give-back, or null when nothing was given back (no
- * row with a slot, or a database error, reported). Issue #179: a match the search service couldn't
- * serve no longer uses one of the visitor's matches.
+ * row with a slot, or a database error, reported). For a match that failed for a reason the visitor
+ * can't cause (issues #179 and #43; match.ts decides which).
  */
 export async function giveBackAddressSlot(
   deps: Pick<RateLimitDeps, "sql" | "rules" | "onError">,
