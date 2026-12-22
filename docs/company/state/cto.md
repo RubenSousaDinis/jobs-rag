@@ -32,7 +32,7 @@ Server ops commands and paths live in the CTO's local memory, never in this repo
   replay (~$0.09, OK'd), deploy, count >180-day ads in the top 10, needs-acceptance. On "0.95": ai-engineer.
 - **#13** waits on #17. **#2** waits on #11 (CPO). After the CPO's #3 walk, read Vercel logs for /api/match.
 - `needs-acceptance` (CPO): #3, #5, #6, #8, #9, #12, #18.
-## Waiting on Rúben: #33 (alarm secrets), #23/#24 (watchdog), #20 (takedown), #21 (28 cards); CTO chat: repo public.
+## Waiting on Rúben: #33 (alarm secrets), #23/#24 (watchdog), #20 (takedown), #21 (28 cards); CTO chat: private vulnerability reporting, repo public.
 ## Remember
 - Voyage: ~67.4M of 200M; stop at 150M. A daily crawl may use at most 3M.
 - Tests: Homebrew Postgres 17 on 5432: `DATABASE_URL=postgres://$USER@localhost:5432/postgres`. Pilot DB = Docker
