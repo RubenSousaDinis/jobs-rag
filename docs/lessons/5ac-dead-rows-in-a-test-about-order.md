@@ -30,7 +30,7 @@ back in another order with `DELETE`, `INSERT` and `VACUUM`, then compared the hi
 - A second connection holds an old snapshot from start to end. The condition that broke the old test
   is now always there.
 
-PR: [#PRNUM](https://github.com/RubenSousaDinis/jobs-rag/pull/PRNUM) (issue #65).
+PR: [#67](https://github.com/RubenSousaDinis/jobs-rag/pull/67) (issue #65).
 
 ## What was measured
 
