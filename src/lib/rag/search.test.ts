@@ -199,6 +199,16 @@ describe("text side: its cost is bounded by a candidate cap, not by how many chu
     return n;
   }
 
+  /** Chunks in the job-id slices' bitmaps (planTiers): every chunk of the jobs a slice covers. */
+  function sliceRows(plan: readonly string[]): number {
+    let n = 0;
+    for (const line of plan) {
+      const m = /Bitmap Index Scan on chunks_job_id_idx.*actual time=[\d.]+\.\.[\d.]+ rows=(\d+) loops=(\d+)/.exec(line);
+      if (m) n += Number(m[1]) * Number(m[2]);
+    }
+    return n;
+  }
+
   it("reads at most `candidates` chunks from the heap however many match", async () => {
     const terms = [COMMON, MID, RARE];
     expect(await matching("engin | python | kubernet")).toBeGreaterThan(3 * CAP);
@@ -206,7 +216,14 @@ describe("text side: its cost is bounded by a candidate cap, not by how many chu
     // A sequential scan would read every chunk until the cap fills: on a tier few chunks hold, the whole table.
     expect(plan.some((l) => l.includes("Seq Scan on chunks"))).toBe(false);
     expect(heapRows(plan)).toBeGreaterThan(0);
-    expect(heapRows(plan)).toBeLessThanOrEqual(CAP);
+    // The cap bounds the chunks the Limit takes, plus the sliced jobs' other chunks (#219). A slice
+    // this small is read from the job-id index alone, with the tier's words as a filter, so the
+    // slice's chunks without those words are read and dropped until the Limit fills. How many come
+    // first is heap order, which the crawl's two workers change per build: 60 on most builds, 61 on
+    // 3 in 30, and 70 (the whole slice) with the table rewritten in (job_id, hash) order. Bounded
+    // by the slice's size, never by how many chunks match.
+    expect(sliceRows(plan)).toBeLessThan(CAP);
+    expect(heapRows(plan)).toBeLessThanOrEqual(CAP + sliceRows(plan));
     expect(await textSide(db.sql, terms, filters, now(), { candidates: CAP })).toHaveLength(CAP);
   });
 

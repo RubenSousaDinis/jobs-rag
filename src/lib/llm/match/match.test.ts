@@ -27,6 +27,7 @@ import {
   answerResponse,
   captureConsole,
   fakeMatchClient as fake,
+  hangsUntilAborted,
   inProcessSearch as searchOn,
   isAnswer,
   MARKED_CV,
@@ -592,16 +593,11 @@ describe("every failure is a typed outcome; no model call is retried, a failed s
   });
 
   it("the profile times out: failed at profile, the request aborted", async () => {
-    let aborted = false;
-    const { client } = fake(
-      (_p, o) =>
-        new Promise((_, reject) => {
-          o.signal?.addEventListener("abort", () => ((aborted = true), reject(o.signal?.reason)));
-        }),
-    );
+    let signal: AbortSignal | undefined;
+    const { client } = fake((_p, o) => ((signal = o.signal), hangsUntilAborted(o.signal)));
     const o = await matchCv(deps(client, { timeouts: { profileMs: 50 } }), { cv: CV, ip: IP });
     expect(o).toMatchObject({ status: "failed", step: "profile", failure: { reason: "timeout" } });
-    expect(aborted).toBe(true);
+    expect(signal?.aborted).toBe(true);
   });
 
   it("the search is unavailable: failed at search, no answer call", async () => {
@@ -735,9 +731,7 @@ describe("every failure is a typed outcome; no model call is retried, a failed s
 
   it("the answer times out at the limit: aborted, the jobs without reasons, the ledger row kept at its worst case", async () => {
     const { client } = fake((p, o) =>
-      isAnswer(p)
-        ? new Promise((_, reject) => o.signal?.addEventListener("abort", () => reject(o.signal?.reason)))
-        : profileResponse(PROFILE),
+      isAnswer(p) ? hangsUntilAborted(o.signal) : profileResponse(PROFILE),
     );
     const o = matched(await matchCv(deps(client, { timeouts: { answerMs: 50 } }), { cv: CV, ip: IP }));
     expect(o.answer).toMatchObject({ ok: false, failure: { reason: "timeout" } });
@@ -908,7 +902,7 @@ describe("privacy: the marker is in no table and in no log line, on every path",
     },
     {
       name: "the answer times out",
-      answer: (p, o) => (isAnswer(p) ? new Promise((_, reject) => o.signal?.addEventListener("abort", () => reject(o.signal?.reason))) : profileResponse(markedProfile)),
+      answer: (p, o) => (isAnswer(p) ? hangsUntilAborted(o.signal) : profileResponse(markedProfile)),
       over: { timeouts: { answerMs: 50 } },
       expected: { calls: 2, ending: "matched hybrid timeout", events: [{ step: "answer", kind: "timeout" }] },
     },

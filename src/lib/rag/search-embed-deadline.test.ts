@@ -146,7 +146,15 @@ describe("the fast path (acceptance 3)", () => {
     expect(baseline.jobs.length).toBeGreaterThan(0);
     // As a set: the order inside score ties isn't stable from run to run on a busy shared Postgres
     // (search-order.test.ts flakes the same way); which jobs come back is what an embed step changes.
-    expect(r.jobs.map((j) => j.jobId).sort()).toEqual(baseline.jobs.map((j) => j.jobId).sort());
+    // #219: this failed once on CI (one card swapped at the 20th place) and never in ~300 local runs,
+    // under load or not, nor after ANALYZE, VACUUM or VACUUM FULL between the two searches. The
+    // message carries each card's ranks per side, so the next failure says which side moved.
+    const ranks = (x: typeof r) =>
+      `vector ${x.vector.path} ${x.vector.hits} hits, text ${x.text.hits} hits: ` +
+      x.jobs.map((j) => `${j.jobId.slice(0, 8)} v${j.vectorRank ?? "-"} t${j.textRank ?? "-"} b${j.bestChunk.id}`).join(", ");
+    expect(r.jobs.map((j) => j.jobId).sort(), `baseline ${ranks(baseline)}\nvia Voyage ${ranks(r)}`).toEqual(
+      baseline.jobs.map((j) => j.jobId).sort(),
+    );
   });
 
   it("a cache hit answers hybrid from the cache", async () => {

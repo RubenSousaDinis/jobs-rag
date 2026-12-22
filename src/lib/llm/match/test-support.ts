@@ -197,6 +197,19 @@ export function answerFor(p: AnswerRequest, extra = ""): MatchResponse {
   return answerResponse(content);
 }
 
+/**
+ * A model call that never answers and fails when its signal aborts, as the SDK's fetch does: at
+ * once if the signal has already aborted (#219). The call's timer starts before the ledger
+ * reservation, so on a slow runner a 50 ms limit can fire before the client is called, and a fake
+ * that only listened for "abort" then waited forever (the 20 s test timeout on PR #197's CI).
+ */
+export function hangsUntilAborted(signal: AbortSignal | undefined): Promise<never> {
+  return new Promise((_, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
+}
+
 /** A fake client that records every call; by default a valid profile, then a valid answer. */
 export function fakeMatchClient(answer: Answer = (p) => (isAnswer(p) ? answerFor(p) : profileResponse(PROFILE))) {
   const calls: { params: MatchRequest; options: LlmRequestOptions }[] = [];

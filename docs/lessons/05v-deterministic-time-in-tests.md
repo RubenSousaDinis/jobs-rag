@@ -1,0 +1,70 @@
+> **Draft.** Not yet edited by Rúben. Remove this line when the edit pass is done.
+
+# 05v. A flaky test is a race you haven't named yet
+
+> Code at tag [`lesson-05v`](../../../../tree/lesson-05v). Later fixes don't reach this tag; see `main`
+> for the current code.
+
+## The concept
+
+A test that reads the wall clock, or the order rows happen to sit in, races things it doesn't
+control: the scheduler, the disk, how the database was built. On a fast laptop the race always goes
+one way, so the test passes. On a shared CI runner it sometimes goes the other way, and a ~7 minute
+run fails on code nobody touched.
+
+The usual fixes, a longer timeout or a retry, hide the race. The fix that lasts names it: find the
+input the test assumed was fixed, then pin it (fake timers, an injected clock, a fixed order) or
+make the assertion state what the code actually guarantees.
+
+## What was built
+
+Three tests flaked on GitHub runners (issue #219). Each was diagnosed before anything changed.
+
+- **The match answer's 20 s hang.** The answer call gets a 50 ms timer, then the code reserves a
+  ledger row in Postgres, then it calls the model. The fake model only listened for the signal's
+  `abort` event. When the reservation took over 50 ms, the signal had already aborted before the
+  fake was called, the event never came, and the test waited out vitest's 20 s limit. Real `fetch`
+  rejects at once on an aborted signal, so the fake had drifted from the dependency it stood in for.
+  The fix is one test helper, `hangsUntilAborted`, that does what `fetch` does. Production code is
+  unchanged.
+- **The candidate cap's "61 ≤ 60".** It isn't a timing bug. The text side reads a small job-id
+  slice of its last word tier, and on a slice this small Postgres reads it from the job-id index
+  alone, testing the words as a filter. Chunks of those jobs without the words are read, then
+  dropped. How many come before the Limit fills depends on heap order, and the fixture crawl's two
+  workers write a different order on every build. The test asserted "heap rows ≤ cap". The bound
+  the code really has is "cap plus the slice's own chunks", which still fails a plan that reads a
+  whole tier (585 rows).
+- **The fast path's swapped card.** Not reproduced locally (see below). The test now prints each
+  card's vector and text ranks when it fails, so the next CI failure shows which side moved.
+
+## What was measured
+
+| Test | Before | After |
+|---|---|---|
+| match timeouts, timer firing before the call (1 ms limit) | 3 of 3 hang 20 s | 3 of 3 pass |
+| match timeouts, as committed (50 ms), 50 runs | 0 failures seen locally | 50 of 50 pass |
+| candidate cap, 30 fresh builds | 3 of 30 fail (61) | 30 of 30 pass |
+| candidate cap, table in (job_id, hash) order | 70 (fails) | passes |
+| candidate cap, Limit and slice removed (break-it) | fails | fails (585) |
+| fast path, ~300 local runs (alone, 5 in parallel, CPU saturated, beside the full suite) | 0 failures | unchanged |
+
+What lost: pinning the heap order for the cap test. In (job_id, hash) order the same plan reads
+70 rows, so pinning would have pinned a failure, and "≤ 60" was never a true property of the code.
+
+## Pitfalls
+
+- "Passes alone, fails in the suite" points at shared, uncontrolled input (time, load, order), not
+  at the code under test. Raise the failure rate (load, many builds, a 1 ms limit) before you change
+  anything.
+- A fake that only listens for `abort` misses a signal that aborted before the call. Check
+  `signal.aborted` first, as `fetch` does.
+- A plan's row counts include rows a filter dropped. Which rows those are can depend on physical
+  order, which a rebuild changes.
+- Not every flake gets caught in a lab. When it won't reproduce, make the next failure explain
+  itself rather than loosening the assertion.
+
+## Try it
+
+Set the answer timeout in `match.test.ts`'s "the answer times out at the limit" to `answerMs: 1`.
+Then swap `hangsUntilAborted` back for a fake that only adds an `abort` listener, and run
+`pnpm vitest run src/lib/llm/match/match.test.ts -t "times out"`. Explain why it hangs.
