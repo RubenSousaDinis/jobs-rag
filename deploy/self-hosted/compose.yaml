@@ -139,10 +139,11 @@ services:
       dockerfile: deploy/self-hosted/Dockerfile
     image: jobs-rag-search:local
     restart: unless-stopped
-    # tini first: it passes `docker compose stop`'s SIGTERM to tsx, which passes it to the crawl
-    # holding the lock (src/lib/schedule/crawl-daily.test.ts).
+    # tini first: it passes `docker compose stop`'s SIGTERM to node, the process running the crawl and
+    # holding the lock (src/lib/schedule/crawl-daily.test.ts). Not the `tsx` command: see the
+    # Dockerfile's CMD.
     init: true
-    command: ["tsx", "scripts/crawl-daily.ts"]
+    command: ["node", "--import", "tsx", "scripts/crawl-daily.ts"]
     # Log retention (PR 5s, #184): as the service's, so a crawl's timing can be set beside a failed
     # search hours later (`docker logs -t` for Docker's timestamps).
     logging:

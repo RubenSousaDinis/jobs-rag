@@ -6,7 +6,7 @@
 #   pnpm db:migrate        migrations
 #   pnpm crawl / pnpm embed / pnpm tenants:sync / pnpm term-stats
 #
-# Production dependencies only, plus tsx (the scripts are TypeScript, run as the developer runs them).
+# Production dependencies only. tsx is one of them (package.json): the scripts are TypeScript.
 # Only the folders the commands need are copied: no .env, no fixtures, no docs, no .git.
 
 FROM node:22.11-bookworm-slim
@@ -33,9 +33,6 @@ RUN corepack enable \
            node_modules/.pnpm/next@* node_modules/.pnpm/@next+* node_modules/.pnpm/react@* \
            node_modules/.pnpm/react-dom@* node_modules/.pnpm/sharp@* node_modules/.pnpm/@img+* \
            node_modules/.pnpm/styled-jsx@* node_modules/.pnpm/caniuse-lite@* node_modules/.pnpm/@babel+* \
- # tsx at the exact version package.json pins for development: one pin, read here.
- && npm install --global "tsx@$(node -p 'require("./package.json").devDependencies.tsx')" \
- && npm cache clean --force \
  && pnpm store prune
 
 COPY tsconfig.json ./
@@ -51,6 +48,8 @@ EXPOSE 8080
 ENV SEARCH_SERVICE_HOST=0.0.0.0 \
     SEARCH_SERVICE_PORT=8080
 
-# tsx directly, not `pnpm service`: one less process between Docker's SIGTERM and the service's
-# graceful stop. compose.yaml adds an init process to reap children.
-CMD ["tsx", "scripts/service.ts"]
+# node itself, not `pnpm service` or the `tsx` command: Docker's SIGTERM must reach the service. The
+# `tsx` command runs the script in a child and kills it if it hasn't reacted about 60 ms after the
+# signal, and the requests in flight with it (PR 1i; src/service/stop.test.ts). compose.yaml adds an
+# init process, which passes the signal on and reaps children.
+CMD ["node", "--import", "tsx", "scripts/service.ts"]

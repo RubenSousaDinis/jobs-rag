@@ -12,9 +12,9 @@
 //   DATABASE_URL            the corpus database
 //
 // The crawl runs in this process, not a child: the process holding the crawl lock is the one that
-// receives SIGTERM. In the container, `init: true` puts tini first; tini forwards the signal to the
-// tsx wrapper, which forwards it to this process (src/lib/schedule/crawl-daily.test.ts proves the
-// lock is free after the wrapper is stopped). On SIGTERM it exits at once: Postgres ends the
+// receives SIGTERM. In the container, `init: true` puts tini first, and tini forwards the signal to
+// this process; there is no `tsx` command in between, which could kill it before it reacts (PR 1i;
+// src/lib/schedule/crawl-daily.test.ts). On SIGTERM it exits at once: Postgres ends the
 // session and frees the lock, and the next run marks this one `failed` (interrupted).
 
 import path from "node:path";
