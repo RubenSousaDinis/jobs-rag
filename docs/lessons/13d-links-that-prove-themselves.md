@@ -82,19 +82,19 @@ Every number is measured, on 2026-12-22.
 
 ## Try it
 
-See the forgotten tag for yourself. You need a full clone, and nothing is pushed to GitHub.
+See the forgotten tag for yourself. You need a full clone. Nothing is pushed to GitHub: the copy plays
+its part, with its lesson tags removed.
 
 ```sh
+git checkout lesson-13d && pnpm install
 git clone --bare . /tmp/copy.git
+git -C /tmp/copy.git tag -l 'lesson-*' | xargs git -C /tmp/copy.git tag -d
 git push -f /tmp/copy.git HEAD:refs/heads/main
 pnpm lessons:check --remote /tmp/copy.git --after-merge   # main, just after a merge
 pnpm lessons:check --remote /tmp/copy.git                 # the next pull request
 pnpm lessons:tags --remote /tmp/copy.git --push
 pnpm lessons:check --remote /tmp/copy.git --strict
 ```
-
-If your clone has lesson tags already, delete them from the copy first:
-`git -C /tmp/copy.git tag -l 'lesson-*' | xargs git -C /tmp/copy.git tag -d`.
 
 The first check passes and the second fails on the same files. What is the only difference between
 the two, and who would notice if the second one didn't exist?

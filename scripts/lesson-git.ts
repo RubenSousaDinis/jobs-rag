@@ -34,7 +34,7 @@ export function readRemote(cwd: string, remote: string): RemoteState {
   const refs = new Map<string, string>();
   const out = git(cwd, "ls-remote", remote, "refs/heads/main", "refs/tags/lesson-*");
   for (const line of out.split("\n").filter(Boolean)) {
-    const [sha, ref] = line.split("\t");
+    const [sha = "", ref = ""] = line.split("\t");
     refs.set(ref, sha);
   }
   const main = refs.get("refs/heads/main");

@@ -38,11 +38,12 @@ export function findLessonLinks(file: string, text: string): { links: LessonLink
     const url = new URL(target, `${REPO_URL}/blob/main/${file}`);
     const inRepo = url.href.startsWith(`${REPO_URL}/`) ? url.pathname.slice(repoPath.length) : "";
     const parts = /^\/(?:blob|tree)\/(lesson-[^/]+)(?:\/(.*))?$/.exec(inRepo);
-    if (!parts) {
+    const tag = parts?.[1];
+    if (!parts || !tag) {
       malformed.push({ file, line, target });
       continue;
     }
-    links.push({ file, line, target, tag: parts[1], path: decodeURIComponent(parts[2] ?? "").replace(/\/+$/, "") });
+    links.push({ file, line, target, tag, path: decodeURIComponent(parts[2] ?? "").replace(/\/+$/, "") });
   }
   return { links, malformed };
 }
