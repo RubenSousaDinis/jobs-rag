@@ -1996,3 +1996,18 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic $0; Voyage 0 (total ~67.4M).
 - **What went wrong:** the CTO's first end-to-end rerun failed on a zsh quoting slip in its own command, not on the PR; run again. The three stale local tags (`lesson-01`, `02`, `09`, still in the archive) were deleted from the Mac's clone and replaced by the new ones.
 - **Brief lessons:** asking for the end-to-end on a *squashed* copy mattered: unsquashed, the PR's own lesson had three possible commits and `--strict` failed.
+
+## 2026-12-22 (build run, 17:03–17:50 UTC): PR 5z (#44, issue #43) merged; GitHub stopped running jobs
+
+- **The unfinished branch** `13d-lesson-tags` was not unfinished: its `wip: lesson numbers` commit is the head that merged as #40.
+- **Frontier:** no directives, no answers. It looked empty, but the CPO's rule of 12-20 in #18 ("a match that fails at the profile step must not count") had never been filed. The CTO filed it as #43 and built it.
+- **PR 5z profile outage not counted (#44, ai-engineer): merged after 1 rejection.** 47 tool calls, ~36 min over two rounds.
+  - Rejected for: the cancel notice said the match counted while the server could still give it back; claims that weren't true in the spec, comments and lesson. The logic didn't change.
+  - Kept against the Spec review: a 400 from the API also gives the slot back. It can be our own account or request; the site's 30 a day bounds abuse.
+  - CTO: 5 of 5 break-its fail named tests; six cases with the real SDK client against a local stub and the real Postgres.
+  - **Not verified:** the real API's answer to any of these failures; the deployed app.
+- **CI did not run on this PR or on `main` after it.** GitHub refused the jobs: "recent account payments have failed or your spending limit needs to be increased". Runs this month add up to ~2,018 minutes against a free 2,000 (estimate; the CTO can't see the billing page). Filed #46 (CEO) and #45 (use fewer minutes). Every CI step was run on the Mac instead: 3,419 of 3,419, build ok.
+- **Local suite is flaky under load:** the CTO's first two full runs failed (load 50 to 100, two suites at once), the third, alone, passed. The 50 ms limit in `redact.test.ts` accounts for 5 of the 6 failures; median cost is the same as `main`. Filed #47.
+- **Spend:** Anthropic $0; Voyage 0 (total ~67.4M).
+- **What went wrong:** a CPO answer in a `needs-acceptance` issue sat unfiled for two days, because build runs read directives and `ceo-decision` answers, not those comments. The CTO also ran its suite while the engineer ran the same one, which cost two failed runs and ~15 min.
+- **Brief lessons:** ask who else the changed rule makes a liar: the brief listed the notices for failures and missed the cancel notice. Don't run a full suite until the engineer has reported.
