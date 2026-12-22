@@ -57,9 +57,6 @@ it("with the candidate cap binding, rewriting the table in another physical orde
   const filters = parseSearchRequest({ query: "x" }).request.filters;
   const terms: TextTerm[] = [{ word: "engin", df: 0.3 }, { word: "python", df: 0.02 }];
   const CAP = 60;
-  // The test above left a dead copy of every row, and the index sizes tiers by its entries, dead
-  // ones included (tierSize): start from a clean table, as the rewrite below ends with one.
-  await db.sql.unsafe(`vacuum analyze chunks`);
   const [n] = await db.sql<{ n: number }[]>`select count(*)::int as n from chunks where tsv @@ to_tsquery('simple', 'engin & !python')`;
   expect(n!.n).toBeGreaterThan(3 * CAP); // the cap binds inside the last tier
   const key = async () => {
@@ -68,15 +65,50 @@ it("with the candidate cap binding, rewriting the table in another physical orde
     const byId = new Map(rows.map((r) => [Number(r.id), r.k]));
     return hits.map((h) => byId.get(h.id));
   };
-  const before = await key();
-  expect(before.length).toBeGreaterThan(CAP / 2);
-  // The same rows, written back in the reverse of their (job, hash) order: every row moves.
-  const cols = sql_cols;
-  await db.sql.unsafe(`create temp table moved as select ${cols} from chunks order by job_id desc, hash desc`);
-  await db.sql.unsafe(`delete from chunks`);
-  await db.sql.unsafe(`insert into chunks (${cols}) select ${cols} from moved`);
-  await db.sql.unsafe(`vacuum analyze chunks`);
-  expect(await key()).toEqual(before);
+  // The index sizes tiers by its entries, dead rows' included (tierSize), so a leftover dead copy
+  // changes the hits whatever the order: that is issue #32, not what this test is about. A delete
+  // and a vacuum leave them behind when another session here (an autovacuum worker, say) holds an
+  // old enough snapshot; the likely reason this test failed beside a busy suite, not proven (PR 5ac,
+  // #65). A truncate starts new, empty files, so no dead row can stay. One transaction: the temp
+  // table lives on one connection.
+  const rewrite = async (order: "asc" | "desc") => {
+    await db.sql.begin(async (tx) => {
+      await tx.unsafe(`create temp table moved on commit drop as select ${sql_cols} from chunks`);
+      await tx.unsafe(`truncate chunks`);
+      await tx.unsafe(`insert into chunks (${sql_cols}) select ${sql_cols} from moved order by job_id ${order}, hash ${order}`);
+    });
+    // Moves the new rows out of the GIN pending list (see the test below) and refreshes the statistics.
+    await db.sql.unsafe(`vacuum analyze chunks`);
+    const tiers = candidateTiers(terms);
+    const entries = await db.sql.begin(async (tx) => {
+      const sizes: (number | null)[] = [];
+      for (const tier of tiers) sizes.push(await tierSize(tx as unknown as typeof db.sql, tier));
+      return sizes;
+    });
+    const live: number[] = [];
+    for (const tier of tiers) live.push((await db.sql<{ n: number }[]>`select count(*)::int as n from chunks where tsv @@ to_tsquery('simple', ${tier})`)[0]!.n);
+    expect(entries, "index entries per tier: only live rows").toEqual(live);
+  };
+  // What a scan of the cut tier meets first: the rows a cut in table order would take.
+  const metFirst = async () => (await db.sql<{ id: string }[]>`select id::text from chunks where tsv @@ to_tsquery('simple', 'engin & !python') order by ctid limit ${CAP}`).map((r) => r.id);
+
+  // The session that broke the old version, on purpose: a snapshot older than both rewrites.
+  const other = connect(db.url, { max: 1 });
+  try {
+    await other.sql.begin("isolation level repeatable read", async (snapshot) => {
+      await snapshot`select 1`; // the first statement takes the snapshot, kept until the end
+      await rewrite("asc");
+      const [before, metBefore] = [await key(), await metFirst()];
+      expect(before.length).toBeGreaterThan(CAP / 2);
+      // The same rows, written back in the reverse order: a scan now meets other rows first. (Not
+      // all of them: a short row can fill a gap in an earlier page.)
+      await rewrite("desc");
+      expect((await metFirst()).filter((id) => metBefore.includes(id)).length).toBeLessThan(CAP / 10);
+      expect(await key()).toEqual(before);
+    });
+  } finally {
+    await other.close();
+  }
 });
 
 // PR 5w, issue #27: new rows wait in the GIN index's pending list, and a vacuum moves them to the main
