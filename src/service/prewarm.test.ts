@@ -142,23 +142,38 @@ describe("prewarmSearchRelations", () => {
   it("is not cut off by the service's statement timeout", async () => {
     // The service's pool cancels any statement after 4 s; reading 700 MB from spinning disks takes
     // longer, so the warm-up must lift the limit for itself. Stand-in for the slow read: another
-    // transaction holds the full-text index locked for 200 ms, and statement_timeout counts the wait.
-    const slow = connect(db.url, { max: 1, statementTimeoutMs: 1 });
+    // transaction holds the full-text index locked, and statement_timeout counts the wait.
+    //
+    // `begin` and the lift itself still run under the limit, so it has to be far above what they
+    // take on a busy machine: at 1 ms they were cancelled now and then (PR 5y, issue #36). It costs
+    // the test its length once, and no sleep has to be longer than it: the control below is.
+    const limit = { max: 1, statementTimeoutMs: 500 };
+    const warmer = connect(db.url, { ...limit, applicationName: "pr5y-warmer" });
+    const control = connect(db.url, limit);
     const locker = connect(db.url, { max: 1 });
     try {
-      let warming!: Promise<unknown>;
+      let warming!: ReturnType<typeof prewarmAll>;
       await locker.sql.begin(async (tx) => {
         await tx`reindex index chunks_tsv_idx`;
-        // Without the lift the 1 ms limit applies: proof the stand-in is slow enough to fail.
-        await expect(slow.sql`select pg_prewarm('chunks_tsv_idx')`).rejects.toMatchObject({ code: "57014" });
-        warming = prewarmAll(slow.sql);
-        await sleep(200);
+        warming = prewarmAll(warmer.sql);
+        warming.catch(() => {}); // awaited below; without the lift it fails before that
+        await vi.waitFor(
+          async () =>
+            expect(
+              await db.sql`select 1 from pg_stat_activity where datname = current_database()
+                and application_name = 'pr5y-warmer' and wait_event_type = 'Lock'`,
+            ).toHaveLength(1),
+          { timeout: 10_000 },
+        );
+        // Same limit, same lock, no lift: cancelled. It started waiting after the warm-up did, so by
+        // now the warm-up is past the limit too.
+        await expect(control.sql`select pg_prewarm('chunks_tsv_idx')`).rejects.toMatchObject({ code: "57014" });
       });
-      // It waited past 1 ms and finished once the lock was released.
-      const done = (await warming) as Awaited<ReturnType<typeof prewarmAll>>;
-      expect(done.loaded.map((r) => r.name)).toContain("chunks_tsv_idx");
+      // It outlived the limit and finished once the lock was released.
+      expect((await warming).loaded.map((r) => r.name)).toContain("chunks_tsv_idx");
     } finally {
-      await slow.close();
+      await warmer.close();
+      await control.close();
       await locker.close();
     }
   });
