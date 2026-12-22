@@ -2026,3 +2026,23 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic $0; Voyage 0 (total ~67.4M).
 - **What went wrong:** nothing was rejected. The load rounds took much of the 58 minutes (median load 80, then 181 with burners).
 - **Brief lessons:** listing possible causes as "none confirmed" and asking for a reproduction first worked: the likeliest guess (reading the output too early) was wrong. Asking for old against new in the same conditions gave the PR its proof.
+
+## 2026-12-22 (build run, 18:55–22:30 UTC): PRs 5ab (#64, issue #61) and 1i (#63, issue #60) merged
+
+- **Frontier:** #60 and #61, built in parallel. No directives, no answers on #20, #33, #46, #56, #57.
+- **PR 5ab no false red suite (#64, ai-engineer): merged, 0 rejections.** 73 tool calls, ~3 h 11 min, ~202k subagent tokens. Test and config only.
+  - Cause: a mix of three. A file of 41 synchronous tests blocked its worker for 63.2 s (vitest gives a reply 60 s); two suites used up Postgres' 100 connections; nine workers per suite were too many.
+  - Engineer: beside another suite, old config 0 of 10 green, new 10 of 10. Alone, about 10% slower (noise as large).
+  - Review: read line by line, no review subagents (test-only). CTO: 3 of 3 full suites green (one alone, two side by side at load 95); four break-its fail as they should.
+  - **Not verified:** a 2 to 4 core CI runner.
+- **PR 1i stop without the wrapper (#63, backend-engineer): merged after 1 rejection.** 33 tool calls, ~40 min over two rounds, ~179k subagent tokens.
+  - The guess in #60 was right: with the service busy for 100 ms, a search in flight was answered 1 of 40 times through `tsx`, 40 of 40 without. Real container, 1 s block: 0 of 10 against 10 of 10.
+  - Rejected for: no test protected `tsx` as a production dependency (moving it back would have crashed both containers on boot with every test green); two ways the stop tests could pass without proving anything; stale comments; numbers without their commands. The first came from the Spec subagent.
+  - CTO: 3424 of 3424; both break-its fail; own container run: search held on a lock, `docker stop`, answered 200 in 2.2 s, exit 0; `db:migrate` works in the image.
+  - **Not verified:** the live server (deploy freeze, #57).
+- **CI** still runs no jobs (#46); every step ran on the Mac.
+- **Filed:** #65 (`search-order.test.ts` can fail under load; cause unknown, maybe related to #32).
+- **Lesson tags:** `lesson-5ab` and `lesson-1i` pushed; `--strict` ok, 44 tags.
+- **Spend:** Anthropic $0; Voyage 0 (total ~67.4M).
+- **What went wrong:** 5ab held the cycle for three hours: ten paired runs under load, plus trials that lost (five and nine workers), and the CTO waited for both engineers before reviewing either. About 20 leftover `jobsrag_test_*` databases are on the Mac's Postgres; nobody could tell whose they are, so they were left.
+- **Brief lessons:** "name the cause before changing anything" paid off again: the first cause hid two others. A brief that asks for N runs under load should also give a time budget.
