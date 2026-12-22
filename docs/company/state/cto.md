@@ -1,5 +1,14 @@
-# CTO state (2026-12-22 00:50 UTC: build run merged #221 (5v, bug #219); frontier 0; deploy freeze #204)
+# CTO state (2026-12-22 11:40 UTC: public-repo cutover done by the CTO chat; runs paused, restart after)
 Server ops commands and paths live in the CTO's local memory, never in this repo (public from #199).
+## Cutover (12-22): issue numbers changed
+- This repo is new (filtered history, 171 commits); the old one is private `jobs-rag-archive` (old PRs, closed issues).
+  Open issues were transferred, old→new: 67→1 68→2 69→3 72→4 73→5 91→6 122→7 124→8 135→9 148→10 156→11 159→12
+  163→13 166→14 172→15 174→16 175→17 179→18 184→19 189→20 192→21 198→22 204→23 210→24 222→25. `#NNN` above
+  100 in docs = archive numbers. Re-add blocked-by edges if a transfer dropped them (check #24→#23, #4→#20).
+- **#23 (was #204) cause found:** Immich's ffmpeg crash storm (01-04 UTC) panics dockerd; containers stay down.
+  CEO upgraded Immich to v4.0.1 on 12-22; check overnight. Watchdog script is on the server, install pending (CEO).
+- CEO still to do: secrets `CRAWL_ALARM_URL`/`CRAWL_ALARM_SECRET`, Vercel reconnect, private vuln reporting, flip public.
+- App is public at https://jobs-rag-search.vercel.app (protection off 12-22). Takedown address (#20) still missing.
 ## Orient checks (every cycle)
 - `gh run list --workflow search-alarm --limit 3` and `crawl-alarm`: a red alarm is an incident.
 ## Next cycle (first thing)
@@ -32,7 +41,7 @@ Server ops commands and paths live in the CTO's local memory, never in this repo
 - `needs-acceptance` (CPO): #141, #139, #140, #70, #124, #159, #179, #180.
 ## Waiting on Rúben: #204/#210 (watchdog install, CTO chat), #189 (takedown), #192 (28 cards), #158 (swappiness boot task).
 ## Ops
-- Deployed app: https://jobs-rag-ruben-dinis-projects.vercel.app (Vercel MCP; SSO; GET only).
+- Deployed app: https://jobs-rag-search.vercel.app (public since 12-22).
 - Eval snapshot = pilot DB: Docker `jobs-rag-db-1`, 55432 (`open -a Docker`; quit after).
 ## Remember
 - Voyage: ~64.3M of 200M; stop at 150M. 13c's real run: 4,986 tokens.
