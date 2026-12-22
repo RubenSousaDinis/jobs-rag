@@ -1967,3 +1967,15 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic under $0.02 (estimate: 12 live searches, 7 distinct sentences through Haiku). Voyage: this run's few query embeddings aren't counted; total ~67.4M with crawls 14 and 15.
 - **What went wrong:** the CTO's dead-rows hypothesis for the flake was wrong; the brief called it unproven and listed others, and the engineer ruled it out with numbers. The CTO removed PR 30's worktree before seeing that its merge had failed on a conflict in the plan table; nothing was lost (the branch was pushed), but it cost a second CI run. The first version of the #19 comment claimed 4 h without searches; the log only showed 50 min; corrected right after.
 - **Brief lessons:** two parallel PRs that each add a row to the same table in `docs/plan.md` will conflict. Next time the CTO adds the rows in the cycle's docs PR.
+
+## 2026-12-22 (build run, 15:25–16:00 UTC): PR 5x (#35, bug #31 flaky test) merged
+
+- **Frontier:** no directives; no answers on #20, #21, #23, #33. #10 still has no `ready-for-build`. #31 was the only buildable issue.
+- **PR 5x stable stand-in vectors (#35, ai-engineer): merged, 0 rejections.** 28 tool calls, ~24 min, ~120k subagent tokens. Test-only. CI green on the first attempt.
+  - Cause: not only the id seeds. The test expected the nearest chunk first on its card, but a chunk at vector rank 3 and text rank 1 rightly has the higher fused score. Id seeds made that happen on ~0.9% of starting ids. Both are fixed: vectors seeded by `(job_id, hash)`, and the assertion is now fused order.
+  - Review: 73 code lines, so the CTO read it line by line instead of two review subagents. CTO: 789/789 in the affected tests; passes under CI's id order; 3 break-its each fail a test. The engineer's "reversed order" break-it had tripped another assertion, so the new score-order check was unproven until the CTO's.
+  - **Not verified:** `scripts/search-bench.ts` on the Docker database.
+- **Filed:** #36 (prewarm timeout test, 1 of 32 under load; the test dates from PR 1d, 12-18). `redact.test.ts` cost limit seen once on a busy laptop, not filed (state file).
+- **Spend:** Anthropic $0; Voyage 0 (total ~67.4M).
+- **What went wrong:** 42 of 53 lesson files use a `lesson-NN` tag and this repo has none (only 01, 02 and 09 were ever made, in the old one): filed #37. Found by the CTO after merging; it matters before launch, since the lessons are the product.
+- **Brief lessons:** "first confirm whether the test asserts something the ranking doesn't promise" got the false assertion fixed; a stable seed alone would have hidden it. For tests with real timeouts, ask for a repeat run under load in the brief.
