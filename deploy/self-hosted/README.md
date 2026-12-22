@@ -49,7 +49,8 @@ searching would take ~74k random reads (~12 min) of failed searches. Three thing
   one that would pass `shared_buffers`. Then it reads the chunk text's TOAST relation into the OS
   page cache, best-effort. One log line: `prewarm: <pages> pages (<MB> MB) into shared buffers,
   <n> were not there, chunk text <pages> pages (<MB> MB) into the OS cache in <ms> ms, total <ms> ms;
-  skipped ...; <relation> <pages>p <ms>ms <n> read, ...`, or `prewarm failed: <code>; ...` (42883: the extension is missing, run `pnpm db:migrate`).
+  skipped ...; <relation> <pages>p <ms>ms <n> read, ...`, or `prewarm failed: <code>; ...` (42883:
+  the extension is missing, run `pnpm db:migrate`).
   Anything after "skipped past" did not fit: raise `DB_SHARED_BUFFERS`. Health and searches answer
   meanwhile; it never stops the service.
 - **It warms again every 10 minutes** (PR 1h), counted from the end of the last run, on a database
