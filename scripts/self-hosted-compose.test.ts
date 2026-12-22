@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_PREWARM_INTERVAL_SECONDS } from "../src/service/keep-warm";
 
 const COMPOSE = path.resolve(__dirname, "../deploy/self-hosted/compose.yaml");
 
@@ -86,6 +87,15 @@ describe("deploy/self-hosted/compose.yaml", () => {
     expect(keys.has("image"), `service ${svc} not found`).toBe(true);
     expect(keys.get("mem_swappiness")).toBe("1");
   });
+});
+
+// A container gets only the variables its `environment:` lists, so one missing here can't be set
+// from .env at all (PR 1h).
+it("passes the warm-up interval to the service, with the service's own default", () => {
+  const block = serviceBlock(readFileSync(COMPOSE, "utf8"), "service").join("\n");
+  expect(block).toContain(
+    `SEARCH_SERVICE_PREWARM_INTERVAL_SECONDS: \${SEARCH_SERVICE_PREWARM_INTERVAL_SECONDS:-${DEFAULT_PREWARM_INTERVAL_SECONDS}}`,
+  );
 });
 
 // #184: a failed search has to be diagnosable after the fact. Docker's json-file driver with no

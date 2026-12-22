@@ -57,8 +57,8 @@ services:
       - work_mem=${DB_WORK_MEM:-16MB}
       # Warm search indexes (PR 1d). On spinning disks a cold vector search took 8-9 s, past the
       # service's 4 s deadline. autoprewarm saves the list of cached pages every 5 minutes and reads
-      # them back, sequentially, when Postgres starts; the service also warms the two search
-      # indexes on boot (src/service/prewarm.ts). Changing these needs a database restart.
+      # them back, sequentially, when Postgres starts; the service also warms what a
+      # search reads, on boot and every 10 minutes (src/service/prewarm.ts, keep-warm.ts). Changing these needs a database restart.
       - -c
       - shared_preload_libraries=pg_prewarm
       - -c
@@ -103,6 +103,8 @@ services:
       VOYAGE_TOKEN_CEILING: ${VOYAGE_TOKEN_CEILING:-}
       # Optional (PR 11b): opens health's crawl details for the alarm. Not the search secret.
       SERVICE_HEALTH_SECRET: ${SERVICE_HEALTH_SECRET:-}
+      # Seconds from the end of one warm-up to the start of the next (PR 1h); 0 warms at boot only.
+      SEARCH_SERVICE_PREWARM_INTERVAL_SECONDS: ${SEARCH_SERVICE_PREWARM_INTERVAL_SECONDS:-600}
     ports:
       - "127.0.0.1:${SEARCH_SERVICE_PUBLISH_PORT:?set SEARCH_SERVICE_PUBLISH_PORT in .env}:8080"
     read_only: true

@@ -127,7 +127,7 @@ describe("prewarmSearchRelations", () => {
       expect(cold.pages).toBeGreaterThan(10);
       expect(cold.read).toBeGreaterThan(cold.pages / 2);
       expect(cold.read).toBeLessThanOrEqual(cold.pages);
-      expect(cold.ms).toBeGreaterThan(0);
+      expect(Number.isInteger(cold.ms)).toBe(true); // 0 is possible: a small index on an SSD
       // Not "0": other test files share this server's buffers and may push a page out in between.
       expect(warm.pages).toBe(cold.pages);
       expect(warm.read).toBeLessThan(cold.pages / 2);

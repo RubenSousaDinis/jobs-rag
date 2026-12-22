@@ -34,12 +34,12 @@ parallel maintenance worker, `work_mem` 16MB. Change them together in `.env` (`D
 `DB_MAX_PARALLEL_MAINTENANCE_WORKERS`, `DB_WORK_MEM`, `DB_SHM_SIZE`). The service and the batch
 commands share `SERVICE_MEMORY_LIMIT` (768 MB by default).
 
-## Warm indexes (PR 1d)
+## Warm indexes (PR 1d, 1e, 1h)
 
 The disks are spinning (~10 ms a random read). The HNSW index `chunks_embedding_hnsw_idx` is 577 MB
 and the full-text index `chunks_tsv_idx` 131 MB (2026-12-18); a vector search touches ~800-1,400
 index pages, so a cold one took 8-9 s, past the service's 4 s deadline, and warming them by
-searching would take ~74k random reads (~12 min) of failed searches. Two things keep them in
+searching would take ~74k random reads (~12 min) of failed searches. Three things keep them in
 `shared_buffers` instead:
 
 - **The service warms on boot.** Once listening, it runs `pg_prewarm` in the background on
@@ -48,10 +48,22 @@ searching would take ~74k random reads (~12 min) of failed searches. Two things 
   order (HNSW, full-text, jobs, term statistics, chunk heap, other indexes), stopping at the first
   one that would pass `shared_buffers`. Then it reads the chunk text's TOAST relation into the OS
   page cache, best-effort. One log line: `prewarm: <pages> pages (<MB> MB) into shared buffers,
-  chunk text <pages> pages (<MB> MB) into the OS cache, in <ms> ms; skipped ...; <relation> <pages>, ...`,
-  or `prewarm failed: <code>; ...` (42883: the extension is missing, run `pnpm db:migrate`).
+  <n> were not there, chunk text <pages> pages (<MB> MB) into the OS cache in <ms> ms, total <ms> ms;
+  skipped ...; <relation> <pages>p <ms>ms <n> read, ...`, or `prewarm failed: <code>; ...` (42883: the extension is missing, run `pnpm db:migrate`).
   Anything after "skipped past" did not fit: raise `DB_SHARED_BUFFERS`. Health and searches answer
   meanwhile; it never stops the service.
+- **It warms again every 10 minutes** (PR 1h), counted from the end of the last run, on a database
+  connection of its own. `SEARCH_SERVICE_PREWARM_INTERVAL_SECONDS` in `.env` changes it (whole
+  seconds, up to 86400; default 600; 0 warms on boot only); then `docker compose up -d service`.
+  Each run logs the same line, which says what had gone cold since the last one:
+  - `<n> read` after a relation: that many of its pages had left `shared_buffers`. Absent: none had.
+  - its milliseconds: a few when the OS still had those pages, many when they came from the disk (or
+    when the read waited for a lock, for example a migration's).
+  - `chunk text ... in <ms> ms`: this read always goes past `shared_buffers`, so the time is the only
+    sign. Slow on every run means the OS cache can't hold it.
+  - `skipped past`: never loaded, so always read on demand.
+- **Successful health checks are not logged** (PR 1h): one every 30 seconds pushed the search timings
+  out of the last lines of the log. Failed ones are.
 - **The database reloads its cache after a restart.** `compose.yaml` preloads `pg_prewarm` with
   `autoprewarm` on: Postgres saves the list of cached pages every 5 minutes and reads them back at
   start. Changing those settings needs `docker compose up -d db` (a restart).

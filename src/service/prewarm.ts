@@ -109,6 +109,19 @@ const untimed = <T>(sql: Sql, fn: (tx: Sql) => Promise<T>): Promise<T> =>
   }) as Promise<T>;
 
 /**
+ * Blocks of a relation this session asked for and did not find in shared buffers, not yet reported
+ * to the statistics views. Take the difference of two calls in one transaction: the counter is only
+ * reset between transactions, and not after each one (at most once a second), so its value alone can
+ * include an earlier run. Read here rather than in pg_statio_*, which lag and add up every session.
+ */
+async function blocksMissed(tx: Sql, name: string, signal?: AbortSignal): Promise<number> {
+  const [row] = await tx<{ missed: number }[]>`
+    select coalesce(pg_stat_get_xact_blocks_fetched(oid) - pg_stat_get_xact_blocks_hit(oid), 0)::int as missed
+    from (select ${name}::regclass::oid as oid) r`.signal(signal);
+  return row!.missed;
+}
+
+/**
  * Reads the search's relations into memory; `budgetPages` overrides shared_buffers (tests). Every
  * statement takes the signal, so a stopping service cancels the one running in Postgres.
  */
@@ -139,16 +152,12 @@ export function prewarmSearchRelations(options: { budgetPages?: number } = {}): 
     for (const r of plan.load) {
       loaded.push(
         await untimed(sql, async (tx) => {
+          const before = await blocksMissed(tx, r.name, signal);
           const started = performance.now();
           const [row] = await tx<{ pages: string }[]>`select pg_prewarm(${r.name}::regclass, 'buffer') as pages`.signal(signal);
           const ms = Math.round(performance.now() - started);
-          // This transaction's own counters: exact and immediate, where the pg_statio views lag and
-          // add up every session. A block fetched but not hit was not in shared buffers.
-          const [blocks] = await tx<{ read: number }[]>`
-            select (pg_stat_get_xact_blocks_fetched(oid) - pg_stat_get_xact_blocks_hit(oid))::int as read
-            from (select ${r.name}::regclass::oid as oid) r`.signal(signal);
           // pg_prewarm returns bigint, which postgres.js hands over as a string.
-          return { name: r.name, pages: Number(row!.pages), ms, read: blocks!.read };
+          return { name: r.name, pages: Number(row!.pages), ms, read: (await blocksMissed(tx, r.name, signal)) - before };
         }),
       );
     }
