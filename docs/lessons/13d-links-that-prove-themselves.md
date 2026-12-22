@@ -38,8 +38,8 @@ What the check does when a tag is missing depends on where it runs:
 | `main`, after a merge | reported | reported |
 | `--strict`, before the launch | **fails** | **fails** |
 
-So `main` never turns red while someone is typing the tag command. If they forget, the next pull
-request can't merge.
+So `main` stays green while someone types the tag command, and a forgotten tag blocks the next pull
+request.
 
 To place an old tag, the command lists the merges that changed the lesson and keeps those where every
 linked file exists. If one is left, that is the commit. If several are left, it prints them and
@@ -54,7 +54,7 @@ Everything was run on 2026-12-22, before any tag existed. The letter says which 
 | Before | Lesson tags on GitHub, for the 41 that lessons linked to | 0 | Measured | A |
 | Chosen: a person decides when several merges fit | Broken links, of 199 to 41 tags | 0 | Measured | B |
 | | Older tags with one possible merge / several | 31 / 9 | Measured | C |
-| | Time of the check in CI | @SECS@ s | Measured | the step's time in the PR's CI run |
+| | Time of the check in CI | 3 s | Measured | the step's time in the PR's CI run |
 | Lost: always take the first merge | Broken links | 8 | Measured | D |
 | Lost: always take the last merge | Broken links | 0 | Measured | D |
 | | Tags on a different commit from the chosen one, of 40 | 7 | Measured | D |
@@ -85,8 +85,8 @@ wrong. A time limit would make the same commit pass now and fail later with no c
 - **CI has almost no git history.** It downloads one commit, so the script fetches the rest of
   `main`. We first fetched only the list of commits, without files, to save time. It passed the tests
   and crashed git on the CI machine. The full history was about 1 MB more: measure before saving.
-- **A path that exists can still be the wrong code.** The check knows the file is there. It doesn't
-  know the text still describes it. That is why a person chose when several merges fit.
+- **A path that exists can still be the wrong code.** The check can't know that the text
+  describes it. That is why a person chose when several merges fit.
 
 ## Try it
 
@@ -104,5 +104,5 @@ pnpm lessons:tags --remote /tmp/copy.git --push
 pnpm lessons:check --remote /tmp/copy.git --strict
 ```
 
-The first check passes and the second fails on the same files. What is the only difference between
-the two, and who would notice if the second one didn't exist?
+The first check passes and the second fails on the same files. Who would notice a forgotten tag if
+the second one didn't exist?
