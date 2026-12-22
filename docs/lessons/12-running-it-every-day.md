@@ -89,10 +89,14 @@ ceiling, or nothing answers. A failed workflow is what makes GitHub send the e-m
 |---|---|---|---|
 | Alarm cost | ~60 billed minutes a month of 2,000 free (2 runs a day, each billed as 1 minute) | Estimated | — |
 | Health queries under a flood of public and authorised requests | 1 per 5-second interval | Measured | `pnpm vitest run src/service/health.test.ts` |
-| Lock after SIGTERM to the wrapper (PR 11b) | free | Measured | `pnpm vitest run src/lib/schedule/crawl-daily.test.ts` |
+| Lock after SIGTERM to the wrapper | free | Measured | `pnpm vitest run src/lib/schedule/crawl-daily.test.ts` |
 | Same, without `process.exit(143)` | still held: the test fails | Measured (mutation) | same |
 | A real daily run: time, requests, tokens | **[11c]** | | |
 | The crawler container's memory | **[11c]** | | |
+
+> **2026-12-22, PR 1i:** the container no longer has the wrapper. The command in the two SIGTERM rows
+> now stops `node --import tsx` instead, so it doesn't reproduce them; the code at tag `lesson-12` does.
+> With the new command the lock is free too, and the handler's line is there as well.
 
 ## Pitfalls
 

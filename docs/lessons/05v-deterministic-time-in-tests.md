@@ -111,8 +111,11 @@ gives the same result 10 times out of 10, without the burners.
 So this was a real race, but not in the test's reading of the output, which was our first guess. The
 test asserted something the wrapper doesn't promise. Now there are two tests: through the wrapper,
 the crawl ends and its lock is free; without the wrapper, the handler prints its line and exits 143.
-(PR 1i then took the wrapper out of the container, and one test of the shipped command replaced the
-two: [lesson 1i](1i-who-gets-the-signal.md).)
+
+> **2026-12-22, PR 1i:** the wait above was wrong. `tsx` waits 30 ms *before* it forwards SIGTERM and
+> 30 ms after, so SIGKILL comes about 60 ms after the signal, and the child has 30 ms from the moment
+> it gets it. PR 1i also took the wrapper out of the container, and one test of the shipped command
+> replaced these two ([lesson 1i](1i-who-gets-the-signal.md)).
 
 | Test file, 20 runs each | Old version fails | New version fails |
 |---|---|---|

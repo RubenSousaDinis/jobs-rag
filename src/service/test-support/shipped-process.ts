@@ -21,7 +21,7 @@ const BUSY_AFTER_SIGTERM_MS = 1_000;
 
 export interface ShippedProcess {
   child: ChildProcess;
-  /** Everything printed so far, stdout and stderr. */
+  /** Everything printed so far, stdout and stderr, without the preload's pid line. */
   out(): string;
   gone(): boolean;
   /** The command's own exit code: what Docker sees. */
@@ -86,7 +86,7 @@ export function spawnShipped(
 
   return {
     child,
-    out: () => out,
+    out: () => out.replace(/^TEST: script pid \d+\n/m, ""),
     gone: () => gone,
     exited,
     async block() {

@@ -33,9 +33,13 @@ On the search service it costs a visitor their answer.
   image used to install it globally, and Node doesn't look in the global folder for `--import tsx`.
 - [`stop.test.ts`](../../../../blob/lesson-1i/src/service/stop.test.ts): reads the start command from
   those two files, runs it, and stops it with a search in flight.
-- [`block-loop.mjs`](../../../../blob/lesson-1i/src/service/test-support/block-loop.mjs): makes the
-  service busy at a moment the test picks. It is preloaded through `NODE_OPTIONS`, so neither the
-  product code nor the command changes.
+- [`shipped-process.ts`](../../../../blob/lesson-1i/src/service/test-support/shipped-process.ts) and
+  [`block-loop.mjs`](../../../../blob/lesson-1i/src/service/test-support/block-loop.mjs): block the
+  service from before the signal until the test lets it go. The block is preloaded through
+  `NODE_OPTIONS`, so neither the product code nor the command changes.
+- [`image.test.ts`](../../../../blob/lesson-1i/src/service/image.test.ts): the package after `--import`
+  must be a production dependency, or the container can't start.
+- PR: [#63](https://github.com/RubenSousaDinis/jobs-rag/pull/63) (issue #60).
 
 ## What was measured
 
@@ -49,11 +53,16 @@ for the first two rows, 47 at the start of the third.
 | Processes on the Mac | 100 ms | 1 of 40 | 40 of 40 |
 | The real container, `docker stop` | 1 s | 0 of 10 | 10 of 10 |
 
-All values are measured. The first row matters as much as the others: a service that isn't busy stops
+All values are measured. The rows come from two loops that are not in the
+repo. The first called an earlier version of the committed test's helper, 40 times per command, with a
+block of fixed length. The second did the same to the container with `docker compose` and `docker stop`.
+The command that shows the same effect today is under "Try it".
+
+The first row matters as much as the others: a service that isn't busy stops
 well with either command. That is why nobody noticed. We blocked the loop on purpose, so these are
 rates *given* a busy service. We did not measure how often the live one is that busy.
 
-The image is the same size (605 MB), because it holds the same packages in another folder.
+The image is the same size (605 MB, `docker images`), because it holds the same packages in another folder.
 
 **What lost:** keeping the global install and linking it into `node_modules`. It leaves `package.json`
 alone, but the packages `tsx` itself needs would still be installed outside the lockfile. If the
@@ -64,11 +73,12 @@ service can't start without a package, it is a production dependency.
 - "It forwards signals" is half an answer. Ask what it does when the child is slow.
 - A test that stops an idle service passes with the wrapper. The failure needs a request in flight
   *and* a busy process.
-- Make the test's block long, not short. We measured with 100 ms, but the committed test blocks for
-  1 s. A wrapper then loses even when the machine is slow, and the right command has nothing to race.
+- Don't let the test race. A block of fixed length can end before a slow test process sends the signal,
+  and then the wrapper passes. The committed test ends the block itself, 1 s after it sent SIGTERM. The
+  wrapper has 1 s to do what takes it 60 ms, and the right command has nothing to race.
 - A test with its own copy of the start command keeps passing when the Dockerfile changes.
 - Three time limits stack up here: 4 s for a search, 10 s for Docker, 15 s for the service's own hard
-  exit. With the database lock never released, the caller got a 503 and the container stopped in 4.1
+  exit. With the database lock never released (3 runs of the container loop), the caller got a 503 and the container stopped in 4.1
   to 8.1 s. That is inside Docker's 10 s, but the service's 15 s limit can never be reached there.
 
 ## Try it
@@ -81,5 +91,7 @@ DATABASE_URL=postgres://… pnpm vitest run src/service/stop.test.ts
 mv deploy/self-hosted/Dockerfile.bak deploy/self-hosted/Dockerfile
 ```
 
-The status is `null`: the connection was cut. Now change the test's block from 1,000 to 1 and run it
-again with the wrapper. It passes. Explain why that version of the test would be worse than none.
+The status is `null`: the connection was cut. The last line restored the Dockerfile, so run the `sed`
+again. This time also change `BUSY_AFTER_SIGTERM_MS` in `shipped-process.ts` from 1,000 to 0, and run
+the test. It passed 3 of 3 times for us, with the wrapper in place. Explain why that version of the
+test would be worse than none.
