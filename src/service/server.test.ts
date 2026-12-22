@@ -246,7 +246,7 @@ describe("answers", () => {
     expect(JSON.parse(res.body)).toEqual({ error: "invalid_request", issues: [{ path: ["query"], message: "empty after normalising" }] });
   });
 
-  it("logs one line per request (method, route, status, ms) and never the query, body, secret or IP", async () => {
+  it("logs one line for each of these requests (method, route, status, ms), and never the query, body, secret or IP", async () => {
     logs.length = 0;
     const marker = "MARKER-log-c41d";
     await postSearch(port, { query: `${marker} engineer`, mode: "text" }, secret);
@@ -286,6 +286,31 @@ describe("answers", () => {
 });
 
 describe("a database error", () => {
+  it("a health 200 that hides a failed database read is still logged, with the error's kind (PR 1h)", async () => {
+    const logs: string[] = [];
+    const healthSecret = testSecret();
+    const service = createSearchService({
+      sql: db.sql,
+      embedder: null,
+      secret,
+      healthSecret,
+      log: (l) => logs.push(l),
+      // The probe answered, so the reply is a 200; health's own read of the database failed.
+      lastCrawl: () => Promise.reject(Object.assign(new Error("MARKER"), { code: "57P01" })),
+      searchProbe: async () => ({ ms: 7, vectorMs: 3, textMs: 4, rows: 9 }),
+    });
+    await new Promise<void>((r) => service.server.listen(0, "127.0.0.1", r));
+    const port = (service.server.address() as { port: number }).port;
+    try {
+      const res = await request(port, { path: "/v1/health?probe=search", headers: { authorization: `Bearer ${healthSecret}` } });
+      expect(res.status).toBe(200);
+      expect(JSON.parse(res.body).database).toBe("unreachable");
+    } finally {
+      await service.close(1_000); // every response has closed, so its line (if any) is written
+    }
+    expect(logs).toEqual([expect.stringMatching(/^GET \/v1\/health 200 \d+ms error=57P01$/)]);
+  });
+
   it("→ 503 {error: unavailable} with no message, stack or SQL; health says unreachable; the process lives on", async () => {
     const dead = postgres("postgres://x:y@127.0.0.1:1/none", { connect_timeout: 1, max: 2, onnotice: () => {} });
     const logs: string[] = [];

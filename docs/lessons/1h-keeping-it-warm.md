@@ -7,20 +7,15 @@
 
 ## The concept
 
-Lessons 1d and 1e load everything a search reads into memory when the service starts. That fixes the
-first search after a deploy. It says nothing about the first search after a quiet hour. Memory is
-shared: a crawl, a vacuum or another container can push pages out, and nobody notices until a
-visitor pays for reading them back.
+Lessons 1d and 1e load everything a search reads into memory when the service starts. But memory is
+shared, and what you loaded once can be pushed out. On the live app, the first two searches after at
+least 50 quiet minutes hit the 4 s deadline. The step that finds candidates took 2–3 s cold and
+11–15 ms when repeated, so the query plan was fine: it was waiting for the disk.
 
-That is what the live app showed. After at least 50 minutes without a search, the first one ran past
-the 4 s deadline and the page said "Search is unavailable". So did the second. The third took 1.3 s.
-The same stages that took 2–3 s cold took 11–15 ms when repeated, so the query plans were fine.
-
-We don't know *what* had gone cold. There are three suspects: relations that never fitted in
-`shared_buffers`, the chunk text (kept only in the operating system's cache), and pages replaced
-since boot. So this PR does two things: it repeats the warm-up while the service runs, and it makes
-each run report what it found missing. A fix built on a hypothesis should carry the measurement that
-can refute it.
+We don't know *what* had gone cold: relations that never fitted in `shared_buffers`, the chunk text
+(kept only in the operating system's cache), or pages replaced since boot. So the warm-up now repeats,
+and each run reports what it found missing. A fix built on a hypothesis should carry the measurement
+that can refute it.
 
 ## What was built
 
@@ -34,7 +29,7 @@ can refute it.
 - [`src/service/server.ts`](../../../../blob/lesson-1h/src/service/server.ts): successful health checks
   are no longer logged. One every 30 seconds pushed the search timings out of the log's last 100 lines
   in under an hour, which is why there was so little evidence to start from.
-- PR: see the 1h row in `docs/plan.md`.
+- PR: #29
 
 ## What was measured
 

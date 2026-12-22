@@ -186,7 +186,7 @@ describe("startService keeps warm while it runs (PR 1h)", () => {
     expect(dropped).toBe(1);
   });
 
-  it("refuses to start with a bad interval, before connecting", async () => {
+  it("refuses to start with a bad interval", async () => {
     await expect(startService({ ...env(), SEARCH_SERVICE_PREWARM_INTERVAL_SECONDS: "10m" })).rejects.toThrow(
       /SEARCH_SERVICE_PREWARM_INTERVAL_SECONDS/,
     );

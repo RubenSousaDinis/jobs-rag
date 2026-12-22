@@ -57,8 +57,9 @@ services:
       - work_mem=${DB_WORK_MEM:-16MB}
       # Warm search indexes (PR 1d). On spinning disks a cold vector search took 8-9 s, past the
       # service's 4 s deadline. autoprewarm saves the list of cached pages every 5 minutes and reads
-      # them back, sequentially, when Postgres starts; the service also warms what a
-      # search reads, on boot and every 10 minutes (src/service/prewarm.ts, keep-warm.ts). Changing these needs a database restart.
+      # them back, sequentially, when Postgres starts; the service also warms what a search reads, on
+      # boot and on an interval (SEARCH_SERVICE_PREWARM_INTERVAL_SECONDS below; src/service/prewarm.ts,
+      # keep-warm.ts). Changing the settings here needs a database restart.
       - -c
       - shared_preload_libraries=pg_prewarm
       - -c
