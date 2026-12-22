@@ -26,7 +26,7 @@ that the visitor's own text can trigger is charged like any other attempt.
   guesses for a failure. Each failure carries its own `counted`.
 - [`redact.ts`](../../../../blob/lesson-5z/src/lib/llm/match/redact.ts): replaces broken Unicode in
   the CV (see Pitfalls).
-- PR: PR_LINK (issue #43).
+- PR: [#44](https://github.com/RubenSousaDinis/jobs-rag/pull/44) (issue #43).
 
 | How the profile step ends | Can the visitor cause it? | The slot |
 |---|---|---|
