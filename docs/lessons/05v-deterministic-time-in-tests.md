@@ -51,6 +51,34 @@ Three tests flaked on GitHub runners (issue #219). Each was diagnosed before any
 What lost: pinning the heap order for the cap test. In (job_id, hash) order the same plan reads
 70 rows, so pinning would have pinned a failure, and "≤ 60" was never a true property of the code.
 
+## Later: a time limit that also hit the setup (PR 5y)
+
+The warm-up lifts Postgres' statement timeout for itself: `begin`, then `set local
+statement_timeout = 0`. Its test used a 1 ms limit, so that any wait would be too long. But those two
+statements run before the limit is gone. On a busy machine they sometimes took over 1 ms and were
+cancelled (issue #36).
+
+The error said "canceling statement due to user request", though nobody cancelled anything. When the
+timer fires, Postgres only sets a flag, and checks it a little later. If the statement ends in
+between, Postgres forgets that a timer set the flag, and reports the default reason. So this wording
+can also mean a timeout.
+
+| Check | Before (1 ms) | After (500 ms) |
+|---|---|---|
+| the test, four at a time | 6 of 100 fail | 0 of 200 fail |
+| the same with 20 CPU burners | not run | 0 of 100 fail |
+| the test with the lift removed | not run | 40 of 40 fail |
+
+To choose the limit, we ran only `begin` and the lift, thousands of times, on an overloaded machine.
+Limits up to 100 ms still cancelled some. 250 ms and 500 ms cancelled none.
+
+A longer limit alone is not enough: the old test then needs a sleep that is longer still. The new one
+has no sleep. It waits until Postgres shows the warm-up blocked on a lock. Then it starts a second
+statement with the same limit and the same lock, but no lift. When that one is cancelled, the warm-up,
+which started waiting first, is past the limit too.
+
+The rule: a limit made tiny for a test applies to everything on that connection, setup included.
+
 ## Pitfalls
 
 - "Passes alone, fails in the suite" points at shared, uncontrolled input (time, load, order), not
