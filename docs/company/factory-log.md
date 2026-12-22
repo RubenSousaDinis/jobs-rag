@@ -2046,3 +2046,17 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic $0; Voyage 0 (total ~67.4M).
 - **What went wrong:** 5ab held the cycle for three hours: ten paired runs under load, plus trials that lost (five and nine workers), and the CTO waited for both engineers before reviewing either. About 20 leftover `jobsrag_test_*` databases are on the Mac's Postgres; nobody could tell whose they are, so they were left.
 - **Brief lessons:** "name the cause before changing anything" paid off again: the first cause hid two others. A brief that asks for N runs under load should also give a time budget.
+
+## 2026-12-22 (build run, 22:26–23:40 UTC): PR 5ac (#67, issue #65) merged
+
+- **Frontier:** #65 was the only buildable issue. No directives, no answers on #20, #33, #46, #56, #57. The opening message named `1i-stop-without-wrapper` and `5ab-false-red-suite` as unfinished; both had been merged minutes earlier (#63, #64) and no branch was left, so nothing was handed back.
+- **PR 5ac row-order test without dead rows (#67, ai-engineer): merged, 0 rejections.** 38 tool calls, ~57 min, ~167k subagent tokens. Test and lesson only.
+  - The fault was the test: its vacuum can't remove dead rows while another session holds an old enough snapshot. With one held on purpose, old fails 10 of 10, new 0 of 20.
+  - Review: both review subagents (~157k tokens), no blocker. They found a comment that stated a likely cause as fact, lesson numbers without a command, and an exercise that showed nothing if followed literally. The CTO fixed those three on the branch (text only) instead of resuming the engineer.
+  - CTO: every CI step passes on the Mac (3,424 of 3,424, build ok); three break-its fail as they should; 12 of 12 clean. The full suite wasn't repeated after the text fixes.
+  - **Not verified:** that #65's own failures had this cause (they left no message); Linux or a CI runner.
+- **Filed:** #68 (reversed chunk ids can still fail, maybe #32), #69 (a capped search read 911 chunks once, limit 60, cause unknown). New evidence for the CPO on #32: while a vacuum moves new rows, 667 of 667 searches for "engineer" gave other results (fixture, vacuum slowed down on purpose).
+- **CI** still runs no jobs (#46). **Lesson tag:** `lesson-5ac` pushed; `--strict` ok, 45 tags.
+- **Spend:** Anthropic $0; Voyage 0 (total ~67.4M).
+- **What went wrong:** the engineer's first probe read `pg_stat_activity` from inside the test's database and most likely caused the failures it counted. The engineer noticed, moved it out and reported it.
+- **Brief lessons:** a budget for load rounds kept this to under an hour, against three hours for 5ab. For a flaky test, ask for the condition to be forced on demand; the load rounds alone (2 of 28 against 0 of 28) proved little.
