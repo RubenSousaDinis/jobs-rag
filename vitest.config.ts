@@ -15,6 +15,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx", "scripts/**/*.test.ts", "eval/**/*.test.ts"],
+    // Without it, a file of synchronous tests can fail a green run (#61); the file says how.
+    setupFiles: ["src/test/yield-between-tests.ts"],
     // Database tests share one Postgres; running files in parallel is fine (each makes its own
     // database), but keep the timeout generous for the first migration on a cold container.
     testTimeout: 20_000,
