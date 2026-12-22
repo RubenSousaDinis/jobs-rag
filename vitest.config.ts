@@ -23,6 +23,9 @@ export default defineConfig({
     env: { PGIDLE_TIMEOUT: "1" },
     // Database tests share one Postgres; running files in parallel is fine (each makes its own
     // database), but keep the timeout generous for the first migration on a cold container.
-    testTimeout: 20_000,
+    // These two only catch a hang. 60 s because beside another suite a healthy test passed 20 s
+    // (PR 5ab); a test about a time limit sets its own.
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
   },
 });

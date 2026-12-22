@@ -336,7 +336,8 @@ describe("matchCv with the page's client", () => {
     ])("on %s", async (_name, respond, expected) => {
       // No onError: the real default (console.error) is what is under test.
       const client = matchClientFromEnv(env, { fetch: fakeFetch(respond) })!;
-      const o = await matchCv(depsWith(client, { answerMs: 300 }), { cv: MARKED_CV, ip: TEST_IP });
+      // Short only where the timeout is the subject: on a busy machine it also beat the API errors (PR 5ab).
+      const o = await matchCv(depsWith(client, expected === "timeout" ? { answerMs: 300 } : {}), { cv: MARKED_CV, ip: TEST_IP });
       const got = o.status === "matched" ? (o.answer.ok ? "answered" : o.answer.failure.reason) : o.status === "failed" && o.step === "profile" ? "profile_failed" : o.status;
       expect(got).toBe(expected);
       await expectNoMarker();

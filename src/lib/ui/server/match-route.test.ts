@@ -436,7 +436,8 @@ describe("a visitor who leaves does not stop the match (the money: aborted calls
     expect(new TextDecoder().decode(first.value)).toContain('"step":"profile"');
     await reader.cancel(); // the tab is closed
     // Let the profile, the searches and the answer's start run while nobody reads.
-    await vi.waitFor(() => expect(calls).toHaveLength(2));
+    // A wait, not a limit under test: vitest's default is 1 s, too short on a busy machine (PR 5ab).
+    await vi.waitFor(() => expect(calls).toHaveLength(2), { timeout: 30_000 });
     release();
 
     expect(pending).toHaveLength(1);
