@@ -1935,3 +1935,17 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic $0; Voyage 0 (total ~64.3M). No subagents.
 - **What went wrong:** #218's first CI attempt failed on an unrelated timing flake (`search-embed-deadline.test.ts`, fast path); green on rerun. Third timing flake in two days: filed bug #219.
 - **Follow-ups:** CPO and CMO to review the reframing of their docs; history scrub decided at the cutover (#201).
+
+## 2026-12-22 (build run, 23:50–00:50): PR 5v merged (#221, bug #219 flaky tests)
+
+- **Frontier:** no directives; no answers on #189, #192, #204. search-alarm green at 23:04, crawl-alarm green 17:13. Bug #219 (labelled `in-progress` last cycle) was the only buildable issue.
+- **PR 5v deterministic timing tests (#221, backend-engineer): merged, 0 rejections.** 116 tool calls, ~41 min, ~210k subagent tokens. Test-only, no production code. CI green on the first attempt.
+  - Match 20 s timeout: the call's 50 ms timer starts before the ledger write, so on a slow runner the signal aborts before the fake is called; the fake only listened for `abort` and hung. New `hangsUntilAborted` rejects at once on an aborted signal, as fetch does.
+  - 5h cap "61 ≤ 60": heap order, not timing. A small job-id slice is read from the job-id index with the words as a filter; the old bound was false of the code (70 under a clustered heap, 3 of 30 fresh builds failed). Assertion is now heap rows ≤ cap + slice rows, slice < cap.
+  - Fast-path card swap: 0 failures in ~300 local runs (load, VACUUM, ANALYZE). Failure message now prints each card's ranks. #219 waits on #222 (its next CI failure).
+  - Review: diff is 46 code lines, so the CTO read it line by line instead of two review subagents. CTO: 3 files 200/200; break-it (limits 1 ms, early reject removed) → all 3 timeout tests hit 20 s; with the fix 3/3 pass. Cap describe 10/10.
+  - **Not verified:** the fast-path cause; CI's x86 Postgres where vector-distance ties may occur.
+  - **Lost:** the cap test no longer fails when only the Limit is removed (fixture slice fills the cap exactly). Follow-ups on #219.
+- **Spend:** Anthropic $0; Voyage 0 (total ~64.3M).
+- **What went wrong:** the CTO's first test run used the `.env.example` role, which doesn't exist on the Homebrew Postgres; the state file now carries the working URL. #219 would have stayed "buildable" with nothing to build; wait issue #222 linked in the same cycle (last cycle's lesson).
+- **Brief lessons:** "diagnose first, it may not be timing" for the cap test led to the real cause (heap order) instead of a bumped bound.
