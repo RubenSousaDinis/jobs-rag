@@ -3,8 +3,7 @@ Server ops commands live in the CTO's local memory, never here. Issue numbers ar
 1→49, 2→50, 12→51, 14→52, 16→53, 18→54, 19→55, 21→56, 23→57. In issues and PRs write "the server", never its hardware or paths.
 ## Orient checks (every cycle). Also read new CPO comments on `needs-acceptance` issues: rulings there get lost (#43).
 - **GitHub runs no jobs (#46, CEO): no CI, no alarms**, probably until 2027-01-01 (~2,018 of 2,000 free minutes, estimated).
-  Run every `ci.yml` step locally on the final head **with nothing else running**, and say so in the review.
-- When #33 and #46 are both done: run `search-alarm` and `crawl-alarm` by hand once, then close #33.
+  Run every `ci.yml` step locally on the final head **with nothing else running**, and say so in the review. When #33 and #46 are both done, run `search-alarm` and `crawl-alarm` by hand once, then close #33.
 - Crawl history on the server: run 14 ok (12-21 22:17 UTC); run 15 died 12-22 04:01 with the Docker restart. Next is
   03:17 UTC 12-23. **#28** waits for three ok days in a row (12-23, 24, 25), then #49 → needs-acceptance.
 - App: https://jobs-rag-search.vercel.app (public). Vercel is connected to this repo: merges to `main` go live by themselves.
@@ -19,8 +18,7 @@ Server ops commands live in the CTO's local memory, never here. Issue numbers ar
 - Build runs must NOT deploy (`up`, `migrate`, `crawler-up`) until #57 is closed. Docker on the server restarted three
   times (12-20 twice, 12-22 04:01). The CTO chat and the CEO install the watchdog (#24), then close both.
 - Migration 0006 and PR 5t are live since 12-21. **Waiting to deploy: #29 (keep-warm), #30 (each chunk once) and #63
-  (node started directly; needs `up` and `crawler-up`; lockfile changed, so the image build is uncached: watchdog first).**
-- `tsx` is no longer on the image's PATH: by hand use `pnpm <script>` or `pnpm exec tsx`.
+  (node started directly; needs `up` and `crawler-up`; lockfile changed, so the image build is uncached: watchdog first).** By hand in the image: `pnpm exec tsx`.
 - After the deploy, for **#55**: read the first `prewarm:` log lines (what is skipped, how long the chunk text takes: it
   is re-read in full every 10 min; raise `SEARCH_SERVICE_PREWARM_INTERVAL_SECONDS` if that loads the disk). Leave it
   quiet for an hour, search 'marine biology data pipelines part-time', then `bench` between crawls, then needs-acceptance.
