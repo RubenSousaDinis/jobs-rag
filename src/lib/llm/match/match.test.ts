@@ -330,7 +330,10 @@ describe("limits: 3 per address per day, 30 for the site, through PR 8's limiter
     ["the call times out", (_p, o) => hangsUntilAborted(o.signal), { reason: "timeout" }],
   ])("#43: the profile step fails because %s: the address gets its slot back; the site's slot and the ledger row stay", async (_name, answer, failure) => {
     const { client } = fake(answer);
-    const o = await matchCv(deps(client, { timeouts: { profileMs: 50 } }), { cv: CV, ip: IP });
+    // Short only where the timeout is the subject: on a busy machine 50 ms also ran out before an
+    // API error came back (PR 5ab).
+    const timeouts = failure.reason === "timeout" ? { profileMs: 50 } : {};
+    const o = await matchCv(deps(client, { timeouts }), { cv: CV, ip: IP });
     expect(o).toMatchObject({ status: "failed", step: "profile", failure, counted: false, limit: { max: 3, used: 0 } });
     expect(countedOf(o)).toBe(false);
     expect(await counts()).toEqual({ address: 0, site: 1 });
