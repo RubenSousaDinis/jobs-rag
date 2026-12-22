@@ -79,6 +79,49 @@ which started waiting first, is past the limit too.
 
 The rule: a limit made tiny for a test applies to everything on that connection, setup included.
 
+## Later: tests that failed because the machine was busy (PR 5aa)
+
+Two tests failed on a busy Mac with nothing wrong in the code (issue #47). They needed different
+fixes, because the busy machine did a different thing to each.
+
+**The cost limit.** The CV guard's test timed one call and allowed 50 ms. The call takes about 3 ms,
+but a wall clock also counts the time a process waits for a core. We measured four ways to check the
+cost, on correct code, with 60 CPU burners on 10 cores (load average about 140):
+
+| Method | Wrongly over the limit | Worst value |
+|---|---|---|
+| one wall-clock sample, 50 ms | 58 of 400 | 257 ms |
+| ratio between 15,000 and 3,750 characters, limit 8 | 115 of 400 | 1,042 |
+| CPU time, 50 ms | 0 of 400 | 22 ms |
+| best of 5 wall-clock samples, 50 ms | 0 of 400 | 23 ms |
+
+The ratio looked like the principled choice, and it lost: it divides by a call of under 1 ms, so one
+pause changes it completely. It was over the limit 3 times in 1,000 even without the burners. The
+test now uses CPU time and the best of five. CPU time leaves out the waiting. The best of five leaves
+out a garbage collection that lands on one sample. With either original quadratic pattern put back,
+all five samples are far over the limit (119 to 415 ms).
+
+**The missing log line.** One test stops the daily crawl through `tsx` and expected the line "SIGTERM:
+stopping now". Once, the line was missing. We ran the same scenario 40 times under load, and logged
+every signal to a file. In 12 of 40 the line was missing, and in all 12 `tsx` had killed the crawl. `tsx`
+forwards SIGTERM, waits 30 ms for its child to acknowledge it, and then sends SIGKILL. A child that
+gets no CPU for 30 ms never runs its handler. Blocking the child's event loop for 100 ms at a time
+gives the same result 10 times out of 10, without the burners.
+
+So this was a real race, but not in the test's reading of the output, which was our first guess. The
+test asserted something the wrapper doesn't promise. Now there are two tests: through the wrapper,
+the crawl ends and its lock is free; without the wrapper, the handler prints its line and exits 143.
+
+| Test file, 20 runs each | Old version fails | New version fails |
+|---|---|---|
+| cost limit, beside the full suite | 4 | 0 |
+| cost limit, beside the full suite and 30 burners | 20 | 0 |
+| crawl, beside the full suite | 0 | 0 |
+| crawl, beside the full suite and 30 burners | 5 | 0 |
+
+The rule: before you loosen a limit, find out what the busy machine takes away. If it is time on a
+core, measure CPU time. If it is a guarantee you never had, assert the one you have.
+
 ## Pitfalls
 
 - "Passes alone, fails in the suite" points at shared, uncontrolled input (time, load, order), not
