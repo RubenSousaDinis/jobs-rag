@@ -9,13 +9,16 @@
 //   VOYAGE_API_KEY         optional: without it every search is text-only, and says so
 //   SEARCH_SERVICE_HOST    address to bind; default 127.0.0.1 (the container sets 0.0.0.0)
 //   SEARCH_SERVICE_PORT    default 8080
+//   SEARCH_SERVICE_PREWARM_INTERVAL_SECONDS  seconds from the end of one warm-up to the next
+//                          (PR 1h); default 600, 0 warms at boot only
 
 import type { AddressInfo } from "node:net";
 import { connect, type DbHandle } from "../lib/db/client";
 import { resolveDatabaseUrl } from "../lib/db/config";
 import { optionalHealthSecret, requireSearchServiceSecret, SearchConfigError } from "../lib/search/config";
 import { queryEmbedderFromEnv } from "../lib/search/embedder";
-import { prewarmSearchRelations, warmOnBoot, type Prewarm } from "./prewarm";
+import { keepWarm, parsePrewarmIntervalMs, PREWARM_INTERVAL_ENV, type SetTimer } from "./keep-warm";
+import { prewarmSearchRelations, type Prewarm } from "./prewarm";
 import { createSearchService, DEFAULT_LIMITS, errorKind, type ServiceLimits } from "./server";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -25,7 +28,7 @@ export const APPLICATION_NAME = "jobs-rag-search-service";
 export interface RunningService {
   port: number;
   embedder: "voyage" | "none";
-  /** Stop accepting, finish requests in flight, close the database pool. Safe to call twice. */
+  /** Stop warming and accepting, finish requests in flight, close the database connections. Safe to call twice. */
   stop(): Promise<void>;
 }
 
@@ -56,10 +59,10 @@ function parsePort(raw: string | undefined): number {
  */
 export function connectLikeService(
   databaseUrl: string,
-  options: { statementTimeoutMs: number; applicationName: string; readOnly?: boolean },
+  options: { statementTimeoutMs: number; applicationName: string; readOnly?: boolean; max?: number },
 ): DbHandle {
   return connect(databaseUrl, {
-    max: 10,
+    max: options.max ?? 10,
     // The request's time limit, enforced by Postgres itself: a statement still running when the
     // caller has had its 503 is cancelled by the server, not left to finish.
     statementTimeoutMs: options.statementTimeoutMs,
@@ -76,8 +79,10 @@ export async function startService(
     log?: (line: string) => void;
     limits?: Partial<ServiceLimits>;
     applicationName?: string;
-    /** The boot warm-up of what a search reads (PR 1d, 1e); default the real one. Tests pass a slow or failing one. */
+    /** The warm-up of what a search reads (PR 1d, 1e); default the real one. Tests pass a slow or failing one. */
     prewarm?: Prewarm;
+    /** What schedules the next warm-up (PR 1h); default setTimeout. Tests fire it by hand. */
+    setTimer?: SetTimer;
   } = {},
 ): Promise<RunningService> {
   // Every setting is checked before anything connects or listens.
@@ -85,14 +90,13 @@ export async function startService(
   const healthSecret = optionalHealthSecret(env, secret);
   const port = parsePort(env.SEARCH_SERVICE_PORT);
   const host = env.SEARCH_SERVICE_HOST?.trim() || "127.0.0.1";
+  const prewarmIntervalMs = parsePrewarmIntervalMs(env[PREWARM_INTERVAL_ENV]);
   const databaseUrl = resolveDatabaseUrl(env);
   const log = options.log ?? stampedLog();
   const limits = { ...DEFAULT_LIMITS, ...options.limits };
 
-  const handle = connectLikeService(databaseUrl, {
-    statementTimeoutMs: limits.requestTimeoutMs,
-    applicationName: options.applicationName ?? APPLICATION_NAME,
-  });
+  const applicationName = options.applicationName ?? APPLICATION_NAME;
+  const handle = connectLikeService(databaseUrl, { statementTimeoutMs: limits.requestTimeoutMs, applicationName });
   const embedder = queryEmbedderFromEnv(env);
   const service = createSearchService({ sql: handle.sql, embedder, secret, healthSecret, log, limits });
 
@@ -110,8 +114,20 @@ export async function startService(
   }
 
   // In the background, once listening: health and searches answer while it reads (slowly, from
-  // disk, until it is done), and its failure is a log line, never a failed start. PR 1d.
-  void warmOnBoot(handle.sql, { prewarm: options.prewarm ?? prewarmSearchRelations(), log });
+  // disk, until it is done), and its failure is a log line, never a failed start. PR 1d. Then again
+  // on the interval, on a connection of its own (PR 1h): a search wants three of the pool's ten at
+  // once, and a cold read can hold one for seconds. It opens on first use.
+  const warmHandle = connectLikeService(databaseUrl, {
+    statementTimeoutMs: limits.requestTimeoutMs,
+    applicationName: `${applicationName}-prewarm`,
+    max: 1,
+  });
+  const warming = keepWarm(warmHandle.sql, {
+    prewarm: options.prewarm ?? prewarmSearchRelations(),
+    intervalMs: prewarmIntervalMs,
+    log,
+    setTimer: options.setTimer,
+  });
 
   let stopping: Promise<void> | null = null;
   return {
@@ -119,10 +135,12 @@ export async function startService(
     embedder: embedder ? "voyage" : "none",
     stop: () =>
       (stopping ??= (async () => {
+        // First, and not waited for: requests in flight get the disk to themselves.
+        warming.stop();
         try {
           await service.close();
         } finally {
-          await handle.close();
+          await Promise.all([handle.close(), warmHandle.close()]);
         }
       })()),
   };
