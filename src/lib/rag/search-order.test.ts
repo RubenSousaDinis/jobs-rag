@@ -9,9 +9,10 @@
 
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { CORPUS_DATE } from "../../../scripts/corpus/generate";
+import { connect } from "../db/client";
 import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
 import { parseSearchRequest } from "./filters";
-import { search, textSide, type SearchResult, type TextTerm } from "./search";
+import { candidateTiers, search, textSide, tierSize, type SearchResult, type TextTerm } from "./search";
 import { loadFixtureCorpus } from "./test-support/corpus";
 
 let db: TestDatabase;
@@ -77,5 +78,59 @@ it("with the candidate cap binding, rewriting the table in another physical orde
   await db.sql.unsafe(`vacuum analyze chunks`);
   expect(await key()).toEqual(before);
 });
+
+// PR 5w, issue #27: new rows wait in the GIN index's pending list, and a vacuum moves them to the main
+// index one word at a time. A scan reads both, so halfway through, a chunk is found whole in the
+// list and with only some of its words in the index: it is in two tiers at once, came back twice,
+// and RRF counted it twice. In CI an autovacuum did it to a freshly crawled database. Here a vacuum
+// throttled to a crawl holds the index in that state.
+it("a vacuum moving new rows into the word index changes no ranking and no matched passage", async () => {
+  const query = "senior backend engineer Python PostgreSQL";
+  const run = () => search({ sql: db.sql, embedder: null, now }, { query, mode: "text", noCache: true });
+  // Only the vacuum below may touch the pending list.
+  await db.sql`alter table chunks set (autovacuum_enabled = false)`;
+  await db.sql`vacuum chunks`;
+  const before = await run();
+  // Every row again, as new index entries: a changed id rules out an update that skips the indexes.
+  await db.sql`update chunks set id = id + 10000000`;
+
+  const tiers = candidateTiers(before.terms.kept);
+  const entries = () =>
+    db.sql.begin(async (tx) => {
+      let sum = 0;
+      for (const tier of tiers) sum += (await tierSize(tx as unknown as typeof db.sql, tier)) ?? NaN;
+      return sum;
+    });
+  // Each chunk once per version (the old one is dead). More than that: a chunk is in two tiers.
+  const settled = await entries();
+  expect(settled).toBe(2 * before.text.hits);
+
+  const vacuum = connect(db.url, { max: 1 });
+  try {
+    await vacuum.sql`select set_config('vacuum_cost_delay', '1', false), set_config('vacuum_cost_limit', '1', false)`;
+    const [backend] = await vacuum.sql<{ pid: number }[]>`select pg_backend_pid() as pid`;
+    let running = true;
+    const vacuuming = vacuum.sql`vacuum (index_cleanup on) chunks`.then(
+      () => (running = false),
+      () => (running = false), // cancelled below
+    );
+    let checked = 0;
+    while (running && checked < 5) {
+      if ((await entries()) <= settled) continue;
+      const during = await run();
+      if ((await entries()) <= settled) continue; // moved on meanwhile: not a sample of the window
+      expect(during.text.hits).toBe(before.text.hits);
+      expect(shape(during)).toEqual(shape(before));
+      checked++;
+    }
+    await db.sql`select pg_cancel_backend(${backend!.pid})`;
+    await vacuuming;
+    // One search inside the window proves it (without the fix each returns 132 hits, not 117); none
+    // would prove nothing. Up to five, but not required: a slow runner may fit fewer.
+    expect(checked).toBeGreaterThanOrEqual(1);
+  } finally {
+    await vacuum.close();
+  }
+}, 60_000);
 
 const sql_cols = "id, job_id, position, heading, text, hash, model, embedding, function, seniority, workplace, countries, regions, salary_max_eur, published_at";
