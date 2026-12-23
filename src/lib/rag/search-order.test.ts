@@ -50,8 +50,8 @@ async function rewriteChunks(order: string, id = "id"): Promise<void> {
     await tx.unsafe(`truncate chunks`);
     await tx.unsafe(`insert into chunks (${sql_cols}) select ${sql_cols.replace(/^id/, id)} from moved order by ${order}`);
   });
-  // Moves the new rows out of the GIN pending list and refreshes the statistics. Left there, the next
-  // autovacuum would move them during the searches, and rows count twice meanwhile (PR 5ae, #68).
+  // Moves the new rows out of the GIN pending list and refreshes the statistics. Left there, an
+  // autovacuum could move them during the searches, and rows count twice meanwhile (PR 5ae, #68).
   await db.sql.unsafe(`vacuum analyze chunks`);
 }
 
@@ -67,10 +67,10 @@ async function expectOnlyLiveEntries(tiers: readonly string[]): Promise<void> {
   expect(entries, "index entries per tier: only live rows").toEqual(live);
 }
 
-// This used to reverse the ids with an update of every row. The next autovacuum then moved the new
-// rows into the word index while the old copies were still in it: "engineer" went from 573 entries to
-// 2,292, past the candidate cap, and the search read other chunks (#32). The ids had no part in it
-// (PR 5ae, #68). Now both sides are written the same way, so only the ids differ.
+// This used to reverse the ids with an update of every row. When an autovacuum was moving new rows into
+// the word index at that moment, old and new copies counted together: "engineer" went from 573
+// entries to 2,292, past the candidate cap, and the search read other chunks (#32). The ids had no part
+// in it (PR 5ae, #68). Now both sides are written the same way, so only the ids differ.
 it("reversing every chunk id changes no ranking and no matched passage", async () => {
   const run = (query: string) => search({ sql: db.sql, embedder: null, now }, { query, mode: "text", noCache: true });
   const runAll = async () => {
