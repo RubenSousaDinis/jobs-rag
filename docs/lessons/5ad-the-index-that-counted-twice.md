@@ -43,11 +43,10 @@ The test's query, with a limit of 60 (`states`, and `exact` for the last row):
 | Only part of the rows new, chosen to fit | 6 and 78 | 55.4%, of tier 2 | 917, of them 911 in the slice |
 
 Tiers 1 and 2 really hold 52 chunks, which fit. Counted too high, tier 2 doesn't, so it is sliced. On this
-small table, Postgres then reads every chunk of the slice's jobs and throws most away. There were no dead
-rows in any of these states.
+small table, Postgres then reads every chunk of the slice's jobs and throws most away. No state had dead rows.
 
-Postgres does this by itself. With nothing slowed down, its own cleaner, **autovacuum**, gave the wide
-reads in all four databases we watched (`autovacuum`).
+Postgres does this by itself. Its own cleaner, **autovacuum**, gave the wide reads in all four
+databases we watched, with nothing slowed down (`autovacuum`).
 
 **Does the live search do this?** We copied the test data 312 times, to 487,032 chunks, and ran 150
 queries with the real limit of 2,000 (`full`), alone and with three filters, which make the slice larger.
@@ -63,7 +62,7 @@ The most chunks one query read from the table:
 No query read its slice through the job index alone, so at this size the move adds almost nothing. Reads
 above 2,000 happen when clean too: some conditions are checked only after a chunk is read.
 
-One thing does change. When a count crosses the limit, fewer chunks are scored: for one word, 1,583 and not
+When a count crosses the limit, fewer chunks are scored: for one word, 1,583 and not
 1,962. Results can change for a moment. That is a known issue (#32).
 
 To compare the tests, put this line after `loadFixtureCorpus` in `search.test.ts`, then run
@@ -80,13 +79,13 @@ await (await import("../../../scripts/half-moved-index")).freezeHalfMoved(db.sql
 | `size: 58` | 4 tests fail, 3 of 3 runs | 0 fail, 2 of 2 runs |
 | `size: 92` | 3 tests fail, 2 of 2 runs | 0 fail, 2 of 2 runs |
 
-Three more runs stopped in setup: the state was already gone.
+Three more runs stopped in setup: the state was gone.
 
 ## Pitfalls
 
 - **We can't prove what the original failure was.** We know this state happens by itself, fails the same
   check, and can give exactly 911. But we chose the rows that give 911, and the failed run kept no plan.
-- The first guess was dead rows, the cause in lesson 5ac. The fixture load leaves none.
+- The first guess was dead rows, as in lesson 5ac. The load leaves none.
 - Two protections can hide each other: the slice and the limit. To see it, delete the line
   `limit ${candidates}` in `textQuery` (`search.ts`) and run `pnpm vitest run src/lib/rag/search.test.ts`.
   Every old test passes, because the slice is enough. The new test turns the slice off, and fails with
@@ -96,7 +95,7 @@ Three more runs stopped in setup: the state was already gone.
 
 ## Try it
 
-You need a local Postgres with pgvector, and its address in `DATABASE_URL`.
+You need a local Postgres with pgvector, in `DATABASE_URL`.
 
 ```sh
 pnpm tsx scripts/half-moved-index.ts states
