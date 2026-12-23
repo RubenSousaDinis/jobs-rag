@@ -31,7 +31,7 @@ The test checks that search results don't depend on chunk ids. It searched, reve
 - A second connection holds an old snapshot from start to end, so dead rows would stay if the test made
   any (lesson 5ac).
 
-PR: [#PRNUM](https://github.com/RubenSousaDinis/jobs-rag/pull/PRNUM) (issue #68).
+PR: [#71](https://github.com/RubenSousaDinis/jobs-rag/pull/71) (issue #68).
 
 ## What was measured
 
