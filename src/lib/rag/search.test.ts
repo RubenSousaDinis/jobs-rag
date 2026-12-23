@@ -240,6 +240,15 @@ describe("text side: its cost is bounded by a candidate cap, not by how many chu
     expect(await textSide(db.sql, terms, filters, now(), { candidates: CAP })).toHaveLength(CAP);
   });
 
+  it("stops at `candidates` chunks when no tier is sliced", async () => {
+    // Filters expected to pass 1% of the chunks make every tier look small enough to read whole, so
+    // only the Limit is left to stop the read: in the test above, the slice hides a missing Limit.
+    const terms = [COMMON, MID, RARE];
+    const plan = await explainTextTerms(db.sql, terms, filters, now(), { candidates: CAP, passFraction: 0.01 });
+    expect(sliceRows(plan), plan.join("\n")).toBe(0);
+    expect(heapRows(plan), plan.join("\n")).toBe(CAP);
+  });
+
   it("when the cap binds, chunks holding more of the query's words are taken first", async () => {
     const terms = [COMMON, MID, RARE];
     const both = await matching("engin & python");
