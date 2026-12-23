@@ -68,9 +68,10 @@ async function expectOnlyLiveEntries(tiers: readonly string[]): Promise<void> {
 }
 
 // This used to reverse the ids with an update of every row. When an autovacuum was moving new rows into
-// the word index at that moment, old and new copies counted together: "engineer" went from 573
-// entries to 2,292, past the candidate cap, and the search read other chunks (#32). The ids had no part
-// in it (PR 5ae, #68). Now both sides are written the same way, so only the ids differ.
+// the word index at that moment, old and new copies counted together: "engineer", 573 entries when
+// clean, could reach 2,292, past the candidate cap, and the search read other chunks (#32). The ids had
+// no part in it. The likely cause of #68's own failures, which left no record (PR 5ae). Now both sides
+// are written the same way, so only the ids differ.
 it("reversing every chunk id changes no ranking and no matched passage", async () => {
   const run = (query: string) => search({ sql: db.sql, embedder: null, now }, { query, mode: "text", noCache: true });
   const runAll = async () => {
@@ -78,6 +79,8 @@ it("reversing every chunk id changes no ranking and no matched passage", async (
     for (const r of results) await expectOnlyLiveEntries(candidateTiers(r.terms.kept));
     return results;
   };
+  // Every chunk, by what it is and not by its id, in id order.
+  const byId = async () => (await db.sql<{ k: string }[]>`select job_id::text || ':' || hash as k from chunks order by id`).map((c) => c.k);
   // The tie is real, asserted so a corpus change can't make this test vacuous: in "engineer"'s
   // top 200, more chunks share a score than not.
   const [tie] = await db.sql<{ tied: number }[]>`
@@ -94,7 +97,10 @@ it("reversing every chunk id changes no ranking and no matched passage", async (
       await snapshot`select 1`;
       await rewriteChunks("job_id, hash");
       const before = await runAll();
+      const idOrder = await byId();
       await rewriteChunks("job_id, hash", `${Number(top!.max) + 1_000_000} - id`); // the opposite order
+      // Without this, a rewrite that kept the ids would compare two identical tables and pass.
+      expect((await byId()).join() === idOrder.reverse().join(), "the chunk ids are in the opposite order").toBe(true);
       const after = await runAll();
       for (let i = 0; i < QUERIES.length; i++) expect(shape(after[i]!), QUERIES[i]).toEqual(shape(before[i]!));
     });
@@ -125,7 +131,8 @@ it("with the candidate cap binding, rewriting the table in another physical orde
   // What a scan of the cut tier meets first: the rows a cut in table order would take.
   const metFirst = async () => (await db.sql<{ id: string }[]>`select id::text from chunks where tsv @@ to_tsquery('simple', 'engin & !python') order by ctid limit ${CAP}`).map((r) => r.id);
 
-  // The session that broke the old version, on purpose: a snapshot older than both rewrites.
+  // On purpose, a snapshot older than both rewrites: the likely reason the old version failed beside a
+  // busy suite, not proven (PR 5ac, #65).
   const other = connect(db.url, { max: 1 });
   try {
     await other.sql.begin("isolation level repeatable read", async (snapshot) => {

@@ -22,10 +22,10 @@ One test changed, and no product code:
 [`search-order.test.ts`](../../../../blob/lesson-5ae/src/lib/rag/search-order.test.ts).
 
 The test checks that search results don't depend on chunk ids. It searched, reversed every id with an
-`UPDATE`, and searched again. About 1 run in 160 failed. Now:
+`UPDATE`, and searched again. Under load, about 1 run in 160 failed. Now:
 
 - It writes the table twice, the same way both times: `TRUNCATE`, insert in the same order, `VACUUM`. Only the
-  ids differ.
+  ids differ, and it checks that they really are in the opposite order.
 - The `VACUUM` empties the pending list before any search, so a later autovacuum has nothing to move.
 - It checks that the index holds only live rows, for the words of all five queries, after each round of searches.
 - A second connection holds an old snapshot from start to end, so dead rows would stay if the test made
@@ -38,20 +38,23 @@ PR: [#71](https://github.com/RubenSousaDinis/jobs-rag/pull/71) (issue #68).
 All values are measured, on 22 December 2026, on a 10-core Mac with Postgres 17. The probe was temporary. Its
 code and commands are in the PR, under "Probe".
 
-The search reads at most 2,000 candidate chunks. It sizes each group of candidates from the index, and the
-index counts every copy it holds. For the query "engineer":
+The search scores at most 2,000 candidate chunks. It sizes each group of candidates from the index, and the
+index counts every copy it holds. For the query "engineer"
+(`P_MODE=states pnpm vitest run src/lib/rag/zz5ae.test.ts`):
 
 | State | Index entries |
 |---|---|
 | Clean | 573 |
 | After the `UPDATE` | 1,146 |
-| While a vacuum moves the new rows | up to 2,292 |
+| While a vacuum, slowed down on purpose, moves the new rows | 2,292 |
 
 Above 2,000, the search reads only part of the group, and other jobs come back.
 
 **Does a real autovacuum do this?** We ran the old steps, waited for Postgres' own autovacuum to reach the
-table (`P_MODE=auto`), and kept searching. Results changed in 16 of 20 runs. We read the index size before and after
-each search:
+table (`P_MODE=auto`), and kept searching. Results changed in 16 of 20 runs, and the index
+reached the same 2,292 entries with nothing slowed down. Each run searched 12 times in a row and read the index size
+after each search. So the size "before" a search is the one read after the search before it, and the first search of
+each run isn't counted:
 
 | Index size around the search | Searches with other results |
 |---|---|
@@ -71,14 +74,17 @@ In five of the six, the worker was in its index cleanup step when the update fin
 list when autovacuum runs it; that link is less certain. The index size was read just after each failed search, not
 during it: above 2,000 in two of the six, and 1,146 in the other four.
 
-**Old against new**, with a slowed vacuum started just before the second round of searches:
+**Old against new.** We started a slowed vacuum before the second round of searches. Both tests then waited the same way:
+until the index passed 2,000 entries, the vacuum ended, or 20 seconds passed.
 
 | Test | Failed | Most index entries seen |
 |---|---|---|
 | Old | 9 of 10 | 2,292 |
 | New | 0 of 10 | 573 |
 
-The old run that passed peaked at 1,743 entries, under the limit.
+The old run that passed peaked at 1,924 entries, under the limit. In the new test the vacuum had nothing to move, so it
+always ended before the searches. In 10 earlier runs the new test waited only 20 ms, so the vacuum was still running
+during the searches: 0 failed, and the index stayed at 573.
 
 The new test can still fail for the right reason. With `c.id` back as the tie-breaker in the search, it fails 5
 times out of 5. To see it, replace `c.job_id, c.hash` with `c.id` in the two lines of `textQuery` in `search.ts` that
