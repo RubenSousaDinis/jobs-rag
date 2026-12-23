@@ -60,7 +60,8 @@ beforeAll(async () => {
   // The crawl leaves its rows in the word index's pending list. A vacuum moves them to the main index,
   // and until it ends a chunk can be counted in both (search-order.test.ts, PR 5w): tiers look larger
   // than they are, and the text side slices the wrong one. Autovacuum starts that vacuum when it
-  // likes, and four tests below fail if it's halfway (PR 5ad, #69). Done here, it has nothing to move.
+  // likes, and up to four tests below can fail if it's halfway (PR 5ad, #69). Done here, it has nothing
+  // to move until fillStandInVectors, further down, rewrites every row.
   await db.sql`vacuum analyze chunks`;
 }, 120_000);
 

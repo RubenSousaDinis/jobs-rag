@@ -30,9 +30,8 @@ The search itself didn't change. PR: [#72](https://github.com/RubenSousaDinis/jo
 
 ## What was measured
 
-A test failed once with `expected 911 to be less than 60`, and left no other trace. All values below are
-measured, on 23 December 2026, with Postgres 17 on a Mac. Every command starts with
-`pnpm tsx scripts/half-moved-index.ts`.
+A test failed once with `expected 911 to be less than 60`. All values below are measured, on 23 December
+2026, with Postgres 17 on a Mac. Commands start with `pnpm tsx scripts/half-moved-index.ts`.
 
 The test's query, with a limit of 60 (`states`, and `exact` for the last row):
 
@@ -48,47 +47,52 @@ small table, Postgres then reads every chunk of the slice's jobs and throws most
 rows in any of these states.
 
 Postgres does this by itself. With nothing slowed down, its own cleaner, **autovacuum**, gave the wide
-reads in all four databases we watched (`autovacuum`; the number of wide reads changes from run to run).
+reads in all four databases we watched (`autovacuum`).
 
 **Does the live search do this?** We copied the test data 312 times, to 487,032 chunks, and ran 150
-queries with the real limit of 2,000 (`full`):
+queries with the real limit of 2,000 (`full`), alone and with three filters, which make the slice larger.
+The most chunks one query read from the table:
 
-| | Clean | Half moved |
-|---|---|---|
-| Queries that read by the slice alone | 0 | 0 |
-| Most chunks read from the table by one query | 3,744 | 3,756 |
-| A word in 1,962 chunks: counted | 1,962 (after the vacuum) | 2,052 |
-| The same word: chunks scored | 1,962 (after the vacuum) | 1,583 |
+| Filter | Jobs that pass | Clean | Half moved |
+|---|---|---|---|
+| None | 100% | 4,056 | 4,069 |
+| Senior, engineering, remote | 2.5% | 5,928 | 5,947 |
+| Portugal | 12.6% | 5,432 | 5,443 |
+| Remote | 28.1% | 8,736 | 8,764 |
 
-At this size it doesn't read more from the table. It does score fewer chunks when a count crosses the limit,
-so results can change for a moment. That is a known issue (#32).
+No query read its slice through the job index alone, so at this size the move adds almost nothing. Reads
+above 2,000 happen when clean too: some conditions are checked only after a chunk is read.
 
-To compare the tests, put this line after `loadFixtureCorpus` in `search.test.ts`, with and without our
-`vacuum analyze`, and run `pnpm vitest run src/lib/rag/search.test.ts`:
+One thing does change. When a count crosses the limit, fewer chunks are scored: for one word, 1,583 and not
+1,962. Results can change for a moment. That is a known issue (#32).
+
+To compare the tests, put this line after `loadFixtureCorpus` in `search.test.ts`, then run
+`pnpm vitest run src/lib/rag/search.test.ts`:
 
 ```ts
 await (await import("../../../scripts/half-moved-index")).freezeHalfMoved(db.sql, db.url, { tier: 1, size: 58 });
 ```
+
+"Old" is the file from `main` before this PR, "new" is this PR's, both with that line added.
 
 | State forced | Old file | New file |
 |---|---|---|
 | `size: 58` | 4 tests fail, 3 of 3 runs | 0 fail, 2 of 2 runs |
 | `size: 92` | 3 tests fail, 2 of 2 runs | 0 fail, 2 of 2 runs |
 
-Three more runs stopped before testing anything: the state was gone before we could hold it.
+Three more runs stopped in setup: the state was already gone.
 
 ## Pitfalls
 
 - **We can't prove what the original failure was.** We know this state happens by itself, fails the same
   check, and can give exactly 911. But we chose the rows that give 911, and the failed run kept no plan.
 - The first guess was dead rows, the cause in lesson 5ac. The fixture load leaves none.
-- The second guess was that 911 counted index entries, not chunks read. In this plan it is both.
-- One failing test was reported, but four can fail for this reason. Fixing only the reported one would
-  have left three.
-- Two protections can hide each other. The search has a slice and a limit. With the limit removed, every test
-  in the file still passed, because the slice was enough. The new test turns the slice off, and fails with 585
-  chunks read instead of 60.
-- We didn't measure table sizes between 1,561 and 487,032 chunks. Somewhere between them the plan changes.
+- Two protections can hide each other: the slice and the limit. To see it, delete the line
+  `limit ${candidates}` in `textQuery` (`search.ts`) and run `pnpm vitest run src/lib/rag/search.test.ts`.
+  Every old test passes, because the slice is enough. The new test turns the slice off, and fails with
+  `expected 585 to be 60`.
+- "Not at full size" isn't "never". With 10 copies (`full 10`, 15,610 chunks), rows waiting in the list were
+  enough: queries used the job index alone and read up to 13,374 chunks, against 2,000 when clean.
 
 ## Try it
 
@@ -98,6 +102,8 @@ You need a local Postgres with pgvector, and its address in `DATABASE_URL`.
 pnpm tsx scripts/half-moved-index.ts states
 ```
 
-Find the four states and compare the tier counts with the live chunks. Then, in the printed plan, find
-`Rows Removed by Filter`. Why does Postgres read the slice through the job index and not the word index?
-Look at the cost of each `Bitmap Index Scan`: the word index is priced with its pending list.
+1. For each of the four states, compare the tier counts with the live chunks. Which tier is sliced, and why?
+2. The script prints two whole plans: one halfway, one after the vacuum. In each, find
+   `Bitmap Index Scan on chunks_tsv_idx` for the first tier, and note its cost (the number after `..`).
+3. The table holds the same chunks both times. What made the cost change, and how does that explain which
+   index Postgres used for the slice in the halfway plan?

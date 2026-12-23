@@ -109,7 +109,7 @@ async function states(db: TestDatabase) {
   await freezeHalfMoved(db.sql, db.url, { tier: 1, size: 92 });
   await report(db.sql, "all three words moved, the pending list not emptied yet");
   await db.sql`vacuum analyze chunks`;
-  await report(db.sql, "vacuum finished (what the test does now)");
+  await report(db.sql, "vacuum finished (what the test does now)", true);
 }
 
 async function autovacuum(db: TestDatabase) {
@@ -201,7 +201,7 @@ async function full(db: TestDatabase, copies: number) {
         const share = counted.passing / counted.total;
         const byHow = new Map<string, { queries: number; table: number; jobIndex: number; slice: number }>();
         let second = 0;
-        let [secondTable, secondHow] = [0, ""];
+        let secondTable = 0;
         for (const q of queries) {
           const r = await read(sql, q, TEXT_CANDIDATES, f, share);
           const sizes = await sizesOf(sql, q);
@@ -214,11 +214,11 @@ async function full(db: TestDatabase, copies: number) {
           // A share under which the tiers of `plan` just fit, so all are read whole and the next one isn't.
           const upTo = candidateTiers(q).indexOf(plan.at(-1)!.tsquery) + 1;
           const again = await read(sql, q, TEXT_CANDIDATES, f, (TEXT_CANDIDATES * 0.999999) / sizes.slice(0, upTo).reduce((x, y) => x + y, 0));
-          if (again.heap > secondTable) [secondTable, secondHow] = [again.heap, again.how];
+          secondTable = Math.max(secondTable, again.heap);
         }
         console.log(`\n== ${label}, filter ${JSON.stringify(input)}: ${(share * 100).toFixed(1)}% of the jobs pass`);
         for (const [how, m] of byHow) console.log(`  ${how}: ${m.queries} queries, table ${m.table}, job-id index ${m.jobIndex}, largest slice ${m.slice.toFixed(3)}`);
-        console.log(`  second read, tiers whole: ${second} queries${second ? `, table ${secondTable} (${secondHow})` : ""}`);
+        console.log(`  second read, tiers whole: ${second} queries${second ? `, table ${secondTable}` : ""}`);
       }
     };
     await measure("clean");
