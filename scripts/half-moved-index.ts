@@ -3,7 +3,7 @@
 //   pnpm tsx scripts/half-moved-index.ts states       the test's query, before, during and after the move
 //   pnpm tsx scripts/half-moved-index.ts autovacuum   the same with nothing slowed down: Postgres' own worker (up to 3 min)
 //   pnpm tsx scripts/half-moved-index.ts exact        only part of the rows new: the state that reads 911
-//   pnpm tsx scripts/half-moved-index.ts full [312]   150 queries on the fixture copied to production's size (~8 min, 1 GB)
+//   pnpm tsx scripts/half-moved-index.ts full [312]   150 queries, without and with filters, on the fixture copied to production's size (~20 min, 1 GB)
 //
 // Each run makes its own database next to the one in DATABASE_URL and drops it. No key, no API call.
 
@@ -12,8 +12,8 @@ import { pathToFileURL } from "node:url";
 import type { Sql } from "postgres";
 import { connect } from "../src/lib/db/client";
 import { createTestDatabase, type TestDatabase } from "../src/lib/db/test-support/db";
-import { parseSearchRequest } from "../src/lib/rag/filters";
-import { candidateTiers, explainTextTerms, planTiers, TEXT_CANDIDATES, tierSize, type TextTerm } from "../src/lib/rag/search";
+import { parseSearchRequest, type Filters, type SearchRequestInput } from "../src/lib/rag/filters";
+import { candidateTiers, countJobs, explainTextTerms, planTiers, SEARCH_DEPTH, TEXT_CANDIDATES, tierSize, type TextTerm } from "../src/lib/rag/search";
 import { loadFixtureCorpus } from "../src/lib/rag/test-support/corpus";
 import { CORPUS_DATE } from "./corpus/generate";
 
@@ -22,6 +22,12 @@ const now = new Date(CORPUS_DATE);
 // The query and cap of search.test.ts, "reads at most `candidates` chunks from the heap".
 const TERMS: TextTerm[] = [{ word: "engin", df: 0.05 }, { word: "python", df: 0.02 }, { word: "kubernet", df: 0.005 }];
 const CAP = 60;
+/** For `full`: a narrow filter and two medium ones. */
+const FILTERS: NonNullable<SearchRequestInput["filters"]>[] = [
+  { functions: ["engineering"], seniority: ["senior"], workplace: ["remote"] },
+  { countries: ["PT"] },
+  { workplace: ["remote"] },
+];
 
 const sizesOf = (sql: Sql, terms: readonly TextTerm[]) =>
   sql.begin(async (tx) => {
@@ -31,8 +37,8 @@ const sizesOf = (sql: Sql, terms: readonly TextTerm[]) =>
   });
 
 /** Chunks read from the table, entries read from the job-id index, and how the slice was applied. */
-async function read(sql: Sql, terms: readonly TextTerm[], cap: number) {
-  const plan = await explainTextTerms(sql, terms, filters, now, { candidates: cap });
+async function read(sql: Sql, terms: readonly TextTerm[], cap: number, f: Filters = filters, passFraction = 1) {
+  const plan = await explainTextTerms(sql, terms, f, now, { candidates: cap, passFraction });
   const rows = (l: string) => Number(/actual time=\S+ rows=(\d+)/.exec(l)?.[1] ?? 0);
   let heap = 0;
   let jobIndex = 0;
@@ -44,8 +50,14 @@ async function read(sql: Sql, terms: readonly TextTerm[], cap: number) {
       heap += Number(/Rows Removed by (?:Filter|Index Recheck): (\d+)/.exec(plan[j]!)?.[1] ?? 0);
     }
   });
-  const has = (re: RegExp) => plan.some((l) => re.test(l));
-  const how = has(/BitmapAnd/) ? "both indexes" : has(/Bitmap Index Scan on chunks_job_id_/) ? "job-id index only" : has(/job_id </) ? "word index, job id as a filter" : "word index, no slice";
+  // The sliced tier is the last scan of the table: which indexes found its rows. Any other condition
+  // (words, job ids, filters) was checked on rows already read.
+  const scans = plan.flatMap((l, i) => (/(Bitmap Heap|Seq) Scan on chunks/.test(l) ? [i] : []));
+  const last = plan.slice(scans.at(-1) ?? 0);
+  const sliced = last.some((l) => /job_id </.test(l));
+  const used = new Set(last.flatMap((l) => /Bitmap Index Scan on (\w+)/.exec(l)?.[1] ?? []));
+  const names = [...used].map((n) => (/tsv/.test(n) ? "words" : /job_id/.test(n) ? "job id" : n.replace(/^chunks_|_idx\d*$/g, ""))).sort();
+  const how = `${sliced ? "slice" : "no slice"}, read through: ${names.join(" + ") || "no index"}`;
   return { plan, heap, jobIndex, how };
 }
 
@@ -180,7 +192,37 @@ async function full(db: TestDatabase, copies: number) {
       const taken = Number(/actual time=\S+ rows=(\d+)/.exec(r.plan.find((l) => /-> {2}Limit/.test(l)) ?? "")?.[1] ?? NaN);
       console.log(`word near the cap: size ${size}, slice ${planTiers(["x"], size, TEXT_CANDIDATES)[0]!.slice.toFixed(3)}, table ${r.heap}, scored ${taken}, ${r.how}`);
     };
+    // As search() does it: with filters, the share of jobs passing them enlarges the slice, and a slice
+    // that finds under SEARCH_DEPTH chunks is followed by a second read of the same tiers, whole.
+    const filtered = async (label: string) => {
+      for (const input of FILTERS) {
+        const f = parseSearchRequest({ query: "x", filters: input }).request.filters;
+        const counted = await countJobs(sql, f, now);
+        const share = counted.passing / counted.total;
+        const byHow = new Map<string, { queries: number; table: number; jobIndex: number; slice: number }>();
+        let second = 0;
+        let [secondTable, secondHow] = [0, ""];
+        for (const q of queries) {
+          const r = await read(sql, q, TEXT_CANDIDATES, f, share);
+          const sizes = await sizesOf(sql, q);
+          const plan = planTiers(candidateTiers(q), sizes, TEXT_CANDIDATES, share);
+          const slice = plan.at(-1)?.slice ?? 1;
+          const m = byHow.get(r.how) ?? { queries: 0, table: 0, jobIndex: 0, slice: 0 };
+          byHow.set(r.how, { queries: m.queries + 1, table: Math.max(m.table, r.heap), jobIndex: Math.max(m.jobIndex, r.jobIndex), slice: Math.max(m.slice, slice) });
+          if (slice >= 1 || Number(/actual time=\S+ rows=(\d+)/.exec(r.plan[0]!)![1]) >= SEARCH_DEPTH) continue;
+          second++;
+          // A share under which the tiers of `plan` just fit, so all are read whole and the next one isn't.
+          const upTo = candidateTiers(q).indexOf(plan.at(-1)!.tsquery) + 1;
+          const again = await read(sql, q, TEXT_CANDIDATES, f, (TEXT_CANDIDATES * 0.999999) / sizes.slice(0, upTo).reduce((x, y) => x + y, 0));
+          if (again.heap > secondTable) [secondTable, secondHow] = [again.heap, again.how];
+        }
+        console.log(`\n== ${label}, filter ${JSON.stringify(input)}: ${(share * 100).toFixed(1)}% of the jobs pass`);
+        for (const [how, m] of byHow) console.log(`  ${how}: ${m.queries} queries, table ${m.table}, job-id index ${m.jobIndex}, largest slice ${m.slice.toFixed(3)}`);
+        console.log(`  second read, tiers whole: ${second} queries${second ? `, table ${secondTable} (${secondHow})` : ""}`);
+      }
+    };
     await measure("clean");
+    await filtered("clean");
     const copy = (k: string, where: string) => `insert into scale.chunks
       select c.id + ${k}, md5(c.job_id::text || (${k})::text)::uuid, c.position, c.heading, c.text, c.hash, c.model, c.embedding, c.tsv, c.function, c.seniority,
              c.workplace, c.countries, c.regions, c.salary_max_eur, c.published_at, c.employment_type from public.chunks c${where}`;
@@ -191,6 +233,7 @@ async function full(db: TestDatabase, copies: number) {
     const last = [common.at(-1)!];
     await freezeHalfMoved(sql, db.url, { terms: last, tier: 0, size: (await sizesOf(sql, last))[0]! + 1, table: "scale.chunks", searchPath });
     await measure("half moved");
+    await filtered("half moved");
     await sql`vacuum scale.chunks`;
     await measure("vacuum finished");
   } finally {
