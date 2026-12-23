@@ -57,6 +57,11 @@ const refOf = new Map(corpus.map((j) => [j.normalised.row.id, j.ref]));
 beforeAll(async () => {
   db = await createTestDatabase("search");
   await loadFixtureCorpus(db.sql);
+  // The crawl leaves its rows in the word index's pending list. A vacuum moves them to the main index,
+  // and until it ends a chunk can be counted in both (search-order.test.ts, PR 5w): tiers look larger
+  // than they are, and the text side slices the wrong one. Autovacuum starts that vacuum when it
+  // likes, and four tests below fail if it's halfway (PR 5ad, #69). Done here, it has nothing to move.
+  await db.sql`vacuum analyze chunks`;
 }, 120_000);
 
 afterAll(async () => {
@@ -213,17 +218,25 @@ describe("text side: its cost is bounded by a candidate cap, not by how many chu
     const terms = [COMMON, MID, RARE];
     expect(await matching("engin | python | kubernet")).toBeGreaterThan(3 * CAP);
     const plan = await explainTextTerms(db.sql, terms, filters, now(), { candidates: CAP });
+    const tiers = candidateTiers(terms);
+    const sizes = await db.sql.begin(async (tx) => {
+      const out: (number | null)[] = [];
+      for (const tier of tiers) out.push(await tierSize(tx as unknown as typeof db.sql, tier));
+      return out;
+    });
+    // Printed with a failure: the number alone didn't say which plan ran (#69).
+    const seen = `tier sizes ${sizes.join(", ")}\n${plan.join("\n")}`;
     // A sequential scan would read every chunk until the cap fills: on a tier few chunks hold, the whole table.
-    expect(plan.some((l) => l.includes("Seq Scan on chunks"))).toBe(false);
-    expect(heapRows(plan)).toBeGreaterThan(0);
+    expect(plan.some((l) => l.includes("Seq Scan on chunks")), seen).toBe(false);
+    expect(heapRows(plan), seen).toBeGreaterThan(0);
     // The cap bounds the chunks the Limit takes, plus the sliced jobs' other chunks (#219). A slice
     // this small is read from the job-id index alone, with the tier's words as a filter, so the
     // slice's chunks without those words are read and dropped until the Limit fills. How many come
     // first is heap order, which the crawl's two workers change per build: 60 on most builds, 61 on
     // 3 in 30, and 70 (the whole slice) with the table rewritten in (job_id, hash) order. Bounded
     // by the slice's size, never by how many chunks match.
-    expect(sliceRows(plan)).toBeLessThan(CAP);
-    expect(heapRows(plan)).toBeLessThanOrEqual(CAP + sliceRows(plan));
+    expect(sliceRows(plan), seen).toBeLessThan(CAP);
+    expect(heapRows(plan), seen).toBeLessThanOrEqual(CAP + sliceRows(plan));
     expect(await textSide(db.sql, terms, filters, now(), { candidates: CAP })).toHaveLength(CAP);
   });
 
