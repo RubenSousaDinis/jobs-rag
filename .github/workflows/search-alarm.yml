@@ -16,8 +16,8 @@
 #     secret to add (#118). They are passed by env to one step and never printed: the script prints
 #     reasons only (never an error's message, which names the host).
 #   - Cost: 12 scheduled runs a day. A good run takes seconds and a bad one about 40-80 s (two asks,
-#     35 s apart), each billed as 1 minute (2 at worst): about 360 minutes a month of the 2,000 free
-#     (the repo is private), 720 if every run were bad. With crawl-alarm's ~60, about 420 a month.
+#     35 s apart), each billed as 1 minute (2 at worst): about 360 minutes a month
+#     (free: the repo is public), 720 if every run were bad. With crawl-alarm's ~60, about 420 a month.
 #     A forced run adds 1 minute.
 name: search-alarm
 

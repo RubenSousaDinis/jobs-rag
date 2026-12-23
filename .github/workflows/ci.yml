@@ -1,5 +1,5 @@
 # CI: lint, typecheck, schema drift, tests against a real Postgres + pgvector, and a build. PR 1.
-# Kept cheap: the repo is private and runs on free Actions minutes. One job, cached pnpm store,
+# Kept cheap: the repo is public, so Actions minutes are free (#46). One job, cached pnpm store,
 # superseded runs on the same branch cancelled.
 name: ci
 

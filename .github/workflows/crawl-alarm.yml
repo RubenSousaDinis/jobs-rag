@@ -14,7 +14,7 @@
 #     the script prints reasons only (never an error's message, which names the host). GitHub
 #     masks secrets in logs too, but that masks the whole value only, not a host name inside it.
 #   - Cost: two scheduled runs a day, each well under a minute, billed as 1 minute each: about 60
-#     minutes a month of the 2,000 free. A forced run adds 1 minute.
+#     minutes a month (free: the repo is public). A forced run adds 1 minute.
 name: crawl-alarm
 
 on:

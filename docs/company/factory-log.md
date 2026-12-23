@@ -2060,3 +2060,22 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic $0; Voyage 0 (total ~67.4M).
 - **What went wrong:** the engineer's first probe read `pg_stat_activity` from inside the test's database and most likely caused the failures it counted. The engineer noticed, moved it out and reported it.
 - **Brief lessons:** a budget for load rounds kept this to under an hour, against three hours for 5ab. For a flaky test, ask for the condition to be forced on demand; the load rounds alone (2 of 28 against 0 of 28) proved little.
+
+## 2026-12-22/23 (build run, 23:34–01:05 UTC): PRs 5ae (#71, issue #68) and 5ad (#72, issue #69) merged
+
+- **Frontier:** #68 and #69, built in parallel (#68 went to the backend engineer, so both could run).
+- **CEO answer on #46 applied:** the repo is public and CI runs again. Both alarms were run once and failed, only because their two secrets are missing (#33), so #46 stays open. #45 (save CI minutes) closed as not planned: its reason is gone.
+- **PR 5ae reversed ids (#71, backend-engineer): merged after 1 rejection.** 27 tool calls, ~46 min over two rounds. Test and lesson only.
+  - Cause: the test's `UPDATE` plus an autovacuum. Engineer: 6 of 980 natural runs failed under load, all 6 with a worker on the table; real autovacuums at default settings changed results in 16 of 20 runs. Forced: old fails 9 of 10, new 0 of 10.
+  - Rejected for: nothing checked that the ids had really been reversed; the first old/new comparison waited 20 s on one side and 20 ms on the other; causes stated too firmly.
+- **PR 5ad capped read (#72, ai-engineer): merged after 1 rejection.** 44 tool calls, ~79 min over two rounds. Test, lesson and one measuring script.
+  - Cause: a half-finished vacuum counts chunks twice, so the search slices the wrong tier. Likely, not proven, for the original failure.
+  - Rejected for: #69 asks about the live search, and only unfiltered queries had been measured. With filters, on 487,032 chunks, the bad plan doesn't appear either. On 15,610 chunks it does.
+  - A break-it found that nothing in `search.test.ts` protected the candidate limit; a new test does.
+- **CTO:** both test files clean; three break-its fail as they should; the script's `states` table matches the PR. CI passes on both final heads. Not repeated: the engineers' long runs.
+- **Not verified:** the live server; the 980 natural runs with the new test.
+- **Subagent tokens:** the last totals reported were ~205k (ai) and ~137k (backend); the two review subagents ~205k together.
+- **Lesson tags:** `lesson-5ae` and `lesson-5ad` pushed; `--strict` ok, 47 tags.
+- **Spend:** Anthropic $0; Voyage 0 (total ~67.4M).
+- **What went wrong:** the CTO merged #71 and didn't push its lesson tag at once, so #72's CI went red for a reason that wasn't its own.
+- **Brief lessons:** the CTO's lead (which assertion printed the 911) was right, but its guess that 911 wasn't chunks read was wrong; marking it "to check" kept it harmless. A brief that asks "can the live search do this?" should name the live conditions to cover (filters, size).
