@@ -26,7 +26,7 @@ tiers whole while they fit a limit. The first tier that doesn't fit is read only
 - [`half-moved-index.ts`](../../../../blob/lesson-5ad/scripts/half-moved-index.ts): starts a very slow
   vacuum and cancels it halfway. The index then stays in that state, so we can study it.
 
-The search itself didn't change. PR: [#71](https://github.com/RubenSousaDinis/jobs-rag/pull/71) (issue #69).
+The search itself didn't change. PR: [#72](https://github.com/RubenSousaDinis/jobs-rag/pull/72) (issue #69).
 
 ## What was measured
 
