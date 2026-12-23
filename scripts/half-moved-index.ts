@@ -128,27 +128,19 @@ async function autovacuum(db: TestDatabase) {
 async function exact(db: TestDatabase) {
   await db.sql`alter table chunks set (autovacuum_enabled = false)`;
   await loadFixtureCorpus(db.sql);
-  // 911 chunks need a slice of 0.5528 to 0.5545, so a second tier of 78: 46 and 32 counted twice.
+  // A slice holding 911 chunks is 0.5528 to 0.5545 of the job ids, so tiers of 6 and 78: the second
+  // tier's 46 chunks, 32 of them counted twice. The new rows are chosen to give that: every chunk
+  // from the 32nd last of the tier on, except those holding all three words.
+  const [all, two] = candidateTiers(TERMS);
   const cols = "id, job_id, position, heading, text, hash, model, embedding, function, seniority, workplace, countries, regions, salary_max_eur, published_at";
-  const [cut] = await db.sql<{ id: string }[]>`select id from chunks where tsv @@ to_tsquery('simple', ${candidateTiers(TERMS)[1]!}) order by id desc offset 31 limit 1`;
-  await db.sql.unsafe(`create table moved as select ${cols} from chunks; truncate chunks; insert into chunks (${cols}) select ${cols} from moved where id < ${cut!.id} order by id`);
+  const [cut] = await db.sql<{ id: string }[]>`select id from chunks where tsv @@ to_tsquery('simple', ${two!}) order by id desc offset 31 limit 1`;
+  await db.sql`create table moved as select *, id >= ${cut!.id} and not tsv @@ to_tsquery('simple', ${all!}) as is_new from chunks`;
+  await db.sql`truncate chunks`;
+  await db.sql.unsafe(`insert into chunks (${cols}) select ${cols} from moved where not is_new order by id`);
   await db.sql`vacuum chunks`;
-  await db.sql.unsafe(`insert into chunks (${cols}) select ${cols} from moved where id >= ${cut!.id} order by id`);
-  const own = connect(db.url, { max: 1 });
-  const seen = new Map<number, number>();
-  try {
-    await own.sql`select set_config('vacuum_cost_delay', '1', false), set_config('vacuum_cost_limit', '1', false)`;
-    let running = true;
-    const vacuum = own.sql`vacuum chunks`.then(() => (running = false));
-    while (running) {
-      const { jobIndex } = await read(db.sql, TERMS, CAP);
-      seen.set(jobIndex, (seen.get(jobIndex) ?? 0) + 1);
-    }
-    await vacuum;
-  } finally {
-    await own.close();
-  }
-  console.log("job-id index entries read -> searches:", Object.fromEntries(seen));
+  await db.sql.unsafe(`insert into chunks (${cols}) select ${cols} from moved where is_new order by id`);
+  await freezeHalfMoved(db.sql, db.url, { tier: 1, size: 78 });
+  await report(db.sql, "part of the rows new, all three words moved", true);
 }
 
 async function full(db: TestDatabase, copies: number) {
@@ -165,7 +157,7 @@ async function full(db: TestDatabase, copies: number) {
     const common = words.filter((w) => w.df > 0.01);
     // Seeded, 1 to 5 words, half of the queries from common words only.
     let seed = 7;
-    const pick = (from: typeof words) => from[Math.floor(((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31) * from.length)]!;
+    const pick = (from: readonly (TextTerm & { ndoc: number })[]) => from[Math.floor(((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31) * from.length)]!;
     const queries = Array.from({ length: 150 }, (_, i) => Array.from({ length: 1 + (i % 5) }, () => pick(i % 2 ? common : words)));
     // A word just under the cap: 90 new chunks holding it, counted twice, push it over.
     const near = words.filter((w) => w.ndoc === 6 * copies).at(-1)!;
