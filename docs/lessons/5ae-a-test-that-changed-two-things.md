@@ -10,11 +10,11 @@
 A before-and-after test makes a claim about one change: "I changed X, and the result stayed the same". That
 only works if X is the only thing that changed.
 
-Databases make this hard. In Postgres, an `UPDATE` writes a new copy of each row and leaves the old
+In Postgres, an `UPDATE` writes a new copy of each row and leaves the old
 one until a **vacuum** removes it. New rows also wait in a side list of the word index (a GIN index), the
 **pending list**, until something moves them into the main index. Postgres does both jobs in the background,
-with **autovacuum**, at a time you don't choose. So a test that updates every row changes the rows and
-also changes the state of the index, and that state keeps moving while the test runs.
+with **autovacuum**, at a time you don't choose. So a test that updates every row also
+changes the state of the index, and that state keeps moving while the test runs.
 
 ## What was built
 
@@ -53,8 +53,8 @@ Above 2,000, the search reads only part of the group, and other jobs come back.
 **Does a real autovacuum do this?** We ran the old steps, waited for Postgres' own autovacuum to reach the
 table (`P_MODE=auto`), and kept searching. Results changed in 16 of 20 runs, and the index
 reached the same 2,292 entries with nothing slowed down. Each run searched 12 times in a row and read the index size
-after each search. So the size "before" a search is the one read after the search before it, and the first search of
-each run isn't counted:
+after each search. The size "before" a search is the one read after the previous search, so each run's first search
+isn't counted:
 
 | Index size around the search | Searches with other results |
 |---|---|
@@ -83,8 +83,8 @@ until the index passed 2,000 entries, the vacuum ended, or 20 seconds passed.
 | New | 0 of 10 | 573 |
 
 The old run that passed peaked at 1,924 entries, under the limit. In the new test the vacuum had nothing to move, so it
-always ended before the searches. In 10 earlier runs the new test waited only 20 ms, so the vacuum was still running
-during the searches: 0 failed, and the index stayed at 573.
+always ended before the searches. In 10 more runs it waited 20 ms, with the vacuum still running during the
+searches: 0 failed, still 573 entries.
 
 The new test can still fail for the right reason. With `c.id` back as the tie-breaker in the search, it fails 5
 times out of 5. To see it, replace `c.job_id, c.hash` with `c.id` in the two lines of `textQuery` in `search.ts` that
@@ -94,12 +94,11 @@ sort the hits, and run `pnpm vitest run src/lib/rag/search-order.test.ts`.
 
 - **The first guess was close, but the order was wrong.** The issue said an autovacuum starts after the update.
   In five of the six failures it was already running. The likely trigger is the rows the test had just loaded.
-- **Turning autovacuum off for the table was the easy fix.** We didn't choose it. The setting would stay for the later
-  tests in the file, and dead rows would still be there. Leaving nothing to clean needs no setting.
-- **A rare failure needs a lot of runs.** At 1 in 160, a hundred green runs prove little. We compared the two
-  versions in a forced condition instead, and did not repeat the 980 runs with the new test.
-- The search still does this when a vacuum runs after a crawl. That is a product question, issue #32, and
-  this PR doesn't change it.
+- **Turning autovacuum off for the table lost.** The setting would stay for the later tests in the file, and dead
+  rows would still be there.
+- **A rare failure needs a lot of runs.** At 1 in 160, a hundred green runs prove little. We forced the
+  condition instead, and did not repeat the 980 runs with the new test.
+- The search itself still does this. That is a product question, issue #32, not changed here.
 
 ## Try it
 
@@ -115,5 +114,4 @@ set enable_seqscan = off;
 explain (analyze, timing off) select 1 from t where v @@ 'engineer' limit 1;
 ```
 
-Find "Bitmap Index Scan" and its actual `rows`. Then run `vacuum t;` and the `explain` again. Which number would you
-use to decide how much to read? Now replace the `update` with a `truncate` and an insert, and compare.
+Find "Bitmap Index Scan" and its actual `rows`. Then run `vacuum t;` and the `explain` again. Now replace the `update` with a `truncate` and an insert, and compare.
