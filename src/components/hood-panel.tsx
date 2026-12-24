@@ -6,6 +6,7 @@
 import "server-only";
 import { hasFilters } from "@/lib/rag/filters";
 import type { SearchResult } from "@/lib/rag/search-schema";
+import type { SortOrder } from "@/lib/ui/order";
 import { fusionText, PANEL_WORDS, timingRows, wordTable } from "@/lib/ui/copy";
 import { count, ms, share } from "@/lib/ui/format";
 import { READING_WORDS } from "@/lib/ui/reading-words";
@@ -18,7 +19,7 @@ export interface ParseTimingProp {
   read: boolean;
 }
 
-export function HoodPanel({ r, parse = null }: { r: SearchResult; parse?: ParseTimingProp | null }) {
+export function HoodPanel({ r, sort, parse = null }: { r: SearchResult; sort: SortOrder; parse?: ParseTimingProp | null }) {
   const words = wordTable(r);
   const rows = timingRows(r, parse);
   const total = r.timings.total !== undefined ? r.timings.total + (parse?.ms ?? 0) : undefined;
@@ -68,7 +69,7 @@ export function HoodPanel({ r, parse = null }: { r: SearchResult; parse?: ParseT
       </div>
       <div>
         <h3>{PANEL_WORDS.fusion}</h3>
-        <p>{fusionText(r)}</p>
+        <p>{fusionText(r, sort)}</p>
         <h3>{PANEL_WORDS.time}</h3>
         <div className="times">
           {rows.map((t) => (

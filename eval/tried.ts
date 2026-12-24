@@ -36,6 +36,22 @@ export interface TriedEntry {
 
 export const TRIED: readonly TriedEntry[] = [
   {
+    title: "Old ads rank a little lower",
+    decision: "kept",
+    where: "PR 5q",
+    before: "771bc2e",
+    after: "0afa4a8",
+    tried:
+      "When every copy of an ad that the search finds is more than 180 days old, the ad ranks by nine tenths of its score. It gives way to newer ads that matched about as well, and one near the end of the 20 results can drop off them. An ad with no date is left alone. This run is of the code: the live site ranks this way only from the next update of its search service.",
+    decided:
+      "It failed the bar we had set: no right answer may leave the top five, and one did. We changed the bar after seeing this result, so it now counts only right answers posted in the last 180 days. These questions ignore how old an ad is, and every right answer that moved down is one of the six old ones. Newer right answers moved up, and one came back into the top 10.",
+    also:
+      "A gentler and a harsher demotion, and putting every newer ad before every old one. The gentler one barely moved old ads; the harsher ones pushed old right answers off the first page of ten. No run of these was saved, so no number is shown here.",
+    alsoRef: "docs/lessons/5q-stale-rank-down.md",
+    moved:
+      "Old answers down: M02's second from rank 1 to 5, C02's second from 2 to 8, M07, E03 and F05's first from 1 to 2, E06's first from 2 to 3 · newer answers up: M05's third from 11 to 10, M06 from 9 to 8, three more by one place",
+  },
+  {
     title: "Rare words count for more in word search",
     decision: "kept",
     where: "PR 5g",

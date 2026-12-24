@@ -232,7 +232,7 @@ export function SearchScreen({
         </div>
         {result ? (
           <HoodRegion>
-            <HoodPanel r={result} parse={parse} />
+            <HoodPanel r={result} sort={address.sort} parse={parse} />
           </HoodRegion>
         ) : null}
         {sortable ? <SortControl href={href} /> : null}

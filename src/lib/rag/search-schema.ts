@@ -27,7 +27,7 @@
 // them; a follow-up makes them required once the app that reads them is out. Added in PR 5d, on the
 // same terms: `terms.retried`. Added in PR 5e, on the same terms: `corpus`, `counts.jobsNoSalary`,
 // `chunks` and `typed` on each term, `publishedAt` and `applyUrl` on each copy. Added in PR 5m, on
-// the same terms: `closeness`.
+// the same terms: `closeness`. Added in PR 5q, on the same terms: `staleRule`.
 
 import { z } from "zod";
 import { EMPLOYMENT_TYPES, FUNCTIONS, REGIONS, SENIORITIES, WORKPLACES } from "../normalise/enums";
@@ -203,6 +203,13 @@ export const searchResultSchema = z.object({
       textMatched: z.boolean(),
     })
     .optional(),
+  /**
+   * The rank-down of old ads, when it ran: a card whose every retrieved copy was posted more than
+   * `afterDays` days ago ranked by its score × `factor` (group.ts, demoteStale). Absent when it didn't
+   * run, or from a service older than PR 5q, so the page never describes a rule that did not rank
+   * its results.
+   */
+  staleRule: z.object({ afterDays: z.number().int().positive(), factor: z.number().min(0).max(1) }).optional(),
   /** Milliseconds per stage; a stage that did not run is absent. Embed, terms and count overlap. */
   // An object of optional fields, not a record keyed by the stage enum: a record rejects a stage it
   // doesn't know, so a service with a new stage would break every older app (PR 5b review).

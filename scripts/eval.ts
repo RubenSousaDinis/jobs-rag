@@ -5,6 +5,9 @@
 //   pnpm eval --corpus fixture                  every mode it can run (text, and vector and hybrid
 //                                               once fixture vectors are committed)
 //   pnpm eval --corpus fixture --mode text      one mode
+//   pnpm eval --corpus fixture --stale-factor 1 the search without PR 5q's rank-down of old ads (any
+//                                               factor from 0 to 1; the app's is group.ts, STALE_FACTOR).
+//                                               Refused with --save
 //   pnpm eval --corpus fixture --save           also append one row per mode to eval/results.json
 //                                               and docs/eval-results.md; since PR 12a a row also
 //                                               carries each query's ranks, the worked example's
@@ -44,6 +47,7 @@ import {
   answerJobs,
   answerLabels,
   appendResults,
+  fixtureByAge,
   fixtureCorpusStats,
   fixtureDatabase,
   formatRun,
@@ -55,6 +59,7 @@ import {
   savedExample,
   savedQueries,
 } from "../eval/run";
+import { formatByAge } from "../eval/by-age";
 import { goldVersion, K, MODES, resultRow, type Mode, type SavedQuery } from "../eval/score";
 import { GOLD_REAL, SLIM_IDS } from "../eval/gold-real";
 import { answersFromLabels, goldAndLabelsVersion, goldRealVersion, GOLD_REAL_FILE, LABELS_FILE, readLabels } from "../eval/labels";
@@ -83,7 +88,7 @@ import { GROUPINGS, type Grouping } from "../src/lib/rag/group";
 import { TEXT_VARIANTS, type TextVariant } from "../src/lib/rag/search";
 
 const USAGE =
-  "usage: pnpm eval --corpus fixture [--mode text|vector|hybrid] [--save]\n" +
+  "usage: pnpm eval --corpus fixture [--mode text|vector|hybrid] [--stale-factor 0..1] [--save]\n" +
   "       pnpm eval --corpus snapshot [--mode text|vector|hybrid] [--variant chunk-df|job-df|all-then-any] [--grouping best-chunk|top3-sum] [--strict] [--dims 256|512] [--save]";
 
 interface Args {
@@ -94,6 +99,8 @@ interface Args {
   grouping: Grouping;
   strict: boolean;
   dims: number;
+  /** Null: the app's own factor. */
+  staleFactor: number | null;
 }
 
 function parseArgs(argv: readonly string[]): Args {
@@ -104,6 +111,7 @@ function parseArgs(argv: readonly string[]): Args {
   let grouping: Grouping = "best-chunk";
   let strict = false;
   let dims = EMBEDDING_DIMENSIONS;
+  let staleFactor: number | null = null;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (a === "--corpus") corpus = argv[++i] ?? null;
@@ -123,6 +131,11 @@ function parseArgs(argv: readonly string[]): Args {
       const d = Number(argv[++i]);
       if (d !== EMBEDDING_DIMENSIONS && d !== EMBEDDING_REQUEST_DIMENSIONS) throw new Error(`--dims takes ${EMBEDDING_DIMENSIONS} or ${EMBEDDING_REQUEST_DIMENSIONS}\n${USAGE}`);
       dims = d;
+    } else if (a === "--stale-factor") {
+      const raw = argv[++i] ?? "";
+      const n = Number(raw);
+      if (raw.trim() === "" || !(n >= 0 && n <= 1)) throw new Error(`--stale-factor takes a number from 0 to 1\n${USAGE}`);
+      staleFactor = n;
     } else if (a === "--strict") strict = true;
     else if (a === "--save") save = true;
     else throw new Error(`unknown argument ${a}\n${USAGE}`);
@@ -130,10 +143,12 @@ function parseArgs(argv: readonly string[]): Args {
   if (corpus !== "fixture" && corpus !== "snapshot") throw new Error(USAGE);
   const variantAsked = text !== "chunk-df" || grouping !== "best-chunk" || strict || dims !== EMBEDDING_DIMENSIONS;
   if (corpus === "fixture" && variantAsked) throw new Error(`--variant, --grouping, --strict and --dims are for --corpus snapshot\n${USAGE}`);
+  if (corpus === "snapshot" && staleFactor !== null) throw new Error(`--stale-factor is for --corpus fixture\n${USAGE}`);
+  if (save && staleFactor !== null) throw new Error("--save refuses --stale-factor: only the search the app runs is saved");
   if (save && variantAsked) {
     throw new Error(`--save refuses variant, --strict and --dims ${EMBEDDING_REQUEST_DIMENSIONS} runs: /eval would show them as the baseline, and only the deployed search is saved`);
   }
-  return { corpus, mode, save, text, grouping, strict, dims };
+  return { corpus, mode, save, text, grouping, strict, dims, staleFactor };
 }
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -165,13 +180,14 @@ async function main() {
     const commit = save ? commitLabel() : "unsaved";
     const rows = [];
     for (const m of modes) {
-      const run = await runFixtureEval(db.sql, GOLD_FIXTURE, m, m === "text" || !vectors.ok ? null : vectors.embedder);
+      const run = await runFixtureEval(db.sql, GOLD_FIXTURE, m, m === "text" || !vectors.ok ? null : vectors.embedder, args.staleFactor === null ? undefined : { staleFactor: args.staleFactor });
       console.log(`\n== ${m} · gold ${version} · ${GOLD_FIXTURE.length} queries`);
       for (const line of formatRun(run, labels, K)) console.log(line);
       const s = run.summary;
       const groups = Object.entries(s.perGroup).map(([g, v]) => `${g} ${pct(v.recall)} (${v.queries}q)`).join(" · ");
       console.log(`\n${m} · recall@${K} ${pct(s.recallAtK)} · hit@${K} ${pct(s.hitAtK)} · MRR ${s.mrr.toFixed(3)} · ${s.queries} queries, ${s.answers} answers`);
       console.log(`recall@${K} by group: ${groups}`);
+      for (const line of formatByAge(fixtureByAge(run, answers), K)) console.log(line);
       console.log(`corpus: ${corpusStats.jobs} jobs at ${corpusStats.boards} companies`);
       // The fixture's ads are synthetic, so the worked example's titles may be saved (handoff 5.2).
       rows.push(

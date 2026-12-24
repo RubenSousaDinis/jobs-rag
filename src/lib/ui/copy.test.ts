@@ -318,10 +318,22 @@ describe("the panel", () => {
   });
 
   it("fusion, both modes", () => {
-    expect(fusionText(makeResult())).toBe(
-      "Both searches run inside your filters: 200 passages ranked by meaning, 87 by words. A passage scores 1/(60 + rank) in each list, added. A job keeps its best passage’s score, and copies of one ad collapse into one card.",
+    expect(fusionText(makeResult(), "relevant")).toBe(
+      "Both searches run inside your filters: 200 passages ranked by meaning, 87 by words. A passage scores 1/(60 + rank) in each list, added. A job keeps its best passage’s score, and copies of one ad collapse into one card. An ad ranks by its score × 0.9 when every copy we found was posted more than 180 days ago; the score shown is unchanged.",
     );
-    expect(fusionText(asDegraded(makeResult(), "timeout"))).toBe("Word search only. Search by meaning did not run, so nothing was fused: a passage scores 1/(60 + its rank by words).");
+    expect(fusionText(asDegraded(makeResult(), "timeout"), "relevant")).toBe("Word search only. Search by meaning did not run, so nothing was fused: a passage scores 1/(60 + its rank by words). An ad ranks by its score × 0.9 when every copy we found was posted more than 180 days ago; the score shown is unchanged.");
+  });
+
+  it("fusion: the old-ads sentence uses the service's own numbers, and a service without the rule gets no sentence (PR 5q)", () => {
+    const words = (r: ReturnType<typeof makeResult>) => fusionText(r, "relevant");
+    expect(words(makeResult({ staleRule: { afterDays: 90, factor: 0.5 } }))).toContain("ranks by its score × 0.5 when every copy we found was posted more than 90 days ago;");
+    for (const r of [makeResult(), asDegraded(makeResult(), "timeout")]) {
+      expect(words(r)).toContain("180 days ago");
+      // Newest is in date order: no score ranks it.
+      expect(fusionText(r, "newest")).not.toContain("days ago");
+      expect(words(asLegacy(r))).not.toContain("days ago");
+      expect(words(asLegacy(r))).toMatch(/(one card|by words\))\.$/);
+    }
   });
 
   it("timings: the stages present, in order, with their notes and widths against the slowest", () => {

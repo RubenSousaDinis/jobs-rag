@@ -5,7 +5,8 @@
 //   query ─┬─ embed (query cache, then Voyage) ─→ vector side: top 200 chunks by cosine ─┐
 //          └─ terms minus the very common ones ─→ text side:   top 200 of ≤ 2,000 chunks ─┤
 //                                                                                          ▼
-//               RRF (k = 60) → group by job (best chunk) → collapse dedupe_key → top 20 cards
+//               RRF (k = 60) → group by job (best chunk) → collapse dedupe_key
+//                 → demote stale cards (> 180 days old: score × 0.9, PR 5q) → top 20 cards
 //
 // Ported from the earlier project (vagas, src/lib/rag/search.ts): the vector, text and hybrid
 // sides, `strict_order` iterative HNSW scans, the OR-of-terms text query and the MAX_DF rule.
@@ -20,7 +21,7 @@
 
 import type { Sql } from "postgres";
 import { andFilters, filterConditions, hasFilters, parseSearchRequest, type Filters } from "./filters";
-import { collapseCopies, fuseChunks, groupByJob, sectionOf, topChunks, type ChunkHit, type Grouping } from "./group";
+import { collapseCopies, demoteStale, fuseChunks, groupByJob, sectionOf, STALE_AFTER_DAYS, STALE_FACTOR, topChunks, type ChunkHit, type Grouping } from "./group";
 import { embedFailureKind, embedQuery, QUERY_EMBED_TIMEOUT_MS, vectorLiteral, type QueryEmbedder } from "./query-cache";
 import { EMBEDDING_DIMENSIONS, EMBEDDING_REQUEST_DIMENSIONS } from "../embedding-config";
 import type { JobCard, SearchResult, Stage, TermInfo } from "./search-schema";
@@ -156,6 +157,11 @@ export interface SearchVariant {
   text?: TextVariant;
   grouping?: Grouping;
   vectors?: VectorVariant;
+  /**
+   * The factor on a stale card's score (PR 5q; group.ts, STALE_FACTOR). 1 turns the demotion off;
+   * 0 is the partition (every fresh card before every stale one).
+   */
+  staleFactor?: number;
 }
 
 export interface SearchDeps {
@@ -992,6 +998,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
   const hits = groupByJob(fuseChunks(byVector, byText, rareTextList(byVector, byText)), deps.variant?.grouping);
   timings.fuse = clock.end("fuse");
 
+  const staleFactor = deps.variant?.staleFactor ?? STALE_FACTOR;
   const jobs = await timed("details", async () => {
     if (hits.length === 0) return { cards: 0, jobs: [] as JobCard[] };
     const rows = await sql<JobRow[]>`
@@ -1001,7 +1008,13 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
       from jobs j join companies co on co.slug = j.company_slug
       where j.id = any(${hits.map((h) => h.jobId)}::uuid[])`;
     const byId = new Map(rows.map((r) => [r.id, r]));
-    const cards = collapseCopies(hits, new Map(rows.map((r) => [r.id, r.dedupe_key])));
+    // Demoted over every card, before the cut: a stale card can fall out and a newer one come in.
+    const cards = demoteStale(
+      collapseCopies(hits, new Map(rows.map((r) => [r.id, r.dedupe_key]))),
+      new Map(rows.map((r) => [r.id, r.published_at === null ? null : new Date(r.published_at)])),
+      now,
+      staleFactor,
+    );
     const top = cards.slice(0, request.limit);
 
     // Copies that weren't retrieved still belong on the card (a copy's chunks rank identically, but
@@ -1116,6 +1129,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
       textHits: byText.length,
       bestSimilarity: embedded ? (byVector[0]?.similarity ?? null) : null,
     }),
+    ...(staleFactor === 1 ? {} : { staleRule: { afterDays: STALE_AFTER_DAYS, factor: staleFactor } }),
     timings,
     jobs: jobs.jobs,
   };

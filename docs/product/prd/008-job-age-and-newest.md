@@ -46,7 +46,12 @@ Status: **CEO-approved 2026-12-19.** Brainstorm: `docs/product/ideas/2026-12-19-
 - [ ] The header reads "Open jobs, checked <date>" and that date matches the last crawl.
 - [ ] The control is reachable and operable by keyboard, announces the selected option to a screen
       reader, and each option has a 44 px hit area at 360 px.
-- [ ] The eval's top-5 relevance does not drop versus the last saved run (CTO's evidence in the PR).
+- [ ] The eval's top-5 relevance **for gold answers posted 180 days ago or less** does not drop versus
+      the last saved run (CTO's evidence in the PR).
+      *Amended on 2026-12-24 **after** seeing the result (recall@5 51 → 50 of 57, MRR 0.904 → 0.844).
+      The original bar covered every gold answer, and the change did not meet it. The CPO's
+      reason: the old wording contradicted the feature, because the gold set ignores age and every
+      answer that moved down is older than 180 days, which is what the rank-down is for.*
 
 ## States
 
@@ -73,8 +78,8 @@ threshold, words) are testable without the UI; the ranking-down past 180 days is
 ## After launch we'll know it worked when
 
 Fewer than 10% of top-10 results under Most relevant are older than 180 days (measured on the
-eval queries against the live corpus, one week after launch), and the eval's top-5 relevance is no
-lower than before.
+eval queries against the live corpus, one week after launch), and the eval's top-5 relevance **for gold
+answers posted 180 days ago or less** is no lower than before (amended on 2026-12-24, as above).
 
 ## Order
 
