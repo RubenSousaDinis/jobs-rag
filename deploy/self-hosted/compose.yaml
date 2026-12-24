@@ -9,6 +9,10 @@
 #   crawler  the daily crawl (PR 11b), off until turned on: `docker compose --profile schedule up -d
 #            crawler`. No port. README.md, "The daily crawl and its alarm".
 #
+# service and crawler run one image, SEARCH_SERVICE_IMAGE in .env: on the server, the one GitHub built
+# for a commit (README.md, "Deploy a new version"). Unset, it is the local build, and `build:` below
+# makes it when it is missing.
+#
 # .env next to this file is read for the ${...} values below and nothing else: there is no
 # env_file, so a container gets exactly the variables its `environment:` lists.
 
@@ -80,7 +84,7 @@ services:
     build:
       context: ../..
       dockerfile: deploy/self-hosted/Dockerfile
-    image: jobs-rag-search:local
+    image: ${SEARCH_SERVICE_IMAGE:-jobs-rag-search:local}
     restart: unless-stopped
     init: true
     # A cap keeps a leak from reaching the database's share (PR 1b). The batch commands
@@ -137,7 +141,7 @@ services:
     build:
       context: ../..
       dockerfile: deploy/self-hosted/Dockerfile
-    image: jobs-rag-search:local
+    image: ${SEARCH_SERVICE_IMAGE:-jobs-rag-search:local}
     restart: unless-stopped
     # tini first: it passes `docker compose stop`'s SIGTERM to node, the process running the crawl and
     # holding the lock (src/lib/schedule/crawl-daily.test.ts). Not the `tsx` command: see the

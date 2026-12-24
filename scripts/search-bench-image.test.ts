@@ -1,7 +1,8 @@
-// Guard for #161: `pnpm search:bench --live` runs inside the self-hosted service image, whose build
-// context (deploy/self-hosted/Dockerfile.dockerignore) drops tests, test-support and test-fixtures.
+// Guard for #161: the containers' commands, the batch commands and `pnpm search:bench --live` run inside
+// the self-hosted service image, whose build context leaves files out (tests, their helpers and data:
+// deploy/self-hosted/Dockerfile.dockerignore).
 // Node loads every static import before main() runs, so one static import of a file the image
-// lacks kills every mode, --live included. This walks the static import graph from the script and
+// lacks kills the command, in every mode. This walks the static import graph from each script and
 // checks each local module against the dockerignore's own rules. Dynamic `import()` is not walked:
 // it loads only when its branch runs, which is how the dev-only --scratch mode reaches test-support.
 
@@ -14,19 +15,24 @@ const DOCKERIGNORE = path.join(ROOT, "deploy/self-hosted/Dockerfile.dockerignore
 
 interface ImageRules {
   roots: string[]; // top-level files and folders the context keeps
-  excludedDirs: string[]; // `**/<dir>/**`
+  excludedNames: string[]; // `**/<file or folder>`, with or without `/**` after a folder
+  excludedPaths: RegExp[]; // `<folder>/<name>` from the root, `*` allowed in the name (PR 1j)
   excludedSuffixes: string[]; // `**/*<suffix>`
 }
 
 /** Reads the shapes the dockerignore uses today, and throws on any other so this guard can't drift silently. */
 export function parseImageRules(text: string): ImageRules {
-  const rules: ImageRules = { roots: [], excludedDirs: [], excludedSuffixes: [] };
+  const rules: ImageRules = { roots: [], excludedNames: [], excludedPaths: [], excludedSuffixes: [] };
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     if (line === "" || line.startsWith("#") || line === "**") continue;
     let m: RegExpMatchArray | null;
     if ((m = line.match(/^!([\w.-]+)(\/\*\*)?$/))) rules.roots.push(m[1]!);
-    else if ((m = line.match(/^\*\*\/([\w-]+)\/\*\*$/))) rules.excludedDirs.push(m[1]!);
+    else if ((m = line.match(/^\*\*\/([\w-][\w.-]*)(\/\*\*)?$/))) rules.excludedNames.push(m[1]!);
+    else if (/^[\w-]+(\/[\w.*-]+)+$/.test(line) && !line.includes("**")) {
+      const glob = line.replaceAll(".", "\\.").replaceAll("*", "[^/]*");
+      rules.excludedPaths.push(new RegExp(`^${glob}(/|$)`));
+    }
     else if ((m = line.match(/^\*\*\/\*([\w.-]+)$/))) rules.excludedSuffixes.push(m[1]!);
     else if (/^\*\*\/\.env\*$/.test(line)) continue;
     else throw new Error(`dockerignore line this guard does not understand: ${line}`);
@@ -37,7 +43,8 @@ export function parseImageRules(text: string): ImageRules {
 export function inImage(rel: string, rules: ImageRules): boolean {
   const parts = rel.split("/");
   if (!rules.roots.includes(parts[0]!)) return false;
-  if (parts.slice(0, -1).some((p) => rules.excludedDirs.includes(p))) return false;
+  if (parts.some((p) => rules.excludedNames.includes(p))) return false;
+  if (rules.excludedPaths.some((p) => p.test(rel))) return false;
   return !rules.excludedSuffixes.some((s) => rel.endsWith(s));
 }
 
@@ -114,12 +121,25 @@ describe("the self-hosted image's file set", () => {
 
   it("is read from the dockerignore as it stands", () => {
     expect(rules.roots).toEqual(["package.json", "pnpm-lock.yaml", "tsconfig.json", "drizzle", "seeds", "scripts", "src"]);
-    expect(rules.excludedDirs).toEqual(["test-support", "test-fixtures", "node_modules"]);
-    expect(rules.excludedSuffixes).toEqual([".test.ts"]);
+    expect(rules.excludedNames).toEqual(["test-support.ts", "test-support", "test-fixtures", "node_modules"]);
+    expect(rules.excludedPaths).toHaveLength(2);
+    expect(rules.excludedSuffixes).toEqual([".test.ts", ".test.tsx"]);
     expect(inImage("src/lib/rag/search.ts", rules)).toBe(true);
     expect(inImage("src/lib/rag/test-support/corpus.ts", rules)).toBe(false);
     expect(inImage("scripts/search-bench-live.test.ts", rules)).toBe(false);
     expect(inImage("fixtures/corpus/a.json", rules)).toBe(false);
+    expect(inImage("src/test/search-fixtures.ts", rules)).toBe(false);
+    expect(inImage("src/lib/llm/match/test-support.ts", rules)).toBe(false);
+    expect(inImage("scripts/check-real-fixtures.sh", rules)).toBe(false);
+    expect(inImage("scripts/check-schema-drift.ts", rules)).toBe(true);
+  });
+
+  // PR 1j took more files out of the image: what the containers and the README's batch commands
+  // load must still be there.
+  it.each(["service", "crawl-daily", "migrate", "crawl", "embed", "tenants-sync", "term-stats"])("holds every module scripts/%s.ts loads at startup", (script) => {
+    const graph = staticGraph(path.join(ROOT, `scripts/${script}.ts`));
+    expect(graph.modules.size).toBeGreaterThan(2);
+    expect([...graph.modules.keys()].filter((rel) => !inImage(rel, rules))).toEqual([]);
   });
 
   const { modules, packages } = staticGraph(path.join(ROOT, "scripts/search-bench.ts"));
