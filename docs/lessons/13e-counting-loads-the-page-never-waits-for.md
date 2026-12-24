@@ -50,7 +50,7 @@ Googlebot. Same server, same database, same moment. This is `/about`, on a lapto
 | Table missing | 3.2 ms (4.5) | 2.6 ms (4.5) | measured | same |
 | Unreachable | 2.6 ms (3.0) | 2.3 ms (2.5) | measured | same |
 | Takes the connection, never answers | 2.3 ms (2.5) | 2.2 ms (3.3) | measured | same |
-| Lost: wait for the count. `/`, never answers | 22.5 ms (3,075) | 12.4 ms (35) | measured | "Try it", below |
+| Lost: wait for the count. `/`, never answers | 10.3 ms (3,055) | 9.4 ms (14) | measured | "Try it", below |
 
 "Table missing" is a normal state here: the app is deployed before its migration runs. It starts counting
 by itself once the table exists.
@@ -91,14 +91,16 @@ export function proxy(request: NextRequest, event: NextFetchEvent): Promise<void
 }
 ```
 
-With this change `src/proxy.test.ts` fails the build's type check, so move it away first:
-
 ```sh
 export DATABASE_URL=postgres://jobsrag:jobsrag@localhost:55432/jobsrag
-mv src/proxy.test.ts /tmp/
 pnpm build && pnpm test:built
-mv /tmp/proxy.test.ts src/ && git checkout src/proxy.ts
 ```
 
-Read the "database silent" lines. Compare the medians, then the slowest loads. Which pages show nothing
-at all, and why would a test of only those pages have passed?
+The "database silent" test fails at the home page. In the line it printed, compare the two medians, then
+the two slowest loads. Now make the test compare medians instead: in `page-loads.built.ts`, change
+`Math.max(...counted) - Math.max(...control)` to `median(counted) - median(control)` and run the second
+line again. What does it say about the broken code?
+
+```sh
+git checkout src/proxy.ts src/test/built/page-loads.built.ts
+```
