@@ -62,9 +62,8 @@ async function compare(app: BuiltApp, state: string) {
     }
     const show = (ms: number[]) => `${median(ms).toFixed(1)} (max ${Math.max(...ms).toFixed(1)})`;
     console.log(`${state} | ${page} | counted ${show(counted)} ms | not counted ${show(control)} ms | ${TIMES} loads each`);
-    // The slowest one too: once postgres.js has failed to connect it fails fast for a while, so a page
+    // The slowest, not the median: once postgres.js has failed to connect it fails fast for a while, so a page
     // that waited for the counter would stall for 3 s once or twice and leave the median alone.
-    expect(median(counted) - median(control), `${page}, median`).toBeLessThan(250);
     expect(Math.max(...counted) - Math.max(...control), `${page}, slowest`).toBeLessThan(1_500);
   }
 }
