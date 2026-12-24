@@ -21,6 +21,7 @@ import {
   GROUP_KEYS,
   GROUP_NAMES,
   GROUP_WHAT,
+  goldFiles,
   goldFor,
   inWords,
   isNum,
@@ -104,14 +105,17 @@ function ModeLabel({ mode }: { mode: string }) {
   );
 }
 
-/** The files a saved row names, each as a link to it on the default branch: the real series names two,
- *  joined by "+" (its questions and their labels). A commit is never a link: a saved row can name one
- *  that is not in the public repository (PR 7i). */
+/** A file of the repository, as a link to it on the default branch. A commit is never a link: a
+ *  saved row can name one that is not in the public repository (PR 7i). */
 function FilePath({ path, repoUrl }: { path: string; repoUrl: string }) {
-  return path.split("+").map((file, i) => (
+  return <OutsideLink className="path" href={`${repoUrl}/blob/HEAD/${path}`} words={path} />;
+}
+
+function GoldPaths({ saved, repoUrl }: { saved: string; repoUrl: string }) {
+  return goldFiles(saved).map((file, i) => (
     <Fragment key={file}>
       {i > 0 ? " + " : null}
-      <OutsideLink className="path" href={`${repoUrl}/blob/HEAD/${file}`} words={file} />
+      <FilePath path={file} repoUrl={repoUrl} />
     </Fragment>
   ));
 }
@@ -746,7 +750,7 @@ function PooledRuns({ s, repoUrl }: { s: Series; repoUrl: string }) {
         {name}: {n(runs.length)} {plural(runs.length, "run", "runs")}
       </h3>
       <p className="run-line machine">
-        corpus {s.corpus} · gold {s.gold.version} · <FilePath path={s.gold.file} repoUrl={repoUrl} /> · {n(s.gold.queries)} questions · {gradedBy(p)} graded
+        corpus {s.corpus} · gold {s.gold.version} · <GoldPaths saved={s.gold.file} repoUrl={repoUrl} /> · {n(s.gold.queries)} questions · {gradedBy(p)} graded
       </p>
       <table className="tbl pooled-runs" aria-label={`${name}: the saved runs, newest first`}>
         <thead>
@@ -1073,7 +1077,7 @@ function SeriesRuns({ s, repoUrl }: { s: Series; repoUrl: string }) {
         {name}: {n(total)} {plural(total, "run", "runs")}
       </h3>
       <p className="run-line machine">
-        corpus {s.corpus} · gold {s.gold.version} · <FilePath path={s.gold.file} repoUrl={repoUrl} /> · {n(s.gold.queries)} questions · {n(s.gold.answers)}{" "}
+        corpus {s.corpus} · gold {s.gold.version} · <GoldPaths saved={s.gold.file} repoUrl={repoUrl} /> · {n(s.gold.queries)} questions · {n(s.gold.answers)}{" "}
         right answers · top {s.k} of {s.depth}
       </p>
       <RunsTable
@@ -1424,7 +1428,7 @@ function Gold({ all, golds, repoUrl }: { all: readonly Series[]; golds: readonly
               {name}: {n(s.gold.queries)} questions, {n(s.gold.answers)} right answers
             </h3>
             <p className="run-line machine">
-              <FilePath path={s.gold.file} repoUrl={repoUrl} /> · version {s.gold.version}
+              <GoldPaths saved={s.gold.file} repoUrl={repoUrl} /> · version {s.gold.version}
             </p>
             {gold ? (
               <table className="tbl gold" aria-label={`${name}: the questions by kind`}>

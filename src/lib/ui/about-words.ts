@@ -1,5 +1,6 @@
-// The words of /about that depend on a fact, and the six rows of "What happens to what you type"
-// (design 12 handoff 6.3). PR 12b. The rest of the page's sentences are fixed and live in its JSX.
+// Words of /about kept as data (design 12 handoff 6.3): the rows of "What happens to what you type",
+// who else receives it, the links that leave the site, the crawler's paragraph, and the list of
+// sections. PR 12b; PR 7i removed the words for a repository or takedown address not yet set. The rest of the page's sentences are fixed and live in its JSX.
 //
 // Three sentences differ from the handoff, corrected against the code and decided by the CTO in
 // PR 12b: `llm_usage.at` is written from `toISOString()` (src/lib/llm/budget.ts), so the time of a

@@ -11,7 +11,7 @@ import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { EvalPage } from "@/components/eval-page";
-import { countOf, dec3, dec4, movesBy, mrrChange, n, pct, pointsChange, rankLine, ranksWords, scoreQuestion, stripCells, takeaway, type GoldSet } from "@/lib/ui/eval-page";
+import { countOf, dec3, dec4, goldFiles, movesBy, mrrChange, n, pct, pointsChange, rankLine, ranksWords, scoreQuestion, stripCells, takeaway, type GoldSet } from "@/lib/ui/eval-page";
 import { currentGolds } from "@/lib/ui/server/eval-golds";
 import { readResultRows, type SavedRow } from "../../../eval/results";
 import type { SavedQuery } from "../../../eval/score";
@@ -575,6 +575,18 @@ describe("the number formats of handoff 5.6", () => {
       expect(href.startsWith(blob), href).toBe(true);
       expect(existsSync(href.slice(blob.length)), href).toBe(true);
     }
+  });
+});
+
+describe("the files a saved row names (goldFiles)", () => {
+  it.each([
+    ["one file", "eval/gold-fixture.ts", ["eval/gold-fixture.ts"]],
+    ["two, the questions and their labels", "eval/gold-real.ts+eval/gold-real-labels.json", ["eval/gold-real.ts", "eval/gold-real-labels.json"]],
+    ["three", "a.ts+b.json+c.md", ["a.ts", "b.json", "c.md"]],
+    ["a stray + adds no empty name", "a.ts+", ["a.ts"]],
+    ["no name", "", []],
+  ])("%s", (_name, saved, files) => {
+    expect(goldFiles(saved)).toEqual(files);
   });
 });
 

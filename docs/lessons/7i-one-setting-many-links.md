@@ -36,7 +36,8 @@ So files are links and commits are text.
   who wants their job board removed opens a GitHub issue. The page says the issue is public before the
   link, not after it.
 - [`src/components/eval-page.tsx`](../../../../blob/lesson-7i/src/components/eval-page.tsx): commits are
-  text, and a saved row that names two files gets two links.
+  text, and a saved row that names two files gets two links
+  (`goldFiles`, in [`src/lib/ui/eval-page.ts`](../../../../blob/lesson-7i/src/lib/ui/eval-page.ts)).
 - PR: 7i
 
 ![Sections 4 and 5 of the about page, and the footer, at 1280 px](images/7i-about-1280-light.png)
@@ -45,27 +46,17 @@ So files are links and commits are text.
 
 | Variant | Metric | Value | Measured / estimated | Command |
 |---|---|---|---|---|
-| Chosen: files as links, commits as text | different GitHub addresses on `/`, `/about` and `/eval` | 8 | measured | `node links.mjs http://localhost:3000` (below), against `pnpm build && pnpm start` |
+| Chosen: files as links, commits as text | different GitHub addresses on `/`, `/about` and `/eval` | 8 | measured | the first command below, against `pnpm build && pnpm start` |
 | Chosen | their answers, signed out | 7 answered 200; the new-issue form answered 302, to GitHub's login page | measured | same |
-| Lost: commits as links | commits named in the saved rows that are on `main` | 0 of 9 | measured | the loop below |
-| Lost: one link per saved file name | linked paths that are not a file in the repository | 1, `eval/gold-real.ts+eval/gold-real-labels.json` | measured | `pnpm vitest run src/app/eval`, with `path.split("+")` changed to `[path]` in `eval-page.tsx` |
+| Lost: commits as links | commits named in the saved rows that are on `main` | 0 of 9 | measured | the second command below |
+| Lost: one link per saved file name | linked paths that are not a file in the repository | 1, `eval/gold-real.ts+eval/gold-real-labels.json` | measured | `pnpm vitest run src/app/eval`, with `goldFiles(saved)` changed to `[saved]` in `eval-page.tsx` |
 
-The first script reads the HTML the server sends and asks for each address once, with no login:
+The first command reads the HTML the server sends and asks for each address once, with no login:
 
-```js
-// links.mjs: node links.mjs http://localhost:3000
-const base = process.argv[2];
-const seen = new Map();
-for (const page of ["/", "/about", "/eval"]) {
-  const html = await (await fetch(base + page)).text();
-  for (const [, href] of html.matchAll(/<a [^>]*href="(https:\/\/github\.com\/[^"]+)"/g))
-    seen.set(href, new Set([...(seen.get(href) ?? []), page]));
-  console.log(page, "/commit/ in the HTML:", html.includes("/commit/"));
-}
-for (const [href, pages] of seen) {
-  const res = await fetch(href, { redirect: "manual" });
-  console.log(res.status, href, [...pages].join(" "), res.headers.get("location") ?? "");
-}
+```sh
+for page in / /about /eval; do curl -s "http://localhost:3000$page"; done |
+  grep -o 'href="https://github.com/[^"]*' | cut -d'"' -f2 | sort -u |
+  while read -r url; do curl -s -o /dev/null -w '%{http_code} %{url} %{redirect_url}\n' "$url"; done
 ```
 
 The second asks git whether each saved commit is part of `main`:
@@ -92,7 +83,7 @@ kept by hand, and the next row saved on a branch would break it again when that 
   how it should behave here, but the check can't see the form behind the login. Someone with an account
   has to open it once.
 - **Say the cost before the click.** A takedown request on GitHub can be read by anyone. A warning under
-  the link arrives after some people have already followed it, so a test holds the order.
+  the link can arrive after someone has followed it, so a test holds the order.
 - **`noreferrer` belongs with the new tab.** These links use the same `rel` as the job links in
   [lesson 7b](07b-links-that-open-a-new-tab.md), which kept outside links in the same tab. Once the app
   could be [installed](7h-installable-without-a-service-worker.md), that rule changed: an installed window
