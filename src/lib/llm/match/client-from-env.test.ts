@@ -250,9 +250,14 @@ describe("matchCv with the page's client", () => {
     const run = matchCv({ ...depsWith(client), onError: () => {} }, { cv: "Synthetic CV: eight years of Go.", ip: TEST_IP }).then((o) => (outcome = o));
     await untilFetched(1, run);
     expect(isAnswerCall(pageFetch.calls[0]!.init)).toBe(false);
+    // The request's own signal shows the deadline to the millisecond. The outcome alone can't: after
+    // an abort, matchCv still settles the ledger in the database, so it stays pending a while.
+    const aborted = () => pageFetch.calls[0]!.init.signal?.aborted;
     await vi.advanceTimersByTimeAsync(PROFILE_TIMEOUT_MS - 1);
+    expect(aborted()).toBe(false);
     expect(outcome).toBe("pending");
     await vi.advanceTimersByTimeAsync(1);
+    expect(aborted()).toBe(true);
     vi.useRealTimers();
     await run;
     expect(outcome).toMatchObject({ status: "failed", step: "profile", failure: { reason: "timeout" } });
