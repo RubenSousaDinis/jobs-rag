@@ -6,6 +6,7 @@ import { vi } from "vitest";
 import { CORPUS_DATE } from "../../../../scripts/corpus/generate";
 import { FACTS_SECTION, factsText } from "../../rag/facts";
 import type { QueryEmbedder } from "../../rag/query-cache";
+import type { SearchVariant } from "../../rag/search";
 import type { JobCard } from "../../rag/search-schema";
 import { searchResultSchema, type SearchResult } from "../../rag/search-schema";
 import { EMBEDDING_REQUEST_DIMENSIONS } from "../../embedding-config";
@@ -167,9 +168,17 @@ export const TEST_IP = "203.0.113.7";
 /** A query embedder that turns any text into a stand-in vector: meaningless, but deterministic. */
 export const standInEmbedder: QueryEmbedder = async (text) => ({ embedding: standInVector([...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7), EMBEDDING_REQUEST_DIMENSIONS), tokens: 5 });
 
-/** The search the service runs, in this process, against `sql` (no SEARCH_SERVICE_URL). */
-export function inProcessSearch(sql: Sql, embedder: QueryEmbedder | null = standInEmbedder, onError: (e: unknown) => void = () => {}): SearchClient {
-  return createSearchClient({}, { deps: () => ({ sql, embedder, now: () => new Date(CORPUS_DATE) }), onError });
+/**
+ * The search the service runs, in this process, against `sql` (no SEARCH_SERVICE_URL). `variant`
+ * only for a recording made before a ranking change (search.ts, SearchVariant).
+ */
+export function inProcessSearch(
+  sql: Sql,
+  embedder: QueryEmbedder | null = standInEmbedder,
+  onError: (e: unknown) => void = () => {},
+  variant?: SearchVariant,
+): SearchClient {
+  return createSearchClient({}, { deps: () => ({ sql, embedder, now: () => new Date(CORPUS_DATE), variant }), onError });
 }
 
 /** Queries that find jobs in the synthetic corpus by their words. */

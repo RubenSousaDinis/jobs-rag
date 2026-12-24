@@ -75,7 +75,9 @@ describe("search() cards with the late text fetch (PR 5j)", () => {
     const now = () => new Date(CORPUS_DATE);
     const got: Record<string, string> = {};
     for (const q of QUERIES) {
-      const r = await search({ sql: db.sql, embedder, now }, q);
+      // The golden predates PR 5q's demotion of old ads, which can change which cards make the
+      // page; this test is about the late text fetch, so it compares like for like.
+      const r = await search({ sql: db.sql, embedder, now, variant: { staleFactor: 1 } }, q);
       expect(r.jobs.length, q.query).toBeGreaterThan(0);
       got[JSON.stringify(q)] = fingerprint(r);
     }

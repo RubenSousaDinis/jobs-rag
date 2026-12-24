@@ -1,0 +1,87 @@
+> **Draft.** Not yet edited by Rúben. Remove this line when the edit pass is done.
+
+# 5q. Old ads rank a little lower, and the eval says what that costs
+
+> Code at tag [`lesson-5q`](../../../../tree/lesson-5q). Later fixes don't reach this tag; see `main`
+> for the current code.
+
+## The concept
+
+Relevance and freshness are different questions. A job ad posted eight months ago can match a query
+perfectly and still be a bad result, because the role may be filled. In our first
+sample of real ads (940 jobs, [spec §13](../spec.md#13-measurements)), 12% were older than 180 days. [PRD 008](../product/prd/008-job-age-and-newest.md) asks for those ads
+to rank lower than equally relevant newer ones.
+
+There are three ways to say "lower" after a ranker has done its work:
+
+- a **tie-break**: freshness only decides between exactly equal scores;
+- a **partition**: every fresh result first, then every old one;
+- a **score factor**: an old result ranks by its score times a number below 1.
+
+A tie-break is too weak: reciprocal rank fusion (RRF) gives each passage 1/(60 + rank), so an old ad
+one rank above a newer one has a higher score, and stays above it. A partition does too much: an old ad that is the only exact
+match for "OCaml compiler" would rank below any fresh ad that shares a common word. The factor is the
+middle ground. With a factor of 0.9, an old card at rank r ties a
+fresh one at rank (60 + r) / 0.9 − 60: the first card gives up about 7 places, the 20th about 9. So
+it gives way to fresh cards that matched about as well, and stays above much weaker ones.
+
+## What was built
+
+- [`group.ts`](../../../../blob/lesson-5q/src/lib/rag/group.ts): `demoteStale`, a pure function that
+  re-sorts the cards. A card is old only when every copy found has a date older than 180 days: one copy
+  posted last week in another city means the ad is live, and a missing date proves nothing.
+- [`search.ts`](../../../../blob/lesson-5q/src/lib/rag/search.ts): `search()` calls it **before** the cut
+  to 20 cards, so an old card near the end can drop off the results and a newer one come in. The dates were already in a
+  row the search reads, so it costs no query. The CV match uses the same search and gets the rule too.
+- The card keeps its own score, because its note shows how that score adds up. The result carries
+  its rule (`staleRule`), and the "under the hood" panel prints it.
+- [`search-stale.test.ts`](../../../../blob/lesson-5q/src/lib/rag/search-stale.test.ts): eight tests through
+  `search()`. Every job is first made new, so the starting order is the order without the rule.
+- [`by-age.ts`](../../../../blob/lesson-5q/eval/by-age.ts): the eval now splits its top 5 by the age of the
+  ad, and `--stale-factor` runs it with another factor (1 is no rule).
+
+PR: [#86](https://github.com/RubenSousaDinis/jobs-rag/pull/86) (issue [#52](https://github.com/RubenSousaDinis/jobs-rag/issues/52)).
+
+## What was measured
+
+The fixture eval: 30 questions, 57 right answers, word search only, on the corpus' own date
+(2026-12-10). All values are measured. Every row is `pnpm eval --corpus fixture --stale-factor <n>`.
+
+| Factor | Right in top 5 | ≤ 180 days | > 180 days | recall@10 | MRR | Old cards in top 10s |
+|---|---|---|---|---|---|---|
+| 1 (no rule) | 51 of 57 | 45 of 51 | 6 of 6 | 96.5% | 0.904 | 16 of 209 |
+| 0.95 | 51 of 57 | 45 of 51 | 6 of 6 | 98.2% | 0.865 | 15 of 209 |
+| **0.9 (chosen)** | 50 of 57 | 45 of 51 | 5 of 6 | 98.2% | 0.844 | 9 of 209 |
+| 0.8 | 47 of 57 | 45 of 51 | 2 of 6 | 96.5% | 0.829 | 6 of 209 |
+| 0.5 | 47 of 57 | 45 of 51 | 2 of 6 | 91.2% | 0.826 | 2 of 209 |
+| 0 (partition) | 47 of 57 | 45 of 51 | 2 of 6 | 91.2% | 0.826 | 2 of 209 |
+
+**The rule failed the bar we had set.** PRD 008 said the top-5 relevance must not drop. It dropped by one
+answer, and MRR by 0.060. We chose 0.9 from the arithmetic above before running the eval. 0.95 passes,
+but picking it for that reason would fit the factor to 30 questions, and it barely moves old ads.
+
+**So we changed the bar, after seeing the result.** It now covers only right answers posted 180 days ago
+or less. The reason: the old bar contradicted the feature. The questions were labelled without looking
+at age, so six right answers are old ads, and moving old ads down is what the rule is for. All six moved
+down; no newer answer did. The PRD says when and why the bar changed, because a bar moved after the
+result is weaker evidence than one set before. The real test is still to come: counting old ads in the
+top 10 on the live site. If they don't fall, or a newer right answer drops, the rule comes out.
+
+## Pitfalls
+
+- **Copies have different dates.** The age label shows the card's own date, while the rule looks at all
+  copies. So a card can rank as new while its label says "Posted 8 months ago": a known gap.
+- **Merged is not live.** The page deploys on merge, but the search service deploys later, and only then does
+  the live order change. So the page describes only the rule the service reports.
+
+## Try it
+
+```sh
+pnpm exec vitest run src/lib/rag/search-stale.test.ts
+pnpm eval --corpus fixture --stale-factor 1
+pnpm eval --corpus fixture
+```
+
+Which answers moved between the last two, and how old are they? Then change `STALE_FACTOR` in
+`src/lib/rag/group.ts` to 0 and run the tests again. The "much more relevant" test fails, because a
+partition sends the best match below every newer card.

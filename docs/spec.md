@@ -301,7 +301,8 @@ query ─┬─ Haiku: filters + keywords ──┐
         ├─ vector: HNSW cosine, top 200 chunks
         └─ text:   tsvector OR-query, top 200 chunks
                                       ▼
-        RRF (k = 60) → group by job (best chunk's score) → collapse dedupe_key → top 20 jobs
+        RRF (k = 60) → group by job (best chunk's score) → collapse dedupe_key
+          → rank down old ads (every copy found > 180 days old: score × 0.9) → top 20 jobs
 ```
 
 **What vagas measured, and what changes here**

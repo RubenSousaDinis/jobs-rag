@@ -124,13 +124,13 @@ describe("the committed eval/results.json, as the route renders it", () => {
     expect(page.one("#standing .pooled")).not.toMatch(/recall@10|90\.0%/);
   });
 
-  it("section 1: the synthetic series' three numbers, 55 of 57 and 29 of 30", () => {
-    expect(page.text("#standing .stat-n").slice(3)).toEqual(["96.5%", "96.7%", "0.904"]);
+  it("section 1: the synthetic series' three numbers, 56 of 57 and 29 of 30", () => {
+    expect(page.text("#standing .stat-n").slice(3)).toEqual(["98.2%", "96.7%", "0.844"]);
     expect(page.text("#standing .stat-s").slice(3, 5)).toEqual([
-      "55 of the 57 right answers came back in the top 10 results.",
+      "56 of the 57 right answers came back in the top 10 results.",
       "29 of the 30 questions got at least one right answer in the top 10.",
     ]);
-    expect(page.text("#standing .stat-m")[3]).toBe("55 ÷ 57 = 0.9649one answer more or less moves it 1.8 points");
+    expect(page.text("#standing .stat-m")[3]).toBe("56 ÷ 57 = 0.9825one answer more or less moves it 1.8 points");
     expect(page.text("#standing .series-what").at(-1)).toBe("199 job ads this project wrote itself, at 19 invented companies · 30 questions · 57 right answers");
     expect(page.text("#standing .shown").at(-1)).toBe(
       "These three numbers are for word search only, the one way of searching with a run. The site itself runs both searches fused, and that has no run yet.",
@@ -139,14 +139,14 @@ describe("the committed eval/results.json, as the route renders it", () => {
     expect(page.text("#standing .notice strong").at(-1)).toBe("Higher than the numbers on real ads, as expected.");
   });
 
-  it("section 2: M05 is the worked example, right answers at 2 and 4, the third at 11", () => {
+  it("section 2: M05 is the worked example, right answers at 2, 3 and 10 (PR 5q)", () => {
     expect(page.one("#numbers .asked")).toBe("M05“crop insurance that pays farmers quickly after a drought”");
     const right = [...page.d.querySelector("#numbers ol.worked")!.querySelectorAll("li.right .pos")].map((e) => e.textContent);
-    expect(right).toEqual(["2", "4"]);
-    expect(page.body).toContain("ranks 2, 4, 11 · 11 is below the top 10 · first at 2 → 1 ÷ 2 = 0.500");
-    expect(page.body).toContain("The first right answer is second, so this question scores 1 ÷ 2 = 0.500. The mean of the 30 such scores is 0.904.");
+    expect(right).toEqual(["2", "3", "10"]);
+    expect(page.body).toContain("ranks 2, 3, 10 · first at 2 → 1 ÷ 2 = 0.500");
+    expect(page.body).toContain("The first right answer is second, so this question scores 1 ÷ 2 = 0.500. The mean of the 30 such scores is 0.844.");
     expect(page.one("#numbers .takeaway")).toBe(
-      "Hit counts this question as found. Recall does not let it off: 1 of its 3 right answers is missing from the top 10.",
+      "Recall calls this question perfect. MRR does not: 1 job that is not a right answer sits above the first right one, and a person would read past it.",
     );
   });
 
@@ -158,9 +158,9 @@ describe("the committed eval/results.json, as the route renders it", () => {
     expect(page.d.querySelectorAll("#questions .tag-none")).toHaveLength(1);
   });
 
-  it("section 5: the questions that moved against the run before (PR 5g: variant A, then the kept change)", () => {
+  it("section 5: the questions that moved against the run before (PR 5q: old ads rank lower)", () => {
     expect(page.text("#questions p.missed")[1]).toBe(
-      "Against the run before it (2026-12-15, commit b20e26d), 3 questions moved: M02 from ranks 1, 12 to ranks 1, 8; M03 from ranks 1, 8 to ranks 1, 2; C01 from ranks 1, 5 to ranks 1, 4.",
+      "Against the run before it (2026-12-15, commit 771bc2e), 8 questions moved: M02 from ranks 1, 8 to ranks 5, 8; M05 from ranks 2, 4, 11 to ranks 2, 3, 10; M06 from rank 9 to rank 8; M07 from rank 1 to rank 2; E03 from rank 1 to rank 2; E06 from ranks 1, 2, 3 to ranks 1, 2, 3; and 2 more.",
     );
   });
 
@@ -174,7 +174,7 @@ describe("the committed eval/results.json, as the route renders it", () => {
   });
 
   it("section 4: the kept entry reads its before and after rows by commit; the also-tried paragraph has no figure", () => {
-    const entry = page.d.querySelectorAll("#tried li.entry")[3]!;
+    const entry = page.d.querySelectorAll("#tried li.entry")[4]!;
     expect(squash(entry.querySelector("h3")?.textContent)).toBe("Common words inside a filtered search");
     const cells = [...entry.querySelectorAll("table.delta tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => squash(td.textContent)));
     expect(cells[0]).toEqual(["94.7%54 of 57", "98.2%56 of 57", "+3.53.5 points up on the run before"]);
@@ -185,7 +185,7 @@ describe("the committed eval/results.json, as the route renders it", () => {
   });
 
   it("section 4: a change kept although the number went down shows the fall, read from its rows (PR 5f)", () => {
-    const entry = page.d.querySelectorAll("#tried li.entry")[2]!;
+    const entry = page.d.querySelectorAll("#tried li.entry")[3]!;
     expect(squash(entry.querySelector("h3")?.textContent)).toBe("A fixed order for passages with the same score");
     const cells = [...entry.querySelectorAll("table.delta tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => squash(td.textContent)));
     expect(cells[0]).toEqual(["98.2%56 of 57", "96.5%55 of 57", "−1.81.8 points down on the run before"]);
@@ -218,14 +218,15 @@ describe("the committed eval/results.json, as the route renders it", () => {
       "And one the search missed",
       "On real ads: right in the top 5, worked through",
       "Real ads: 2 runs",
-      "Synthetic ads: 7 runs",
+      "Synthetic ads: 8 runs",
+      "Old ads rank a little lower",
       "Rare words count for more in word search",
       "Rare words only, with no credit for repeating a word",
       "A fixed order for passages with the same score",
       "Common words inside a filtered search",
       "Rerank",
       "Contextual retrieval",
-      "Synthetic ads: word search only, run of 2026-12-15",
+      "Synthetic ads: word search only, run of 2026-12-24",
       "Real ads: 15 questions, 50 right answers",
       "Synthetic ads: 30 questions, 57 right answers",
       "What these numbers do not say",

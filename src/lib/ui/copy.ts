@@ -14,6 +14,7 @@ import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, MAX_DF, QUERY_EMBED_TIMEOUT_MS, 
 import { chipsOf } from "./chips";
 import { count, ms, quotedList } from "./format";
 import { updatedWords } from "./home-words";
+import type { SortOrder } from "./order";
 
 const maxDfPercent = `${Math.round(MAX_DF * 100)}%`;
 
@@ -279,10 +280,15 @@ export function wordTable(r: SearchResult): WordTable {
   };
 }
 
-export function fusionText(r: SearchResult): string {
+export function fusionText(r: SearchResult, sort: SortOrder): string {
+  // PR 5q: the order is no longer the scores' alone, so the panel says what else moved it. Only what
+  // the service reports: it deploys apart from the app, so its rule is not this build's constants.
+  // Under Newest the cards are in date order, which no score decides.
+  const rule = sort === "relevant" ? r.staleRule : undefined;
+  const stale = rule ? ` An ad ranks by its score × ${rule.factor} when every copy we found was posted more than ${rule.afterDays} days ago; the score shown is unchanged.` : "";
   return r.mode.used === "text"
-    ? `Word search only. Search by meaning did not run, so nothing was fused: a passage scores 1/(${RRF_K} + its rank by words).`
-    : `Both searches run inside your filters: ${count(r.vector.hits)} passages ranked by meaning, ${count(r.text.hits)} by words. A passage scores 1/(${RRF_K} + rank) in each list, added. A job keeps its best passage’s score, and copies of one ad collapse into one card.`;
+    ? `Word search only. Search by meaning did not run, so nothing was fused: a passage scores 1/(${RRF_K} + its rank by words).${stale}`
+    : `Both searches run inside your filters: ${count(r.vector.hits)} passages ranked by meaning, ${count(r.text.hits)} by words. A passage scores 1/(${RRF_K} + rank) in each list, added. A job keeps its best passage’s score, and copies of one ad collapse into one card.${stale}`;
 }
 
 export interface TimingRow {

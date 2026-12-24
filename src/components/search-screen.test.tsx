@@ -537,6 +537,19 @@ describe("sort: Most relevant | Newest (PRD 008; PR 7f)", () => {
     expect(first.querySelector(".note")!.getAttribute("aria-label")).toBe("Why this ranked 3rd by relevance");
   });
 
+  it("the panel explains the rank-down of old ads under Most relevant only: Newest is in date order (PR 5q)", async () => {
+    const user = userEvent.setup();
+    const hood = async (sort?: string) => {
+      const view = show(three(), parseAddress({ q: "backend", ...(sort ? { sort } : {}) }));
+      await user.click(screen.getAllByRole("button", { name: "How this search ran" })[0]!);
+      const text = document.getElementById("hood")!.textContent;
+      view.unmount();
+      return text;
+    };
+    expect(await hood()).toContain("was posted more than 180 days ago");
+    expect(await hood("newest")).not.toContain("180 days ago");
+  });
+
   it("keeps sort=newest through a chip change and a new query", async () => {
     const user = userEvent.setup();
     const address = parseAddress({ q: "backend", f: "reg:EU", sort: "newest" });
