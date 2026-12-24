@@ -1,0 +1,1 @@
+ALTER TABLE "companies" ADD COLUMN "page_404_streak" integer DEFAULT 0 NOT NULL;

@@ -57,6 +57,13 @@
       "when": 1798075003141,
       "tag": "0007_page_loads",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798079166086,
+      "tag": "0008_companies_page_404_streak",
+      "breakpoints": true
     }
   ]
 }

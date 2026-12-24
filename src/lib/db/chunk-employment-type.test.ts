@@ -39,6 +39,7 @@ beforeAll(async () => {
   const from = journal.entries.find((m) => m.tag === "0006_chunks_employment_type")!.when;
   await db.sql.unsafe(`
     drop table page_loads;
+    alter table companies drop column page_404_streak;
     alter table public.chunks drop column employment_type;
     alter table eval.chunks drop column employment_type;
     delete from drizzle.__drizzle_migrations where created_at >= ${from}`);

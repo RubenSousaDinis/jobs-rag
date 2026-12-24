@@ -28,6 +28,7 @@ interface CompanyRow {
   name: string | null;
   etag: string | null;
   consecutive_failures: number;
+  page_404_streak: number;
 }
 
 const toCompany = (r: CompanyRow): CompanyState => ({
@@ -36,6 +37,7 @@ const toCompany = (r: CompanyRow): CompanyState => ({
   name: r.name,
   etag: r.etag,
   consecutiveFailures: r.consecutive_failures,
+  page404Streak: r.page_404_streak,
 });
 
 /**
@@ -49,7 +51,7 @@ export async function loadCompaniesToFetch(
 ): Promise<CompanyState[]> {
   const slugs = opts.slugs ?? null;
   const rows = await sql<CompanyRow[]>`
-    select slug, status, name, etag, consecutive_failures
+    select slug, status, name, etag, consecutive_failures, page_404_streak
     from companies
     where status <> 'blocked'
       and (${slugs}::text[] is null or slug = any(${slugs}::text[]))
@@ -61,7 +63,7 @@ export async function loadCompaniesToFetch(
 /** Every company row for these slugs, any status. */
 export async function loadCompanies(sql: Sql, slugs: readonly string[]): Promise<CompanyState[]> {
   const rows = await sql<CompanyRow[]>`
-    select slug, status, name, etag, consecutive_failures from companies where slug = any(${slugs}::text[])`;
+    select slug, status, name, etag, consecutive_failures, page_404_streak from companies where slug = any(${slugs}::text[])`;
   return rows.map(toCompany);
 }
 
@@ -79,6 +81,14 @@ export async function loadBlockedWithJobs(sql: Sql, slugs: readonly string[] | n
 export async function countJobs(sql: Sql): Promise<number> {
   const [row] = await sql<{ n: number }[]>`select count(*)::int as n from jobs`;
   return row?.n ?? 0;
+}
+
+/** Stored jobs per board, counted from `jobs`. Boards with none are absent. */
+export async function loadJobCounts(sql: Sql, slugs: readonly string[]): Promise<Map<string, number>> {
+  const rows = await sql<{ slug: string; n: number }[]>`
+    select company_slug as slug, count(*)::int as n from jobs
+    where company_slug = any(${slugs}::text[]) group by company_slug`;
+  return new Map(rows.map((r) => [r.slug, r.n]));
 }
 
 export async function loadStoredJobs(sql: Sql, slug: string): Promise<StoredJob[]> {
@@ -345,6 +355,31 @@ export async function applyTakedowns(sql: Sql, slugs: readonly string[]): Promis
     const rows = await t`delete from jobs where company_slug = any(${slugs}::text[]) returning id`;
     await t`update companies set etag = null where slug = any(${slugs}::text[])`;
     await refreshJobCount(tx, slugs);
+    return rows.length;
+  }) as Promise<number>;
+}
+
+/**
+ * What the run's page checks change (PR 11f, `decidePages`), in one transaction: the streaks that
+ * moved, and for boards whose page stayed 404, their jobs deleted together with their ETag. A
+ * cleared ETag makes the board answer `200` in full when its page returns, not `304` over nothing.
+ */
+export async function applyPageChecks(
+  sql: Sql,
+  streaks: readonly { slug: string; streak: number }[],
+  removeSlugs: readonly string[],
+): Promise<number> {
+  if (streaks.length === 0 && removeSlugs.length === 0) return 0;
+  return sql.begin(async (tx) => {
+    const t = q(tx);
+    await t`
+      update companies c set page_404_streak = s.streak
+      from unnest(${streaks.map((s) => s.slug)}::text[], ${streaks.map((s) => s.streak)}::int[]) as s(slug, streak)
+      where c.slug = s.slug`;
+    if (removeSlugs.length === 0) return 0;
+    const rows = await t`delete from jobs where company_slug = any(${removeSlugs}::text[]) returning id`;
+    await t`update companies set etag = null where slug = any(${removeSlugs}::text[])`;
+    await refreshJobCount(tx, removeSlugs);
     return rows.length;
   }) as Promise<number>;
 }
