@@ -2167,3 +2167,17 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic $0; Voyage 0 by the factory.
 - **What went wrong:** the CTO's first GitHub comments failed on a shell quoting mistake, and that went unseen until the engineer reported 28 min later. The brief didn't say the server's folder isn't a git checkout, so the README's git steps can't run there; fixed in this docs PR.
 - **Filed:** #96 (the watchdog hides why `docker info` fails; likely a PATH without `docker`).
+
+## 2026-12-24 (build run, 19:08–19:45 UTC): PR 5af (#98, issue #96) merged
+
+- **Frontier:** #96 only. No directives; no answers on #56, #57 or #82.
+- **PR 5af the watchdog says why (#98, backend-engineer): merged after 1 rejection.** 17 + 7 min.
+  - Rejected for: with a real Docker client and no daemon, the logged reason was `errors pretty printing info`, the generic line after the real error. The fake printed one tidy error, so 27 tests passed. Also two overstated README lines, an evidence detail and unmarked measurements in the lesson.
+  - Both review subagents found it by reading docker/cli's source; the CTO confirmed it with client 28.0.1 and a socket that doesn't exist, without starting Docker.
+  - CTO: nine break-its across the two rounds fail as they should; a real run on a bare PATH logs the real reason; 30 tests pass here, 3,659 in the engineer's full run, CI green.
+- **Not verified:** the cause on the server (a hypothesis until the new copy is installed, #24), a real daemon, a real 20.10 client, a real busybox `timeout`.
+- **Seen, left alone:** `printf | grep -q` in `missing_in` can rarely print "Broken pipe" on stderr (1 in 3,000 under load); the answer was never wrong.
+- **Subagent tokens:** ~117k for the engineer (last total reported); ~156k for two review subagents.
+- **Spend:** Anthropic $0; Voyage 0 by the factory.
+- **Brief lesson:** when a fake stands in for a program's error output, ask for that output to be recorded from the real program first. It cost one command here.
+- **Now:** nothing is buildable. #96 stays open, blocked by #57.
