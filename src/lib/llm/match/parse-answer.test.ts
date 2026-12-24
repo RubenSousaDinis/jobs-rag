@@ -145,53 +145,75 @@ describe("the facts passage is never the ad's words", () => {
 });
 
 describe("PR 10o (#8): a job's place is not a gap", () => {
-  const gapsOf = (...gapLines: MatchContentBlock[]) => {
-    const a = parsed([textBlock(`### job:${id(0)}\nVerdict: possible\nReasons:\n- You know Go.\nGaps:\n`), ...gapLines]);
-    return { answer: a, section: assessed(a.assessments[0]!) };
+  // Job 1 of these tests is "Backend Engineer 1" at "Company 1", in "Lisbon, Portugal" unless said.
+  const read = (sent: typeof jobs, ...lines: MatchContentBlock[]) => {
+    const a = parsed([textBlock(`### job:${id(0)}\nVerdict: possible\n`), ...lines], {}, sent);
+    return { movedGaps: a.movedGaps, section: assessed(a.assessments[0]!) };
   };
+  /** The section of one gap line, written `text` with `citations`, for job 1 at `location`. */
+  const gap = (text: string, cited: "facts" | "ad" | "both" | "range" | "nothing", over: Parameters<typeof matchJob>[1] = {}) => {
+    const sent = [matchJob(1, over), jobs[1]!, jobs[2]!];
+    const citations = { facts: [cite(sent, 0, 0)], ad: [cite(sent, 0, 1)], both: [cite(sent, 0, 0), cite(sent, 0, 1)], range: [cite(sent, 0, 0, 2)], nothing: [] }[cited];
+    return read(sent, textBlock("Reasons:\n- You know Go.\nGaps:\n- "), textBlock(text, citations));
+  };
+  const texts = (ls: { text: string }[]) => ls.map((l) => l.text);
 
-  it("a gap that cites only this site's facts moves to the other lines, whole, and is counted", () => {
-    const { answer, section } = gapsOf(textBlock("- "), textBlock("Remote – US and Canada only", [cite(jobs, 0, 0)]), textBlock("\n- "), textBlock("5+ years with PostgreSQL", [cite(jobs, 0, 2)]));
-    expect(section.gaps.map((g) => g.text)).toEqual(["5+ years with PostgreSQL"]);
-    expect(section.notes.map((n) => n.text)).toEqual(["Remote – US and Canada only"]);
+  it("a gap that names the job's place and cites only this site's facts moves to the other lines, whole, and is counted", () => {
+    const { movedGaps, section } = gap("The location is Berlin. The job is hybrid. (the CV says London)", "facts", { location: "Berlin" });
+    expect(section.gaps).toEqual([]);
+    expect(texts(section.notes)).toEqual(["The location is Berlin. The job is hybrid. (the CV says London)"]);
     expect(section.notes[0]!.spans[0]!.citations[0]!.includesFacts).toBe(true);
-    expect(answer.movedGaps).toBe(1);
+    expect(movedGaps).toBe(1);
   });
 
-  it("when it was the only gap, the section has none left, so the page shows no empty heading", () => {
-    const { section } = gapsOf(textBlock("- "), textBlock("Lisbon, Portugal", [cite(jobs, 0, 0)]));
+  it.each(["facts", "ad", "both", "range", "nothing"] as const)("a gap that is nothing but the job's location moves, citing %s (the line of #8)", (cited) => {
+    // The dash and the final period are the model's; the location is the card's.
+    const { movedGaps, section } = gap("Remote - US and  Canada only.", cited, { location: "Remote – US and Canada only" });
     expect(section.gaps).toEqual([]);
+    expect(section.notes).toHaveLength(1);
+    expect(movedGaps).toBe(1);
   });
 
   it.each([
-    ["the ad", [cite(jobs, 0, 1)]],
-    ["the facts and the ad", [cite(jobs, 0, 0), cite(jobs, 0, 1)]],
-    ["one range over the facts and the ad", [cite(jobs, 0, 0, 2)]],
-    ["nothing", []],
-  ])("a gap that cites %s stays a gap", (_n, citations) => {
-    const { answer, section } = gapsOf(textBlock("- "), textBlock("No Kafka in the CV", citations));
-    expect(section.gaps.map((g) => g.text)).toEqual(["No Kafka in the CV"]);
-    expect(answer.movedGaps).toBe(0);
-  });
-
-  it("a gap about the job's title stays a gap: the title is in the facts too", () => {
-    // Seen in a real answer (fixtures/match/place-answers.json, after-1, set c).
-    const { answer, section } = gapsOf(textBlock("- The CV shows programming roles, not backend ones. "), textBlock("Backend  engineer 1 is a job at Company 1.", [cite(jobs, 0, 0)]));
-    expect(section.gaps).toHaveLength(1);
+    ["the job's title", "The CV shows programming roles. Backend Engineer 1 is a job at Company 1.", "Lisbon, Portugal"],
+    ["the title, paraphrased", "A backend role; the CV shows only design.", "Lisbon, Portugal"],
+    ["the level", "This is a senior role; the CV shows two years.", "Lisbon, Portugal"],
+    ["the contract", "The employment type is full-time (the CV says part-time only)", "Lisbon, Portugal"],
+    ["the pay", "The published compensation is €90K.", "Lisbon, Portugal"],
+    ["a word that holds the location's letters", "Customer-facing work, which the CV does not show", "US"],
+    ["nothing the location field has", "Something else", ""],
+  ])("a facts-only gap about %s stays a gap", (_n, text, location) => {
+    const { movedGaps, section } = gap(text, "facts", { location });
+    expect(texts(section.gaps)).toEqual([text]);
     expect(section.notes).toEqual([]);
-    expect(answer.movedGaps).toBe(0);
+    expect(movedGaps).toBe(0);
   });
 
-  it("a gap that quotes the title and the place is about the place", () => {
-    const { section } = gapsOf(textBlock("- "), textBlock("Backend Engineer 1 is a job at Company 1. The location is Lisbon, Portugal.", [cite(jobs, 0, 0)]));
-    expect(section.gaps).toEqual([]);
-    expect(section.notes).toHaveLength(1);
+  it("a title or a company that holds the location's name is not the place", () => {
+    const { section } = gap("Remote Support Lead is a job at Berlin Remote Labs. The CV shows no support work.", "facts", { title: "Remote Support Lead", company: { slug: "b", name: "Berlin Remote Labs" }, location: "Remote" });
+    expect(section.gaps).toHaveLength(1);
   });
 
-  it.each(["Location: ", "- Location: "])("the prompt's %j line is one of the other lines, also when the ad is cited", (label) => {
-    const { section } = gapsOf(textBlock("- No Kafka in the CV.\n"), textBlock(label), textBlock("the Berlin office three days a week; your CV says Lisbon", [cite(jobs, 0, 1)]));
-    expect(section.gaps.map((g) => g.text)).toEqual(["No Kafka in the CV."]);
-    expect(section.notes.map((n) => n.text)).toEqual(["Location: the Berlin office three days a week; your CV says Lisbon"]);
+  it.each(["ad", "both", "range", "nothing"] as const)("a requirement that only mentions the place stays a gap, citing %s", (cited) => {
+    const { movedGaps, section } = gap("You have sold to London clients", cited, { location: "London" });
+    expect(texts(section.gaps)).toEqual(["You have sold to London clients"]);
+    expect(movedGaps).toBe(0);
+  });
+
+  describe("the prompt's Location line is one of the other lines, wherever it is written", () => {
+    const line = "the ad asks for the right to work in Canada; the CV doesn't say";
+    it.each([
+      ["last, with no bullet", "Reasons:\n- You know Go.\nGaps:\n- No Kafka.\nLocation: ", ["No Kafka."]],
+      ["as a bullet under Gaps", "Reasons:\n- You know Go.\nGaps:\n- No Kafka.\n- Location: ", ["No Kafka."]],
+      ["as a bullet under Reasons, no Gaps heading", "Reasons:\n- You know Go.\n- Location: ", []],
+      ["as a bullet under Reasons, Gaps after it", "Reasons:\n- You know Go.\n- Location: ", []],
+    ])("%s", (name, before, gaps) => {
+      const after = name.endsWith("after it") ? "\nGaps:\n- No Kafka.\n" : "\n";
+      const { section } = read(jobs, textBlock(before), textBlock(line, [cite(jobs, 0, 1)]), textBlock(after));
+      expect(texts(section.reasons)).toEqual(["You know Go."]);
+      expect(texts(section.gaps)).toEqual(name.endsWith("after it") ? ["No Kafka."] : gaps);
+      expect(texts(section.notes)).toEqual([`Location: ${line}`]);
+    });
   });
 });
 

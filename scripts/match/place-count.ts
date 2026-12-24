@@ -46,11 +46,30 @@ export function placeRows(set: PlaceSet, response: MatchResponse): { rows: Place
   return { rows, movedGaps: read.answer.movedGaps };
 }
 
-/** Wrong place gaps: the CV meets the place, or the ad or the CV says nothing about it. */
-export const wrongPlaceGaps = (r: PlaceRow) => (r.truth === "met" || r.truth === "not_stated" ? r.placeGaps.length : 0);
+const LOCATION_LINE = /^location:/i;
+const locationLines = (r: PlaceRow) => (r.assessment?.parsed ? r.assessment.notes.filter((n) => LOCATION_LINE.test(n.text)).length : 0);
 
-export function describePlaceRows({ rows, movedGaps }: ReturnType<typeof placeRows>): string[] {
-  const sum = (f: (r: PlaceRow) => number) => rows.reduce((n, r) => n + f(r), 0);
+/** The lesson's table: what a set of answers says about place, by what is true of each job. */
+export function placeTotals(rows: readonly PlaceRow[], movedGaps: number) {
+  const of = (t: PlaceTruth) => rows.filter((r) => r.truth === t);
+  const sum = (rs: readonly PlaceRow[], f: (r: PlaceRow) => number) => rs.reduce((n, r) => n + f(r), 0);
+  const placeGaps = (r: PlaceRow) => r.placeGaps.length;
+  // A "no fit" section has no gaps, so only the other jobs had a chance to list one.
+  const metFits = of("met").filter((r) => r.verdict !== "no_fit");
+  const verdicts = (rs: readonly PlaceRow[]) => rs.map((r) => r.verdict).sort();
+  return {
+    jobs: rows.length,
+    gapLines: sum(rows, (r) => r.gaps),
+    metPlaceAsGap: { chances: metFits.length, lines: sum(metFits, placeGaps) },
+    permit: { jobs: of("permit").length, asGap: sum(of("permit"), placeGaps), onLocationLine: sum(of("permit"), locationLines) },
+    elsewhere: { jobs: of("elsewhere").length, asGap: sum(of("elsewhere"), placeGaps), onLocationLine: sum(of("elsewhere"), locationLines), verdicts: verdicts(of("elsewhere")) },
+    ruledOut: { jobs: of("ruled_out").length, noFit: of("ruled_out").filter((r) => r.verdict === "no_fit").length },
+    seniorVerdicts: verdicts(rows.filter((r) => r.title === "Senior Gameplay Programmer")),
+    movedGaps,
+  };
+}
+
+export function describePlaceRows(rows: readonly PlaceRow[]): string[] {
   const out: string[] = [];
   for (const r of rows) {
     out.push(`  [${r.truth}] ${r.title}: ${r.verdict}, ${r.gaps} gaps, ${r.placeGaps.length} about place`);
@@ -58,9 +77,5 @@ export function describePlaceRows({ rows, movedGaps }: ReturnType<typeof placeRo
     for (const g of r.assessment.gaps) out.push(`      G${r.placeGaps.includes(g.text) ? " PLACE" : ""}${citesFacts(g) ? " (cites the facts)" : ""}${g.uncited ? " (uncited)" : ""}: ${g.text}`);
     for (const n of r.assessment.notes) out.push(`      N: ${n.text}`);
   }
-  const ruledOut = rows.filter((r) => r.truth === "ruled_out");
-  out.push(
-    `  total: ${sum((r) => r.gaps)} gap lines, ${sum((r) => r.placeGaps.length)} about place, ${sum(wrongPlaceGaps)} of them wrong, ${sum((r) => r.uncitedGaps)} uncited, ${movedGaps} moved out of the gaps by the parser; ruled-out jobs called no fit: ${ruledOut.filter((r) => r.verdict === "no_fit").length} of ${ruledOut.length}`,
-  );
   return out;
 }

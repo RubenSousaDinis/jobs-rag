@@ -9,9 +9,10 @@ import { blockedRequests } from "./llm-guard"; // first: removes VOYAGE_API_KEY,
 //                                                         lifecycle and allowed fallback models
 //   tsx scripts/match-measure.ts run <cv> [--record]                
 //                                                         one match on fixtures/cv/<cv>.txt
-//   tsx scripts/match-measure.ts place <a|b|c> <label>    PR 10o: one match of the Montréal CV on a set
+//   tsx scripts/match-measure.ts place <a|b|c> <version>  PR 10o: one match of the Montréal CV on a set
 //                                                         of invented ads (match/place-ads.ts); the
-//                                                         answer is saved under the label
+//                                                         answer is added to
+//                                                         fixtures/match/place-<version>.json
 //   tsx scripts/match-measure.ts place-report             counts the saved answers' gap lines about
 //                                                         place: no key, no database, $0
 //   tsx scripts/match-measure.ts residence                how many passages the ads that say where you
@@ -55,9 +56,9 @@ import type { SearchResult } from "../src/lib/rag/search-schema";
 import { createSearchClient, type SearchOutcome } from "../src/lib/search/client";
 import { CORPUS_DATE } from "./corpus/generate";
 import { placeCards, type PlaceSet } from "./match/place-ads";
-import { describePlaceRows, placeRows } from "./match/place-count";
+import { describePlaceRows, placeRows, placeTotals } from "./match/place-count";
 
-const USAGE = "usage: tsx scripts/match-measure.ts setup | models | run <cv> [--record] | place <a|b|c> <label> | place-report | residence | forced-401 | report | drop";
+const USAGE = "usage: tsx scripts/match-measure.ts setup | models | run <cv> [--record] | place <a|b|c> <before|lost|final> | place-report | residence | forced-401 | report | drop";
 
 /** A backstop above one answer's worst-case reservation; the budget is RUN_BUDGET_USD. */
 const RUN_CAPS: BudgetCaps = { dayMicros: 1_500_000, monthMicros: 1_500_000 };
@@ -72,8 +73,12 @@ const FIRST_MATCH_MAX_USD = MATCH_MAX_USD;
 const FIRST_MATCH_MAX_MS = 40_000;
 /** A synthetic secret for the limiter's address hash; the addresses are documentation ones. */
 const IP_SECRET = "match-measure-ip-hash-secret-0123456789abcdef";
-/** PR 10o's saved answers to the invented place ads, one per run, for `place-report`. */
-const PLACE_ANSWERS_FILE = path.join(process.cwd(), "fixtures", "match", "place-answers.json");
+/** PR 10o's prompts: main's before it, its first version (which lost), and the one shipped. */
+const PLACE_VERSIONS = ["before", "lost", "final"] as const;
+type PlaceVersion = (typeof PLACE_VERSIONS)[number];
+const isPlaceVersion = (v: string | undefined): v is PlaceVersion => PLACE_VERSIONS.some((x) => x === v);
+/** The saved answers to the invented place ads, one line per run, for `place-report`. */
+const placeFile = (version: PlaceVersion) => path.join(process.cwd(), "fixtures", "match", `place-${version}.json`);
 const PLACE_CV = "gameplay-programmer";
 const CV_DIR = path.join(process.cwd(), "fixtures", "cv");
 
@@ -276,7 +281,7 @@ async function ledger(sql: postgres.Sql) {
   return { rows: r?.rows ?? 0, maxId: r?.maxId ?? 0, usd: r?.usd ?? "0" };
 }
 
-async function runMatch(cvName: string | null, opts: { record: boolean; key?: string; place?: { set: PlaceSet; label: string } }): Promise<void> {
+async function runMatch(cvName: string | null, opts: { record: boolean; key?: string; place?: { set: PlaceSet; version: PlaceVersion } }): Promise<void> {
   if (llmModeFrom(process.env) !== "live") throw new Error("live mode only: LLM_MODE must be unset or live");
   const handle = await openLedger();
   try {
@@ -341,8 +346,9 @@ async function runMatch(cvName: string | null, opts: { record: boolean; key?: st
         return [{ type: b.type, text: b.text, ...(citations?.length ? { citations } : {}) }];
       });
       const response = { model, stop_reason, content, usage: { input_tokens: usage.input_tokens, output_tokens: usage.output_tokens } } satisfies MatchResponse;
-      writeFileSync(PLACE_ANSWERS_FILE, `[\n${[...readPlaceAnswers(), { ...opts.place, usd: matchUsd.toFixed(6), response }].map((r) => JSON.stringify(r)).join(",\n")}\n]\n`);
-      for (const l of describePlaceRows(placeRows(opts.place.set, answer))) console.log(l);
+      const { set, version } = opts.place;
+      writeFileSync(placeFile(version), `[\n${[...readPlaceAnswers(version), { set, usd: matchUsd.toFixed(6), response }].map((r) => JSON.stringify(r)).join(",\n")}\n]\n`);
+      for (const l of describePlaceRows(placeRows(set, answer).rows)) console.log(l);
     }
     if (opts.record) {
       if (!answered) throw new Error("not recorded: the match did not answer");
@@ -361,12 +367,11 @@ async function runMatch(cvName: string | null, opts: { record: boolean; key?: st
 
 interface PlaceAnswer {
   set: PlaceSet;
-  label: string;
   usd: string;
   response: MatchResponse;
 }
 
-const readPlaceAnswers = (): PlaceAnswer[] => (existsSync(PLACE_ANSWERS_FILE) ? (JSON.parse(readFileSync(PLACE_ANSWERS_FILE, "utf8")) as PlaceAnswer[]) : []);
+const readPlaceAnswers = (v: PlaceVersion): PlaceAnswer[] => (existsSync(placeFile(v)) ? (JSON.parse(readFileSync(placeFile(v), "utf8")) as PlaceAnswer[]) : []);
 
 /** Stands in for the search: every derived query finds the invented place ads, in the same order. */
 const placeSearch = (set: PlaceSet) => ({
@@ -378,9 +383,13 @@ const placeSearch = (set: PlaceSet) => ({
 });
 
 function placeReport(): void {
-  for (const a of readPlaceAnswers()) {
-    console.log(`${a.label}, set ${a.set} ($${a.usd})`);
-    for (const l of describePlaceRows(placeRows(a.set, a.response))) console.log(l);
+  for (const version of PLACE_VERSIONS) {
+    const read = readPlaceAnswers(version).map((a) => ({ ...a, ...placeRows(a.set, a.response) }));
+    for (const a of read) {
+      console.log(`${version}, set ${a.set} ($${a.usd})`);
+      for (const l of describePlaceRows(a.rows)) console.log(l);
+    }
+    console.log(`${version}, ${read.length} answers: ${JSON.stringify(placeTotals(read.flatMap((a) => a.rows), read.reduce((n, a) => n + a.movedGaps, 0)))}`);
   }
 }
 
@@ -388,17 +397,18 @@ function placeReport(): void {
 async function residence(): Promise<void> {
   const handle = await openLedger();
   try {
-    // One row per distinct ad: the corpus holds copies of one ad in several cities.
-    const rows = await handle.sql<{ title: string; passages: number; holding: number }[]>`
-      select title, passages, holding from (
-        select distinct on (j.title) j.title,
+    // One row per company and title: the corpus holds copies of one ad in several cities.
+    const rows = await handle.sql<{ company: string; title: string; passages: number; holding: number }[]>`
+      select distinct on (company, title) company, title, passages, holding from (
+        select j.company_slug as company, j.title,
           count(*) filter (where k.heading not like ${`%› ${FACTS_SECTION}`})::int as passages,
           count(*) filter (where k.text ~* ${"(you live in|right to work)"})::int as holding
-        from jobs j join chunks k on k.job_id = j.id group by j.id, j.title order by j.title) t
-      where holding > 0 order by title`;
-    for (const r of rows) console.log(`  ${r.title}: ${r.holding} of ${r.passages} passages`);
+        from jobs j join chunks k on k.job_id = j.id group by j.id, j.company_slug, j.title) t
+      where holding > 0 order by company, title, passages`;
+    for (const r of rows) console.log(`  ${r.company}, ${r.title}: ${r.holding} of ${r.passages} passages`);
     const n = rows.map((r) => r.passages).sort((a, b) => a - b);
-    console.log(`${rows.length} ads say where you must live or work; ${rows.filter((r) => r.holding === 1).length} say it in one passage; passages per ad ${n[0]} to ${n.at(-1)}, median ${n[Math.floor(n.length / 2)]}; the match sends at most ${PASSAGES_PER_JOB}`);
+    const median = (n[Math.floor((n.length - 1) / 2)]! + n[Math.floor(n.length / 2)]!) / 2;
+    console.log(`${rows.length} ads say where you must live or work; ${rows.filter((r) => r.holding === 1).length} say it in one passage; passages per ad ${n[0]} to ${n.at(-1)}, median ${median}; the match sends at most ${PASSAGES_PER_JOB}`);
   } finally {
     await handle.close();
   }
@@ -429,9 +439,9 @@ async function main(): Promise<void> {
     case "report":
       return report();
     case "place": {
-      const [set, label] = rest;
-      if ((set !== "a" && set !== "b" && set !== "c") || !label) throw new Error(USAGE);
-      return runMatch(PLACE_CV, { record: false, place: { set, label } });
+      const [set, version] = rest;
+      if ((set !== "a" && set !== "b" && set !== "c") || !isPlaceVersion(version)) throw new Error(USAGE);
+      return runMatch(PLACE_CV, { record: false, place: { set, version } });
     }
     case "place-report":
       return placeReport();

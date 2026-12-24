@@ -25,12 +25,15 @@
 // And each reason written "CV: … Job: …" gets a `pair` beside its spans; a line without both
 // labels keeps `pair: null` and is shown as the paragraph it is. The line itself never changes.
 //
-// PR 10o (#8): two kinds of line under "Gaps:" are not requirements the CV misses, and go to the
-// section's other lines (`notes`) instead, whole: the prompt's "Location:" line, and one that cites
-// nothing but the facts block (this site's own title, company, place and pay). Not when it names the
-// title and not the place: "not a designer" is a real gap, and the title is where the model read it.
-// Moved, not dropped: such a line can be the only one that says the job is in another city.
-// `movedGaps` counts them, a number with none of the text.
+// PR 10o (#8): a line about where the job is goes to the section's other lines (`notes`), whole,
+// never under "Gaps:". Three kinds, all read without knowing the answer's language:
+//   - the prompt's "Location:" line, wherever the model wrote it;
+//   - a gap that is nothing but the job's location field, whatever it cites;
+//   - a gap that names that location and cites nothing but the facts block, where the location is.
+// Everything else stays a gap, also when it cites only the facts: the title, the level, the contract
+// and the pay are there too, and "not a designer" is a real gap. Moved, not dropped: such a line can
+// be the only one that says the job is in another city. `movedGaps` counts the lines taken from the
+// gaps, a number with none of the text.
 
 import type { MatchResponse, SearchResultCitation } from "./response";
 import type { MatchJob } from "./retrieve";
@@ -115,7 +118,7 @@ export interface ParsedAnswer {
   droppedSections: number;
   /** Citations dropped: an index or source that doesn't match what was sent. */
   droppedCitations: number;
-  /** Lines written under "Gaps:" that are not gaps and were moved to `notes` (header, PR 10o). */
+  /** Lines written under "Gaps:" that only say where the job is, moved to `notes` (header, PR 10o). */
   movedGaps: number;
 }
 
@@ -253,15 +256,26 @@ function finishLine(line: readonly RawSpan[], jobId: string, stripBullet: boolea
   return { text: kept.map((s) => s.text).join(""), spans: kept, uncited: kept.every((s) => s.citations.length === 0), pair: reason ? splitPair(kept) : null };
 }
 
-const plain = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
-const names = (line: string, field: string) => plain(field) !== "" && plain(line).includes(plain(field));
+/** Case, spaces, dashes and a final period don't count when a line is compared with a job's field. */
+const plain = (s: string) => s.replace(/\s+/g, " ").replace(/\p{Dash}/gu, "-").trim().replace(/\.$/, "").toLowerCase();
 
-/** A line under "Gaps:" that is about the job's place or pay, not about something the CV misses. */
-function isNotAGap(line: MatchLine, card: MatchJob["card"]): boolean {
-  if (LOCATION.test(line.text)) return true;
+/** `field` in `text` as whole words: "US" is not in "customer". Both already `plain`. */
+function namesWhole(text: string, field: string): boolean {
+  const literal = field.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\p{L}\\p{N}])${literal}(?![\\p{L}\\p{N}])`, "u").test(text);
+}
+
+/** A line under "Gaps:" that only says where the job is (header, PR 10o). */
+function isOnlyPlace(line: MatchLine, card: MatchJob["card"]): boolean {
+  const location = plain(card.location);
+  if (!location) return false;
+  const text = plain(line.text);
+  if (text === location) return true;
   const blocks = line.spans.flatMap((s) => s.citations.flatMap((c) => c.blocks));
   if (blocks.length === 0 || blocks.some((b) => b.kind !== "facts")) return false;
-  return !names(line.text, card.title) || names(line.text, card.location);
+  // The title and the company can hold the location's name ("Remote Support Lead"): not the place.
+  const rest = [card.title, card.company.name].map(plain).reduce((t, name) => (name ? t.replaceAll(name, " ") : t), text);
+  return namesWhole(rest, location);
 }
 
 function assess(lines: readonly RawSpan[][], card: MatchJob["card"]): { assessment: JobAssessment; movedGaps: number } {
@@ -286,12 +300,11 @@ function assess(lines: readonly RawSpan[][], card: MatchJob["card"]): { assessme
       continue;
     }
     const bullet = BULLET.test(text);
-    const target = mode === "reasons" && bullet ? reasons : mode === "gaps" && bullet ? gaps : notes;
-    const finished = finishLine(line, card.jobId, bullet, target === reasons);
-    if (target === gaps && isNotAGap(finished, card)) {
-      movedGaps += 1;
-      notes.push(finished);
-    } else target.push(finished);
+    const listed = mode === "reasons" && bullet ? reasons : mode === "gaps" && bullet ? gaps : notes;
+    const finished = finishLine(line, card.jobId, bullet, listed === reasons);
+    const place = LOCATION.test(finished.text) || (listed === gaps && isOnlyPlace(finished, card));
+    if (place && listed === gaps) movedGaps += 1;
+    (place ? notes : listed).push(finished);
   }
   if (verdict === null) {
     return { assessment: { parsed: false, raw: lines.map(lineText).join("\n").trim() }, movedGaps: 0 };

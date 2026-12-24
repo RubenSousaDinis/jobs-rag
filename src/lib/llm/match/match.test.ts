@@ -159,13 +159,13 @@ describe("PR 10o (#8): a gap that is only the job's place", () => {
       const first = p.messages[0].content[0]!;
       if (first.type !== "search_result") throw new Error("expected a search result first");
       const facts = { type: "search_result_location", source: first.source, title: first.title, cited_text: first.content[0]!.text, search_result_index: 0, start_block_index: 0, end_block_index: 1 };
-      return answerResponse([textBlock(`### ${first.source}\nVerdict: strong\nReasons:\n- You know Dart.\nGaps:\n- `), textBlock("Remote – US and Canada only", [facts])]);
+      return answerResponse([textBlock(`### ${first.source}\nVerdict: strong\nReasons:\n- You know Dart.\nGaps:\n- `), textBlock(`${/The location is .+?\./.exec(first.content[0]!.text)![0]} The CV says elsewhere.`, [facts])]);
     });
     const o = matched(await matchCv(deps(client), { cv: CV, ip: IP }));
     expect(o.answer).toMatchObject({ ok: true, movedGaps: 1 });
     const line = outcomeLineSchema.parse(JSON.parse(JSON.stringify(outcomeLine(o))));
     if (line.outcome.status !== "matched") throw new Error("expected matched");
-    expect(line.outcome.jobs[0]!.assessment).toMatchObject({ verdict: "strong", gaps: [], notes: [{ text: "Remote – US and Canada only" }] });
+    expect(line.outcome.jobs[0]!.assessment).toMatchObject({ verdict: "strong", gaps: [], notes: [{ text: expect.stringMatching(/^The location is .+ The CV says elsewhere\.$/) }] });
     expect(line.outcome.answer).not.toHaveProperty("movedGaps");
   });
 });

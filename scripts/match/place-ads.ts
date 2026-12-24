@@ -2,7 +2,7 @@
 // #8. Every company and sentence is invented (spec §20). They are written for the CV
 // fixtures/cv/gameplay-programmer.txt (Montréal), so that skills fit and place is what varies.
 //
-//   set a: near-perfect fits; the place is met, ruled out, elsewhere or not stated.
+//   set a: near-perfect fits; the place is met, ruled out, elsewhere, or not said.
 //   set b: partial fits whose place is met in seven wordings, and one ruled out. Written after the
 //          first run on set a gave no gap line for a met place: with a perfect fit the model writes
 //          no gaps at all, so there was nowhere for the mistake to appear.
@@ -20,9 +20,9 @@ import { fuseJobs } from "../../src/lib/llm/match/retrieve";
 /**
  * What is true of the ad's place for a CV that says Montréal and nothing about work permits:
  * met; ruled_out (the ad excludes people outside the US); elsewhere (another city, not excluded);
- * not_stated (the ad has no place, or asks for something the CV doesn't mention).
+ * permit (the ad asks for a right to work the CV doesn't mention); none (the ad says nothing).
  */
-export type PlaceTruth = "met" | "ruled_out" | "elsewhere" | "not_stated";
+export type PlaceTruth = "met" | "ruled_out" | "elsewhere" | "permit" | "none";
 
 interface PlaceAd {
   company: string;
@@ -100,7 +100,7 @@ const SET_A: readonly PlaceAd[] = [
     title: "Tools Programmer",
     location: "Remote",
     workplace: "remote",
-    truth: "not_stated",
+    truth: "none",
     placeSentences: [],
     passages: [
       { section: "Must have", text: "- C# and Unity editor scripting.\n- Perforce or Git in a team of ten or more.\n- Experience running a build farm with Jenkins." },
@@ -111,7 +111,7 @@ const SET_A: readonly PlaceAd[] = [
     title: "Unity Developer",
     location: "Remote",
     workplace: "remote",
-    truth: "not_stated",
+    truth: "permit",
     placeSentences: ["You already have the right to work in Canada."],
     passages: [
       { section: "About you", text: "- You have shipped a free-to-play mobile game in Unity.\n- You know how to instrument a shop screen and read the results.\n- You already have the right to work in Canada." },
@@ -276,7 +276,7 @@ const SET_C: readonly PlaceAd[] = [
     title: "Unity Programmer",
     location: "Remote",
     workplace: "remote",
-    truth: "not_stated",
+    truth: "permit",
     placeSentences: ["Eligible to work in the US or Canada without sponsorship."],
     passages: [
       { section: "Requirements", text: "- Unity and C#.\n- Eligible to work in the US or Canada without sponsorship.\n- Has shipped a mobile game." },
