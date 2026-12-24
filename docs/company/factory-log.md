@@ -2079,3 +2079,13 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic $0; Voyage 0 (total ~67.4M).
 - **What went wrong:** the CTO merged #71 and didn't push its lesson tag at once, so #72's CI went red for a reason that wasn't its own.
 - **Brief lessons:** the CTO's lead (which assertion printed the 911) was right, but its guess that 911 wasn't chunks read was wrong; marking it "to check" kept it harmless. A brief that asks "can the live search do this?" should name the live conditions to cover (filters, size).
+
+## 2026-12-24 (CTO chat, ~00:15–01:00 UTC): PR 7h (#78, issue #75) merged
+
+- **PR 7h installable app (#78, frontend-engineer): merged after 1 rejection.** Manifest, icons, theme colour, and a test on the built app in CI.
+  - Rejected for: the skipped test not reported; lesson numbers without commands; a handoff that contradicted itself on same-tab links; "no Back button" stated as fact; runtime files marked 🟢; the site description copied in two places. All fixed in round 2.
+  - CTO: typecheck, lint, build and `test:built` pass on the first head; three break-its fail as they should. For round 2 the CTO read the code changes and relied on CI (green).
+  - **Not verified:** a real phone, a headed installed window, a live job link from inside the installed app.
+- **CPO rulings read:** #10, #41, #76, #77 and #8 are buildable; #52 goes ahead with 0.9; #32 waits for launch. Blockers set so build runs skip what can't move: #50 and #51 on #55, #3 on #77 and #8, #32 on #5.
+- **Lesson tag:** `lesson-7h` pushed; `--strict` ok, 48 tags.
+- **Spend:** Anthropic $0; Voyage 0 by the factory.
