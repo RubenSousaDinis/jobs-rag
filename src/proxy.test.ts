@@ -47,9 +47,9 @@ async function load(path: string, init?: Load) {
   await Promise.all(waiting);
 }
 
-/** "path referrer loads" per row. */
+/** "path referrer loads" per row, in the same order whatever the database's locale. */
 const rows = async () =>
-  (await db.sql<{ row: string }[]>`select path || ' ' || referrer || ' ' || loads as row from page_loads order by 1`).map((r) => r.row);
+  (await db.sql<{ row: string }[]>`select path || ' ' || referrer || ' ' || loads as row from page_loads order by path collate "C", referrer collate "C"`).map((r) => r.row);
 
 const referrerOf = async (referer: string | null, headers: Record<string, string> = {}) => {
   await db.sql`truncate page_loads`;
