@@ -59,14 +59,15 @@ log() {
 }
 
 # GNU or busybox `timeout` when present; without it the call is unbounded, and the lock below still
-# stops later runs from piling up behind it.
+# stops later runs from piling up behind it. Stderr goes to $ERR from here, not from the callers, so
+# that bash's own "Terminated" line about a killed `timeout` can't replace docker's last line.
 bounded() {
   local secs="$1"
   shift
   if command -v timeout >/dev/null 2>&1; then
-    timeout "$secs" "$@"
+    timeout "$secs" "$@" 2>"$ERR"
   else
-    "$@"
+    "$@" 2>"$ERR"
   fi
 }
 
@@ -119,13 +120,26 @@ else
   LOCK_DIR="$lock" # only now is the lock ours to remove on exit
 fi
 
-if ! bounded "$INFO_TIMEOUT" "$DOCKER" info >/dev/null 2>&1; then
-  log "skip: daemon not ready (docker info failed or took over ${INFO_TIMEOUT}s)"
+info_start=$SECONDS
+bounded "$INFO_TIMEOUT" "$DOCKER" info >/dev/null
+info_exit=$?
+info_secs=$((SECONDS - info_start))
+
+# 124 is GNU `timeout`'s exit code; an older busybox one dies of its own SIGTERM, 143. Docker could
+# exit with either by itself, so call it a timeout only if `timeout` ran and the limit had passed.
+info_timed_out() {
+  [ "$info_exit" -eq 124 ] || [ "$info_exit" -eq 143 ] || return 1
+  command -v timeout >/dev/null 2>&1 && [ "$info_secs" -ge "$INFO_TIMEOUT" ]
+}
+if [ "$info_exit" -ne 0 ]; then
+  why="docker info"
+  info_timed_out && why="docker info timed out after ${INFO_TIMEOUT}s,"
+  log "skip: daemon not ready: $why exit=$info_exit$(last_err)"
   exit 0
 fi
 
 # Same project and files as `up` uses, so "running" means running in this stack, not a name match.
-running="$(bounded "$INFO_TIMEOUT" "$DOCKER" compose --profile schedule ps --status running --services 2>"$ERR")"
+running="$(bounded "$INFO_TIMEOUT" "$DOCKER" compose --profile schedule ps --status running --services)"
 ps_exit=$?
 if [ "$ps_exit" -ne 0 ]; then
   log "error: compose ps exit=$ps_exit$(last_err); not guessing what is down, nothing started"
@@ -151,7 +165,7 @@ status=0
 if [ -n "$core_down" ]; then
   # --no-recreate: start the stopped containers as they are; never recreate a running database.
   # shellcheck disable=SC2086 # word splitting of the service list is intended
-  bounded "$UP_TIMEOUT" "$DOCKER" compose up -d --no-build --no-recreate $CORE >/dev/null 2>"$ERR"
+  bounded "$UP_TIMEOUT" "$DOCKER" compose up -d --no-build --no-recreate $CORE >/dev/null
   rc=$?
   msg="$msg up core exit=$rc"
   [ "$rc" -ne 0 ] && { status=1; msg="$msg$(last_err)"; }
@@ -161,7 +175,7 @@ fi
 # crawler is left as it is). --no-deps: the core step above owns db and service.
 if [ -n "$SCHEDULED" ]; then
   # shellcheck disable=SC2086
-  bounded "$UP_TIMEOUT" "$DOCKER" compose --profile schedule up -d --no-build --no-recreate --no-deps $SCHEDULED >/dev/null 2>"$ERR"
+  bounded "$UP_TIMEOUT" "$DOCKER" compose --profile schedule up -d --no-build --no-recreate --no-deps $SCHEDULED >/dev/null
   rc=$?
   msg="$msg up crawler exit=$rc"
   [ "$rc" -ne 0 ] && { status=1; msg="$msg$(last_err)"; }

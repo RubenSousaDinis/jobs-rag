@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 // The fake records "<cwd> | <COMPOSE_PROJECT_NAME> | <argv>" per call. `info` obeys FAKE_INFO
-// (ok, fail, hang); `compose ... ps` prints FAKE_RUNNING one service per line, the way
+// (ok, fail, hang, or exit:N); `compose ... ps` prints FAKE_RUNNING one service per line, the way
 // `docker compose ps --services` does; `compose ... up` touches FAKE_UP_MARK and, with
 // FAKE_UP_HANG=1, hangs like a stuck `up`.
 const FAKE_DOCKER = `#!/usr/bin/env bash
@@ -38,8 +38,9 @@ case "$1" in
   info)
     case "\${FAKE_INFO:-ok}" in
       ok) exit 0 ;;
-      fail) echo "Cannot connect to the Docker daemon" >&2; exit 1 ;;
-      hang) sleep 30; exit 0 ;;
+      fail) printf 'warning: x\n  Cannot connect to the   Docker daemon \n' >&2; exit 1 ;;
+      hang) echo "waiting for the daemon" >&2; exec sleep 30 ;;
+      exit:*) exit "\${FAKE_INFO#exit:}" ;;
     esac ;;
   compose)
     for a in "$@"; do
@@ -121,6 +122,16 @@ function logLines(sb: Sandbox): string[] {
   return readFileSync(sb.log, "utf8").trim().split("\n").filter(Boolean);
 }
 
+/** The log lines without their timestamps. */
+function messages(sb: Sandbox): string[] {
+  return logLines(sb).map((l) => l.replace(/^\S+ /, ""));
+}
+
+/** Puts a `timeout` first on PATH, so a case doesn't depend on which one the machine has. */
+function fakeTimeout(sb: Sandbox, body: string) {
+  writeFileSync(path.join(sb.root, "bin/timeout"), `#!/bin/sh\ns=$1; shift\n${body}\n`, { mode: 0o755 });
+}
+
 const PS = "compose --profile schedule ps --status running --services";
 const UP_CORE = "compose up -d --no-build --no-recreate db service";
 const UP_CRAWLER = "compose --profile schedule up -d --no-build --no-recreate --no-deps crawler";
@@ -192,20 +203,44 @@ describe("ensure-up.sh", () => {
     expectOnlySafeCalls(sb);
   });
 
-  it("makes no compose call when the daemon is down", () => {
+  it("says why when docker info fails, and makes no compose call", () => {
     const sb = sandbox({ FAKE_INFO: "fail" });
     expect(run(sb).code).toBe(0);
     expect(argvs(sb)).toEqual(["info"]);
-    expect(logLines(sb)[0]).toContain("daemon not ready");
+    expect(messages(sb)).toEqual([
+      "skip: daemon not ready: docker info exit=1 (Cannot connect to the Docker daemon)",
+    ]);
   });
 
-  it("gives up on a hung daemon within its timeout and makes no compose call", () => {
+  // GNU `timeout` exits 124. An older busybox one becomes the command and has a child send it
+  // SIGTERM, so the shell sees 143 and adds its own "Terminated" line, which must not hide docker's.
+  it.each([
+    ["GNU", 124, '"$@" & c=$!; sleep "$s"; kill -TERM $c; exit 124'],
+    ["old busybox", 143, '( sleep "$s"; kill -TERM $$ ) >/dev/null 2>&1 & exec "$@"'],
+  ])("names a timeout as one, with %s timeout's exit code", (_name, code, body) => {
     const sb = sandbox({ FAKE_INFO: "hang", ENSURE_UP_INFO_TIMEOUT: "1" });
+    fakeTimeout(sb, body);
     const t0 = Date.now();
     expect(run(sb).code).toBe(0);
     expect(Date.now() - t0).toBeLessThan(10_000);
     expect(argvs(sb)).toEqual(["info"]);
-    expect(logLines(sb)[0]).toContain("daemon not ready");
+    expect(messages(sb)).toEqual([
+      `skip: daemon not ready: docker info timed out after 1s, exit=${code} (waiting for the daemon)`,
+    ]);
+  });
+
+  const hasTimeout = spawnSync("sh", ["-c", "command -v timeout"]).status === 0;
+  it.skipIf(!hasTimeout)("names a timeout as one with this machine's real timeout", () => {
+    const sb = sandbox({ FAKE_INFO: "hang", ENSURE_UP_INFO_TIMEOUT: "1" });
+    expect(run(sb).code).toBe(0);
+    expect(messages(sb)[0]).toMatch(/^skip: daemon not ready: docker info timed out after 1s, exit=(124|143) /);
+  });
+
+  it.each([124, 143])("does not call docker's own quick exit %i a timeout", (code) => {
+    const sb = sandbox({ FAKE_INFO: `exit:${code}` });
+    fakeTimeout(sb, 'exec "$@"');
+    expect(run(sb).code).toBe(0);
+    expect(messages(sb)).toEqual([`skip: daemon not ready: docker info exit=${code}`]);
   });
 
   it("does nothing at all while the hold file exists", () => {
