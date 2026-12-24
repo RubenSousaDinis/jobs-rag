@@ -233,11 +233,13 @@ export function deletionGuard(toDelete: number, totalJobs: number, maxShare: num
 /** A board's jobs are removed on the second consecutive run whose page check answers 404. */
 export const REMOVE_AFTER_PAGE_404S = 2;
 
-/** 404 pages that would hold back more than this share of the stored jobs are not believed. */
-export const MAX_PAGE_404_JOB_SHARE = 0.05;
-
-/** The same, by boards newly without a page: the only signal while the corpus is empty. */
-export const MAX_PAGE_404_BOARD_SHARE = 0.1;
+/**
+ * 404s that would hold back more than this share of the stored jobs, or of the boards checked, are
+ * not believed. Measured 2026-12-24 (scripts/measure-hosted-pages.ts): 1.33% of the jobs and 1.53%
+ * of the boards, so the first run fits more than three times over. The share of boards is the only
+ * signal while the corpus is empty.
+ */
+export const MAX_PAGE_404_SHARE = 0.05;
 
 /** Up to this many boards, their share of the run means nothing (`--boards supercell` is 100%). */
 export const MIN_PAGE_404_BOARDS = 10;
@@ -283,8 +285,8 @@ export function decidePages(boards: readonly BoardPage[], totalJobs: number): Pa
   const atRisk = boards.filter((b) => b.page === "missing" && !isOut(b));
   const jobsAtRisk = atRisk.reduce((sum, b) => sum + b.storedJobs, 0);
   const believed =
-    deletionGuard(jobsAtRisk, totalJobs, MAX_PAGE_404_JOB_SHARE).ok &&
-    atRisk.length <= Math.max(MIN_PAGE_404_BOARDS, boards.length * MAX_PAGE_404_BOARD_SHARE);
+    deletionGuard(jobsAtRisk, totalJobs, MAX_PAGE_404_SHARE).ok &&
+    atRisk.length <= Math.max(MIN_PAGE_404_BOARDS, boards.length * MAX_PAGE_404_SHARE);
 
   return {
     believed,

@@ -112,6 +112,7 @@ Postgres 17 + pgvector ≥ 0.8 (needs `halfvec` and `hnsw.iterative_scan`). driz
 | `etag` | text | for `If-None-Match` |
 | `last_crawled_at`, `last_ok_at` | timestamptz | |
 | `consecutive_failures` | int | 404/5xx streak |
+| `page_404_streak` | int | runs in a row whose hosted page was 404 (§5.5, PR 11f) |
 | `job_count` | int | |
 
 **`jobs`**
@@ -255,6 +256,9 @@ response per board instead of a `304`, about 3,600 requests at the daily crawl's
 | Event | Behaviour |
 |---|---|
 | `404` on a known board | `consecutive_failures += 1`. After 3 daily runs → `dead`, jobs deleted. Never on the first 404. |
+| The board's hosted page is `404` (PR 11f) | The API can go on listing jobs whose pages are all gone (17 boards, 755 jobs on 2026-12-24 **(M)**). First run: the board is not fetched and its jobs stay. Second run in a row: its jobs are deleted and its ETag cleared, together. It is then not fetched until the page answers `200`; that same crawl fetches it in full. Any other answer (`5xx`, `429`, `403`, a redirect, a timeout) is "unknown": the streak stays, and a board that still has its jobs is crawled as usual. This usually acts before the API's own `404` rule above. |
+| More than 5% of the jobs, or of the boards, would be held back by `404` pages | None of the run's page `404`s is believed: no streak moves, no job is removed, those boards are crawled as usual, one `WARNING` line, and the run can still end `ok`. If Ashby moves its pages, every one is `404` at once. First `404`s count, so it is caught on day one. Boards already removed stay out. |
+| 10 page checks in a row are "unknown" | The checks stop for this run; the boards not checked are "unknown". |
 | `429` / `5xx` | Honour `Retry-After`, else back off 2 s → 8 s → 30 s, then skip the board. 10 skips in a row abort the run. |
 | A run would delete > 20% of all jobs | Abort before deleting, mark the run `aborted`, exit non-zero. The alarm is a GitHub Actions check of the search service's health endpoint, twice a day (PR 11b): it fails, so GitHub e-mails the owner, when the last crawl is more than 36 h old, ended `failed` or `aborted`, reached the token ceiling, or nothing answers. |
 | `200` with zero jobs | Legitimate (6 of 50 boards **(M)**). Deletes that board's jobs, inside the 20% guard. |
@@ -263,12 +267,15 @@ response per board instead of a `304`, about 3,600 requests at the daily crawl's
 
 ### 5.6 Politeness
 
-- At most 2 requests in flight, ≥ 250 ms between starts: ~3,600 requests in ~30 min **(E)**, once a day.
+- At most 2 requests in flight, ≥ 250 ms between starts: ~3,600 API requests in ~30 min **(E)**, once a day,
+  after ~3,650 page checks in ~15 min **(M)** (PR 11f).
 - `If-None-Match` and gzip on every request.
 - `User-Agent: <product>/<version> (+https://<domain>/about)`.
 - `companies.status = 'blocked'` removes a board and its jobs for good (takedown).
-- No fetching of `jobs.ashbyhq.com` pages. If ever needed: its robots.txt disallows `/meeting/`,
-  `/b/` and `/api/` **(M)**.
+- `jobs.ashbyhq.com`: one `HEAD` per board per crawl, on the board's own page, to know whether the
+  links we show open (PR 11f, issue #77). One attempt, 10 s limit, no retry, redirects not followed.
+  Page contents are never fetched. Its robots.txt disallows `/meeting/`, `/b/` and `/api/` **(M)**,
+  none of which this touches. Fixture runs make no such request.
 
 ## 6. Chunking and embedding
 
@@ -685,6 +692,7 @@ None checked for trademarks or domain availability.
 | The self-hosted machine or its connection is down | Medium | Search and CV match are off; pages still load | Typed `unavailable` state; a health check that e-mails the owner; switch trigger in §14 |
 | The free embedding tier's rate limit (decision 7) | High | The full index takes ~7 days; a late change to the chunk rules can't be re-embedded before launch | Chunk rules frozen at PR 6; the run starts by 2027-01-04 and resumes where it stopped; launch on the boards embedded by then |
 | The time budget (holidays, January contract) | High | Launch slips past 01-15 | Cuttable PRs marked in the plan; 11 days of buffer before 01-26 |
+| Ashby changes its page addresses, so every page check is `404` | Low | Boards with no page are no longer spotted; the corpus itself is safe | The 5% guard of §5.5 ignores the checks and logs a `WARNING`; the run stays `ok`, so no alarm fires and someone has to read the log |
 | Someone burns the daily budget | Medium | CV match off until tomorrow | Per-IP limits, global caps, clear message; search keeps working |
 | Gold set too easy (as in vagas, hit@5 = 100%) | Medium | The eval can't show differences | Exact-term and filter-heavy queries; labelled before tuning |
 | openroles stops publishing the tenant list | Low | No new boards | Existing boards keep working; discovery becomes its own PR |

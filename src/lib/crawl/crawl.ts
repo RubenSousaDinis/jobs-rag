@@ -57,8 +57,7 @@ import {
   diffJobs,
   MAX_CONSECUTIVE_SKIPS,
   MAX_DELETE_SHARE,
-  MAX_PAGE_404_BOARD_SHARE,
-  MAX_PAGE_404_JOB_SHARE,
+  MAX_PAGE_404_SHARE,
   nextCompanyState,
   planBoardChunks,
   planJobChunks,
@@ -655,7 +654,7 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
     if (!decision.believed) {
       log(
         `WARNING: hosted pages: ${pages.missing} of ${pages.checked} are 404, which would hold back ${decision.jobsAtRisk} of ${totalJobs} jobs ` +
-          `on ${decision.boardsAtRisk} boards, over the guard (${MAX_PAGE_404_JOB_SHARE * 100}% of jobs, ${MAX_PAGE_404_BOARD_SHARE * 100}% of boards). ` +
+          `on ${decision.boardsAtRisk} boards, over the guard (${MAX_PAGE_404_SHARE * 100}% of jobs or of boards). ` +
           "Not believed: no job removed, no streak moved, these boards are crawled as usual. Has Ashby changed its page addresses?",
       );
     }

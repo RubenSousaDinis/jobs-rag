@@ -8,7 +8,7 @@ import {
   decidePages,
   deletionGuard,
   diffJobs,
-  MAX_PAGE_404_JOB_SHARE,
+  MAX_PAGE_404_SHARE,
   nextCompanyState,
   planBoardChunks,
   planJobChunks,
@@ -212,7 +212,7 @@ describe("decidePages (PR 11f)", () => {
 
   it("believes 404s up to the job share, and none of them past it", () => {
     const total = 1_000;
-    const limit = total * MAX_PAGE_404_JOB_SHARE;
+    const limit = total * MAX_PAGE_404_SHARE;
     const at = decidePages([page({ page: "missing", streak: 1, storedJobs: limit })], total);
     expect(at).toMatchObject({ believed: true, jobsAtRisk: limit, boards: [{ action: "remove", streak: 2 }] });
 
