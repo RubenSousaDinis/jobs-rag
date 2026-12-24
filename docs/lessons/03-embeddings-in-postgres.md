@@ -8,88 +8,92 @@
 ## The concept
 
 An **embedding** is a list of numbers a model gives a text, so that texts about the same thing get
-lists that point the same way. Search by meaning is then arithmetic: embed the question, and find
-the chunks (lesson 02) whose vectors have the smallest **cosine distance** to it.
+lists that point the same way. To search by meaning, embed the question and find the chunks (lesson
+02) at the smallest **cosine distance**.
 
-Four choices decide what that costs and how well it works:
+Four choices decide its cost and quality:
 
-- **Document or query.** A question doesn't look like the passage that answers it. Voyage's API takes
-  an `input_type` and puts a different hidden instruction before each kind of text.
+- **Document or query.** A question doesn't look like the passage that answers it. Voyage's API
+  takes an [`input_type`](https://docs.voyageai.com/docs/embeddings) and puts a different
+  instruction before each kind of text.
 - **Dimensions.** How many numbers per vector. Fewer means less memory, and possibly worse answers.
-- **`halfvec`.** pgvector's type that stores each number in 2 bytes, where `vector` uses 4.
-- **HNSW.** An index that is a graph: it walks towards close vectors instead of comparing them all.
-  It is fast because it skips most of the table, and approximate for the same reason.
+- **`halfvec`.** [pgvector's type](https://github.com/pgvector/pgvector#half-precision-vectors) that
+  stores each number in 2 bytes, where `vector` uses 4. It needs pgvector 0.7.0 or later.
+- **[HNSW](https://github.com/pgvector/pgvector#hnsw).** An index that is a graph: it walks towards
+  close vectors instead of comparing them all. It is fast because it skips most of the table, and
+  approximate for the same reason.
 
 ## What was built
 
 - [`src/lib/rag/voyage.ts`](../../../../blob/lesson-03/src/lib/rag/voyage.ts): one `fetch`, no SDK.
-  `inputType` is a required argument, so no caller can forget it. An answer of the wrong length is
-  refused here, not later by the database.
-- [`src/lib/rag/query-cache.ts`](../../../../blob/lesson-03/src/lib/rag/query-cache.ts): embeds a
-  search as `"query"` and keeps the vector, so the same search isn't paid for twice. Chunks go
-  through [`embedder.ts`](../../../../blob/lesson-03/src/lib/rag/embedder.ts) as `"document"`.
-- [`src/lib/embedding-config.ts`](../../../../blob/lesson-03/src/lib/embedding-config.ts): the model
-  and both sizes. Voyage is asked for 512 numbers; `toStoredVector` keeps the first 256 and scales
-  them back to length 1. Documents and queries are both cut there, so they can't differ.
-- [`src/lib/db/schema.ts`](../../../../blob/lesson-03/src/lib/db/schema.ts): the `halfvec` column and
-  its HNSW index, `halfvec_cosine_ops`.
+  `inputType` is required, so no caller can forget it.
+- [`embedder.ts`](../../../../blob/lesson-03/src/lib/rag/embedder.ts) sends chunks as `"document"`;
+  [`query-cache.ts`](../../../../blob/lesson-03/src/lib/rag/query-cache.ts) sends searches as
+  `"query"` and keeps the vector.
+- [`src/lib/embedding-config.ts`](../../../../blob/lesson-03/src/lib/embedding-config.ts): Voyage is
+  asked for 512 numbers, and `toStoredVector` keeps the first 256, scaled back to length 1, for
+  documents and queries alike.
+- [`src/lib/db/schema.ts`](../../../../blob/lesson-03/src/lib/db/schema.ts): the `halfvec` column
+  and its HNSW index.
 - [`drizzle/0004_chunks_embedding_256.sql`](../../../../blob/lesson-03/drizzle/0004_chunks_embedding_256.sql):
-  the move from 512 to 256.
-- PRs: 1 (schema), 4a (client), 4b (filling the vectors), 1g (256). Rows in `docs/plan.md`.
+  from 512 to 256.
+- PRs: 1, 4a, 4b, 1g (`docs/plan.md`).
 
-A prefix of a vector is not normally a smaller vector. It works here because Voyage documents that
-its first k numbers form a valid k-number embedding.
+The first half of an embedding is not normally a usable embedding. Voyage trains its models so that
+it is, and [documents it](https://docs.voyageai.com/docs/flexible-dimensions-and-quantization) for
+the first 256, 512 and 1,024 numbers.
 
 ## What was measured
 
-**Size**, all measured with random vectors, because an index's size follows the row count and the
-dimensions, not the meaning:
+**Size**, measured with random vectors: an index's size follows the row count and the dimensions,
+not the meaning.
 
-| | 512 | 256 | Source |
+| | 512 | 256 | Source and command |
 |---|---|---|---|
-| One stored vector | 1,032 B | 520 B | lesson 1f; "Try it" below prints it |
-| 33,625 vectors, table | 38.0 MB | 19.0 MB | `docs/company/decisions.md`, storage |
+| One stored vector | 1,032 B | 520 B | lesson 1f; "Try it" below |
+| 33,625 vectors alone, table | 38.0 MB | 19.0 MB | `docs/company/decisions.md`; no command was recorded |
 | 33,625 vectors, HNSW | 43.8 MB | 26.7 MB | same |
-| 487,032 chunks, HNSW | 634 MB | 386 MB | lesson 1g |
+| 487,032 chunks, HNSW | 634 MB | 386 MB | lesson 1g; `pnpm scale:standin 312 --random-vectors` |
 
-Half the numbers is half the table, but not half the index: these HNSW indexes shrank by about 39%.
-What is left per vector is the graph's links and page overhead, and those don't get shorter.
+A table of only vectors halves. The indexes shrank by about 39%, probably because the graph's links
+and page overhead stay the same size (inferred, not measured). The real table, with its text, *grew*
+from 756 to 890 MB: the change also moved values in from a side table (lessons 1f and 1g).
 
-**Quality**, measured on real ads and real vectors: 15 questions, hybrid search, 71 cards shown.
+**Quality**, measured on real ads: 15 questions, hybrid search (words and vectors together, lesson
+05). A **card** is one job on the results page, and 71 were shown. **Right in the top 5** is the
+share of the first five cards that a person graded right. **MRR** is higher when the first right
+card is nearer the top (lesson 07). `pnpm eval --corpus snapshot --mode hybrid`, with `--dims 512`
+for the first row:
 
 | | Right in the top 5 | MRR | Cards nobody graded | Source |
 |---|---|---|---|---|
 | 512 (lost: too big) | 68.0% | 0.817 | 6 of 71 | lesson 06d; this run was never saved as a row |
 | 256 (chosen) | 49.3% | 0.741 | 22 of 71 | `eval/results.json`, commit `12c875c` |
 
-**256 scored worse and was chosen anyway**, for memory. The search has to fit in about 1.8 GB on the
-server, and at 512 it was estimated at 2.24 GB (lesson 1f).
+**256 was chosen for memory, before anyone had measured its quality.** The search has to fit in
+about 1.8 GB on the server, and at 512 it was estimated at 2.24 GB (lesson 1f). Two days after the
+merge it was measured, and 256 scored lower.
 
-How much worse is not known. The graded cards came from the 512 search, and an ungraded card counts
-as not right, so 49.3% is a floor. If all 22 were right it would be 78.7%. Fifteen questions are also
-few. Lesson 07 explains both limits.
+How much lower is not known: ungraded cards count as not right, so 49.3% is a floor, and the ceiling
+is 78.7%. Lesson 07 explains.
 
-**Not measured here:** 1,024 dimensions; `input_type` against leaving it out; `vector` against
-`halfvec` on real ads. We follow Voyage's documentation on the second and have no number for it.
+**Not measured here:** 1,024 dimensions, leaving out `input_type`, and `vector` against `halfvec`.
 
 ## Pitfalls
 
-- **The size was changed before its cost was known.** Lesson 1g says the quality cost "isn't
-  measured yet". The first number came two days after its merge, in PR 6d.
-- **Going back costs money.** Migration 0004 keeps no copy of the 512-number vectors. Undoing it means
-  embedding every chunk again: one run over 380,579 chunks used 48,529,338 tokens
-  (`docs/company/factory-log.md`), against a free allowance of 200 million.
-- **The label names the source, not the stored size.** Chunks at 256 are still labelled
-  `voyage-4@512`. Renaming it would mark every chunk as needing a new, paid embedding.
-- **Different sizes fail loudly.** A 256 query against a 512 column raises `different halfvec
-  dimensions 512 and 256` (lesson 06d). Two models of the *same* size would raise nothing and return
-  nonsense, which is why the label is part of the cache key.
+- **Going back is slow.** Migration 0004 keeps no copy of the 512-number vectors, so undoing it
+  means embedding every chunk again. One run over 380,579 chunks took 48,529,338 tokens and about 27
+  hours (`docs/company/factory-log.md`). It would still be free: the log's last total is about 67.4
+  million of our 200 million free tokens, before the newest crawls.
+- **Different sizes fail loudly, different models don't.** A 256 query against a 512 column raises
+  an error (lesson 06d). Two unrelated models of the same size raise nothing and return nonsense. So
+  every vector carries its source's label, `voyage-4@512`, and the query cache's key includes it.
 
 ## Try it
 
-See when cutting a vector is safe. No keys. You need `psql` and any Postgres with pgvector. Everything
-lives in temporary tables, which vanish when `psql` exits. With your own Postgres, skip the
-first line and put your database's address in the second.
+See when cutting a vector is safe. No keys: you need `psql` and a Postgres with pgvector. The tables
+are temporary and vanish when `psql` exits; the `vector` extension stays installed. With your own
+Postgres, skip the first line and change the address in the second.
 
 ```sh
 docker compose up -d db
@@ -134,11 +138,11 @@ is the share the graph finds without cutting anything. We got 0.20 and about 0.5
 0.89 and 0.99 at 0.5. `hnsw_finds` and the index size move a little on every run, because the graph
 is built with random numbers of its own.
 
-At `fade` 0 every number matters equally and half of them can't stand in for the whole. A model
-trained for shorter vectors puts more of the meaning first, which `fade` imitates. It says nothing
-about how much Voyage's vectors lose: only an eval on real ones does.
+At `fade` 0 every number matters equally, and half of them can't stand in for the whole. Voyage's
+training puts more of the meaning first, which `fade` imitates. Only an eval shows what Voyage's own
+vectors lose.
 
 Then, in `/tmp/cut.sql`, add the line `set hnsw.ef_search = 200;` after the `enable_seqscan` line,
 and run the `for` loop again. At `fade` 0, `hnsw_finds` rises (to about 0.9 for us) and `cut_keeps`
-stays at 0.20. One loss is the index's, and you can buy it back with a longer walk. The other is in
-the data. Lesson 04 starts here: what the graph does once there's a filter.
+stays at 0.20. The index's loss can be bought back with a longer walk; the cut's can't. Lesson 04
+starts here: what the graph does once there's a filter.
