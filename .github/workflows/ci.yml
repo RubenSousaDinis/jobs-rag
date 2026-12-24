@@ -75,3 +75,5 @@ jobs:
         run: pnpm db:migrate
       - run: pnpm test
       - run: pnpm build
+      # PR 7h: reads the manifest and icons from the build above, over HTTP.
+      - run: pnpm test:built

@@ -7,7 +7,8 @@ the address, e.g. `#state=paused&theme=dark`. The measured numbers are in `measu
 
 Where the mock and this file disagree, **this file wins**. Design 07's handoff
 (`design/07-search/handoff.md`) and Design 10's still hold for everything this file doesn't cover:
-its section 0, the untrusted-text rule, and same-tab links.
+its section 0, the untrusted-text rule, and same-tab links, except links to an ad, which open a new tab
+(PR 7b; the home page's since PR 7h).
 
 Contents: 1 what changes · 2 tokens · 3 layout by width · 4 markup · 5 the example reason: where it
 comes from · 6 states · 7 classes reused · 8 new CSS · 9 copy · 10 keyboard and screen readers ·
@@ -141,7 +142,7 @@ opens it.
 
 | State | Condition | What changes |
 |---|---|---|
-| `today` | `loadExample` returned `kind: "today"`, `jobsAreReal: true`, and the pick found a reason | Caption **"Example: an invented CV, today’s open ad."** `cite` ends with **View the ad**, which links to the job's `jobUrl` in the same tab (Design 07's rule; only the match *result* opens new tabs). |
+| `today` | `loadExample` returned `kind: "today"`, `jobsAreReal: true`, and the pick found a reason | Caption **"Example: an invented CV, today’s open ad."** `cite` ends with **View the ad**, which links to the job's `jobUrl` in a new tab (changed by PR 7h: the installed app may have no Back button; every other ad link already did, PR 7b). |
 | `fallback` | Fallback file in use, or today's had no reason to pick | Caption **"Example on invented jobs: CV and ad are made up."** No **View the ad** (no ad exists). Same layout. |
 | `paused` | `matchLinksShown(process.env)` is false. The header's "Match my CV" is already hidden by today's code. | `.proof-go` shows `p.paused-line` instead of the button and claims: **CV matching is paused until 00:00 UTC.** followed by `a.link` **See the whole example match** → `/match/example`. The example stays. If the pause isn't the daily cap (e.g. no API key), leave out "until 00:00 UTC". |
 | `nocorpus` | `homeCorpus` returned null | `.hero-sub` drops the count and the time. Nothing else moves. |

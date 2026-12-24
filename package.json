@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:built": "vitest run --config vitest.built.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:check": "tsx scripts/check-schema-drift.ts",
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.ts",
@@ -46,6 +47,7 @@
     "measure:cold-limit": "tsx scripts/measure-cold-limit.ts",
     "lessons:check": "tsx scripts/lesson-tags.ts check",
     "lessons:tags": "tsx scripts/lesson-tags.ts tags",
+    "icons": "tsx scripts/render-icons.ts",
     "match:example": "tsx scripts/match-example.ts"
   },
   "dependencies": {
