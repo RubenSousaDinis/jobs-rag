@@ -57,9 +57,7 @@ async function main(): Promise<void> {
   const tdb = await createTestDatabase("match_example");
   try {
     await loadFixtureCorpus(tdb.sql);
-    // The recording predates PR 5q's rank-down of old ads, so the search runs with that rule off, or
-    // the replay would miss. The next re-recording (#8) removes this.
-    const search = createSearchClient({}, { deps: () => ({ sql: tdb.sql, embedder: null, now: () => new Date(CORPUS_DATE), variant: { staleFactor: 1 } }), onError: () => {} });
+    const search = createSearchClient({}, { deps: () => ({ sql: tdb.sql, embedder: null, now: () => new Date(CORPUS_DATE) }), onError: () => {} });
     const corpus = await search.corpus();
     const cv = readFileSync(CV_FILE, "utf8");
     const o = await matchCv(
