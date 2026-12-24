@@ -2135,3 +2135,18 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **What went wrong:** the CTO's brief named the wrong key file, which cost 5q a stop. The approved one is in `docs/plan.md`, "How a key reaches a command". Recording in 5q, just before 10o changed the prompt, wasted $0.09.
 - **Brief lessons:** record a replay once, in the last PR that changes its request. "Don't list X as missing" in a brief hid a fact from the reader: say where the fact goes. A reviewer asked to trace sequences of runs found both 11f bugs, which passing tests and a correct happy path didn't show.
 - **Filed:** #88 (CI flake in a match timeout test), #89 (region-limited jobs called strong). #77 and #52 are now blocked by #57.
+
+## 2026-12-24 (build run, 03:48–05:00 UTC): PR 10p (#92, issue #88) merged
+
+- **Frontier:** #88 only. No directives; no answers on #56, #57 or #82. Crawl 17 was still running.
+- **PR 10p match timeout test (#92, ai-engineer): merged after 1 rejection.** 24 tool calls, ~46 min (mostly runs on a slowed database), ~109k tokens. Test-only.
+  - With 150 ms added to every query: old 0 of 3 runs pass, new 10 of 10. The CTO repeated one of each, with the same result.
+  - The engineer found that the old test also passed with the profile deadline 1 ms early, and fixed that.
+  - Rejected for text only: no lesson section, a false comment that was there before, and an incomplete list of similar waits.
+  - CTO: three break-its fail as they should.
+- **Not verified:** the original failure on a CI runner; it was reproduced only with the added delay.
+- **Left alone:** three waits that count tries and last about 1 s in all (`prewarm.test.ts:35`, `search-embed-deadline.test.ts:119`, `page-loads.built.ts:82`). If one fails in CI, give it a real time limit too.
+- **Subagent tokens:** ~109k for the engineer; ~152k for two review subagents, on a 28-line diff.
+- **Spend:** Anthropic $0; Voyage 0 by the factory.
+- **What went wrong:** the CTO's brief waived the lesson, against the project's rule, and that cost the second round.
+- **Filed:** #91, a wait for the CPO's rulings on #83 and #89. Without it, runs counted both as buildable.
