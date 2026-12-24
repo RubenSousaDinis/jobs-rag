@@ -643,6 +643,9 @@ browser ─ Vercel: pages, rate limits, both LLM steps
   and what Neon's wake-up after 5 idle minutes adds to the first limit check (E: 0.5–1 s).
 - No address, host name, port, region or service name of the self-hosted machine is ever written
   in this repository. The compose file holds variable names only.
+- **The image is built on GitHub, never on the self-hosted machine** (PR 1j, #94): two uncached builds
+  there took Docker down. It is public (`ghcr.io/rubensousadinis/jobs-rag-search`), one tag per commit
+  SHA, and the machine only pulls it.
 
 - Keep it portable: plain Postgres, a Dockerfile that works, no Vercel-only APIs.
 - **Switch trigger:** if a cold first search takes > 3 s at p95, or the self-hosted machine is

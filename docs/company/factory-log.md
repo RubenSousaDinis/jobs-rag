@@ -2150,3 +2150,20 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic $0; Voyage 0 by the factory.
 - **What went wrong:** the CTO's brief waived the lesson, against the project's rule, and that cost the second round.
 - **Filed:** #91, a wait for the CPO's rulings on #83 and #89. Without it, runs counted both as buildable.
+
+## 2026-12-24 (build run, 17:43–19:20 UTC): PR 1j (#95, issue #94) merged, first image published
+
+- **Frontier:** #94 only (CEO decision, first priority). No directives; no answers on #56 or #82.
+- **PR 1j image built on GitHub (#95, backend-engineer): merged after 1 rejection.** ~219k tokens (last total reported), 28 + 17 min, 14 workflow runs.
+  - Smoke-tested through `compose.yaml` itself: migrate twice, health, the crawler's imports, SIGTERM with exit 0.
+  - The new content check failed our own image first: test helpers were in it. The ignore file now drops them.
+  - Rejected for: "not found" matched so loosely that a registry error could replace a published image; a README that could still build on the server after a failed pull; a way back that didn't cover the first deploy; two guards no test protected (the CTO's break-its).
+  - The engineer rehearsed the first deploy and its way back on the runner.
+  - CTO: read the 🔴 files line by line; five break-its on the final commit fail as they should; 3,645 tests pass.
+- **After the merge:** the image was published (135 MB, SHA fccbb1d) and can be pulled without a login, so no `ceo-decision` was needed.
+- **Not verified:** a pull on the server, its disk load, and the way back between two published SHAs.
+- **Crawl 17:** ok, 03:17–06:17 UTC, 1.07M Voyage tokens. Two of the three days for #28.
+- **Subagent tokens:** ~219k for the engineer; ~260k for two review subagents.
+- **Spend:** Anthropic $0; Voyage 0 by the factory.
+- **What went wrong:** the CTO's first GitHub comments failed on a shell quoting mistake, and that went unseen until the engineer reported 28 min later. The brief didn't say the server's folder isn't a git checkout, so the README's git steps can't run there; fixed in this docs PR.
+- **Filed:** #96 (the watchdog hides why `docker info` fails; likely a PATH without `docker`).

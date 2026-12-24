@@ -125,3 +125,10 @@ The first sizing, kept for the record:
   noreply). Final tree identical to the old main. The old repo is private `jobs-rag-archive`: old PRs and closed
   issues live there. The 25 open issues were transferred and renumbered (map in `docs/company/state/cto.md`).
 
+
+## 2026-12-24: GitHub builds the service's image; the server only downloads it (#94, PR #95)
+
+- Decided by the CEO in the CTO chat, after a second uncached build on the server took Docker down (search was off for 5 h 11 min).
+- The image is public on GitHub's container registry, tagged by commit SHA. A published SHA is never replaced.
+- Not chosen: building on the Mac and copying the image over (a manual step, on a Mac that Docker slows down).
+- Known limit: a pull still writes an estimated 280-300 MB, against 590 MB for a full build. Watch the disk load on the first one.
