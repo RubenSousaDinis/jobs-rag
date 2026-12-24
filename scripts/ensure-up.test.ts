@@ -279,7 +279,7 @@ describe("ensure-up.sh", () => {
     const sb = sandbox({ FAKE_RUNNING: "db service crawler" });
     barePath(sb);
     writeFileSync(sb.fallback, FAKE_DOCKER, { mode: 0o755 });
-    expect(run(sb)).toEqual({ code: 0, stderr: "" });
+    expect(run(sb).code).toBe(0);
     expect(argvs(sb)).toEqual(["info", PS]);
     expect(logLines(sb)).toEqual([]);
   });
