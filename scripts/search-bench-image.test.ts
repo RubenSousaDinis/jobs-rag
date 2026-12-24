@@ -1,7 +1,8 @@
-// Guard for #161: `pnpm search:bench --live` runs inside the self-hosted service image, whose build
-// context (deploy/self-hosted/Dockerfile.dockerignore) drops tests, test-support and test-fixtures.
+// Guard for #161: the containers' commands, the batch commands and `pnpm search:bench --live` run inside
+// the self-hosted service image, whose build context leaves files out (tests, their helpers and data:
+// deploy/self-hosted/Dockerfile.dockerignore).
 // Node loads every static import before main() runs, so one static import of a file the image
-// lacks kills every mode, --live included. This walks the static import graph from the script and
+// lacks kills the command, in every mode. This walks the static import graph from each script and
 // checks each local module against the dockerignore's own rules. Dynamic `import()` is not walked:
 // it loads only when its branch runs, which is how the dev-only --scratch mode reaches test-support.
 

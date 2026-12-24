@@ -25,10 +25,14 @@ SEARCH_SERVICE_SECRET=throwaway-value-for-the-smoke-test-only
 SEARCH_SERVICE_PUBLISH_PORT=$PORT
 SEARCH_SERVICE_IMAGE=$IMAGE
 EOF
-# The shell wins over --env-file, so values from outside must not get in.
-unset VOYAGE_API_KEY VOYAGE_TOKEN_CEILING CRAWL_DAILY_MAX_TOKENS SEARCH_SERVICE_IMAGE COMPOSE_FILE
+# For compose, the shell's variables win over --env-file, so it runs with an empty environment plus
+# what the docker command itself needs. With --env-file it doesn't read a .env beside compose.yaml.
+CLEAN=(env -i "PATH=$PATH" "HOME=$HOME")
+for name in DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG; do
+  if [ -n "${!name:-}" ]; then CLEAN+=("$name=${!name}"); fi
+done
 
-dc() { docker compose -p "$PROJECT" --env-file "$TMP/values" -f "$HERE/../compose.yaml" "$@"; }
+dc() { "${CLEAN[@]}" docker compose -p "$PROJECT" --env-file "$TMP/values" -f "$HERE/../compose.yaml" "$@"; }
 say() { printf '\n== %s\n' "$*"; }
 fail() {
   echo "error: $*" >&2

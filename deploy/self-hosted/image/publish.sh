@@ -20,11 +20,13 @@ COMMIT="${3:?usage: publish.sh LOCAL_IMAGE REPO COMMIT}"
 ERR="$(mktemp)"
 trap 'rm -f "$ERR"' EXIT
 
-# Prints what the registry says about a tag, or nothing when the tag doesn't exist. Any other failure
-# stops the run: "the registry didn't answer" must not read as "not published yet".
+# Prints what the registry says about a tag, or nothing when the tag doesn't exist. Only buildx's exact
+# line for this very tag means that. Any other failure stops the run, a "not found" about something
+# else included (one of the image's blobs, say): read as "not published yet", it would replace a
+# published image or move `main` back.
 inspect() {
   if docker buildx imagetools inspect --format "$2" "$1" 2>"$ERR"; then return 0; fi
-  if grep -q ': not found$' "$ERR"; then return 0; fi
+  if grep -qxF "ERROR: $1: not found" "$ERR"; then return 0; fi
   echo "error: could not read $1: $(tail -n 1 "$ERR")" >&2
   return 1
 }

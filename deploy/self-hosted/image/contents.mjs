@@ -1,10 +1,20 @@
-// What may be inside the search service's public image, and the check that nothing else is. PR 1j (#94).
+// Checks the search service's image before it becomes public. PR 1j (#94).
 //
 //   node deploy/self-hosted/image/contents.mjs <image.tar from `docker save`>
 //
 // Reads the saved file, not a running container: that file is what gets pushed, and it has every
 // layer. A file added in one layer and deleted in a later one is gone from the container, but
 // anyone who pulls a public image can still read it.
+//
+// What it checks, in every layer:
+//   /app, outside node_modules   only files of this commit, byte for byte; no fixtures, no docs
+//   the whole image              no `.env*`, no `.git`
+//   the same, not node_modules   no file with the name of a credential or a private key
+//   settings, labels, history    no secret by its name (`X_TOKEN=...`) or by a known format
+//
+// What it can't see: a secret inside a file outside /app or in a package (those are checked by name
+// only), and one in the settings with an ordinary name and no known format. The Dockerfile takes no
+// secret and the workflow gives the build none.
 //
 // Imports only node: built-ins, so the workflow runs it with no install. Needs `tar` and `git`.
 
@@ -24,34 +34,44 @@ export const APP_TOP_LEVEL = ["drizzle", "node_modules", "package.json", "pnpm-l
 const FIXTURE = /(^|[-_.])fixtures?(\.|$)/i;
 const DOC = /^docs?$|\.mdx?$/i;
 
+// By name, not content. ".pem" and ".key" may be public halves, so a file the base image really needs
+// goes in ALLOWED by its exact path, with the reason.
+const CREDENTIAL = /^(\.npmrc|\.yarnrc\.yml|[._]netrc|\.pgpass|\.pypirc|\.git-credentials|id_(rsa|dsa|ecdsa|ed25519)|.*\.(pem|key|p12|pfx|ppk))$/i;
+const CREDENTIAL_PATH = /(^|\/)(\.docker\/config\.json|\.aws\/credentials|\.config\/gh\/hosts\.yml)$/;
+const ALLOWED = new Set([]);
+
 /**
  * What is wrong with one path of a layer (no leading slash), or null.
  *
- * `.env*` and `.git` fail anywhere in the image. The other rules are for /app outside node_modules:
- * a package there comes from npm at the version and hash in pnpm-lock.yaml, already public, and
- * ships its own README and docs.
+ * `.env*` and `.git` fail anywhere. The other rules leave node_modules out: a package there comes
+ * from npm, already public (ours at the hash in pnpm-lock.yaml), and ships its own README and docs.
  */
 export function pathProblem(file) {
   const parts = file.split("/").filter((p) => p && p !== ".");
   if (parts.some((p) => /^\.env/i.test(p))) return "an .env file";
   if (parts.includes(".git")) return "git data";
+  const inPackage = parts.includes("node_modules");
+  const isCredential = CREDENTIAL.test(parts.at(-1) ?? "") || CREDENTIAL_PATH.test(parts.join("/"));
+  if (isCredential && !inPackage && !ALLOWED.has(parts.join("/"))) return "a credentials file";
   if (parts[0] !== "app" || parts.length === 1) return null;
   if (!APP_TOP_LEVEL.includes(parts[1])) return "not something the Dockerfile copies";
-  if (parts.includes("node_modules")) return null;
+  if (inPackage) return null;
   if (parts.some((p) => FIXTURE.test(p))) return "a fixture";
   if (parts.some((p) => DOC.test(p))) return "a doc";
-  if (parts.some((p) => /^\.(npmrc|netrc)$/.test(p))) return "a credentials file";
   return null;
 }
 
 const SECRET_NAME = String.raw`[\w.-]*(?:secret|token|passw(?:or)?d|api[_-]?key|private[_-]?key|credential|database_url)[\w.-]*`;
-const SECRET_ASSIGNMENT = new RegExp(String.raw`(?:^|[\s"'|])(${SECRET_NAME})=(?=[^\s"'])`, "gi");
+// Any character may come before the name (`;`, `:`, a quote) and a quote before the value. Empty
+// values pass.
+const SECRET_ASSIGNMENT = new RegExp(String.raw`(?<![\w.-])(${SECRET_NAME})=["']?(?=[^\s"'])`, "gi");
 const SECRET_VALUES = [
   ["a GitHub token", /\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}/],
   ["an Anthropic key", /\bsk-ant-[\w-]{8,}/],
   ["a Voyage key", /\bpa-[\w-]{30,}/],
   ["an AWS key", /\bAKIA[0-9A-Z]{16}\b/],
   ["a private key", /-----BEGIN [A-Z ]*PRIVATE KEY/],
+  ["an authorization header", /\bauthorization["']?\s*[:=]\s*["']?(?:bearer|basic|token)\s+[^\s"']/i],
   ["a URL with a password", /\b[a-z][a-z0-9+]*:\/\/[^\s/:@]*:[^\s/@]+@/i],
 ];
 
@@ -169,7 +189,8 @@ async function main() {
     for (const p of problems) console.error(`  ${p}`);
     process.exit(1);
   }
-  console.log("ok: outside node_modules, /app holds only files of this commit; no .env, .git, fixtures, docs or secrets");
+  console.log("ok: /app outside node_modules is this commit's own files, no fixtures or docs; no .env or .git in any layer;");
+  console.log("    no credential file by name outside node_modules; no secret recognised in the settings, labels or history");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

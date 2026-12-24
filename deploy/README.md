@@ -87,6 +87,7 @@ Copy `corpus.dump` to the self-hosted machine, then from `deploy/self-hosted/`:
 
 ```sh
 docker compose up -d db
+docker image inspect $(docker compose config --images) >/dev/null && \
 docker compose run --rm service pnpm db:migrate   # the schema, from this repository's migrations
 docker compose exec -T db sh -c 'pg_restore --data-only --disable-triggers --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < corpus.dump
 docker compose run --rm service pnpm term-stats   # rebuilds term_stats and corpus_stats
@@ -107,6 +108,8 @@ Both databases get the same migrations (spec §14); the tables one side does not
 
 ```sh
 # Corpus database, on the machine (from deploy/self-hosted/):
+# `run` builds a missing image, so this stops first if it isn't on the disk.
+docker image inspect $(docker compose config --images) >/dev/null && \
 docker compose run --rm service pnpm db:migrate
 
 # App database, from any checkout of the repository. --app reads APP_DATABASE_URL:

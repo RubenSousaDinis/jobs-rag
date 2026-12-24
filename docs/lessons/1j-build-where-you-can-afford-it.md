@@ -28,7 +28,9 @@ offline for 5 h 11 min. Now GitHub Actions builds the image.
   the server's own `compose.yaml` with throwaway values: migrate an empty database, ask for health,
   start the crawler's command, stop on SIGTERM with exit code 0.
 - [`contents.mjs`](../../../../blob/lesson-1j/deploy/self-hosted/image/contents.mjs): the image is
-  public, so this reads every layer and fails on anything the repository doesn't already publish.
+  public, so this reads every layer. Our own files in it must be the commit's, byte for byte. It also
+  fails on `.env` files, credential files and secrets it recognises by name or format. The file's
+  header lists what it can't see.
 - [`publish.sh`](../../../../blob/lesson-1j/deploy/self-hosted/image/publish.sh): never replaces a
   published commit's image, and moves the `main` tag only forward.
 - [`compose.yaml`](../../../../blob/lesson-1j/deploy/self-hosted/compose.yaml): one variable names the
@@ -38,33 +40,36 @@ offline for 5 h 11 min. Now GitHub Actions builds the image.
 
 ## What was measured
 
-On GitHub's runner (Docker 29.4.2, SSD), from the disk's own counters before and after each step, with
-the Node base image already there:
+On GitHub's runner (Docker 29.4.2, SSD), with the Node base image already there. The numbers come from
+`/proc/diskstats` before and after each command, in
+[one run](https://github.com/RubenSousaDinis/jobs-rag/actions/runs/51641238350) with a
+[throwaway script](https://github.com/RubenSousaDinis/jobs-rag/blob/c4924660dfb89b892bd7af41b70d790399a8fc55/.github/measure.sh):
 
-| What the machine does | Written to disk | Write requests | Measured / estimated |
-|---|---|---|---|
-| Build the image, no cache | 590 MB | 6,257 | Measured |
-| Load the finished image from a file | 377 MB | 2,363 | Measured |
-| Pull it from the registry | about 280 to 300 MB | not known | Estimated |
+| What the machine does | Written to disk | Write requests | Measured / estimated | Command |
+|---|---|---|---|---|
+| Build the image, no cache | 590 MB | 6,257 | Measured | `docker build --no-cache` |
+| Load the finished image from a file | 377 MB | 2,363 | Measured | `docker load` |
+| Pull it from the registry | about 280 to 300 MB | not known | Estimated | none: not published yet |
 
-The pull is an estimate because nothing was published before the merge. A pull writes each new layer
-twice: compressed as it arrives (58 MB), then unpacked (223 MB). The same sum for the Node base image
-gives 318 MB, and pulling it really wrote 335 MB.
+A pull writes each new layer twice: compressed as it arrives (58 MB, measured), then unpacked (223 MB,
+from `docker history`). The same sum for the Node base image gives 318 MB, and `docker pull` really
+wrote 335 MB. The server may store images in another way than the runner, so its numbers can differ.
 
 So the download still writes about half of what the build does. That is less of a win than we
 expected, and we did not measure either one on the server, whose disks are slower. What moves away
 completely is the rest of the build: installing every package, including the web app's, to delete
 them again in the same step.
 
-The image is 135 MB compressed. The layer with our packages is 57 of those. It is new in every build,
-even when no package changed, because the files get new dates. The code itself is under 1 MB.
+The image is 135 MB compressed (measured: `contents.mjs` gzips each layer). The layer with our packages
+is 57 of those. It should be new in every build, even when no package changed, because the files get
+new dates; we did not compare two builds. The code itself is under 1 MB (measured).
 
 **What lost:**
 
 - *Build a second time in the publishing job.* Simpler, no file to hand over. But the second build
   can differ from the one that was tested: the base image's tag moves.
 - *Keep the build cache between runs.* It would keep the package layer identical, so a change in the
-  code alone would be a download of about 1 MB. Not in this PR: it is the next thing to try.
+  code alone would be a download of about 1 MB (estimated). Not in this PR: it is the next thing to try.
 
 ## Pitfalls
 

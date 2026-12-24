@@ -41,6 +41,11 @@ describe("pathProblem", () => {
     ["app/src/lib/docs/x.ts", "a doc"],
     ["app/scripts/notes.md", "a doc"],
     ["app/src/.npmrc", "a credentials file"],
+    ["root/.npmrc", "a credentials file"],
+    ["home/node/.netrc", "a credentials file"],
+    ["root/.docker/config.json", "a credentials file"],
+    ["root/.ssh/id_ed25519", "a credentials file"],
+    ["etc/ssl/private/server.key", "a credentials file"],
   ])("%s fails: %s", (file, problem) => {
     expect(pathProblem(file)).toBe(problem);
   });
@@ -52,6 +57,8 @@ describe("pathProblem", () => {
     "app/node_modules/pkg/README.md",
     "app/node_modules/pkg/docs/index.html",
     "usr/share/doc/libc6/copyright",
+    "usr/local/lib/node_modules/npm/.npmrc", // npm's own
+    "root/.config/app/config.json",
   ])("%s passes", (file) => {
     expect(pathProblem(file)).toBeNull();
   });
@@ -69,6 +76,21 @@ describe("configProblems", () => {
 
   it("passes the settings the image really has", () => {
     expect(configProblems(clean)).toEqual([]);
+  });
+
+  it.each([
+    ['ENV API_TOKEN="planted"', "sets API_TOKEN"],
+    ["RUN export DB_PASSWORD='planted'", "sets DB_PASSWORD"],
+    ["RUN cd /app;NPM_TOKEN=planted pnpm install", "sets NPM_TOKEN"],
+    ["RUN echo //registry.npmjs.org/:_authToken=planted > /root/.npmrc", "sets _authToken"],
+    ['RUN curl -H "Authorization: Bearer planted" https://example.com', "holds an authorization header"],
+    ["RUN curl -H 'authorization: basic planted' https://example.com", "holds an authorization header"],
+  ])("history: %s", (created_by, problem) => {
+    expect(configProblems({ history: [{ created_by }] })).toEqual([`history[0]: ${problem}`]);
+  });
+
+  it("passes an empty value and a word that only looks like one", () => {
+    expect(configProblems({ config: { Env: ['VOYAGE_API_KEY=""', "SEARCH_SERVICE_SECRET="] }, history: [{ created_by: "RUN --mount=type=secret,id=x true" }] })).toEqual([]);
   });
 
   it("names what holds a secret, and never prints it", () => {
@@ -147,6 +169,7 @@ file() { echo "$FAKE/registry/\${1##*:}"; }
 case "$1 $2 $3" in
   "buildx imagetools inspect")
     [ -e "$FAKE/down" ] && { echo "ERROR: failed to do request: i/o timeout" >&2; exit 1; }
+    if [ -e "$FAKE/miss-\${6##*:}" ]; then cat "$FAKE/miss-\${6##*:}" >&2; exit 1; fi
     f="$(file "$6")"
     [ -e "$f" ] || { echo "ERROR: $6: not found" >&2; exit 1; }
     read -r digest commit < "$f"
@@ -223,6 +246,24 @@ esac
     expect(readFileSync(path.join(fake, "calls"), "utf8")).not.toMatch(/^push/m);
   });
 
+  // A "not found" that isn't about the tag asked for: a blob of a published image, or another tag.
+  it.each(["ERROR: registry.example.com/x@sha256:0123: not found", "ERROR: registry.example.com/x:other: not found", "ERROR: failed to copy: config: not found"])(
+    "does not read %j as an unpublished tag",
+    (line) => {
+      const { commits, fake, publish, tag } = setup();
+      writeFileSync(path.join(fake, `miss-${commits[0]}`), `${line}\n`);
+      expect(publish(commits[0], "a").status).toBe(1);
+      expect(tag(commits[0])).toBeNull();
+
+      // The same about `main`: it stays on the newer commit.
+      const other = setup();
+      other.publish(other.commits[1], "new");
+      writeFileSync(path.join(other.fake, "miss-main"), `${line}\n`);
+      expect(other.publish(other.commits[0], "old").status).toBe(1);
+      expect(other.tag("main")).toBe(`sha256:new ${other.commits[1]}`);
+    },
+  );
+
   it("refuses to move main off a commit that isn't in this history", () => {
     const { commits, fake, publish, tag } = setup();
     const unrelated = `sha256:z ${"f".repeat(40)}`;
@@ -254,9 +295,68 @@ describe(".github/workflows/image.yml", () => {
     expect(publishJob).not.toMatch(/docker (?:buildx )?build\b/);
   });
 
+  // The steps of a job, in order: the text from one `- ` to the next.
+  const steps = (job: string) => job.split(/^ {6}- /m).slice(1);
+  const at = (job: string, pattern: RegExp) => steps(job).findIndex((s) => pattern.test(s));
+
+  it("checks and smoke-tests the saved image before handing it over", () => {
+    const save = at(beforePublish, /docker save "\$LOCAL_IMAGE" -o "\$RUNNER_TEMP\/image\.tar"$/m);
+    const check = at(beforePublish, /^ {8}run: node deploy\/self-hosted\/image\/contents\.mjs "\$RUNNER_TEMP\/image\.tar"$/m);
+    const smoke = at(beforePublish, /^ {8}run: deploy\/self-hosted\/image\/smoke\.sh "\$LOCAL_IMAGE"$/m);
+    const upload = at(beforePublish, /^ {8}uses: actions\/upload-artifact@/m);
+    expect(save).toBeGreaterThan(-1);
+    expect(check).toBeGreaterThan(save);
+    expect(smoke).toBeGreaterThan(check);
+    expect(upload).toBeGreaterThan(smoke);
+    // Neither can be skipped or fail quietly.
+    for (const i of [check, smoke]) expect(steps(beforePublish)[i]).not.toMatch(/^ {8}(if|continue-on-error):/m);
+    expect(steps(beforePublish)[upload]).not.toMatch(/always\(\)|failure\(\)/);
+  });
+
+  it("compares the loaded image's id with the tested one before it pushes", () => {
+    const load = at(publishJob, /docker load/);
+    const push = at(publishJob, /image\/publish\.sh/);
+    expect(load).toBeGreaterThan(-1);
+    expect(push).toBeGreaterThan(load);
+    const step = steps(publishJob)[load]!;
+    expect(step).toContain("TESTED_ID: ${{ needs.build.outputs.image_id }}");
+    expect(step).not.toMatch(/continue-on-error/);
+    expect(beforePublish).toContain("image_id: ${{ steps.build.outputs.image_id }}");
+
+    // Run the step itself, the way the runner does, on an image with the tested id and on another.
+    const script = /run: \|\n((?: {10}.*\n)+)/.exec(step)![1]!;
+    const bin = tempDir();
+    writeFileSync(path.join(bin, "docker"), `#!/usr/bin/env bash\n[ "$1" = image ] && echo sha256:tested\nexit 0\n`);
+    chmodSync(path.join(bin, "docker"), 0o755);
+    const run = (tested: string) =>
+      spawnSync("bash", ["-e", "-c", script], {
+        env: { NODE_ENV: "test", PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: bin, LOCAL_IMAGE: "x", TESTED_ID: tested },
+      }).status;
+    expect(run("sha256:tested")).toBe(0);
+    expect(run("sha256:another")).not.toBe(0);
+    expect(run("")).not.toBe(0);
+  });
+
   it("puts no ${{ }} value inside a shell step", () => {
-    const steps = [...workflow.matchAll(/^( +)run: \|\n((?:\1 {2}.*\n|\n)+)|^ +run: (?!\|)(.*)$/gm)].map((m) => m[2] ?? m[3]!);
-    expect(steps.length).toBeGreaterThanOrEqual(6);
-    for (const step of steps) expect(step).not.toContain("${{");
+    const scripts = [...workflow.matchAll(/^( +)run: \|\n((?:\1 {2}.*\n|\n)+)|^ +run: (?!\|)(.*)$/gm)].map((m) => m[2] ?? m[3]!);
+    expect(scripts.length).toBeGreaterThanOrEqual(6);
+    for (const script of scripts) expect(script).not.toContain("${{");
+  });
+});
+
+// `up` and `run` build when the image isn't on the disk, and a build on the server took Docker down.
+describe("the deploy commands in the READMEs", () => {
+  const lines = ["deploy/self-hosted/README.md", "deploy/README.md"].flatMap((file) => read(file).split("\n"));
+
+  it("start the service and the crawler with --no-build", () => {
+    const ups = lines.filter((l) => /docker compose .*\bup -d\b/.test(l) && !/up -d db\b/.test(l));
+    expect(ups.length).toBeGreaterThan(5);
+    expect(ups.filter((l) => !l.includes("up -d --no-build"))).toEqual([]);
+  });
+
+  it("migrate only after checking that the images are on the disk", () => {
+    const migrations = lines.flatMap((l, i) => (/docker compose run .*db:migrate/.test(l) ? [`${lines[i - 1]}\n${l}`] : []));
+    expect(migrations.length).toBeGreaterThanOrEqual(4);
+    for (const m of migrations) expect(m).toMatch(/docker image inspect \$\(docker compose .*config --images\).*&& \\\n/);
   });
 });

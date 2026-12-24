@@ -11,7 +11,8 @@
 #   - `packages: write` is on the pushing job only, which never runs for a pull request. No secret
 #     but the workflow's own token.
 #   - Nothing from a pull request (branch, title) reaches a shell. Values reach `run:` by env.
-#   - The image is public: image/contents.mjs fails the run on anything the repo doesn't publish.
+#   - The image is public. image/contents.mjs fails the run when /app holds anything but this commit's
+#     files and npm packages, or when it recognises a secret; its header says what it can't see.
 #   - Actions are pinned by commit, like the alarms'. No build cache, so main builds from its own commit.
 # Deploying what this publishes: deploy/self-hosted/README.md, "Deploy a new version".
 name: image
@@ -73,11 +74,15 @@ jobs:
           echo "image_id=$(docker image inspect -f '{{.Id}}' "$LOCAL_IMAGE")" | tee -a "$GITHUB_OUTPUT"
           docker save "$LOCAL_IMAGE" -o "$RUNNER_TEMP/image.tar"
 
-      - name: Only what the repo already publishes
+      - name: Check what is inside
         run: node deploy/self-hosted/image/contents.mjs "$RUNNER_TEMP/image.tar"
 
       - name: Smoke test
         run: deploy/self-hosted/image/smoke.sh "$LOCAL_IMAGE"
+
+      - name: THROWAWAY rehearsal
+        if: always()
+        run: .github/measure.sh
 
       - name: Hand the tested image to the publish job
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

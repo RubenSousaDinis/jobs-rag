@@ -11,10 +11,12 @@ From this folder (`deploy/self-hosted/`):
 
 ```sh
 cp .env.example .env    # then fill in every required value; see the comments in it
-# On the server: pull an image and set SEARCH_SERVICE_IMAGE first ("Deploy a new version").
-# Anywhere else, leave it unset: the next line builds jobs-rag-search:local when it is missing.
-docker compose up -d db && docker compose run --rm service pnpm db:migrate
-docker compose up -d service
+docker compose up -d db
+# Now the image. On the server: pull one and name it in .env ("Deploy a new version", steps 1, 3, 4).
+# On any other machine: `docker compose build service`, which makes jobs-rag-search:local.
+docker image inspect $(docker compose config --images) >/dev/null && \
+docker compose run --rm service pnpm db:migrate \
+  && docker compose up -d --no-build service
 ```
 
 Check it from the host:
@@ -28,33 +30,63 @@ after): `deploy/README.md`.
 
 ## Deploy a new version
 
-GitHub builds the image, tests it and publishes it (`.github/workflows/image.yml`, PR 1j). **Never
-build on the server**: two uncached builds there took Docker down. The server pulls
-`ghcr.io/rubensousadinis/jobs-rag-search:<commit SHA>`, a public image that needs no login.
+GitHub builds the image, tests it and publishes it as
+`ghcr.io/rubensousadinis/jobs-rag-search:<commit SHA>` (`.github/workflows/image.yml`, PR 1j). **Never
+build on the server**: two uncached builds there took Docker down. Two compose commands build without
+being asked when the image isn't on the disk: `up` without `--no-build`, and `run`, which has no such
+option and gives what it builds the published name. So the commands below check the disk first and
+stop there if something is missing.
 
-**1. Find the SHA.** Only a commit on `main` that changes something in the image gets one; a docs
-commit has none. From any machine with `gh`:
+The package should be public, so that a pull needs no login. Check it once, after the first
+publication: a pull that says `denied` or `unauthorized` means it is still private.
+
+**1. Find the SHA.** Not every commit on `main` has an image: only a push that touches one of the
+workflow's `paths:` gets one (the image's inputs, their tests, the workflow's own files). From any
+machine with `gh`:
 
 ```sh
-gh run list -R RubenSousaDinis/jobs-rag -w image.yml -b main -L 5 --json headSha,status,conclusion,displayTitle \
+gh run list -R RubenSousaDinis/jobs-rag -w image.yml -b main -e push -L 5 --json headSha,status,conclusion,displayTitle \
   -t '{{range .}}{{.headSha}} {{.status}} {{.conclusion}}  {{.displayTitle}}{{"\n"}}{{end}}'
 ```
 
-Take the first line, if it says `completed success`. The commits after it changed nothing in the
-image. If it is still running, wait; if it failed, that commit has no image. Always deploy a SHA, not
-the `main` tag: `main` moves, so it can't tell you what is running or take you back.
+Read the first line:
 
-**2. Pull it, then name it in `.env`**, in that order, so `.env` never names an image that isn't on
-the disk. From this folder, on the server:
+- `completed success`: deploy that SHA. Commits after it changed nothing in the image.
+- not completed: wait for it.
+- `completed failure`: its image did not pass or was not published. Read the run. If GitHub or the
+  registry was at fault, `gh run rerun <run id>`; if the commit is, fix it with a new one. The next line
+  that says `completed success` is the newest version you can deploy meanwhile, without that commit.
+
+Always deploy a SHA, not the `main` tag: `main` moves, so it can't tell you what is running or take
+you back.
+
+**2. The first time only: keep what runs now.** It is a local build named `jobs-rag-search:local`,
+which no registry has. From this folder, on the server, before anything else:
+
+```sh
+git rev-parse HEAD          # write it down: the commit compose.yaml is at now
+docker inspect -f '{{.Name}} {{.Image}} {{json .Config.Cmd}}' $(docker compose --profile schedule ps -aq service crawler)
+docker tag "$(docker inspect -f '{{.Image}}' "$(docker compose ps -aq service)")" jobs-rag-search:before-github
+```
+
+Write down the second command's output too. If the crawler's image differs from the service's, tag
+the crawler's as well: `docker tag <its image> jobs-rag-search:before-github-crawler`.
+
+**3. Pull it.** From this folder, on the server:
 
 ```sh
 SHA=<the full SHA>
-docker pull "ghcr.io/rubensousadinis/jobs-rag-search:$SHA"
-git fetch origin && git checkout "$SHA"        # compose.yaml from the same commit
-touch ../../.hold-ensure-up                    # the watchdog waits ("Maintenance" below)
+IMAGE="ghcr.io/rubensousadinis/jobs-rag-search:$SHA"
+git rev-parse HEAD                  # the commit you come from, for the way back
+touch ../../.hold-ensure-up         # the watchdog waits ("Maintenance" below)
+docker pull "$IMAGE" && docker image inspect -f 'on the disk: {{.Id}}' "$IMAGE" \
+  && git fetch origin && git checkout "$SHA"        # compose.yaml from the same commit
 ```
 
-Edit `.env`, and keep the line it replaces as a comment, for the way back:
+**No `on the disk:` line, or an error after it: stop here**, `rm ../../.hold-ensure-up`, and nothing has
+changed.
+
+**4. Name it in `.env`**, and keep the line it replaces as a comment, for the way back:
 
 ```sh
 # SEARCH_SERVICE_IMAGE=ghcr.io/rubensousadinis/jobs-rag-search:<the previous SHA>
@@ -64,36 +96,75 @@ SEARCH_SERVICE_IMAGE=ghcr.io/rubensousadinis/jobs-rag-search:<the new SHA>
 It has to be in `.env`, not in front of one command. Every later `docker compose up` or `run`, and
 the watchdog, read `.env`; without the line there, the next `up` goes back to the old image.
 
-**3. Migrate and restart:**
+**5. Migrate and restart.** Each command runs only if the one before it worked:
 
 ```sh
-docker compose --profile schedule config --images    # the new SHA, and no jobs-rag-search:local
-docker compose run --rm service pnpm db:migrate
-docker compose up -d --no-build service
-docker compose --profile schedule up -d --no-build crawler    # only if the daily crawl is on
-curl -s http://127.0.0.1:$SEARCH_SERVICE_PUBLISH_PORT/v1/health
-rm ../../.hold-ensure-up
+docker compose config --images service | grep ":$SHA\$" \
+  && docker image inspect $(docker compose --profile schedule config --images) >/dev/null && \
+docker compose run --rm service pnpm db:migrate \
+  && docker compose up -d --no-build service && echo started
 ```
 
-`docker compose run` has no `--no-build`. When the image isn't on the disk it builds one here and
-gives it the published name (seen on the runner). The pull in step 2 is what prevents that.
-
-**Go back to the previous version.** Swap the two lines in `.env`, then:
+Nothing printed at all means `.env` doesn't name the new SHA. Only after `started`, finish:
 
 ```sh
-docker compose --profile schedule config --images    # the previous SHA
-docker pull "ghcr.io/rubensousadinis/jobs-rag-search:<the previous SHA>"    # quick when it is still on the disk
-docker compose up -d --no-build service
 docker compose --profile schedule up -d --no-build crawler    # only if the daily crawl is on
+curl -s http://127.0.0.1:$SEARCH_SERVICE_PUBLISH_PORT/v1/health    # until it says {"database":"ok"}
+rm ../../.hold-ensure-up                                      # last, once it does
 ```
 
-**The database does not go back with it.** There are no down migrations: the tables stay as the newer
-version left them. Migrations here only add, so the older code normally keeps working on the newer
-tables. Before going back past a migration, read it (`drizzle/*.sql`): if it changed or removed
-something the older code uses, fix forward instead. Don't run `db:migrate` when going back.
+### Go back to the previous version
 
-Keep the previous image on the disk until the new one has proved itself; `docker image rm` older ones
-by name.
+Same order: the image on the disk first, `.env` after. `SHA` is the previous one:
+
+```sh
+SHA=<the previous SHA>
+IMAGE="ghcr.io/rubensousadinis/jobs-rag-search:$SHA"
+touch ../../.hold-ensure-up
+{ docker image inspect "$IMAGE" >/dev/null 2>&1 || docker pull "$IMAGE"; } \
+  && git checkout "$SHA" && echo "ready: now swap the two lines in .env"
+```
+
+After `ready`, swap the two lines in `.env`. Then:
+
+```sh
+docker compose config --images service | grep ":$SHA\$" \
+  && docker image inspect $(docker compose --profile schedule config --images) >/dev/null \
+  && docker compose up -d --no-build service && echo started
+```
+
+Only after `started`, finish with the same three commands as in step 5.
+
+**Back from the first deploy.** The previous version is the local build of step 2, and it needs its
+own `compose.yaml`. The old file ignores `SEARCH_SERVICE_IMAGE` and starts `jobs-rag-search:local`. Its
+crawler command matters: an image built before PR 1i has `tsx` as a global command only, so today's
+`node --import tsx` can't start there. If step 2 printed `["tsx","scripts/crawl-daily.ts"]` for the
+crawler, use `076ad1a31f529e3dc091a152f3bb62af881b4ad5`, the last commit with that command. Otherwise use
+the commit you wrote down.
+
+```sh
+OLD=<that commit>
+touch ../../.hold-ensure-up
+docker tag jobs-rag-search:before-github jobs-rag-search:local && git checkout "$OLD" \
+  && docker compose up -d --no-build service && echo started
+```
+
+Only after `started`, finish with the same three commands as in step 5. If step 2 made a
+`before-github-crawler` tag, run `docker tag jobs-rag-search:before-github-crawler jobs-rag-search:local`
+before the crawler's `up`.
+
+Comment out `SEARCH_SERVICE_IMAGE` in `.env` too, so that a newer `compose.yaml` doesn't pick it up.
+
+**The database does not go back.** There are no down migrations, and going back doesn't run
+`db:migrate`. Most migrations here add a table, a column or an index, and older code doesn't notice. Not
+all: `0004` dropped the vector index, cut every stored vector from 512 to 256 dimensions and built the
+index again, so code from before it can't search or embed, and the 512 values are gone. `0006` added a
+column and rewrote `chunks` to fill it, which older code can live with. So before going back past a
+migration, read its file in `drizzle/`: if it changed or removed something the older code uses, fix
+forward instead.
+
+Keep the previous image, and `before-github` for as long as it is your way back. Never remove the one
+`.env` names: the next `docker compose run` would build it.
 
 ## Memory
 
@@ -126,8 +197,8 @@ searching would take ~74k random reads (~12 min) of failed searches. Three thing
   meanwhile; it never stops the service.
 - **It warms again every 10 minutes** (PR 1h), counted from the end of the last run, on a database
   connection of its own. `SEARCH_SERVICE_PREWARM_INTERVAL_SECONDS` in `.env` changes it (whole
-  seconds, up to 86400; default 600; 0 warms on boot only); then `docker compose up -d service`.
-  Each run logs the same line, which says what had gone cold since the last one:
+  seconds, up to 86400; default 600; 0 warms on boot only); then
+  `docker compose up -d --no-build service`. Each run logs the same line, which says what had gone cold since the last one:
   - `<n> read` after a relation: that many of its pages had left `shared_buffers`. Absent: none had.
   - its milliseconds: a few when the OS still had those pages, many when they came from the disk (or
     when the read waited for a lock, for example a migration's).
@@ -154,7 +225,9 @@ The service and the Vercel app deploy separately, and the app parses the service
 
 ## The batch commands
 
-The same image runs them, against the same database:
+The same image runs them, against the same database. `run` builds the image when it isn't on the disk,
+so on the server check first: `docker image inspect $(docker compose config --images) >/dev/null` must
+print nothing.
 
 ```sh
 docker compose run --rm service pnpm tenants:sync
@@ -194,7 +267,7 @@ once. If another crawl or a `pnpm embed` holds the lock, it tries again every 15
 - `CRAWL_DAILY_MAX_TOKENS`: the most tokens one daily crawl may spend. Required.
 - `VOYAGE_TOKEN_CEILING`: required when `VOYAGE_API_KEY` is set ("The token ceiling" above).
 - `SERVICE_HEALTH_SECRET`: `openssl rand -hex 32`, a different value from `SEARCH_SERVICE_SECRET`.
-  Then restart the service so it reads it: `docker compose up -d service`.
+  Then restart the service so it reads it: `docker compose up -d --no-build service`.
 
 The crawler container gets only `DATABASE_URL`, `VOYAGE_API_KEY`, `VOYAGE_TOKEN_CEILING` and
 `CRAWL_DAILY_MAX_TOKENS`, nothing else from `.env`.
@@ -208,7 +281,7 @@ docker compose stop crawler                         # before a long `pnpm embed`
 ```
 
 A missing setting shows as one line in the logs and the container restarting; fix `.env`, then
-`docker compose --profile schedule up -d crawler` again.
+`docker compose --profile schedule up -d --no-build crawler` again.
 
 **See the last runs:**
 
@@ -318,7 +391,7 @@ line per action, UTC:
 ```
 
 `exit=` other than 0 means `up` failed (the script exits 1 so the scheduler can flag it); the
-brackets hold the last line it wrote to stderr. Run the same `docker compose up -d` by hand for the
+brackets hold the last line it wrote to stderr. Run the same `docker compose up -d --no-build` by hand for the
 rest. Also logged: `skip: hold file`, `skip: lock held`
 (an earlier run is still busy; one `up` may take up to 15 min), `error: compose ps`. If the log is
 a symlink it is not written to.

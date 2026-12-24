@@ -9,7 +9,8 @@
 #
 # Production dependencies only. tsx is one of them (package.json): the scripts are TypeScript.
 # Only the folders the commands need are copied: no .env, no fixtures, no docs, no .git. The published
-# image is public, so image/contents.mjs checks that. A new COPY also goes in the workflow's `paths:`.
+# image is public, so image/contents.mjs checks that. A new COPY also goes in the workflow's `paths:`,
+# in APP_TOP_LEVEL (image/contents.mjs) and in Dockerfile.dockerignore.
 
 FROM node:22.11-bookworm-slim
 
