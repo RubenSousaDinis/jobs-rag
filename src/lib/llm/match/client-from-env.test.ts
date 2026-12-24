@@ -89,10 +89,21 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-/** Lets real I/O run (setImmediate is not faked) until the page's fetch has `n` calls. */
-async function untilFetched(n: number): Promise<void> {
-  for (let i = 0; i < 10_000 && pageFetch.calls.length < n; i++) await new Promise((r) => setImmediate(r));
-  expect(pageFetch.calls).toHaveLength(n);
+// Kept from before any test fakes the timers. Not vi.waitFor: under fake timers it moves the faked
+// clock forward on every check, which would use up the deadline under test.
+const realSetTimeout = setTimeout;
+/** Far more than a slow database needs, and half the test's own 60 s (vitest.config.ts). */
+const FETCH_WAIT_MS = 30_000;
+
+/** Waits in real time until the page's fetch has `n` calls; fails at the limit, or as soon as `work` ends. */
+async function untilFetched(n: number, work: Promise<unknown>): Promise<void> {
+  let ended = false;
+  const end = () => void (ended = true);
+  work.then(end, end);
+  const t0 = performance.now();
+  while (pageFetch.calls.length < n && !ended && performance.now() - t0 < FETCH_WAIT_MS) await new Promise((r) => realSetTimeout(r, 5));
+  const why = ended ? "the awaited work ended first" : `waited up to ${FETCH_WAIT_MS} ms`;
+  expect(pageFetch.calls.length, `calls to the page's fetch (${why})`).toBe(n);
 }
 
 const env = { ANTHROPIC_API_KEY: KEY };
@@ -181,7 +192,7 @@ describe("the page's own client: no options, the line the route and the page run
       () => (settled = "answered"),
       (e: unknown) => (settled = e),
     );
-    await untilFetched(1);
+    await untilFetched(1, call);
     await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS - 1);
     expect(settled).toBe("pending");
     await vi.advanceTimersByTimeAsync(1);
@@ -237,7 +248,7 @@ describe("matchCv with the page's client", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     let outcome: MatchOutcome | "pending" = "pending";
     const run = matchCv({ ...depsWith(client), onError: () => {} }, { cv: "Synthetic CV: eight years of Go.", ip: TEST_IP }).then((o) => (outcome = o));
-    await untilFetched(1);
+    await untilFetched(1, run);
     expect(isAnswerCall(pageFetch.calls[0]!.init)).toBe(false);
     await vi.advanceTimersByTimeAsync(PROFILE_TIMEOUT_MS - 1);
     expect(outcome).toBe("pending");
