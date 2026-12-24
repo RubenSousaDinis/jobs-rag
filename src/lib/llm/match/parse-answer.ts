@@ -24,6 +24,16 @@
 //     sentences alone, with no offsets. Never a guess, such as the first place the words appear.
 // And each reason written "CV: … Job: …" gets a `pair` beside its spans; a line without both
 // labels keeps `pair: null` and is shown as the paragraph it is. The line itself never changes.
+//
+// PR 10o (#8): a line about where the job is goes to the section's other lines (`notes`), whole,
+// never under "Gaps:". Three kinds, all read without knowing the answer's language:
+//   - the prompt's "Location:" line, wherever the model wrote it;
+//   - a gap that is nothing but the job's location field, whatever it cites;
+//   - a gap that names that location and cites nothing but the facts block, where the location is.
+// Everything else stays a gap, also when it cites only the facts: the title, the level, the contract
+// and the pay are there too, and "not a designer" is a real gap. Moved, not dropped: such a line can
+// be the only one that says the job is in another city. `movedGaps` counts the lines taken from the
+// gaps, a number with none of the text.
 
 import type { MatchResponse, SearchResultCitation } from "./response";
 import type { MatchJob } from "./retrieve";
@@ -108,6 +118,8 @@ export interface ParsedAnswer {
   droppedSections: number;
   /** Citations dropped: an index or source that doesn't match what was sent. */
   droppedCitations: number;
+  /** Lines written under "Gaps:" that only say where the job is, moved to `notes` (header, PR 10o). */
+  movedGaps: number;
 }
 
 export type AnswerRead =
@@ -118,6 +130,8 @@ export type AnswerRead =
 const SECTION = /^###\s*job:\s*(\S+)\s*$/;
 const VERDICT = /^verdict:\s*(strong|possible|stretch|no[ _-]?fit)\b/i;
 const HEADING = /^(reasons|gaps):?\s*$/i;
+/** The prompt's line about where the job is (answer-request.ts, rule 6). */
+const LOCATION = /^location:/i;
 const BULLET = /^\s*[-*•]\s+/;
 /** Labels of a pair (PRD 005), case as the prompt writes them, so "a job: …" in a fact is text. */
 const PAIR_CV = /^CV:\s*/;
@@ -242,12 +256,35 @@ function finishLine(line: readonly RawSpan[], jobId: string, stripBullet: boolea
   return { text: kept.map((s) => s.text).join(""), spans: kept, uncited: kept.every((s) => s.citations.length === 0), pair: reason ? splitPair(kept) : null };
 }
 
-function assess(lines: readonly RawSpan[][], jobId: string): JobAssessment {
+/** Case, spaces, dashes and a final period don't count when a line is compared with a job's field. */
+const plain = (s: string) => s.replace(/\s+/g, " ").replace(/\p{Dash}/gu, "-").trim().replace(/\.$/, "").toLowerCase();
+
+/** `field` in `text` as whole words: "US" is not in "customer". Both already `plain`. */
+function namesWhole(text: string, field: string): boolean {
+  const literal = field.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\p{L}\\p{N}])${literal}(?![\\p{L}\\p{N}])`, "u").test(text);
+}
+
+/** A line under "Gaps:" that only says where the job is (header, PR 10o). */
+function isOnlyPlace(line: MatchLine, card: MatchJob["card"]): boolean {
+  const location = plain(card.location);
+  if (!location) return false;
+  const text = plain(line.text);
+  if (text === location) return true;
+  const blocks = line.spans.flatMap((s) => s.citations.flatMap((c) => c.blocks));
+  if (blocks.length === 0 || blocks.some((b) => b.kind !== "facts")) return false;
+  // The title and the company can hold the location's name ("Remote Support Lead"): not the place.
+  const rest = [card.title, card.company.name].map(plain).reduce((t, name) => (name ? t.replaceAll(name, " ") : t), text);
+  return namesWhole(rest, location);
+}
+
+function assess(lines: readonly RawSpan[][], card: MatchJob["card"]): { assessment: JobAssessment; movedGaps: number } {
   let verdict: Verdict | null = null;
   let mode: "reasons" | "gaps" | null = null;
   const reasons: MatchLine[] = [];
   const gaps: MatchLine[] = [];
   const notes: MatchLine[] = [];
+  let movedGaps = 0;
   for (const line of lines) {
     const text = lineText(line).trim();
     if (!text) continue;
@@ -263,13 +300,16 @@ function assess(lines: readonly RawSpan[][], jobId: string): JobAssessment {
       continue;
     }
     const bullet = BULLET.test(text);
-    const target = mode === "reasons" && bullet ? reasons : mode === "gaps" && bullet ? gaps : notes;
-    target.push(finishLine(line, jobId, bullet, target === reasons));
+    const listed = mode === "reasons" && bullet ? reasons : mode === "gaps" && bullet ? gaps : notes;
+    const finished = finishLine(line, card.jobId, bullet, listed === reasons);
+    const place = LOCATION.test(finished.text) || (listed === gaps && isOnlyPlace(finished, card));
+    if (place && listed === gaps) movedGaps += 1;
+    (place ? notes : listed).push(finished);
   }
   if (verdict === null) {
-    return { parsed: false, raw: lines.map(lineText).join("\n").trim() };
+    return { assessment: { parsed: false, raw: lines.map(lineText).join("\n").trim() }, movedGaps: 0 };
   }
-  return { parsed: true, verdict, reasons, gaps, notes };
+  return { assessment: { parsed: true, verdict, reasons, gaps, notes }, movedGaps };
 }
 
 /**
@@ -325,6 +365,7 @@ export function parseAnswer(response: MatchResponse, jobs: readonly MatchJob[]):
   const index = new Map(jobs.map((j, i) => [j.card.jobId, i]));
   const assessments: (JobAssessment | null)[] = jobs.map(() => null);
   let droppedSections = 0;
+  let movedGaps = 0;
   for (const s of sections) {
     if (s.jobId === null) continue;
     const i = index.get(s.jobId);
@@ -332,7 +373,9 @@ export function parseAnswer(response: MatchResponse, jobs: readonly MatchJob[]):
       droppedSections += 1;
       continue;
     }
-    assessments[i] = assess(s.lines, s.jobId);
+    const read = assess(s.lines, jobs[i]!.card);
+    assessments[i] = read.assessment;
+    movedGaps += read.movedGaps;
   }
 
   return {
@@ -344,6 +387,7 @@ export function parseAnswer(response: MatchResponse, jobs: readonly MatchJob[]):
       truncated: response.stop_reason === "max_tokens",
       droppedSections,
       droppedCitations,
+      movedGaps,
     },
   };
 }
