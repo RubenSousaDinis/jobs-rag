@@ -6,6 +6,7 @@
 // Needs Postgres; fails, never skips.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import journal from "../../../drizzle/meta/_journal.json";
 import { loadFixtureCorpus } from "../rag/test-support/corpus";
 import { runMigrations } from "./migrate";
 import { createTestDatabase, type TestDatabase } from "./test-support/db";
@@ -33,11 +34,14 @@ beforeAll(async () => {
                              countries, regions, salary_max_eur, published_at)
     select id, job_id, position, heading, text, hash, model, embedding, function, seniority, workplace,
            countries, regions, salary_max_eur, published_at from public.chunks`);
-  // Back to the state before 0006.
+  // Back to the state before 0006: what it and every later migration made, and their records. A new
+  // migration adds its undo here.
+  const from = journal.entries.find((m) => m.tag === "0006_chunks_employment_type")!.when;
   await db.sql.unsafe(`
+    drop table page_loads;
     alter table public.chunks drop column employment_type;
     alter table eval.chunks drop column employment_type;
-    delete from drizzle.__drizzle_migrations where created_at = (select max(created_at) from drizzle.__drizzle_migrations)`);
+    delete from drizzle.__drizzle_migrations where created_at >= ${from}`);
   const [pub] = await fingerprint("public");
   const [ev] = await fingerprint("eval");
   before = { rows: pub!.n, fingerprint: pub!.fp, evalRows: ev!.n };

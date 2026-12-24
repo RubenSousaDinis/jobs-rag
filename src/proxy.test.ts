@@ -96,7 +96,8 @@ describe("what a load leaves", () => {
 describe("the referrer", () => {
   it.each([
     ["none sent", null, "(none)"],
-    ["a path, a query, a port and credentials", "https://user:secret@WWW.LinkedIn.com:8443/feed/?q=private#x", "www.linkedin.com"],
+    ["a path, a query, a port and credentials", "https://user:secret@example.com:8443/feed/?q=private#x", "example.com"],
+    ["capitals", "https://WWW.LinkedIn.com/", "www.linkedin.com"],
     ["a name ending in a dot", "https://news.example.org./", "news.example.org"],
     ["our own host", "https://jobs-rag.example/match", "(own)"],
     ["not a URL", "not a url", "(unreadable)"],
