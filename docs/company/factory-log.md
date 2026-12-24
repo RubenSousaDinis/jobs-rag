@@ -2089,3 +2089,25 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **CPO rulings read:** #10, #41, #76, #77 and #8 are buildable; #52 goes ahead with 0.9; #32 waits for launch. Blockers set so build runs skip what can't move: #50 and #51 on #55, #3 on #77 and #8, #32 on #5.
 - **Lesson tag:** `lesson-7h` pushed; `--strict` ok, 48 tags.
 - **Spend:** Anthropic $0; Voyage 0 by the factory.
+
+## 2026-12-24 (build run, 01:13–02:20 UTC): PRs 7i (#80, issue #76), 13f (#79, issue #41) and 13e (#81, issue #10) merged
+
+- **Frontier:** #76, #10 and #41, built in parallel. No directives, no answers on #56 or #57. #43's open question was already answered by the CPO (a refused CV still counts): nothing to build.
+- **PR 7i repository link and takedown route (#80, frontend-engineer): merged after 1 rejection.** 53 tool calls, ~22 min over two rounds, ~189k subagent tokens.
+  - A second dead link nobody had listed: the real series saves two gold files as one `a+b` path. The engineer's new test found it.
+  - Rejected for: parsing in the view; a script printed in the lesson but not in the repo; layout numbers without a command; not saying that it reverses handoff decision 14; stale plan and header text.
+  - CTO: three break-its fail as they should; the live /, /about and /eval show the links.
+- **PR 13f lessons 03 and 07 (#79, ai-engineer): merged after 1 rejection.** 40 tool calls, ~18 min, ~233k tokens. Docs only.
+  - Every number checked out. Nine review points were about statements, the worst in the lesson on pooling bias: "every ad was read" (a word pattern chose which ads were read).
+  - CTO: ran both exercises; the results match the text. Both lessons are over 1,000 words by `wc -w`; accepted, for the CEO's edit pass.
+- **PR 13e visit counter (#81, backend-engineer): merged after 1 rejection.** 72 tool calls, ~52 min, ~242k tokens.
+  - The engineer pointed out that every counted load wakes the Neon app database, which the limits and the CV match share. So it ships **off** (`PAGE_LOADS`), and switching it on is a CEO question (#82).
+  - Also rejected for: Android app referrers lost as `(unreadable)`; /about wording; claims stronger than the evidence.
+  - CTO: read the runtime code line by line; six break-its fail as they should; 12 of 12 built-app tests in a clean worktree.
+- **Not verified:** counting on Vercel, Neon's compute size and wake-up time, the new-issue form signed in, lesson 03's Docker lines.
+- **Subagent tokens:** ~664k for the engineers (last totals reported); ~656k for six review subagents.
+- **Lesson tags:** `lesson-03`, `-07`, `-7i` and `-13e` pushed; `--strict` ok, 52 tags.
+- **Spend:** Anthropic $0; Voyage 0 by the factory.
+- **What went wrong:** the CTO ran a break-it in the backend engineer's worktree while the engineer was still working there. The two edits overlapped and spoiled two of the engineer's results; nothing wrong was committed, and the engineer ran them again. The CTO's first break-its on 7i ran no tests at all (an unquoted variable in zsh); they were repeated before the merge.
+- **Brief lessons:** the 13e brief didn't ask what a new write does to the free plan's hours; ask that of anything on every page. For lessons, a reviewer told to check every statement as well as every number found what tests can't.
+- **Filed:** #82 (switch the counter on), #83 (lesson 06d's brackets).
