@@ -127,6 +127,30 @@ the crawl ends and its lock is free; without the wrapper, the handler prints its
 The rule: before you loosen a limit, find out what the busy machine takes away. If it is time on a
 core, measure CPU time. If it is a guarantee you never had, assert the one you have.
 
+## Later: a wait that counted turns, not time (PR 10p)
+
+The profile deadline's test fakes `setTimeout`, and waits for the real database work before the model
+call. It waited 10,000 turns of the event loop. A loop count isn't a length of time: on a fast
+database the turns lasted long enough, and on a slow one they ran out before the call (issue #88).
+
+The new wait checks every 5 ms, with the real `setTimeout` kept from before the fake, for up to 30 s.
+It also stops when the match ends without a call.
+
+| The test file | Before | After |
+|---|---|---|
+| 150 ms added to every database query | 3 of 3 runs fail | 0 of 10 fail |
+
+`vi.waitFor` looks like the ready-made answer, but under fake timers it moves the faked clock forward
+on every check. The wait would use up the deadline under test.
+
+Breaking the code on purpose found a second problem. With the deadline 1 ms early, the old test still
+passed. It checked that the match was "still pending" 1 ms before the deadline, and it was, but only
+because the match was still writing to the database after the abort. The test now checks the request's
+abort signal, and fails when the deadline is 1 ms early or 1 ms late.
+
+The rule: wait for the event, with a limit in real time. And when a test says "not yet", make sure
+that nothing else can keep it true.
+
 ## Pitfalls
 
 - "Passes alone, fails in the suite" points at shared, uncontrolled input (time, load, order), not
