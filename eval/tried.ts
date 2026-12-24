@@ -28,7 +28,7 @@ export interface TriedEntry {
   /** After "Also tried.": something tried with no saved run. Words only: no figure. */
   also?: string;
   /** A path in the repository where the account of `also` is. Shown after it as
-   *  "The account is in {alsoRef}." A link when SITE.repoUrl is set, mono text when not. */
+   *  "The account is in {alsoRef}." The path is a link to the file. */
   alsoRef?: string;
   /** The machine's last line: what moved, by question id. */
   moved?: string;

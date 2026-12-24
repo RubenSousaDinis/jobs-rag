@@ -31,5 +31,12 @@ reply within 7 days, and a note when a fix ships. There is no bug bounty.
 
 ## Takedown requests
 
-A contact address for employers who want a job ad removed is coming. It will be published here and
-on the app's about page.
+This route is for employers who don't want their job board on the site. It is separate from
+vulnerability reports, which stay private (above).
+
+The issue is public: anyone can read it. You need a GitHub account to open one.
+
+[Open an issue](https://github.com/RubenSousaDinis/jobs-rag/issues/new) that names the job board. Its
+address on Ashby is enough. The board is blocked, and it and its jobs are removed within one crawl; the
+crawl runs once a day. To remove one job and keep the rest, close or unlist it on Ashby: it leaves the
+site at the next daily crawl.

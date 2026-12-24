@@ -242,8 +242,8 @@ Changes to the plan as first written, and why:
     are hourly, so `/about` says "rate limits", not "daily limits". Whether the time needs to be
     finer than a minute at all goes on PR 13's list.
   - *PR 13's list:* the crawler's User-Agent names `/about` (spec §5.6; today it is
-    `jobs-rag/<version>`, and the page's paragraph follows the constant); the takedown address is
-    set (the page must not launch on its fallback words); who runs the site, and the two
+    `jobs-rag/<version>`, and the page's paragraph follows the constant); the takedown route
+    is a public GitHub issue, linked from `/about` (done in PR 7i; no address, CEO 2026-12-24); who runs the site, and the two
     providers' retention wordings (spec Q4).
   - *Not run by the designer:* the eval itself (its shell refuses the word), so 26 of the mock's
     30 per-question ranks are invented and say so. 12a's saved row replaces them.

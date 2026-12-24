@@ -11,6 +11,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MATCH_PATH, type SiteLink } from "@/lib/ui/site-links";
+import { OutsideLink } from "./outside-link";
 
 export { MATCH_PATH };
 
@@ -36,11 +37,15 @@ export function Wordmark() {
 
 function PlainLinks({ links }: { links: SiteLink[] }) {
   const pathname = usePathname();
-  return links.map((l) => (
-    <a key={l.href} href={l.href} aria-current={pathname === l.href ? "page" : undefined}>
-      {l.words}
-    </a>
-  ));
+  return links.map((l) =>
+    l.outside ? (
+      <OutsideLink key={l.href} href={l.href} words={l.words} />
+    ) : (
+      <a key={l.href} href={l.href} aria-current={pathname === l.href ? "page" : undefined}>
+        {l.words}
+      </a>
+    ),
+  );
 }
 
 export function SiteNav({ links }: { links: SiteLink[] }) {

@@ -1,5 +1,6 @@
-// The words of /about that depend on a fact, and the six rows of "What happens to what you type"
-// (design 12 handoff 6.3). PR 12b. The rest of the page's sentences are fixed and live in its JSX.
+// Words of /about kept as data (design 12 handoff 6.3): the rows of "What happens to what you type",
+// who else receives it, the links that leave the site, the crawler's paragraph, and the list of
+// sections. PR 12b; PR 7i removed the words for a repository or takedown address not yet set. The rest of the page's sentences are fixed and live in its JSX.
 //
 // Three sentences differ from the handoff, corrected against the code and decided by the CTO in
 // PR 12b: `llm_usage.at` is written from `toISOString()` (src/lib/llm/budget.ts), so the time of a
@@ -9,8 +10,6 @@
 //
 // These rows must say no less than the code stores, and must agree with the match page's "Before you
 // send it" (src/lib/llm/match/words.ts, FORM_WORDS.privacy). If one changes, change both.
-
-import type { SiteFacts } from "./site-facts";
 
 export interface KeptRow {
   /** The thing, in the visitor's words (an h3). */
@@ -81,14 +80,10 @@ export const RECEIVERS = [
   },
 ] as const;
 
-/** Each slot of SITE in words: the fact when it is set, the handoff's words when it is null. */
-export const ABOUT_SLOTS = {
-  /** Section 1's link to #code. */
-  codeLink: (site: SiteFacts) => (site.repoUrl ? "the code is public" : "the code is published when the site launches"),
-  /** Section 5's first words, before ": the code, the tests, …". */
-  codeLead: (site: SiteFacts) => (site.repoUrl ? "The whole project is public" : "The whole project is made public when the site launches"),
-  repoUnset: "The repository is not open yet.",
-  takedownUnset: "The address for takedown requests is not published yet.",
+/** The words of the links that leave the site (handoff 6.3). */
+export const ABOUT_LINKS = {
+  repo: "The repository",
+  newIssue: "Open an issue on GitHub",
   retentionLink: (provider: "Anthropic" | "Voyage AI") => `${provider}’s terms on what it keeps`,
 } as const;
 

@@ -2,8 +2,8 @@
 // The header and footer every page shares (design 12 handoff 3.1, 6.1, 8). PR 12b; PR 12c adds /eval.
 //
 // Rendered through the real layout around the real pages, with the match link off and on: the header
-// always carries "Eval", and the footer "How the search is measured" and "About, privacy and
-// takedown", then the unchanged disclaimer, on every one.
+// always carries "Eval", and the footer "How the search is measured", "About, privacy and
+// takedown" and "Source code", then the unchanged disclaimer, on every one.
 //
 // PR 13a: the robots each route ends up with, with SITE_INDEXABLE off and on. Next takes a page's
 // own `robots` over the layout's whole (it does not merge the two objects), which `effectiveRobots`
@@ -85,16 +85,20 @@ describe.each([
     expect(foot?.children[0]?.matches('nav.foot-nav[aria-label="About this site"]')).toBe(true);
     expect(foot?.children[1]?.outerHTML).toBe(`<p>${DISCLAIMER}</p>`);
     const links = [...d.querySelectorAll("footer nav a")];
-    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+    expect(links.map((a) => [a.textContent?.trim(), a.getAttribute("href")])).toEqual([
       ["How the search is measured", "/eval"],
       ["About, privacy and takedown", "/about"],
+      ["Source code", "https://github.com/RubenSousaDinis/jobs-rag"],
     ]);
-    expect(links.map((a) => a.getAttribute("aria-current"))).toEqual([path === "/eval" ? "page" : null, path === "/about" ? "page" : null]);
+    expect(links.map((a) => a.getAttribute("aria-current"))).toEqual([path === "/eval" ? "page" : null, path === "/about" ? "page" : null, null]);
+    // PR 7i: only the link that leaves the site opens a new tab, and its name says so.
+    expect(links.map((a) => a.getAttribute("target"))).toEqual([null, null, "_blank"]);
+    expect(links[2]?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(links[2]?.getAttribute("aria-label")).toBe("Source code (opens in a new tab)");
     // The header: "Match my CV" only with the link on; "Eval" always, after it.
     const header = [...d.querySelectorAll('header nav[aria-label="Site"] a')];
     expect(header.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([...(flag ? [["Match my CV", "/match"]] : []), ["Eval", "/eval"]]);
     expect(header.at(-1)?.getAttribute("aria-current")).toBe(path === "/eval" ? "page" : null);
-    expect(d.body.textContent).not.toContain("Source code");
     expect(d.body.innerHTML.toLowerCase()).not.toContain("to be confirmed");
   });
 });
@@ -120,12 +124,11 @@ describe("the link lists (site-links.ts)", () => {
     ]);
   });
 
-  it("footer: “Source code” only once the repository's address is set, last", () => {
-    expect(footerLinks(null).map((l) => l.words)).toEqual(["How the search is measured", "About, privacy and takedown"]);
+  it("footer: “Source code” last, marked as leaving the site", () => {
     expect(footerLinks("https://code.example/jobs-rag")).toEqual([
       { href: "/eval", words: "How the search is measured" },
       { href: "/about", words: "About, privacy and takedown" },
-      { href: "https://code.example/jobs-rag", words: "Source code" },
+      { href: "https://code.example/jobs-rag", words: "Source code", outside: true },
     ]);
   });
 
