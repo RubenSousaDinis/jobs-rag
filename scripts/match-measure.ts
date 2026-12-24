@@ -9,6 +9,11 @@ import { blockedRequests } from "./llm-guard"; // first: removes VOYAGE_API_KEY,
 //                                                         lifecycle and allowed fallback models
 //   tsx scripts/match-measure.ts run <cv> [--record]                
 //                                                         one match on fixtures/cv/<cv>.txt
+//   tsx scripts/match-measure.ts place <label>            PR 10o: one match of the Montréal CV on the
+//                                                         invented ads of match/place-ads.ts; the
+//                                                         answer is saved under the label
+//   tsx scripts/match-measure.ts place-report             counts the saved answers' gap lines about
+//                                                         place: no key, no database, $0
 //   tsx scripts/match-measure.ts forced-401               one match with an invented key: the API's
 //                                                         401, end to end
 //   tsx scripts/match-measure.ts report                   every ledger row of the run, and the sums
@@ -18,7 +23,7 @@ import { blockedRequests } from "./llm-guard"; // first: removes VOYAGE_API_KEY,
 // call goes through matchCv, so through callClaude and the ledger of the database DATABASE_URL
 // names: one database for the whole measurement (`setup` makes it), never `jobsrag`. The ledger
 // caps every call's reservation at RUN_CAPS and at MAX_LEDGER_ROWS rows; BUDGET_CAPS is not
-// changed. The run's budget (PR 10h: $0.60, the CTO's approval) is RUN_BUDGET_USD: a match is
+// changed. The run's budget (PR 10o: $1.20, the CTO's approval) is RUN_BUDGET_USD: a match is
 // refused before any call when the ledger's total plus MATCH_MAX_USD would pass it. The ledger cap
 // can't be the budget itself, because one answer reserves its worst case (~$0.65), not its cost.
 // Search is words only (no embedder: no Voyage call), on the fixture corpus.
@@ -26,7 +31,7 @@ import { blockedRequests } from "./llm-guard"; // first: removes VOYAGE_API_KEY,
 // PR 10b's variants (a: one block per sentence, b: labelled reasons) are gone: PR 10h wrote both
 // into answer-request.ts and parse-answer.ts, so every run measures the shipped request.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import postgres from "postgres";
 import { connect } from "../src/lib/db/client";
@@ -41,15 +46,18 @@ import type { MatchResponse } from "../src/lib/llm/match/response";
 import { llmModeFrom, recordingKey } from "../src/lib/llm/mode";
 import { readRecordingFile, recordableResponse, writeRecordingFile } from "../src/lib/llm/replay";
 import { loadFixtureCorpus } from "../src/lib/rag/test-support/corpus";
-import { createSearchClient } from "../src/lib/search/client";
+import type { SearchResult } from "../src/lib/rag/search-schema";
+import { createSearchClient, type SearchOutcome } from "../src/lib/search/client";
 import { CORPUS_DATE } from "./corpus/generate";
+import { placeCards } from "./match/place-ads";
+import { describePlaceRows, placeRows } from "./match/place-count";
 
-const USAGE = "usage: tsx scripts/match-measure.ts setup | models | run <cv> [--record] | forced-401 | report | drop";
+const USAGE = "usage: tsx scripts/match-measure.ts setup | models | run <cv> [--record] | place <label> | place-report | forced-401 | report | drop";
 
 /** A backstop above one answer's worst-case reservation; the budget is RUN_BUDGET_USD. */
 const RUN_CAPS: BudgetCaps = { dayMicros: 1_500_000, monthMicros: 1_500_000 };
-/** The CTO's approval for PR 10m's run: $1.50 in all (6 matches, estimate ~$0.55). PR 10h's was $0.60. */
-const RUN_BUDGET_USD = 1.5;
+/** The CTO's approval for PR 10o's run: $1.20 in all. PR 10m's was $1.50, PR 10h's $0.60. */
+const RUN_BUDGET_USD = 1.2;
 /** What one match may cost before the run stops (10b's dearest was $0.087; the bar is $0.11). */
 const MATCH_MAX_USD = 0.12;
 /** 20 matches are two rows each; a few more for the 401 and failures. */
@@ -59,6 +67,9 @@ const FIRST_MATCH_MAX_USD = MATCH_MAX_USD;
 const FIRST_MATCH_MAX_MS = 40_000;
 /** A synthetic secret for the limiter's address hash; the addresses are documentation ones. */
 const IP_SECRET = "match-measure-ip-hash-secret-0123456789abcdef";
+/** PR 10o's saved answers to the invented place ads, one per run, for `place-report`. */
+const PLACE_ANSWERS_FILE = path.join(process.cwd(), "fixtures", "match", "place-answers.json");
+const PLACE_CV = "gameplay-programmer";
 const CV_DIR = path.join(process.cwd(), "fixtures", "cv");
 
 function dbUrl(): string {
@@ -260,7 +271,7 @@ async function ledger(sql: postgres.Sql) {
   return { rows: r?.rows ?? 0, maxId: r?.maxId ?? 0, usd: r?.usd ?? "0" };
 }
 
-async function runMatch(cvName: string | null, opts: { record: boolean; key?: string }): Promise<void> {
+async function runMatch(cvName: string | null, opts: { record: boolean; key?: string; place?: string }): Promise<void> {
   if (llmModeFrom(process.env) !== "live") throw new Error("live mode only: LLM_MODE must be unset or live");
   const handle = await openLedger();
   try {
@@ -282,7 +293,7 @@ async function runMatch(cvName: string | null, opts: { record: boolean; key?: st
         clock: { now: () => Date.now() },
         client: wrap(base, calls),
         // The search the service runs, in this process, words only (no embedder), at the corpus date.
-        search: createSearchClient({}, { deps: () => ({ sql: handle.sql, embedder: null, now: () => new Date(CORPUS_DATE) }), onError: (e) => console.error("search:", e instanceof Error ? e.name : typeof e) }),
+        search: opts.place ? placeSearch : createSearchClient({}, { deps: () => ({ sql: handle.sql, embedder: null, now: () => new Date(CORPUS_DATE) }), onError: (e) => console.error("search:", e instanceof Error ? e.name : typeof e) }),
         caps: RUN_CAPS,
         onError: (e) => console.error(`match event: ${e.step} ${e.kind}`),
       },
@@ -314,6 +325,15 @@ async function runMatch(cvName: string | null, opts: { record: boolean; key?: st
       console.log(`STOP: the first answered match cost $${matchUsd.toFixed(4)} and took ${Math.round(totalMs)} ms (limits $${FIRST_MATCH_MAX_USD}, ${FIRST_MATCH_MAX_MS} ms)`);
       process.exitCode = 3;
     }
+    if (opts.place) {
+      const answer = calls.find((c) => c.kind === "answer")?.response;
+      if (!answered || !answer) throw new Error("not saved: the match did not answer");
+      // Only the fields the parser reads, so the file stays small.
+      const { model, stop_reason, content, usage } = recordableResponse(answer);
+      const response = { model, stop_reason, content: content.filter((b) => b.type !== "thinking"), usage: { input_tokens: usage.input_tokens, output_tokens: usage.output_tokens } } as MatchResponse;
+      writeFileSync(PLACE_ANSWERS_FILE, `${JSON.stringify([...readPlaceAnswers(), { label: opts.place, usd: matchUsd.toFixed(6), response }], null, 1)}\n`);
+      for (const l of describePlaceRows(placeRows(answer))) console.log(l);
+    }
     if (opts.record) {
       if (!answered) throw new Error("not recorded: the match did not answer");
       const file = readRecordingFile(MATCH_RECORDINGS_FILE);
@@ -326,6 +346,30 @@ async function runMatch(cvName: string | null, opts: { record: boolean; key?: st
     }
   } finally {
     await handle.close();
+  }
+}
+
+interface PlaceAnswer {
+  label: string;
+  usd: string;
+  response: MatchResponse;
+}
+
+const readPlaceAnswers = (): PlaceAnswer[] => (existsSync(PLACE_ANSWERS_FILE) ? (JSON.parse(readFileSync(PLACE_ANSWERS_FILE, "utf8")) as PlaceAnswer[]) : []);
+
+/** Stands in for the search: every derived query finds the invented place ads, in the same order. */
+const placeSearch = {
+  async search(): Promise<SearchOutcome> {
+    const jobs = placeCards();
+    // Only what retrieve.ts reads of a result.
+    return { ok: true, result: { mode: { requested: "hybrid", used: "text", degraded: null }, counts: { jobsPassingFilters: jobs.length }, jobs } as unknown as SearchResult };
+  },
+};
+
+function placeReport(): void {
+  for (const a of readPlaceAnswers()) {
+    console.log(`${a.label} ($${a.usd})`);
+    for (const l of describePlaceRows(placeRows(a.response))) console.log(l);
   }
 }
 
@@ -353,6 +397,13 @@ async function main(): Promise<void> {
       return models();
     case "report":
       return report();
+    case "place": {
+      const label = rest[0];
+      if (!label || label.startsWith("--")) throw new Error(USAGE);
+      return runMatch(PLACE_CV, { record: false, place: label });
+    }
+    case "place-report":
+      return placeReport();
     case "forced-401":
       // An invented string, not a variation of a real key: the API answers 401 before any model runs.
       return runMatch(null, { record: false, key: "sk-ant-api03-invented-for-a-forced-401-0000000000" });
