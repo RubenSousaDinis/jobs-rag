@@ -5,6 +5,7 @@
 // old version, or a search, after a deploy (#75). The icons come from scripts/render-icons.ts.
 
 import type { MetadataRoute } from "next";
+import { SITE_DESCRIPTION } from "@/lib/ui/site-description";
 import { THEME_COLOR } from "@/lib/ui/theme-color";
 
 export default function manifest(): MetadataRoute.Manifest {
@@ -14,7 +15,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "jobs-rag",
     short_name: "jobs-rag",
-    description: "Search open jobs in plain words, then see why each result ranked where it did.",
+    description: SITE_DESCRIPTION,
     start_url: "/",
     display: "standalone",
     // A manifest holds one colour, not one per theme. Once a page is open, the layout's theme-color

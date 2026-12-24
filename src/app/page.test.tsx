@@ -162,7 +162,7 @@ describe("caption and View the ad by kind (test 3)", () => {
     const { container } = await renderHome();
     expect(container.querySelector(".ex-cap")!.textContent).toBe("Example: an invented CV, today’s open ad.");
     fireEvent.click(screen.getByRole("button", { name: "1 Checked · show it in the ad" }));
-    // PR 7h: in the installed app the same tab would replace the app, with no Back button to return.
+    // PR 7h: in the installed app the same tab would replace the app, which may have no Back button to return.
     const view = screen.getByRole("link", { name: "View the ad: Senior Backend Engineer, Ledger (opens in a new tab)" });
     const job = outcome.jobs.find((j) => j.job.title === "Senior Backend Engineer, Ledger")!;
     expect(view.getAttribute("href")).toBe(new URL(job.job.jobUrl).href);

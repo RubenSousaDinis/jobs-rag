@@ -13,6 +13,7 @@ import { IBM_Plex_Mono, Newsreader, Schibsted_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 import { FootNav, SiteNav, Wordmark } from "@/components/site-nav";
 import { matchLinksShown } from "@/lib/ui/server/match-page";
+import { SITE_DESCRIPTION } from "@/lib/ui/site-description";
 import { SITE } from "@/lib/ui/site-facts";
 import { siteRobots } from "@/lib/ui/site-indexing";
 import { footerLinks, headerLinks } from "@/lib/ui/site-links";
@@ -29,7 +30,7 @@ const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], 
 export function generateMetadata(): Metadata {
   return {
     title: "jobs-rag: search open jobs in plain words",
-    description: "Search open jobs in plain words, then see why each result ranked where it did.",
+    description: SITE_DESCRIPTION,
     robots: siteRobots(process.env),
   };
 }

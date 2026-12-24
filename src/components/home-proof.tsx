@@ -77,7 +77,7 @@ export function ExampleReason({ r }: { r: HomeReason }) {
           {r.jobUrl ? (
             <>
               {" · "}
-              {/* A new tab, like every other link to an ad (PR 7b): the installed app has no Back button (PR 7h). */}
+              {/* A new tab, like every other link to an ad (PR 7b): the installed app may have no Back button (PR 7h). */}
               <a href={r.jobUrl} target="_blank" rel="noopener noreferrer" aria-label={`${W.viewAd}: ${r.title} (opens in a new tab)`}>
                 {W.viewAd} <ArrowOut />
               </a>

@@ -16,8 +16,10 @@ answer requests itself, which is how a site works offline. The two are separate 
 searches and matches on a server, so offline it could only show an error, and a cached copy could keep
 serving an old version after a deploy. It has a manifest and no service worker.
 
-Installing also removes something: the browser's Back button. Every page must offer its own way home,
-and no link may put someone else's site in the only window.
+Installing can also remove something: the window may have no Back button. So every page needs its own
+way home, and a link to a job ad must not replace the app. That rule covers ad links only. The
+provider-terms and repository links on `/about` would open in the same tab once their addresses are set;
+none of them renders today.
 
 ## What was built
 
@@ -42,13 +44,73 @@ rounded square. Only a centred circle, 80% of the width, is sure to survive the 
 
 | Variant | Metric | Value | Measured / estimated | Command |
 |---|---|---|---|---|
-| Chosen: manifest, no service worker | Chrome's installability errors | 0 | measured | DevTools protocol, `Page.getInstallabilityErrors`, on `pnpm start` |
+| Chosen: manifest, no service worker | Chrome's installability errors | 0 | measured | `node check.mjs` (below), against `pnpm start` |
 | Control: a URL with no manifest | the same check | 1, `no-manifest` | measured | same |
-| Chosen | service workers, caches, storage entries, cookies after 7 pages | 0 | measured | read in the page, Chrome for Testing |
+| Chosen | service workers, caches, storage entries, cookies after 7 pages | 0 | measured | same |
 | Chosen | the six icon files together | 15,763 bytes | measured | `pnpm icons` |
-| Chosen | maskable: furthest pixel of the mark from the centre | 194.5 px; the safe zone ends at 204.8 | measured | a pixel scan of the PNG |
+| Chosen | maskable: furthest pixel of the mark from the centre | 194.5 px; the safe zone ends at 204.8 | measured | `node safe-zone.mjs` (below) |
 | Lost: `j-r` as the mark | readable at 16 px | no: two letters and a hyphen in 16 px blur together | judged by eye | both drawn side by side |
 | Lost: a white tile | visible on a white home screen | no: its edge disappears | judged by eye | same |
+
+Two throwaway scripts gave those numbers. Save them in the repository's root and delete them after. The
+first asks a fresh, headless Chrome (set `CHROME` to its program file) over the DevTools protocol:
+
+```js
+// check.mjs: CHROME="/path/to/chrome" node check.mjs http://localhost:3000
+import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+
+const base = process.argv[2];
+const profile = mkdtempSync(`${tmpdir()}/pwa-`);
+// The mock keychain: without it, Chrome on a Mac hung here on its first page.
+const flags = ["--headless=new", "--use-mock-keychain", "--remote-debugging-port=0", `--user-data-dir=${profile}`];
+const chrome = spawn(process.env.CHROME, flags);
+const port = await new Promise((ok) => chrome.stderr.on("data", (d) => /:(\d+)\/devtools/.test(d) && ok(RegExp.$1)));
+const tab = await (await fetch(`http://127.0.0.1:${port}/json/new`, { method: "PUT" })).json();
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+await new Promise((ok) => (ws.onopen = ok));
+const waiting = [];
+ws.onmessage = (m) => {
+  const { id, result } = JSON.parse(m.data);
+  waiting[id]?.(result);
+};
+const send = (method, params = {}) =>
+  new Promise((ok) => ws.send(JSON.stringify({ id: waiting.push(ok) - 1, method, params })));
+const open = async (path) => {
+  await send("Page.navigate", { url: base + path });
+  await new Promise((ok) => setTimeout(ok, 2000));
+};
+const stored = `(async () => JSON.stringify({
+  workers: (await navigator.serviceWorker.getRegistrations()).length, caches: (await caches.keys()).length,
+  local: localStorage.length, session: sessionStorage.length, databases: (await indexedDB.databases()).length }))()`;
+
+await open("/icons/icon-192.png"); // the control: a URL with no manifest
+console.log("control", JSON.stringify(await send("Page.getInstallabilityErrors")));
+await open("/");
+console.log("home", JSON.stringify(await send("Page.getInstallabilityErrors")));
+for (const path of ["/", "/search", "/search?q=backend", "/match", "/match/example", "/about", "/eval"]) {
+  await open(path);
+  const { result } = await send("Runtime.evaluate", { expression: stored, awaitPromise: true });
+  console.log(path, result.value, "cookies:", (await send("Storage.getCookies")).cookies.length);
+}
+chrome.kill();
+ws.close();
+```
+
+The second looks for the mark's furthest pixel from the centre:
+
+```js
+// safe-zone.mjs: node safe-zone.mjs
+import { createRequire } from "node:module";
+const sharp = createRequire(createRequire(import.meta.url).resolve("next/package.json"))("sharp");
+const { data, info } = await sharp("public/icons/icon-maskable-512.png").removeAlpha().raw().toBuffer({ resolveWithObject: true });
+const at = (x, y) => data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3);
+let furthest = 0;
+for (let y = 0; y < 512; y++)
+  for (let x = 0; x < 512; x++) if (!at(x, y).equals(at(0, 0))) furthest = Math.max(furthest, Math.hypot(x - 255.5, y - 255.5));
+console.log(`${furthest.toFixed(1)} px of ${(512 * 0.4).toFixed(1)}`);
+```
 
 The mark that won is "j" and the blue hyphen: the wordmark's first letter and its one coloured
 character.
