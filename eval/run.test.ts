@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { CORPUS_DATE } from "../scripts/corpus/generate";
 import { fixtureSlugs } from "../src/lib/crawl/file-fetch";
 import { connect } from "../src/lib/db/client";
 import { resolveDatabaseUrl } from "../src/lib/db/config";
@@ -193,6 +194,26 @@ describe("text mode on the fixture corpus (the CI gate)", () => {
     for (const q of GOLD_FIXTURE.filter((g) => g.group === "filter")) {
       expect(await jobsPassingFilters(db.sql, q), q.id).toEqual([...q.answers].sort());
     }
+  });
+
+  it("ranking old ads lower takes no right answer posted in the last 180 days out of the top 5 (PRD 008)", async () => {
+    const off = await runFixtureEval(db.sql, GOLD_FIXTURE, "text", null, { staleFactor: 1 });
+    const on = await runFixtureEval(db.sql, GOLD_FIXTURE, "text", null);
+    const answers = await answerJobs(db.sql, GOLD_FIXTURE);
+    const cutoff = Date.parse(CORPUS_DATE) - 180 * 86_400_000;
+    const recentInTop5 = (run: typeof on) =>
+      run.queries.flatMap((r) =>
+        r.query.answers.filter((id, i) => {
+          const at = answers.get(id)!.publishedAt;
+          const rank = r.score.ranks[i] ?? null;
+          return rank !== null && rank <= 5 && (at === null || at.getTime() >= cutoff);
+        }).map((id) => `${r.query.id} ${id}`),
+      );
+    const before = recentInTop5(off);
+    expect(before.length).toBeGreaterThan(30);
+    expect(recentInTop5(on)).toEqual(expect.arrayContaining(before));
+    // The rule did something, so the check above is not vacuous.
+    expect(on.queries.map((r) => r.score.ranks)).not.toEqual(off.queries.map((r) => r.score.ranks));
   });
 
   it("the per-query output names each answer's rank or 'not in top 10'", async () => {

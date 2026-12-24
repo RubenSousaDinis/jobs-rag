@@ -25,6 +25,7 @@ import { queryHash, type QueryEmbedder } from "../src/lib/rag/query-cache";
 import { readCorpus } from "../src/lib/rag/corpus";
 import { search, type SearchResult, type SearchVariant } from "../src/lib/rag/search";
 import { loadFixtureCorpus } from "../src/lib/rag/test-support/corpus";
+import { byAge, type AgeSplit } from "./by-age";
 import type { GoldQuery } from "./gold-fixture";
 import { assertSavable, parseResultRows, pooledMarkdownRow, RESULTS_JSON, type SavedRow } from "./results";
 import {
@@ -151,6 +152,8 @@ export interface QueryRun {
   returned: number;
   /** The first K cards: for the per-query output (its first three) and the saved worked example. */
   top: { jobId: string; title: string; company: string; companyName: string; right: boolean }[];
+  /** The posting dates of those cards, for the split by age (by-age.ts). */
+  posted: (string | null)[];
 }
 
 export interface ModeRun {
@@ -181,8 +184,8 @@ export function topCard(job: SearchResult["jobs"][number], answers: readonly str
  * Every gold query through `search()` in `mode`. Throws when the search ran another mode than asked
  * (no embedder, or the embedder failed): a "vector" row that was really text would be a lie.
  */
-export async function runFixtureEval(sql: Sql, gold: readonly GoldQuery[], mode: Mode, embedder: QueryEmbedder | null): Promise<ModeRun> {
-  return runGoldEval(sql, gold, mode, embedder, { now: new Date(CORPUS_DATE), noCache: true });
+export async function runFixtureEval(sql: Sql, gold: readonly GoldQuery[], mode: Mode, embedder: QueryEmbedder | null, variant?: SearchVariant): Promise<ModeRun> {
+  return runGoldEval(sql, gold, mode, embedder, { now: new Date(CORPUS_DATE), noCache: true, variant });
 }
 
 export interface RunOptions {
@@ -210,6 +213,7 @@ export async function runGoldEval(sql: Sql, gold: readonly GoldQuery[], mode: Mo
       score: scoreQuery(q, result.jobs.map(cardIds), K, { allowNoAnswers: o.allowNoAnswers }),
       returned: result.jobs.length,
       top: result.jobs.slice(0, K).map((j) => topCard(j, q.answers)),
+      posted: result.jobs.slice(0, K).map((j) => j.publishedAt),
     });
   }
   return { mode, queries, summary: summarise(queries.map((r) => r.score)) };
@@ -264,21 +268,32 @@ export interface AnswerJob {
   companySlug: string;
   /** As a search card names it: the company's name, or its slug before the first crawl names it. */
   companyName: string;
+  /** When the ad was posted; null when the board gives no date. */
+  publishedAt: Date | null;
 }
 
 /** `id → title and company` for the gold answers. */
 export async function answerJobs(sql: Sql, gold: readonly GoldQuery[]): Promise<Map<string, AnswerJob>> {
   const ids = [...new Set(gold.flatMap((q) => q.answers))];
-  const rows = await sql<{ id: string; company_slug: string; company_name: string | null; title: string }[]>`
-    select j.id, j.company_slug, c.name as company_name, j.title
+  const rows = await sql<{ id: string; company_slug: string; company_name: string | null; title: string; published_at: Date | string | null }[]>`
+    select j.id, j.company_slug, c.name as company_name, j.title, j.published_at
     from jobs j join companies c on c.slug = j.company_slug
     where j.id = any(${ids}::uuid[])`;
-  return new Map(rows.map((r) => [r.id, { title: r.title, companySlug: r.company_slug, companyName: r.company_name ?? r.company_slug }]));
+  return new Map(rows.map((r) => [r.id, { title: r.title, companySlug: r.company_slug, companyName: r.company_name ?? r.company_slug, publishedAt: r.published_at === null ? null : new Date(r.published_at) }]));
 }
 
 /** `id → "slug · title"` for the per-query output. */
 export function answerLabels(jobs: ReadonlyMap<string, AnswerJob>): Map<string, string> {
   return new Map([...jobs].map(([id, j]) => [id, `${j.companySlug} · ${j.title}`]));
+}
+
+/** The run's right answers and cards, split by the age of the ads (by-age.ts), at the corpus date. */
+export function fixtureByAge(run: ModeRun, answers: ReadonlyMap<string, AnswerJob>): AgeSplit {
+  return byAge(
+    run.queries.map((r) => ({ answers: r.query.answers, ranks: r.score.ranks, posted: r.posted })),
+    new Map([...answers].map(([id, j]) => [id, j.publishedAt])),
+    new Date(CORPUS_DATE),
+  );
 }
 
 /** The per-query lines: the rank of each right answer, and what came first when one was missed. */
