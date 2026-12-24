@@ -274,6 +274,7 @@ describe("headings, landmarks and links (handoff 8)", () => {
       "h3 What you type in the search box",
       "h3 Your network (IP) address",
       "h3 Usage counters",
+      "h3 The pages that are opened",
       "h3 Who else receives it",
       "h2 Employers: taking your jobs off this site",
       "h2 The code",

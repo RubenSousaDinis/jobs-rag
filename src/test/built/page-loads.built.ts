@@ -47,9 +47,8 @@ async function open(app: BuiltApp, page: string, headers: Record<string, string>
 
 const median = (ms: number[]) => [...ms].sort((a, b) => a - b)[Math.floor(ms.length / 2)]!;
 
-/** Every page, counted and not in turn; all 200. Prints the times: they are the PR's evidence. */
+/** Every page, counted and not in turn: all 200, and as fast. Prints the times: they are the PR's evidence. */
 async function compare(app: BuiltApp, state: string) {
-  const slower: Record<string, number> = {};
   for (const page of PAGES) {
     await open(app, page, CRAWLER); // The first load of a page also loads its code.
     const counted: number[] = [];
@@ -61,11 +60,13 @@ async function compare(app: BuiltApp, state: string) {
         times.push(ms);
       }
     }
-    slower[page] = median(counted) - median(control);
     const show = (ms: number[]) => `${median(ms).toFixed(1)} (max ${Math.max(...ms).toFixed(1)})`;
     console.log(`${state} | ${page} | counted ${show(counted)} ms | not counted ${show(control)} ms | ${TIMES} loads each`);
+    // The slowest one too: once postgres.js has failed to connect it fails fast for a while, so a page
+    // that waited for the counter would stall for 3 s once or twice and leave the median alone.
+    expect(median(counted) - median(control), `${page}, median`).toBeLessThan(250);
+    expect(Math.max(...counted) - Math.max(...control), `${page}, slowest`).toBeLessThan(1_500);
   }
-  return slower;
 }
 
 const loads = async () => (await db.sql<{ n: number }[]>`select coalesce(sum(loads), 0)::int as n from page_loads`)[0]!.n;
@@ -99,7 +100,7 @@ describe("with the table", () => {
 
   it("is no slower for it", async () => {
     const before = await loads();
-    for (const ms of Object.values(await compare(app, "working"))) expect(ms).toBeLessThan(250);
+    await compare(app, "working");
     expect(await settledLoads(before + PAGES.length * TIMES)).toBe(before + PAGES.length * TIMES);
   });
 });
@@ -114,7 +115,7 @@ describe("without a working counter, every page still answers 200 at its usual s
     if (state === "table missing") await db.sql`drop table page_loads`;
     const app = await start(url());
     try {
-      for (const ms of Object.values(await compare(app, state))) expect(ms).toBeLessThan(250);
+      await compare(app, state);
       const lines = () => app.output().split("\n").filter((l) => l.includes("page loads:"));
       for (let i = 0; i < 100 && lines().length === 0; i++) await new Promise((r) => setTimeout(r, 50));
       expect(lines()).toEqual([expect.stringMatching(new RegExp(`^page loads: not counted: ${kind}$`))]);

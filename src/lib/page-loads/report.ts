@@ -11,12 +11,13 @@ export function parseDays(args: string[]): number {
 }
 
 const NOTES = `(none)        no referrer was sent: a typed address, a bookmark, most apps, a link that hides it
-(own)         opened from a page of this site, in a new tab for example
+(own)         a page of this site: the links in its header and footer, for example
 (unreadable)  not a public website's address, such as a phone app's
 (other)       outside hosts past the first 200 of that day
 
 Why approximate:
-- Moving between pages with the site's own links isn't counted, only pages opened as documents.
+- Only pages opened as documents count. A search typed on the site and the logo's link stay in the
+  open one, so /search here is far from the number of searches.
 - Crawlers that name themselves are left out. One that passes for a browser is counted.
 - Reloads count again, and nothing here tells one person from another: these are loads, not people.
 - A page the browser fetched ahead isn't counted, even if it is shown afterwards.
