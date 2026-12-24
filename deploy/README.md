@@ -41,6 +41,7 @@ app sends `statement_timeout` as a startup parameter, which a transaction pooler
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | the corpus database's own credentials; a password without URL-special characters (`openssl rand -hex 24`) |
 | `SEARCH_SERVICE_SECRET` | 32+ characters; the service refuses to start without it |
 | `SEARCH_SERVICE_PUBLISH_PORT` | the local port the tunnel points at, on 127.0.0.1 only |
+| `SEARCH_SERVICE_IMAGE` | the image GitHub built, by commit SHA (`self-hosted/README.md`, "Deploy a new version"); unset, a local build, which the server must not run |
 | `VOYAGE_API_KEY` | optional; without it every search is text-only and says so |
 | `VOYAGE_TOKEN_CEILING` | required by any batch command that embeds; the most tokens all runs recorded in this database may total, a lower bound of the account's use (`self-hosted/README.md`, "The token ceiling") |
 | `SERVICE_HEALTH_SECRET` | optional; 32+ characters, not `SEARCH_SERVICE_SECRET`; opens health's crawl details for the alarm (PR 11b) |
@@ -58,7 +59,7 @@ and the search alarm (PR 11e), which reuses the same two:
 
 ## 2. The order
 
-1. **Machine:** fill `.env`, start the database, migrate it, restore the corpus (sections 3–4), start
+1. **Machine:** pull the image, fill `.env`, start the database, migrate it, restore the corpus (sections 3–4), start
    the service. Check it from the host (section 5, first two checks).
 2. **Machine:** add the tunnel route to `127.0.0.1:<SEARCH_SERVICE_PUBLISH_PORT>`. The tunnel is set
    up outside this repository.

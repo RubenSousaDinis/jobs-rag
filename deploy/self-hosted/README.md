@@ -11,6 +11,8 @@ From this folder (`deploy/self-hosted/`):
 
 ```sh
 cp .env.example .env    # then fill in every required value; see the comments in it
+# On the server: pull an image and set SEARCH_SERVICE_IMAGE first ("Deploy a new version").
+# Anywhere else, leave it unset: the next line builds jobs-rag-search:local when it is missing.
 docker compose up -d db && docker compose run --rm service pnpm db:migrate
 docker compose up -d service
 ```
@@ -23,6 +25,75 @@ curl -s http://127.0.0.1:$SEARCH_SERVICE_PUBLISH_PORT/v1/health    # no secret n
 
 The whole deployment, both sides, in order (variables, restoring a dump, migrations, the checks
 after): `deploy/README.md`.
+
+## Deploy a new version
+
+GitHub builds the image, tests it and publishes it (`.github/workflows/image.yml`, PR 1j). **Never
+build on the server**: two uncached builds there took Docker down. The server pulls
+`ghcr.io/rubensousadinis/jobs-rag-search:<commit SHA>`, a public image that needs no login.
+
+**1. Find the SHA.** Only a commit on `main` that changes something in the image gets one; a docs
+commit has none. From any machine with `gh`:
+
+```sh
+gh run list -R RubenSousaDinis/jobs-rag -w image.yml -b main -L 5 --json headSha,status,conclusion,displayTitle \
+  -t '{{range .}}{{.headSha}} {{.status}} {{.conclusion}}  {{.displayTitle}}{{"\n"}}{{end}}'
+```
+
+Take the first line, if it says `completed success`. The commits after it changed nothing in the
+image. If it is still running, wait; if it failed, that commit has no image. Always deploy a SHA, not
+the `main` tag: `main` moves, so it can't tell you what is running or take you back.
+
+**2. Pull it, then name it in `.env`**, in that order, so `.env` never names an image that isn't on
+the disk. From this folder, on the server:
+
+```sh
+SHA=<the full SHA>
+docker pull "ghcr.io/rubensousadinis/jobs-rag-search:$SHA"
+git fetch origin && git checkout "$SHA"        # compose.yaml from the same commit
+touch ../../.hold-ensure-up                    # the watchdog waits ("Maintenance" below)
+```
+
+Edit `.env`, and keep the line it replaces as a comment, for the way back:
+
+```sh
+# SEARCH_SERVICE_IMAGE=ghcr.io/rubensousadinis/jobs-rag-search:<the previous SHA>
+SEARCH_SERVICE_IMAGE=ghcr.io/rubensousadinis/jobs-rag-search:<the new SHA>
+```
+
+It has to be in `.env`, not in front of one command. Every later `docker compose up` or `run`, and
+the watchdog, read `.env`; without the line there, the next `up` goes back to the old image.
+
+**3. Migrate and restart:**
+
+```sh
+docker compose --profile schedule config --images    # the new SHA, and no jobs-rag-search:local
+docker compose run --rm service pnpm db:migrate
+docker compose up -d --no-build service
+docker compose --profile schedule up -d --no-build crawler    # only if the daily crawl is on
+curl -s http://127.0.0.1:$SEARCH_SERVICE_PUBLISH_PORT/v1/health
+rm ../../.hold-ensure-up
+```
+
+`docker compose run` has no `--no-build`: with a missing image it would try to build one. The pull in
+step 2 is what prevents that.
+
+**Go back to the previous version.** Swap the two lines in `.env`, then:
+
+```sh
+docker compose --profile schedule config --images    # the previous SHA
+docker pull "ghcr.io/rubensousadinis/jobs-rag-search:<the previous SHA>"    # quick when it is still on the disk
+docker compose up -d --no-build service
+docker compose --profile schedule up -d --no-build crawler    # only if the daily crawl is on
+```
+
+**The database does not go back with it.** There are no down migrations: the tables stay as the newer
+version left them. Migrations here only add, so the older code normally keeps working on the newer
+tables. Before going back past a migration, read it (`drizzle/*.sql`): if it changed or removed
+something the older code uses, fix forward instead. Don't run `db:migrate` when going back.
+
+Keep the previous image on the disk until the new one has proved itself; `docker image rm` older ones
+by name.
 
 ## Memory
 
@@ -131,7 +202,7 @@ The crawler container gets only `DATABASE_URL`, `VOYAGE_API_KEY`, `VOYAGE_TOKEN_
 **Turn it on, check it, turn it off** (from this folder):
 
 ```sh
-docker compose --profile schedule up -d crawler     # builds if needed; restarts with Docker from now on
+docker compose --profile schedule up -d --no-build crawler    # restarts with Docker from now on
 docker compose logs --tail 20 crawler               # "next crawl at ..." or a catch-up crawl starting
 docker compose stop crawler                         # before a long `pnpm embed`; `start crawler` after
 ```
