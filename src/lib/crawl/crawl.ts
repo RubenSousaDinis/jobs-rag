@@ -25,6 +25,13 @@
 // PR 11a: tokens go into the run's `crawl_runs` row as each embed call returns, not only at the
 // end, and `tokenCeiling` lowers the cap to what is left under the sum of every run (token-ceiling.ts).
 //
+// PR 11f: before any board is fetched, one HEAD per board asks whether its Ashby-hosted page still
+// exists. All the answers come first and are judged once (decide.ts, `decidePages`), because
+// "every page is 404" can only be told from "this page is 404" with all of them in hand. Boards
+// with no page are not fetched, and on the second such run their jobs go, in their own transaction
+// and on their own guard, like takedowns. That guard never aborts the run: it falls back to the
+// crawl as it was before the checks. Fixture runs have no pages to check.
+//
 // PR 2c: `refetch` is how a normaliser fix reaches stored rows (spec §5.3). It only stops sending
 // the stored ETag, so every board answers 200 and every job goes through today's normalisers.
 // `content_hash` covers every derived column (normalise/job.ts), so a job whose tags change is a
@@ -34,6 +41,7 @@
 
 import type { Sql } from "postgres";
 import { fetchBoard, type Clock, type FetchBoardResult } from "../ashby/client";
+import { checkPage, hostedPageUrl, type PageCheck } from "../ashby/hosted-page";
 import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL_LABEL } from "../embedding-config";
 import { boardCompanyName, prettifyCompanyName } from "../normalise/company-name";
 import { normaliseJob } from "../normalise/job";
@@ -44,19 +52,24 @@ import { capUnderCeiling, describeCeiling, LOWER_BOUND_NOTE } from "../rag/token
 import { rebuildTermStats, type TermStatsResult } from "../rag/term-stats";
 import {
   decideOutcome,
+  decidePages,
   deletionGuard,
   diffJobs,
   MAX_CONSECUTIVE_SKIPS,
   MAX_DELETE_SHARE,
+  MAX_PAGE_404_BOARD_SHARE,
+  MAX_PAGE_404_JOB_SHARE,
   nextCompanyState,
   planBoardChunks,
   planJobChunks,
   type CompanyState,
+  type PageDecision,
 } from "./decide";
 import { createPacer, MAX_IN_FLIGHT, MIN_GAP_MS, pacedFetch } from "./pacer";
 import {
   applyDeletions,
   addRunTokens,
+  applyPageChecks,
   applyTakedowns,
   countJobs,
   finishRun,
@@ -65,6 +78,7 @@ import {
   loadCompaniesToFetch,
   loadEmbeddedHashes,
   loadExistingChunks,
+  loadJobCounts,
   loadJobIds,
   loadStoredJobs,
   markInterruptedRuns,
@@ -128,7 +142,7 @@ export interface CrawlOptions {
   refetch?: boolean;
 }
 
-export type BoardAction = "not_modified" | "ok" | "not_found" | "error" | "embed_failed" | "write_failed" | "blocked";
+export type BoardAction = "not_modified" | "ok" | "not_found" | "error" | "embed_failed" | "write_failed" | "blocked" | "no_page";
 
 export interface BoardReport {
   slug: string;
@@ -147,6 +161,25 @@ export interface BoardReport {
   error: string | null;
 }
 
+/** What the hosted-page checks found and did (PR 11f). In a dry run, what they would do. */
+export interface PageSummary {
+  /** HEAD requests made: one per board, fewer if the checks stopped early. */
+  checked: number;
+  missing: number;
+  unknown: number;
+  /** False when the guard tripped: this run's 404s were ignored. */
+  believed: boolean;
+  /** First 404: not fetched, jobs still stored. */
+  keptBoards: number;
+  keptJobs: number;
+  /** 404 again: jobs deleted. */
+  removedBoards: number;
+  removedJobs: number;
+  /** Removed by an earlier run. Not fetched, so how many jobs they list now is unknown. */
+  outBoards: number;
+  ms: number;
+}
+
 export interface CrawlSummary {
   runId: number | null;
   status: "ok" | "failed" | "aborted";
@@ -161,7 +194,9 @@ export interface CrawlSummary {
   /** True when the run didn't start because another crawl or `pnpm embed` holds the lock (PR 11b). */
   lockHeld?: boolean;
   termStats: TermStatsResult | null;
-  /** HTTP requests made, retries included. */
+  /** Null when no page was checked: a fixture run, or one stopped before that point. */
+  pages: PageSummary | null;
+  /** API requests made, retries included. Page checks are counted in `pages`. */
   requests: number;
   totalJobsAtStart: number;
   deletionsPlanned: number;
@@ -232,6 +267,7 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
     embedBudgetReached: false,
     ceilingReached: false,
     termStats: null,
+    pages: null,
     requests: 0,
     totalJobsAtStart: 0,
     deletionsPlanned: 0,
@@ -279,7 +315,7 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
     if (fixtureSlugs) {
       const known = new Map((await loadCompanies(sql, fixtureSlugs)).map((c) => [c.slug, c]));
       companies = fixtureSlugs
-        .map((slug) => known.get(slug) ?? { slug, status: "live" as const, name: null, etag: null, consecutiveFailures: 0 })
+        .map((slug) => known.get(slug) ?? { slug, status: "live" as const, name: null, etag: null, consecutiveFailures: 0, page404Streak: 0 })
         .filter((c) => c.status !== "blocked")
         .slice(0, options.limit ?? undefined);
     } else {
@@ -321,8 +357,16 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
         log(`takedowns: deleted ${takedownShare} from ${blocked.length} blocked boards`);
       }
     }
+    const jobsAfterTakedowns = summary.totalJobsAtStart - takedownJobs;
+
+    const pacer = createPacer(clock, options.minGapMs ?? MIN_GAP_MS);
+    const fetchFn = pacedFetch(deps.fetch, pacer);
+
+    const { toFetch, removedJobs } = fixtureSlugs
+      ? { toFetch: companies, removedJobs: 0 }
+      : await checkPages(companies, jobsAfterTakedowns, fetchFn);
     // The crawl's own guard is measured against what is left.
-    const jobsForGuard = summary.totalJobsAtStart - takedownJobs;
+    const jobsForGuard = jobsAfterTakedowns - removedJobs;
 
     const deleteIds = new Set<string>();
     const deferredEtags: DeferredEtag[] = [];
@@ -353,8 +397,6 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
     }
     const estimator = new TokenEstimator();
 
-    const pacer = createPacer(clock, options.minGapMs ?? MIN_GAP_MS);
-    const fetchFn = pacedFetch(deps.fetch, pacer);
     // Shared by both workers. An object, so TypeScript doesn't narrow it across the awaits.
     const state = { consecutiveSkips: 0, abortReason: null as string | null, done: 0 };
     const skipped = (what: string) => {
@@ -519,26 +561,20 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
       } finally {
         state.done++;
         summary.boards.push(report);
-        log(`[${state.done}/${companies.length}] ${formatReport(report)}`);
+        log(`[${state.done}/${toFetch.length}] ${formatReport(report)}`);
       }
     };
 
-    // MAX_IN_FLIGHT workers, one request each at a time: never more than 2 in flight (spec §5.6).
-    const queue = [...companies];
-    const worker = async () => {
-      for (;;) {
-        if (state.abortReason) return;
-        const next = queue.shift();
-        if (!next) return;
-        await processBoard(next);
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(MAX_IN_FLIGHT, queue.length) }, worker));
+    await twoAtATime(toFetch, () => state.abortReason !== null, processBoard);
 
     summary.deletionsPlanned = deleteIds.size;
     const guard = deletionGuard(deleteIds.size, jobsForGuard);
     summary.deleteShare = guard.share;
-    const takedownNote = takedownJobs > 0 && !dryRun ? ` (the ${takedownJobs} takedown deletions were applied)` : "";
+    const applied = [
+      ...(takedownJobs > 0 ? [`${takedownJobs} takedown`] : []),
+      ...(removedJobs > 0 ? [`${removedJobs} no-page`] : []),
+    ].join(" and ");
+    const takedownNote = applied && !dryRun ? ` (the ${applied} deletions were applied)` : "";
 
     if (state.abortReason) {
       summary.status = "aborted";
@@ -565,4 +601,116 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
     counters.jobsDeleted += deleted;
     log(`deleted ${deleted} jobs (${share} planned)`);
   }
+  /** Every board's hosted page, one HEAD each, then one decision on all of them (PR 11f). */
+  async function checkPages(
+    companies: readonly CompanyState[],
+    totalJobs: number,
+    fetchFn: typeof globalThis.fetch,
+  ): Promise<{ toFetch: CompanyState[]; removedJobs: number }> {
+    const startedAt = clock.now();
+    const checks = new Map<string, PageCheck>();
+    // The same limit as for skipped boards. Without it, a host that hangs would cost its timeout
+    // once per board: hours, before the first job is fetched.
+    let unknownInARow = 0;
+    const stop = () => unknownInARow >= MAX_CONSECUTIVE_SKIPS;
+    await twoAtATime(companies, stop, async (c) => {
+      const check = await checkPage(hostedPageUrl(c.slug), { fetch: fetchFn, clock });
+      unknownInARow = check.status === "unknown" ? unknownInARow + 1 : 0;
+      checks.set(c.slug, check);
+    });
+    if (stop()) {
+      log(`WARNING: hosted pages: ${MAX_CONSECUTIVE_SKIPS} checks in a row had no clear answer; stopped after ${checks.size} of ${companies.length}`);
+    }
+
+    const stored = await loadJobCounts(sql, companies.map((c) => c.slug));
+    const jobsOf = (slug: string) => stored.get(slug) ?? 0;
+    const decision = decidePages(
+      companies.map((c) => ({
+        slug: c.slug,
+        streak: c.page404Streak,
+        page: checks.get(c.slug)?.status ?? "unknown",
+        storedJobs: jobsOf(c.slug),
+      })),
+      totalJobs,
+    );
+    const withAction = (action: PageDecision["boards"][number]["action"]) =>
+      decision.boards.filter((b) => b.action === action).map((b) => b.slug);
+    const kept = withAction("keep");
+    const removed = withAction("remove");
+    const jobsIn = (slugs: readonly string[]) => slugs.reduce((sum, slug) => sum + jobsOf(slug), 0);
+    const results = [...checks.values()];
+    const pages: PageSummary = {
+      checked: checks.size,
+      missing: results.filter((c) => c.status === "missing").length,
+      unknown: results.filter((c) => c.status === "unknown").length,
+      believed: decision.believed,
+      keptBoards: kept.length,
+      keptJobs: jobsIn(kept),
+      removedBoards: removed.length,
+      removedJobs: jobsIn(removed),
+      outBoards: withAction("out").length,
+      ms: clock.now() - startedAt,
+    };
+
+    if (!decision.believed) {
+      log(
+        `WARNING: hosted pages: ${pages.missing} of ${pages.checked} are 404, which would hold back ${decision.jobsAtRisk} of ${totalJobs} jobs ` +
+          `on ${decision.boardsAtRisk} boards, over the guard (${MAX_PAGE_404_JOB_SHARE * 100}% of jobs, ${MAX_PAGE_404_BOARD_SHARE * 100}% of boards). ` +
+          "Not believed: no job removed, no streak moved, these boards are crawled as usual. Has Ashby changed its page addresses?",
+      );
+    }
+
+    if (dryRun) {
+      if (removed.length > 0) log(`DRY RUN: would remove ${pages.removedJobs} jobs of ${removed.length} boards with no hosted page`);
+    } else {
+      const before = new Map(companies.map((c) => [c.slug, c.page404Streak]));
+      const moved = decision.boards.filter((b) => b.streak !== before.get(b.slug));
+      pages.removedJobs = await applyPageChecks(sql, moved, removed);
+    }
+    counters.jobsDeleted += pages.removedJobs;
+    summary.pages = pages;
+
+    const actions = new Map(decision.boards.map((b) => [b.slug, b]));
+    const toFetch: CompanyState[] = [];
+    for (const company of companies) {
+      const { action, streak } = actions.get(company.slug)!;
+      if (action === "fetch") {
+        toFetch.push(company);
+        continue;
+      }
+      const report = {
+        ...emptyReport(company.slug, null),
+        action: "no_page" as const,
+        deletes: action === "remove" ? jobsOf(company.slug) : 0,
+        ms: checks.get(company.slug)?.ms ?? 0,
+      };
+      summary.boards.push(report);
+      log(`${formatReport(report)} (404 streak ${streak}, ${action === "keep" ? `${jobsOf(company.slug)} jobs kept until the next run` : "not fetched"})`);
+    }
+    log(describePages(pages));
+    return { toFetch, removedJobs: pages.removedJobs };
+  }
+}
+
+/** One line, in the crawl's log and again in its closing summary (report.ts). */
+export function describePages(p: PageSummary): string {
+  return (
+    `hosted pages: checked ${p.checked}, no page ${p.missing}${p.believed ? "" : " (NOT BELIEVED, over the guard)"}, unknown ${p.unknown}; ` +
+    `first 404: ${p.keptBoards} boards, ${p.keptJobs} jobs kept; removed: ${p.removedBoards} boards, ${p.removedJobs} jobs; ` +
+    `already out: ${p.outBoards} boards; ${(p.ms / 1000).toFixed(1)} s`
+  );
+}
+
+/** MAX_IN_FLIGHT workers, one request each at a time: never more than 2 in flight (spec §5.6). */
+async function twoAtATime<T>(items: readonly T[], stop: () => boolean, fn: (item: T) => Promise<void>): Promise<void> {
+  const queue = [...items];
+  const worker = async () => {
+    for (;;) {
+      if (stop()) return;
+      const next = queue.shift();
+      if (next === undefined) return;
+      await fn(next);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(MAX_IN_FLIGHT, queue.length) }, worker));
 }

@@ -4,6 +4,7 @@
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { DEAD_AFTER_404S, MAX_CONSECUTIVE_SKIPS } from "./decide";
+import { crawlReportLines } from "./report";
 import { runCrawl, type CrawlOptions, type Embedder } from "./crawl";
 import { createFileFetch, fixtureSlugs } from "./file-fetch";
 import { MIN_GAP_MS } from "./pacer";
@@ -56,8 +57,8 @@ const chunkIds = async (jobId: string) =>
 
 const company = async (slug: string) => {
   const [row] = await db.sql<
-    { name: string | null; etag: string | null; status: string; consecutive_failures: number; job_count: number; last_ok_at: string | null; last_crawled_at: string | null }[]
-  >`select name, etag, status, consecutive_failures, job_count, last_ok_at, last_crawled_at from companies where slug = ${slug}`;
+    { name: string | null; etag: string | null; status: string; consecutive_failures: number; page_404_streak: number; job_count: number; last_ok_at: string | null; last_crawled_at: string | null }[]
+  >`select name, etag, status, consecutive_failures, page_404_streak, job_count, last_ok_at, last_crawled_at from companies where slug = ${slug}`;
   if (!row) throw new Error(`no company ${slug}`);
   return row;
 };
@@ -478,6 +479,190 @@ describe("404s, dead and blocked boards", () => {
   });
 });
 
+describe("boards with no hosted page (PR 11f, spec §5.5)", () => {
+  const nopageBoard = () =>
+    board([job({ id: uuid(1), company: "nopage" }), job({ id: uuid(2), company: "nopage", title: "Data Engineer" })]);
+  const jobsOf = (slug: string) => count("jobs", db.sql`where company_slug = ${slug}`);
+
+  /** `nopage` has 2 of 102 jobs, all stored, and its page has just gone. */
+  async function setUp() {
+    await addCompanies("nopage", "ballast");
+    ashby.boards.set("ballast", board(jobsFor("ballast", 100, 100)));
+    ashby.boards.set("nopage", nopageBoard());
+    await crawl();
+    ashby.pages.set("nopage", 404);
+    ashby.calls.length = 0;
+    ashby.pageCalls.length = 0;
+  }
+
+  it("asks for each page once, with HEAD, before any board; the first 404 skips the board's API request and keeps its jobs", async () => {
+    await setUp();
+    const before = await company("nopage");
+    ashby.boards.set("nopage", board([job({ id: uuid(3), company: "nopage" })]));
+
+    const summary = await crawl();
+
+    expect([...ashby.pageCalls].sort()).toEqual(["HEAD ballast", "HEAD nopage"]);
+    expect(ashby.calls).toEqual(["ballast"]);
+    expect(await jobsOf("nopage")).toBe(2);
+    expect(await company("nopage")).toMatchObject({ etag: before.etag, page_404_streak: 1, job_count: 2, status: "live" });
+    expect(summary.status).toBe("ok");
+    expect(summary.pages).toMatchObject({ checked: 2, missing: 1, believed: true, keptBoards: 1, keptJobs: 2, removedBoards: 0 });
+  });
+
+  it("the second 404 in a row deletes the jobs and clears the ETag; after that nothing is fetched or embedded", async () => {
+    await setUp();
+    await crawl();
+    const summary = await crawl();
+
+    expect(await jobsOf("nopage")).toBe(0);
+    expect(await jobsOf("ballast")).toBe(100);
+    expect(await company("nopage")).toMatchObject({ etag: null, page_404_streak: 2, job_count: 0 });
+    expect(summary.pages).toMatchObject({ removedBoards: 1, removedJobs: 2 });
+    expect(summary.counters.jobsDeleted).toBe(2);
+    expect(await lastRun()).toMatchObject({ status: "ok", jobs_deleted: 2 });
+
+    const embed = fakeEmbedder();
+    const third = await crawl({ embed });
+    expect(ashby.calls).not.toContain("nopage");
+    expect(embed.calls).toHaveLength(0);
+    expect(third.pages).toMatchObject({ missing: 1, outBoards: 1, removedBoards: 0 });
+    expect(await jobsOf("nopage")).toBe(0);
+  });
+
+  it("the page back at 200: that same crawl fetches the unchanged board in full and its jobs return", async () => {
+    await setUp();
+    await crawl();
+    await crawl();
+    ashby.pages.delete("nopage");
+
+    const summary = await crawl();
+
+    expect(summary.boards.find((b) => b.slug === "nopage")).toMatchObject({ action: "ok", httpStatus: 200, inserts: 2 });
+    expect(await jobsOf("nopage")).toBe(2);
+    expect(await company("nopage")).toMatchObject({ page_404_streak: 0, job_count: 2 });
+  });
+
+  it("a 200 between two 404s resets the streak: nothing is removed", async () => {
+    await setUp();
+    await crawl();
+    ashby.pages.delete("nopage");
+    await crawl();
+    ashby.pages.set("nopage", 404);
+    await crawl();
+    expect(await jobsOf("nopage")).toBe(2);
+    expect(await company("nopage")).toMatchObject({ page_404_streak: 1 });
+  });
+
+  it.each<[number | "timeout"]>([[500], [503], [429], [403], [301], ["timeout"]])(
+    "%s, however often, never removes a board: it is crawled as usual after one attempt",
+    async (answer) => {
+      await setUp();
+      ashby.pages.set("nopage", answer);
+      for (let i = 0; i < 4; i++) await crawl();
+      expect(ashby.pageCalls.filter((c) => c === "HEAD nopage")).toHaveLength(4);
+      expect(ashby.calls.filter((c) => c === "nopage")).toHaveLength(4);
+      expect(await jobsOf("nopage")).toBe(2);
+      expect(await company("nopage")).toMatchObject({ page_404_streak: 0 });
+    },
+  );
+
+  it("an unknown answer neither moves a streak of one nor brings back a removed board", async () => {
+    await setUp();
+    await crawl();
+    ashby.pages.set("nopage", 500);
+    await crawl();
+    expect(await company("nopage")).toMatchObject({ page_404_streak: 1, job_count: 2 });
+
+    ashby.pages.set("nopage", 404);
+    await crawl();
+    expect(await jobsOf("nopage")).toBe(0);
+
+    ashby.pages.set("nopage", "timeout");
+    ashby.calls.length = 0;
+    await crawl();
+    expect(ashby.calls).toEqual(["ballast"]);
+    expect(await company("nopage")).toMatchObject({ page_404_streak: 2, job_count: 0 });
+  });
+
+  it("every page 404: not believed, so the corpus, the streaks and the run's status are intact, and every board is still crawled", async () => {
+    await setUp();
+    ashby.pages.set("ballast", 404);
+    const lines: string[] = [];
+
+    for (let day = 0; day < 3; day++) {
+      ashby.calls.length = 0;
+      const summary = await crawl({ log: (l) => lines.push(l) });
+      expect(summary.status).toBe("ok");
+      expect(summary.pages).toMatchObject({ believed: false, missing: 2, keptBoards: 0, removedBoards: 0 });
+      expect([...ashby.calls].sort()).toEqual(["ballast", "nopage"]);
+    }
+    expect(lines.filter((l) => l.startsWith("WARNING: hosted pages"))).toHaveLength(3);
+    expect(await count("jobs")).toBe(102);
+    expect(await company("nopage")).toMatchObject({ page_404_streak: 0 });
+
+    // New jobs still arrive on such a day.
+    ashby.boards.set("ballast", board(jobsFor("ballast", 100, 101)));
+    await crawl();
+    expect(await jobsOf("ballast")).toBe(101);
+  });
+
+  it("removal doesn't count against the crawl's own 20% guard, and holds when that guard aborts the run", async () => {
+    await setUp();
+    await crawl();
+    ashby.boards.set("ballast", board([]));
+    const summary = await crawl();
+    expect(summary).toMatchObject({ status: "aborted", deletionsPlanned: 100 });
+    expect(await jobsOf("nopage")).toBe(0);
+    expect(await jobsOf("ballast")).toBe(100);
+  });
+
+  it(`stops asking after ${MAX_CONSECUTIVE_SKIPS} unknown answers in a row, and crawls every board`, async () => {
+    const slugs = Array.from({ length: 30 }, (_, i) => `slow-${i}`);
+    await addCompanies(...slugs);
+    for (const [i, slug] of slugs.entries()) {
+      ashby.boards.set(slug, board(jobsFor(slug, 100 * (i + 1), 1)));
+      ashby.pages.set(slug, "timeout");
+    }
+    const summary = await crawl();
+    // The second worker may have one more in flight when the tenth lands.
+    expect(ashby.pageCalls.length).toBeLessThanOrEqual(MAX_CONSECUTIVE_SKIPS + 1);
+    expect(summary).toMatchObject({ status: "ok", counters: { ok: 30, jobsAdded: 30 } });
+  });
+
+  it("--dry-run checks the pages, says what would go, and writes nothing", async () => {
+    await setUp();
+    await crawl();
+    const before = await snapshot(db.sql);
+    const lines: string[] = [];
+    const summary = await crawl({ dryRun: true, log: (l) => lines.push(l) });
+    expect(await snapshot(db.sql)).toEqual(before);
+    expect(await company("nopage")).toMatchObject({ page_404_streak: 1 });
+    expect(summary.counters.jobsDeleted).toBe(2);
+    expect(lines.some((l) => /DRY RUN: would remove 2 jobs of 1 boards/.test(l))).toBe(true);
+  });
+
+  it("--refetch skips a held board too; --boards checks only the boards it names", async () => {
+    await setUp();
+    await crawl({ refetch: true });
+    expect(ashby.calls).toEqual(["ballast"]);
+    ashby.pageCalls.length = 0;
+    await crawl({ boards: ["nopage"] });
+    expect(ashby.pageCalls).toEqual(["HEAD nopage"]);
+    expect(await jobsOf("nopage")).toBe(0);
+    expect(await jobsOf("ballast")).toBe(100);
+  });
+
+  it("the summary says how many boards have no page and what became of their jobs", async () => {
+    await setUp();
+    await crawl();
+    const lines = crawlReportLines(await crawl(), null, 1_000, false);
+    expect(lines.find((l) => l.startsWith("hosted pages"))).toMatch(
+      /checked 2, no page 1 .*first 404: 0 boards, 0 jobs kept.*removed: 1 boards, 2 jobs.*already out: 0 boards/,
+    );
+  });
+});
+
 describe("takedowns (spec §5.6)", () => {
   /** A blocked board with 2 jobs, next to `others`' jobs. */
   async function blockedBoard() {
@@ -725,8 +910,13 @@ describe("--fixtures", () => {
   it("crawls the synthetic boards from files through the same code path; a second run is all 304", async () => {
     const dir = path.join(process.cwd(), "fixtures", "synthetic");
     const slugs = await fixtureSlugs(dir);
-    const run = () =>
-      runCrawl({ sql: db.sql, fetch: createFileFetch(dir), clock: instantClock() }, { slugs, minGapMs: 0 });
+    const files = createFileFetch(dir);
+    const hosts = new Set<string>();
+    const recording: typeof fetch = (input, init) => {
+      hosts.add(new URL(String(input)).host);
+      return files(input, init);
+    };
+    const run = () => runCrawl({ sql: db.sql, fetch: recording, clock: instantClock() }, { slugs, minGapMs: 0 });
 
     const first = await run();
     expect(first.status).toBe("ok");
@@ -745,6 +935,9 @@ describe("--fixtures", () => {
     const after = await snapshot(db.sql);
     expect(after.jobs).toBe(before.jobs);
     expect(after.chunks).toBe(before.chunks);
+    // No page checks: a file has no hosted page (PR 11f).
+    expect([...hosts]).toEqual(["api.ashbyhq.com"]);
+    expect(second.pages).toBeNull();
   });
 });
 

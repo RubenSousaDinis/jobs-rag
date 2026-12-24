@@ -3,7 +3,7 @@
 
 import type { Sql } from "postgres";
 import { LOWER_BOUND_NOTE } from "../rag/token-ceiling";
-import type { CrawlSummary } from "./crawl";
+import { describePages, type CrawlSummary } from "./crawl";
 
 export interface DatabaseCounts {
   jobs: number;
@@ -35,9 +35,10 @@ export function crawlReportLines(summary: CrawlSummary, counts: DatabaseCounts |
       `${(summary.deleteShare * 100).toFixed(1)}% of ${summary.totalJobsAtStart}); ` +
       `chunks embedded ${c.chunksEmbedded} (${c.embedTokens} tokens), written pending ${summary.chunksPending}`,
   ];
+  if (summary.pages) lines.push(describePages(summary.pages));
   if (summary.ceilingReached) lines.push(`token ceiling reached: run flagged ceiling_reached. ${LOWER_BOUND_NOTE}`);
   if (summary.embedBudgetReached) lines.push("embed budget reached: later boards were written pending; run `pnpm embed` to finish");
-  lines.push(`requests ${summary.requests}; wall clock ${(wallMs / 1000).toFixed(1)} s`);
+  lines.push(`requests ${summary.requests}${summary.pages ? ` + ${summary.pages.checked} page checks` : ""}; wall clock ${(wallMs / 1000).toFixed(1)} s`);
   if (counts) lines.push(`database now: jobs ${counts.jobs}, chunks ${counts.chunks} (${counts.pending} without a vector)`);
   return lines;
 }

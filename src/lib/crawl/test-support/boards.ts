@@ -3,6 +3,7 @@
 
 import { createHash } from "node:crypto";
 import type { Clock } from "../../ashby/client";
+import { HOSTED_PAGE_ORIGIN } from "../../ashby/hosted-page";
 import { EMBEDDING_DIMENSIONS } from "../../embedding-config";
 import type { Embedder } from "../crawl";
 import { fileEtag, slugFromBoardUrl } from "../file-fetch";
@@ -76,10 +77,15 @@ export function jobsFor(company: string, start: number, n: number): Record<strin
 /**
  * A fake Ashby. Each slug maps to a board body or an HTTP status. Bodies get an ETag from their
  * JSON, so an unchanged board answers 304 to its ETag, as Ashby does. Unknown slugs are 404.
+ *
+ * Hosted pages (PR 11f) are separate: every one is 200 unless `pages` says otherwise, and requests
+ * to them are recorded in `pageCalls`, never in `calls`.
  */
 export class FakeAshby {
   readonly boards = new Map<string, object | number>();
   readonly calls: string[] = [];
+  readonly pages = new Map<string, number | "timeout">();
+  readonly pageCalls: string[] = [];
   latencyMs = 0;
   inFlight = 0;
   maxInFlight = 0;
@@ -88,13 +94,20 @@ export class FakeAshby {
   constructor(private readonly clock?: Clock) {}
 
   readonly fetch: typeof globalThis.fetch = async (input, init) => {
-    const slug = slugFromBoardUrl(String(input)) ?? "";
-    this.calls.push(slug);
+    const url = new URL(String(input));
+    const hosted = url.origin === HOSTED_PAGE_ORIGIN;
+    const slug = hosted ? decodeURIComponent(url.pathname.slice(1)) : (slugFromBoardUrl(url.href) ?? "");
+    (hosted ? this.pageCalls : this.calls).push(hosted ? `${init?.method ?? "GET"} ${slug}` : slug);
     this.inFlight++;
     this.maxInFlight = Math.max(this.maxInFlight, this.inFlight);
     if (this.clock) this.starts.push(this.clock.now());
     try {
       if (this.clock && this.latencyMs > 0) await this.clock.sleep(this.latencyMs);
+      if (hosted) {
+        const page = this.pages.get(slug) ?? 200;
+        if (page === "timeout") throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+        return new Response(null, { status: page });
+      }
       const b = this.boards.get(slug);
       if (b === undefined) return new Response("Not Found", { status: 404 });
       if (typeof b === "number") return new Response(b === 304 ? null : "", { status: b });
