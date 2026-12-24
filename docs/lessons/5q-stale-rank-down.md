@@ -67,9 +67,6 @@ down; no newer answer did. The PRD says when and why the bar changed, because a 
 result is weaker evidence than one set before. The real test is still to come: counting old ads in the
 top 10 on the live site. If they don't fall, or a newer right answer drops, the rule comes out.
 
-The numbers can't say whether people prefer the new order. That needs questions where being recent is
-part of being right, and this set has none.
-
 ## Pitfalls
 
 - **Writing dates into `chunks` changed the search's results.** Every `update` leaves a dead index entry,
@@ -77,8 +74,6 @@ part of being right, and this set has none.
   only `jobs.published_at`, so the test writes only there.
 - **Copies have different dates.** The age label shows the card's own date, while the rule looks at all
   copies. So a card can rank as new while its label says "Posted 8 months ago": a known gap.
-- **The order no longer follows the shown scores.** An old card can sit below one with a lower score.
-  The panel says so; the card doesn't.
 
 ## Try it
 
