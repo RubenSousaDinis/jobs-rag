@@ -1,9 +1,10 @@
 // Counts, in answers to the invented ads of place-ads.ts, the gap lines that are about the job's
 // place. PR 10o. Pure: match-measure.ts prints it for live runs and for the saved answers.
 //
-// A line is about place when a citation of it covers one of the ad's place sentences, or when all it
-// cites is this site's facts block. Read from the citations, not from words, so it doesn't depend on
-// how the model phrased the line. An uncited line can't be counted this way: it is reported apart.
+// A line is about place when a citation of it covers one of the ad's place sentences, or when it
+// cites this site's facts block and quotes the job's location field. An uncited line, and one that
+// cites the facts without quoting the location, can't be counted this way: both are tagged in the
+// printout, to be read by hand.
 
 import { parseAnswer, type JobAssessment, type MatchLine } from "../../src/lib/llm/match/parse-answer";
 import type { MatchResponse } from "../../src/lib/llm/match/response";
@@ -19,11 +20,11 @@ export interface PlaceRow {
   assessment: JobAssessment | null;
 }
 
-export function isPlaceLine(line: MatchLine, placeSentences: readonly string[]): boolean {
-  const citations = line.spans.flatMap((s) => s.citations);
-  const blocks = citations.flatMap((c) => c.blocks);
-  if (blocks.length > 0 && blocks.every((b) => b.kind === "facts")) return true;
-  return placeSentences.some((p) => citations.some((c) => c.citedText.includes(p)));
+const citesFacts = (line: MatchLine) => line.spans.some((s) => s.citations.some((c) => c.includesFacts));
+
+export function isPlaceLine(line: MatchLine, ad: { location: string; placeSentences: readonly string[] }): boolean {
+  if (citesFacts(line) && line.text.includes(ad.location)) return true;
+  return ad.placeSentences.some((p) => line.spans.some((s) => s.citations.some((c) => c.citedText.includes(p))));
 }
 
 export function placeRows(set: PlaceSet, response: MatchResponse): { rows: PlaceRow[]; movedGaps: number } {
@@ -37,7 +38,7 @@ export function placeRows(set: PlaceSet, response: MatchResponse): { rows: Place
       truth: ad.truth,
       verdict: a === null ? "no section" : a.parsed ? a.verdict : "unparsed",
       gaps: gaps.length,
-      placeGaps: gaps.filter((g) => isPlaceLine(g, ad.placeSentences)).map((g) => g.text),
+      placeGaps: gaps.filter((g) => isPlaceLine(g, ad)).map((g) => g.text),
       uncitedGaps: gaps.filter((g) => g.uncited).length,
       assessment: a,
     };
@@ -54,7 +55,7 @@ export function describePlaceRows({ rows, movedGaps }: ReturnType<typeof placeRo
   for (const r of rows) {
     out.push(`  [${r.truth}] ${r.title}: ${r.verdict}, ${r.gaps} gaps, ${r.placeGaps.length} about place`);
     if (!r.assessment?.parsed) continue;
-    for (const g of r.assessment.gaps) out.push(`      G${r.placeGaps.includes(g.text) ? " PLACE" : ""}${g.uncited ? " (uncited)" : ""}: ${g.text}`);
+    for (const g of r.assessment.gaps) out.push(`      G${r.placeGaps.includes(g.text) ? " PLACE" : ""}${citesFacts(g) ? " (cites the facts)" : ""}${g.uncited ? " (uncited)" : ""}: ${g.text}`);
     for (const n of r.assessment.notes) out.push(`      N: ${n.text}`);
   }
   const ruledOut = rows.filter((r) => r.truth === "ruled_out");
