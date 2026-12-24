@@ -16,7 +16,7 @@ import { queryHash, type QueryEmbedder } from "../../rag/query-cache";
 import { fillStandInVectors, loadFixtureCorpus, standInVector } from "../../rag/test-support/corpus";
 import type { SearchClient, SearchOutcome } from "../../search/client";
 import type { AnswerRequest } from "./answer-request";
-import { countedOf } from "./serialise";
+import { countedOf, outcomeLine } from "./serialise";
 import { splitSentences } from "./sentences";
 import { ANSWER_TIMEOUT_MS, MATCH_WORST_CASE_MS, matchCv, MATCHES_PER_DAY, MESSAGES, PROFILE_TIMEOUT_MS, type MatchClient, type MatchDeps, type MatchErrorEvent, type MatchOutcome, type MatchStepEvent } from "./match";
 import type { ProfileRequest } from "./profile";
@@ -44,6 +44,7 @@ import {
   textBlock,
   type Answer,
 } from "./test-support";
+import { outcomeLineSchema } from "./wire";
 
 let tdb: TestDatabase;
 let nowMs = 0;
@@ -148,6 +149,24 @@ describe("a match that works", () => {
       expect(c.options.maxRetries).toBe(0);
       expect(c.options.signal).toBeInstanceOf(AbortSignal);
     }
+  });
+});
+
+describe("PR 10o (#8): a gap that is only the job's place", () => {
+  it("reaches the page as one of the other lines, with no gaps left, and the count stays off the wire", async () => {
+    const { client } = fake((p) => {
+      if (!isAnswer(p)) return profileResponse(PROFILE);
+      const first = p.messages[0].content[0]!;
+      if (first.type !== "search_result") throw new Error("expected a search result first");
+      const facts = { type: "search_result_location", source: first.source, title: first.title, cited_text: first.content[0]!.text, search_result_index: 0, start_block_index: 0, end_block_index: 1 };
+      return answerResponse([textBlock(`### ${first.source}\nVerdict: strong\nReasons:\n- You know Dart.\nGaps:\n- `), textBlock("Remote – US and Canada only", [facts])]);
+    });
+    const o = matched(await matchCv(deps(client), { cv: CV, ip: IP }));
+    expect(o.answer).toMatchObject({ ok: true, movedGaps: 1 });
+    const line = outcomeLineSchema.parse(JSON.parse(JSON.stringify(outcomeLine(o))));
+    if (line.outcome.status !== "matched") throw new Error("expected matched");
+    expect(line.outcome.jobs[0]!.assessment).toMatchObject({ verdict: "strong", gaps: [], notes: [{ text: "Remote – US and Canada only" }] });
+    expect(line.outcome.answer).not.toHaveProperty("movedGaps");
   });
 });
 

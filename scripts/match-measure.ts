@@ -329,9 +329,14 @@ async function runMatch(cvName: string | null, opts: { record: boolean; key?: st
       const answer = calls.find((c) => c.kind === "answer")?.response;
       if (!answered || !answer) throw new Error("not saved: the match did not answer");
       // Only the fields the parser reads, so the file stays small.
-      const { model, stop_reason, content, usage } = recordableResponse(answer);
-      const response = { model, stop_reason, content: content.filter((b) => b.type !== "thinking"), usage: { input_tokens: usage.input_tokens, output_tokens: usage.output_tokens } } as MatchResponse;
-      writeFileSync(PLACE_ANSWERS_FILE, `${JSON.stringify([...readPlaceAnswers(), { ...opts.place, usd: matchUsd.toFixed(6), response }], null, 1)}\n`);
+      const { model, stop_reason, usage } = answer;
+      const content = answer.content.flatMap((b) => {
+        if (b.type !== "text") return b.type === "fallback" ? [b] : [];
+        const citations = b.citations?.map((c) => ({ ...c, title: undefined }));
+        return [{ type: b.type, text: b.text, ...(citations?.length ? { citations } : {}) }];
+      });
+      const response = { model, stop_reason, content, usage: { input_tokens: usage.input_tokens, output_tokens: usage.output_tokens } } satisfies MatchResponse;
+      writeFileSync(PLACE_ANSWERS_FILE, `[\n${[...readPlaceAnswers(), { ...opts.place, usd: matchUsd.toFixed(6), response }].map((r) => JSON.stringify(r)).join(",\n")}\n]\n`);
       for (const l of describePlaceRows(placeRows(opts.place.set, answer))) console.log(l);
     }
     if (opts.record) {
