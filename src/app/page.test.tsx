@@ -89,9 +89,9 @@ describe("layout and semantics (handoff 4)", () => {
   it("the Job line is the ad's cited sentence in curly quotes, and the CV side is the model's", async () => {
     const { container } = await renderHome();
     const dd = container.querySelectorAll(".ex .pair dd");
-    expect(dd[0]!.textContent).toBe("Django services for loan applications and repayments at a lending start-up (2019 to 2022), plus 7 years of backend work in Python.");
-    expect(dd[1]!.textContent).toBe("“Three or more years building backend systems in Python, with Django in production”1");
-    expect(container.querySelector(".ex-job")!.textContent).toBe("Strong fitBackend Engineer, Bank FeedsQuarrylane");
+    expect(dd[0]!.textContent).toBe("7 years as a backend engineer, mostly Python with Django services at a lending start-up.");
+    expect(dd[1]!.textContent).toBe("“Six or more years of backend engineering, mostly in Python, with real production experience of Django”1");
+    expect(container.querySelector(".ex-job")!.textContent).toBe("Strong fitSenior Backend Engineer, LedgerQuarrylane");
   });
 
   it("the passage starts closed; the source button opens it and keeps focus, with the sentence marked", async () => {
@@ -105,10 +105,10 @@ describe("layout and semantics (handoff 4)", () => {
     expect(button.getAttribute("aria-expanded")).toBe("true");
     expect(passage.hidden).toBe(false);
     expect(document.activeElement).toBe(button);
-    expect(passage.querySelector("mark")!.textContent).toBe("Three or more years building backend systems in Python, with Django in production");
+    expect(passage.querySelector("mark")!.textContent).toBe("Six or more years of backend engineering, mostly in Python, with real production experience of Django");
     expect(passage.querySelector("cite")!.textContent).toBe("From the ad, under “You'll need”");
     // Part of the passage, cut at a blank line, with the cut shown, and without the ad's "- " markers.
-    expect(passage.querySelector("p")!.textContent).toMatch(/^Three or more years[^]*in the wrong currency …$/);
+    expect(passage.querySelector("p")!.textContent).toMatch(/^Six or more years[^]*what you changed …$/);
     expect(passage.querySelector("p")!.textContent).not.toMatch(/(^|\n)- /);
   });
 
@@ -163,8 +163,8 @@ describe("caption and View the ad by kind (test 3)", () => {
     expect(container.querySelector(".ex-cap")!.textContent).toBe("Example: an invented CV, today’s open ad.");
     fireEvent.click(screen.getByRole("button", { name: "1 Checked · show it in the ad" }));
     // PR 7h: in the installed app the same tab would replace the app, which may have no Back button to return.
-    const view = screen.getByRole("link", { name: "View the ad: Backend Engineer, Bank Feeds (opens in a new tab)" });
-    const job = outcome.jobs.find((j) => j.job.title === "Backend Engineer, Bank Feeds")!;
+    const view = screen.getByRole("link", { name: "View the ad: Senior Backend Engineer, Ledger (opens in a new tab)" });
+    const job = outcome.jobs.find((j) => j.job.title === "Senior Backend Engineer, Ledger")!;
     expect(view.getAttribute("href")).toBe(new URL(job.job.jobUrl).href);
     expect(view.getAttribute("target")).toBe("_blank");
     expect(view.getAttribute("rel")).toBe("noopener noreferrer");
@@ -230,7 +230,7 @@ describe("untrusted text (test 6, Design 10's rule)", () => {
     const o = file.outcome as Outcome;
     const jobs = o.jobs.map((j) => {
       const a = j.assessment;
-      if (a?.parsed !== true || j.job.title !== "Backend Engineer, Bank Feeds") return j;
+      if (a?.parsed !== true || j.job.title !== "Senior Backend Engineer, Ledger") return j;
       const reasons = a.reasons.map((l) => {
         if (!l.pair) return l;
         const job = {
@@ -251,10 +251,10 @@ describe("untrusted text (test 6, Design 10's rule)", () => {
     const { container } = await renderHome();
     const figure = container.querySelector("figure.ex")!;
     expect(figure.querySelector("b")).toBeNull();
-    expect(figure.textContent).toContain(`${b}Backend Engineer, Bank Feeds`);
+    expect(figure.textContent).toContain(`${b}Senior Backend Engineer, Ledger`);
     expect(figure.textContent).toContain(`${b}Quarrylane`);
-    expect(figure.textContent).toContain(`${b}Django services`);
-    expect(figure.querySelector("blockquote p")!.textContent).toContain(`${b}- Three or more`);
+    expect(figure.textContent).toContain(`${b}7 years`);
+    expect(figure.querySelector("blockquote p")!.textContent).toContain(`${b}- Six or more`);
     expect(figure.querySelector("cite")!.textContent).toContain(`under “${b}”`);
   });
 });

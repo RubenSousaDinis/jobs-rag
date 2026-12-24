@@ -48,8 +48,8 @@ const USAGE = "usage: tsx scripts/match-measure.ts setup | models | run <cv> [--
 
 /** A backstop above one answer's worst-case reservation; the budget is RUN_BUDGET_USD. */
 const RUN_CAPS: BudgetCaps = { dayMicros: 1_500_000, monthMicros: 1_500_000 };
-/** The CTO's approval for PR 5q's re-recording: $0.30 in all (1 match, estimate ~$0.09). PR 10m's was $1.50. */
-const RUN_BUDGET_USD = 0.3;
+/** The CTO's approval for PR 10m's run: $1.50 in all (6 matches, estimate ~$0.55). PR 10h's was $0.60. */
+const RUN_BUDGET_USD = 1.5;
 /** What one match may cost before the run stops (10b's dearest was $0.087; the bar is $0.11). */
 const MATCH_MAX_USD = 0.12;
 /** 20 matches are two rows each; a few more for the 401 and failures. */

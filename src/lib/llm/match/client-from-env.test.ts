@@ -253,11 +253,13 @@ describe("matchCv with the page's client", () => {
 
   it("replay: the recorded match (fixtures/cv/backend-payments.txt) answers on this fresh build of the fixture corpus, with no network", async () => {
     // Recorded by scripts/match-measure.ts after PR 5f's tie order, words-only search at the corpus
-    // date, as here; re-recorded by PR 10m for its prompt and by PR 5q for its order. A request that differs by one byte from
+    // date, as here; re-recorded by PR 10m for its prompt. A request that differs by one byte from
     // the recorded one would miss.
+    // The recording predates PR 5q's rank-down of old ads, which changes the jobs this CV is sent
+    // with, so the search runs with that rule off. The next re-recording (#8) removes this.
     const cv = readFileSync(path.join(process.cwd(), "fixtures", "cv", "backend-payments.txt"), "utf8");
     const client = matchClientFromEnv({ LLM_MODE: "replay" })!;
-    const o = await matchCv({ ...depsWith(client), onError: () => {} }, { cv, ip: TEST_IP });
+    const o = await matchCv({ ...depsWith(client), search: inProcessSearch(tdb.sql, null, undefined, { staleFactor: 1 }), onError: () => {} }, { cv, ip: TEST_IP });
     if (o.status !== "matched") throw new Error(`expected matched, got ${o.status}`);
     expect(o.answer.ok).toBe(true);
     expect(o.jobs).toHaveLength(8);

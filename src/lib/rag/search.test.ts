@@ -382,9 +382,10 @@ describe("text mode, no keys: exact-term needles", () => {
   it.each(NEEDLES.filter((n) => n.group === "exact-term").map((n) => [n.id, n] as const))(
     "%s: every answer at the top",
     async (id, needle) => {
-      // About words, not age: E3's answer is an ad older than 180 days, which PR 5q ranks one place
-      // lower (search-stale.test.ts), so the demotion is off here.
-      const r = await search({ sql: db.sql, embedder: null, now, variant: { staleFactor: 1 } }, { query: EXACT_QUERIES[id]!, mode: "text" });
+      // About words, not age: E3's one answer is an ad older than 180 days, which PR 5q ranks one
+      // place lower (search-stale.test.ts), so for E3 alone the demotion is off.
+      const variant = id === "E3" ? { staleFactor: 1 } : undefined;
+      const r = await search({ sql: db.sql, embedder: null, now, variant }, { query: EXACT_QUERIES[id]!, mode: "text" });
       expect(r.mode).toEqual({ requested: "text", used: "text", degraded: null });
       const n = needle.answers.length;
       // Ranks 1..n: the answers, and only they, fill the top of the list.

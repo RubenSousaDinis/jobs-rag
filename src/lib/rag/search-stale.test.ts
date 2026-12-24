@@ -56,8 +56,9 @@ describe("stale ads in Most relevant order (PR 5q)", () => {
 
     await age(upper, STALE_AFTER_DAYS + 1);
     const r = await run();
+    expect(ids(r)).toContain(lower);
     expect(ids(r).indexOf(upper)).toBeGreaterThan(ids(r).indexOf(lower));
-    // Demoted, never removed: it is still on the page.
+    // Moved down, not filtered out: this far from the cut it stays on the page.
     expect(ids(r)).toContain(upper);
   });
 
@@ -67,6 +68,7 @@ describe("stale ads in Most relevant order (PR 5q)", () => {
 
     await age(top.jobId, 400);
     const r = await run();
+    expect(ids(r)).toEqual(expect.arrayContaining([top.jobId, weak.jobId]));
     expect(ids(r).indexOf(top.jobId)).toBeLessThan(ids(r).indexOf(weak.jobId));
     // The card keeps its fused score: the note's sum line (src/lib/ui/note.ts) must still add up.
     expect(r.jobs.find((j) => j.jobId === top.jobId)!.score).toBe(top.score);

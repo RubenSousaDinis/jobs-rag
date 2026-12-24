@@ -49,7 +49,9 @@ Status: **CEO-approved 2026-12-19.** Brainstorm: `docs/product/ideas/2026-12-19-
 - [ ] The eval's top-5 relevance **for gold answers posted 180 days ago or less** does not drop versus
       the last saved run (CTO's evidence in the PR).
       *Amended on 2026-12-24 **after** seeing the result (recall@5 51 → 50 of 57, MRR 0.904 → 0.844).
-      The original bar covered every gold answer, and the change did not meet it.*
+      The original bar covered every gold answer, and the change did not meet it. The CPO's
+      reason: the old wording contradicted the feature, because the gold set ignores age and every
+      answer that moved down is older than 180 days, which is what the rank-down is for.*
 
 ## States
 

@@ -8,7 +8,7 @@
 // An answer's age is its own posting date, as the criterion says. The ranking rule looks at every
 // retrieved copy of an ad (group.ts, demoteStale), so the two can disagree about one ad.
 
-import { STALE_AFTER_DAYS } from "../src/lib/rag/group";
+import { isStale, STALE_AFTER_DAYS } from "../src/lib/rag/group";
 
 /** The rank PRD 008 counts to. */
 export const AGE_TOP = 5;
@@ -28,24 +28,20 @@ export interface AgeSplit {
   cards: { shown: number; old: number };
 }
 
-export function isOld(at: Date | null, now: Date): boolean {
-  return at !== null && now.getTime() - at.getTime() > STALE_AFTER_DAYS * 86_400_000;
-}
-
 export function byAge(queries: readonly AgedQuery[], postedAt: ReadonlyMap<string, Date | null>, now: Date): AgeSplit {
   const split: AgeSplit = { recent: { answers: 0, inTop: 0 }, old: { answers: 0, inTop: 0 }, cards: { shown: 0, old: 0 } };
   for (const q of queries) {
     q.answers.forEach((id, i) => {
       const at = postedAt.get(id);
       if (at === undefined) throw new Error(`gold answer ${id} is not in the corpus`);
-      const side = isOld(at, now) ? split.old : split.recent;
+      const side = isStale(at, now) ? split.old : split.recent;
       const rank = q.ranks[i] ?? null;
       side.answers++;
       if (rank !== null && rank <= AGE_TOP) side.inTop++;
     });
     for (const p of q.posted) {
       split.cards.shown++;
-      if (isOld(p === null ? null : new Date(p), now)) split.cards.old++;
+      if (isStale(p === null ? null : new Date(p), now)) split.cards.old++;
     }
   }
   return split;

@@ -42,9 +42,9 @@ export const TRIED: readonly TriedEntry[] = [
     before: "771bc2e",
     after: "0afa4a8",
     tried:
-      "An ad posted more than 180 days ago now ranks as if its score were nine tenths of what it is. It stays on the page; it only gives way to newer ads that matched about as well. An ad with no date is left alone.",
+      "When every copy of an ad that the search finds is more than 180 days old, the ad ranks by nine tenths of its score. It gives way to newer ads that matched about as well, and one near the end of the 20 results can drop off them. An ad with no date is left alone. This run is of the code: the live site ranks this way only from the next update of its search service.",
     decided:
-      "Kept, although the first right answer came back lower: these questions don't care how old an ad is, and every right answer that moved down is one of the six old ones. Newer right answers moved up, and one came back into the top 10.",
+      "Kept, although it failed the bar we had set: no right answer may leave the top five, and one did. We changed the bar after seeing this result, so it now counts only right answers posted in the last 180 days. These questions ignore how old an ad is, and every right answer that moved down is one of the six old ones. Newer right answers moved up, and one came back into the top 10.",
     also:
       "A gentler and a harsher demotion, and putting every newer ad before every old one. The gentler one barely moved old ads; the harsher ones pushed old right answers off the first page of ten. No run of these was saved, so no number is shown here.",
     alsoRef: "docs/lessons/5q-stale-rank-down.md",

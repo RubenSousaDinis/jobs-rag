@@ -8,9 +8,9 @@
 ## The concept
 
 Relevance and freshness are different questions. A job ad posted eight months ago can match a query
-perfectly and still be a bad result, because the role may be filled. In our first real corpus, 12% of ads
-were older than 180 days (measured). [PRD 008](../product/prd/008-job-age-and-newest.md) asks for those ads
-to rank lower than equally relevant newer ones, never to disappear.
+perfectly and still be a bad result, because the role may be filled. In our first
+sample of real ads (940 jobs, [spec §13](../spec.md#13-measurements)), 12% were older than 180 days. [PRD 008](../product/prd/008-job-age-and-newest.md) asks for those ads
+to rank lower than equally relevant newer ones.
 
 There are three ways to say "lower" after a ranker has done its work:
 
@@ -18,8 +18,8 @@ There are three ways to say "lower" after a ranker has done its work:
 - a **partition**: every fresh result first, then every old one;
 - a **score factor**: an old result ranks by its score times a number below 1.
 
-A tie-break does almost nothing here: reciprocal rank fusion (RRF) gives each passage 1/(60 + rank),
-so two jobs rarely share a score exactly. A partition does too much: an old ad that is the only exact
+A tie-break is too weak: reciprocal rank fusion (RRF) gives each passage 1/(60 + rank), so an old ad
+one rank above a newer one has a higher score, and stays above it. A partition does too much: an old ad that is the only exact
 match for "OCaml compiler" would rank below any fresh ad that shares a common word. The factor is the
 middle ground. With a factor of 0.9, an old card at rank r ties a
 fresh one at rank (60 + r) / 0.9 − 60: the first card gives up about 7 places, the 20th about 9. So
@@ -31,11 +31,11 @@ it gives way to fresh cards that matched about as well, and stays above much wea
   re-sorts the cards. A card is old only when every copy found has a date older than 180 days: one copy
   posted last week in another city means the ad is live, and a missing date proves nothing.
 - [`search.ts`](../../../../blob/lesson-5q/src/lib/rag/search.ts): `search()` calls it **before** the cut
-  to 20 cards, so an old card can fall off the page and a newer one come in. The dates were already in a
+  to 20 cards, so an old card near the end can drop off the results and a newer one come in. The dates were already in a
   row the search reads, so it costs no query. The CV match uses the same search and gets the rule too.
-- The card keeps its own score, because its note shows how that score adds up. The result carries the rule
-  it was ranked with (`staleRule`), and the "under the hood" panel prints it.
-- [`search-stale.test.ts`](../../../../blob/lesson-5q/src/lib/rag/search-stale.test.ts): six tests through
+- The card keeps its own score, because its note shows how that score adds up. The result carries
+  its rule (`staleRule`), and the "under the hood" panel prints it.
+- [`search-stale.test.ts`](../../../../blob/lesson-5q/src/lib/rag/search-stale.test.ts): eight tests through
   `search()`. Every job is first made new, so the starting order is the order without the rule.
 - [`by-age.ts`](../../../../blob/lesson-5q/eval/by-age.ts): the eval now splits its top 5 by the age of the
   ad, and `--stale-factor` runs it with another factor (1 is no rule).
@@ -71,10 +71,8 @@ top 10 on the live site. If they don't fall, or a newer right answer drops, the 
 
 - **Copies have different dates.** The age label shows the card's own date, while the rule looks at all
   copies. So a card can rank as new while its label says "Posted 8 months ago": a known gap.
-
 - **Merged is not live.** The page deploys on merge, but the search service deploys later, and only then does
-  the live order change. A sentence built from the page's own constants would describe a rule that isn't
-  running yet. So the page says only what the service reports.
+  the live order change. So the page describes only the rule the service reports.
 
 ## Try it
 
@@ -84,6 +82,6 @@ pnpm eval --corpus fixture --stale-factor 1
 pnpm eval --corpus fixture
 ```
 
-Compare the last two outputs: which answers moved, and how old are they? Then change `STALE_FACTOR` in
+Which answers moved between the last two, and how old are they? Then change `STALE_FACTOR` in
 `src/lib/rag/group.ts` to 0 and run the tests again. The "much more relevant" test fails, because a
 partition sends the best match below every newer card.

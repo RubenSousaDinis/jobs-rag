@@ -11,6 +11,7 @@ import { connect } from "../src/lib/db/client";
 import { resolveDatabaseUrl } from "../src/lib/db/config";
 import type { TestDatabase } from "../src/lib/db/test-support/db";
 import { exportFixtureVectors } from "../src/lib/rag/fixture-vectors";
+import { isStale } from "../src/lib/rag/group";
 import { queryHash } from "../src/lib/rag/query-cache";
 import { EMBEDDING_REQUEST_DIMENSIONS } from "../src/lib/embedding-config";
 import { CORPUS_DIR, fillStandInVectors, standInVector } from "../src/lib/rag/test-support/corpus";
@@ -200,13 +201,12 @@ describe("text mode on the fixture corpus (the CI gate)", () => {
     const off = await runFixtureEval(db.sql, GOLD_FIXTURE, "text", null, { staleFactor: 1 });
     const on = await runFixtureEval(db.sql, GOLD_FIXTURE, "text", null);
     const answers = await answerJobs(db.sql, GOLD_FIXTURE);
-    const cutoff = Date.parse(CORPUS_DATE) - 180 * 86_400_000;
+    const now = new Date(CORPUS_DATE);
     const recentInTop5 = (run: typeof on) =>
       run.queries.flatMap((r) =>
         r.query.answers.filter((id, i) => {
-          const at = answers.get(id)!.publishedAt;
           const rank = r.score.ranks[i] ?? null;
-          return rank !== null && rank <= 5 && (at === null || at.getTime() >= cutoff);
+          return rank !== null && rank <= 5 && !isStale(answers.get(id)!.publishedAt, now);
         }).map((id) => `${r.query.id} ${id}`),
       );
     const before = recentInTop5(off);

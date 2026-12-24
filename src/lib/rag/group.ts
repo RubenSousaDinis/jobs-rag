@@ -144,7 +144,8 @@ export function collapseCopies<T extends { jobId: string }>(hits: readonly T[], 
 
 /**
  * An ad posted more than this many days before the search's clock is stale (PRD 008, Flow 1): 12% of
- * the pilot's ads (spec §19 Q7). Its card ranks lower in Most relevant order; it is never removed.
+ * the ads sampled in spec §13. Its card ranks lower in Most relevant order, so one near the end of the
+ * list can drop off the results.
  */
 export const STALE_AFTER_DAYS = 180;
 
@@ -152,11 +153,17 @@ export const STALE_AFTER_DAYS = 180;
  * A stale card's score is multiplied by this to rank it (PR 5q). In RRF terms a stale card at rank r
  * of one list ties a fresh one at rank (60 + r) / 0.9 − 60: the 1st gives up about 7 places, the
  * 20th about 9. So it falls behind fresh cards of near-equal score and stays ahead of much weaker
- * ones. Chosen before the eval ran, by that arithmetic; the eval only checked it did no harm
- * (lesson 5q). A partition (every fresh card first) was the rejected alternative: it hides a stale
+ * ones. Chosen before the eval ran, by that arithmetic. It has a cost: on the fixture eval MRR fell from
+ * 0.904 to 0.844 and top-5 answers from 51 to 50 of 57 (eval/results.json, rows 771bc2e and 0afa4a8),
+ * which failed PRD 008's original bar (lesson 5q). A partition (every fresh card first) was the rejected alternative: it hides a stale
  * exact match behind any fresh word overlap.
  */
 export const STALE_FACTOR = 0.9;
+
+/** Posted more than STALE_AFTER_DAYS before `now`. No date is no evidence of age: not stale. */
+export function isStale(publishedAt: Date | null | undefined, now: Date): boolean {
+  return publishedAt != null && now.getTime() - publishedAt.getTime() > STALE_AFTER_DAYS * 86_400_000;
+}
 
 /**
  * Cards re-ordered with stale ones demoted. A card is stale when every retrieved copy has a date and
@@ -170,14 +177,9 @@ export function demoteStale<T extends { score: number }>(
   now: Date,
   factor = STALE_FACTOR,
 ): Card<T>[] {
-  const cutoff = now.getTime() - STALE_AFTER_DAYS * 86_400_000;
-  const isStale = (c: Card<T>) =>
-    c.retrievedCopies.every((id) => {
-      const at = publishedAtOf.get(id);
-      return at != null && at.getTime() < cutoff;
-    });
+  const allStale = (c: Card<T>) => c.retrievedCopies.every((id) => isStale(publishedAtOf.get(id), now));
   return cards
-    .map((card) => ({ card, rankScore: isStale(card) ? card.hit.score * factor : card.hit.score }))
+    .map((card) => ({ card, rankScore: allStale(card) ? card.hit.score * factor : card.hit.score }))
     .sort((a, b) => b.rankScore - a.rankScore)
     .map(({ card }) => card);
 }
