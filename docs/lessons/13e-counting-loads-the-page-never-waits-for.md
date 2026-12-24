@@ -9,7 +9,7 @@
 
 After a launch you want to know which link brought people. The usual answer is an analytics script in
 the page. This site promises no third-party script and no cookie, so the server counts instead: one
-number per day, per page and per site the visitor came from. Nothing else about the load is kept.
+number per day, per page and per site or app the visitor came from. Nothing else about the load is kept.
 
 A counter like that is the least important thing in the request. If it breaks, nobody should notice
 except the person reading the numbers. So the design question isn't how to count. It is how to make
@@ -34,26 +34,28 @@ The idea is to separate the answer from the work. The server sends the page, and
   the built app with a working database and with three broken ones.
 - PR: 13e
 
-The visitor's browser writes the `Referer` header, so anyone can put anything in it. The code keeps a
-host name only, sends whatever isn't a public host name to `(unreadable)`, and keeps 200 outside hosts a
-day. Later ones become `(other)`. The cap is read without a lock, so loads arriving together can pass it:
-by at most the number of connections writing at once, less one. The test does it with 20 connections.
+The counter is off unless `PAGE_LOADS=on`, so merging the code changes nothing until someone decides to.
+
+The visitor's browser writes the `Referer` header, so anyone can put anything in it. The code keeps the
+name of the site or Android app only, sends anything else to `(unreadable)`, and keeps about 200 outside
+names a day. Later ones become `(other)`. The cap is read without a lock, so loads arriving together can
+pass it: by at most the number of connections writing at once, less one.
 
 ## What was measured
 
-Ten loads of each page in each state, next to ten loads that aren't counted because they say they are
-Googlebot. Same server, same database, same moment. This is `/about`, on a laptop:
+Ten loads of the home page in each state, in turn with ten that aren't counted because they say they are
+Googlebot. Same server, same database, on a laptop. The last two rows differ only in the code:
 
 | State of the database | Counted: median (slowest) | Not counted: median (slowest) | Measured / estimated | Command |
 |---|---|---|---|---|
-| Working | 2.5 ms (2.5) | 2.3 ms (3.2) | measured | `pnpm build && pnpm test:built` |
-| Table missing | 3.2 ms (4.5) | 2.6 ms (4.5) | measured | same |
-| Unreachable | 2.6 ms (3.0) | 2.3 ms (2.5) | measured | same |
-| Takes the connection, never answers | 2.3 ms (2.5) | 2.2 ms (3.3) | measured | same |
-| Lost: wait for the count. `/`, never answers | 10.3 ms (3,055) | 9.4 ms (14) | measured | "Try it", below |
+| Working | 6.1 ms (9.0) | 4.8 ms (8.8) | measured | `pnpm build && pnpm test:built` |
+| Table missing | 8.7 ms (16.6) | 6.6 ms (13.9) | measured | same |
+| Unreachable | 6.6 ms (15.4) | 6.3 ms (13.0) | measured | same |
+| Takes the connection, never answers | 8.0 ms (17.7) | 6.2 ms (14.0) | measured | same |
+| The same. Lost: the page waits for the count | 8.2 ms (3,037) | 7.9 ms (13.2) | measured | "Try it", below |
 
-"Table missing" is a normal state here: the app is deployed before its migration runs. It starts counting
-by itself once the table exists.
+`/match` is the exception in the fourth state. It reads that database itself, and its slowest load took
+about 330 ms, counted or not. The counter doesn't cause that, and it can't fix it.
 
 An analytics product lost before any measurement, because it adds a script to the page. Counting inside
 the pages lost too, because the pages built ahead would never count.
@@ -63,7 +65,8 @@ the pages lost too, because the pages built ahead would never count.
 - **The median hid the bug.** The first version of the speed test compared medians. I broke the code on
   purpose, so that the page waited for the counter, and the test passed. One load took 3 seconds. The
   other nine were quick, because the database client fails fast for a while after a failed connection.
-  The test now compares the slowest load.
+  The test now compares the slowest
+  load. It catches a page that stalls, not one that got a little slower.
 - **Next hides its own headers.** When you follow a link inside a Next app, the browser fetches data, not
   a page, and marks it with an `rsc` header. Next removes that header before the proxy sees the request.
   The rule reads the browser's `Sec-Fetch-Dest` header instead: `document` is a page being opened.
@@ -76,7 +79,8 @@ the pages lost too, because the pages built ahead would never count.
   when the connection has gone silent. Without a limit on the client, the test for that case was still
   waiting when its 60 seconds ran out.
 - **"The last migration" moves.** An older test undid the newest migration to run it again. Adding a
-  migration broke it. It now names the one it means.
+  migration broke it. It now undoes that one and every later one, so the next migration
+  still has to add its undo there.
 - None of this ran on Vercel. There, what the proxy does to the caching of the built-ahead pages is still
   to be checked.
 

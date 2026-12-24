@@ -10,10 +10,10 @@ export function parseDays(args: string[]): number {
   return days;
 }
 
-const NOTES = `(none)        no referrer was sent: a typed address, a bookmark, most apps, a link that hides it
+const NOTES = `(none)        no referrer was sent: a typed address, a bookmark, some apps, a link that hides it
 (own)         a page of this site: the links in its header and footer, for example
 (unreadable)  neither a public website nor an Android app
-(other)       sites and apps past the first 200 of that day, about
+(other)       sites and apps past about the first 200 of that day
 
 An Android app shows as its package name, such as com.linkedin.android.
 
