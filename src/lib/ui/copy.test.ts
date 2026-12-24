@@ -319,9 +319,9 @@ describe("the panel", () => {
 
   it("fusion, both modes", () => {
     expect(fusionText(makeResult())).toBe(
-      "Both searches run inside your filters: 200 passages ranked by meaning, 87 by words. A passage scores 1/(60 + rank) in each list, added. A job keeps its best passage’s score, and copies of one ad collapse into one card.",
+      "Both searches run inside your filters: 200 passages ranked by meaning, 87 by words. A passage scores 1/(60 + rank) in each list, added. A job keeps its best passage’s score, and copies of one ad collapse into one card. An ad posted more than 180 days ago ranks by its score × 0.9; the score shown is unchanged.",
     );
-    expect(fusionText(asDegraded(makeResult(), "timeout"))).toBe("Word search only. Search by meaning did not run, so nothing was fused: a passage scores 1/(60 + its rank by words).");
+    expect(fusionText(asDegraded(makeResult(), "timeout"))).toBe("Word search only. Search by meaning did not run, so nothing was fused: a passage scores 1/(60 + its rank by words). An ad posted more than 180 days ago ranks by its score × 0.9; the score shown is unchanged.");
   });
 
   it("timings: the stages present, in order, with their notes and widths against the slowest", () => {

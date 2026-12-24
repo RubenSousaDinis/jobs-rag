@@ -8,5 +8,6 @@ import "server-only";
 
 export { MATCHED_CHUNKS_MAX, MAX_DF, SEARCH_DEPTH } from "../rag/search";
 export { RRF_K } from "../rag/fuse";
+export { STALE_AFTER_DAYS, STALE_FACTOR } from "../rag/group";
 export { QUERY_EMBED_TIMEOUT_MS } from "../search/embedder";
 export { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL } from "../embedding-config";

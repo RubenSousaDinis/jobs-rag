@@ -382,7 +382,9 @@ describe("text mode, no keys: exact-term needles", () => {
   it.each(NEEDLES.filter((n) => n.group === "exact-term").map((n) => [n.id, n] as const))(
     "%s: every answer at the top",
     async (id, needle) => {
-      const r = await run({ query: EXACT_QUERIES[id]!, mode: "text" });
+      // About words, not age: E3's answer is an ad older than 180 days, which PR 5q ranks one place
+      // lower (search-stale.test.ts), so the demotion is off here.
+      const r = await search({ sql: db.sql, embedder: null, now, variant: { staleFactor: 1 } }, { query: EXACT_QUERIES[id]!, mode: "text" });
       expect(r.mode).toEqual({ requested: "text", used: "text", degraded: null });
       const n = needle.answers.length;
       // Ranks 1..n: the answers, and only they, fill the top of the list.
@@ -934,7 +936,8 @@ describe("vector side, on stand-in vectors", () => {
 
   // Pins the ranking against the definition (spec §7), recomputed here from the two raw chunk lists
   // with nothing from group.ts: RRF over chunks, a job at its first (best) chunk, one card per
-  // dedupe_key at its best job. Whatever the card carries (PR 5c added the matched passages), the
+  // dedupe_key at its best job, then (PR 5q) a card whose every retrieved copy is older than 180
+  // days at 0.9 of its score. Whatever the card carries (PR 5c added the matched passages), the
   // same query must return the same jobs in the same order. Passed on main before PR 5c too.
   it.each([
     ["text", { query: "senior backend python", mode: "text" }],
@@ -951,11 +954,21 @@ describe("vector side, on stand-in vectors", () => {
     const terms = await queryTerms(db.sql, request.query);
     const byText = await textSide(db.sql, terms.kept, request.filters, now());
     const byVector = request.mode === "text" ? [] : await vectorSide(db.sql, embedding, request.filters, now(), "exact");
-    const jobsInOrder = [...new Set(rrf<ChunkHit>([byVector, byText]).map((f) => f.item.jobId))];
-    const keys = await db.sql<{ id: string; dedupe_key: string }[]>`select id, dedupe_key from jobs where id = any(${jobsInOrder}::uuid[])`;
+    const fused = rrf<ChunkHit>([byVector, byText]);
+    const scoreOf = new Map<string, number>();
+    for (const f of fused) if (!scoreOf.has(f.item.jobId)) scoreOf.set(f.item.jobId, f.score);
+    const jobsInOrder = [...scoreOf.keys()];
+    const keys = await db.sql<{ id: string; dedupe_key: string; published_at: Date }[]>`select id, dedupe_key, published_at from jobs where id = any(${jobsInOrder}::uuid[])`;
     const keyOf = new Map(keys.map((k) => [k.id, k.dedupe_key]));
+    const old = new Set(keys.filter((k) => now().getTime() - new Date(k.published_at).getTime() > 180 * 86_400_000).map((k) => k.id));
+    const copiesOf = Map.groupBy(jobsInOrder, (id) => keyOf.get(id)!);
     const seen = new Set<string>();
-    const expected = jobsInOrder.filter((id) => !seen.has(keyOf.get(id)!) && !!seen.add(keyOf.get(id)!)).slice(0, 20);
+    const expected = jobsInOrder
+      .filter((id) => !seen.has(keyOf.get(id)!) && !!seen.add(keyOf.get(id)!))
+      .map((id) => ({ id, s: scoreOf.get(id)! * (copiesOf.get(keyOf.get(id)!)!.every((c) => old.has(c)) ? 0.9 : 1) }))
+      .sort((a, b) => b.s - a.s)
+      .map((c) => c.id)
+      .slice(0, 20);
     expect(expected.length).toBeGreaterThan(3);
     expect(r.jobs.map((j) => j.jobId)).toEqual(expected);
   });

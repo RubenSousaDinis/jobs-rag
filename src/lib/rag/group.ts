@@ -142,6 +142,46 @@ export function collapseCopies<T extends { jobId: string }>(hits: readonly T[], 
   return [...cards.values()];
 }
 
+/**
+ * An ad posted more than this many days before the search's clock is stale (PRD 008, Flow 1): 12% of
+ * the pilot's ads (spec §19 Q7). Its card ranks lower in Most relevant order; it is never removed.
+ */
+export const STALE_AFTER_DAYS = 180;
+
+/**
+ * A stale card's score is multiplied by this to rank it (PR 5q). In RRF terms a stale card at rank r
+ * of one list ties a fresh one at rank (60 + r) / 0.9 − 60: the 1st gives up about 7 places, the
+ * 20th about 9. So it falls behind fresh cards of near-equal score and stays ahead of much weaker
+ * ones. Chosen before the eval ran, by that arithmetic; the eval only checked it did no harm
+ * (lesson 5q). A partition (every fresh card first) was the rejected alternative: it hides a stale
+ * exact match behind any fresh word overlap.
+ */
+export const STALE_FACTOR = 0.9;
+
+/**
+ * Cards re-ordered with stale ones demoted. A card is stale when every retrieved copy has a date and
+ * all are older than STALE_AFTER_DAYS: a copy posted recently in another city means the ad is live,
+ * and a missing date is no evidence of age. The sort is stable, so fresh cards keep their order and
+ * the cards' own scores are not changed (the card's note adds them up).
+ */
+export function demoteStale<T extends { score: number }>(
+  cards: readonly Card<T>[],
+  publishedAtOf: ReadonlyMap<string, Date | null>,
+  now: Date,
+  factor = STALE_FACTOR,
+): Card<T>[] {
+  const cutoff = now.getTime() - STALE_AFTER_DAYS * 86_400_000;
+  const isStale = (c: Card<T>) =>
+    c.retrievedCopies.every((id) => {
+      const at = publishedAtOf.get(id);
+      return at != null && at.getTime() < cutoff;
+    });
+  return cards
+    .map((card) => ({ card, rankScore: isStale(card) ? card.hit.score * factor : card.hit.score }))
+    .sort((a, b) => b.rankScore - a.rankScore)
+    .map(({ card }) => card);
+}
+
 /** The section part of a chunk heading: `Company — Title › Benefits › Remote` → `Benefits › Remote`. */
 export function sectionOf(heading: string): string {
   const i = heading.indexOf(" › ");

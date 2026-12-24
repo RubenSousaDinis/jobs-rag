@@ -220,12 +220,12 @@ describe("matchCv with the page's client", () => {
   });
 
   /** The route's deps, with words-only search (no embedder) and the client under test. */
-  const depsWith = (client: MatchClient, over: { answerMs?: number } = {}) => ({
+  const depsWith = (client: MatchClient, over: { answerMs?: number; staleFactor?: number } = {}) => ({
     sql: tdb.sql,
     env: { IP_HASH_SECRET: TEST_IP_SECRET },
     clock: { now: () => Date.now() },
     client,
-    search: inProcessSearch(tdb.sql, null),
+    search: inProcessSearch(tdb.sql, null, undefined, over.staleFactor === undefined ? undefined : { staleFactor: over.staleFactor }),
     ...(over.answerMs ? { timeouts: { answerMs: over.answerMs } } : {}),
   });
 
@@ -255,9 +255,12 @@ describe("matchCv with the page's client", () => {
     // Recorded by scripts/match-measure.ts after PR 5f's tie order, words-only search at the corpus
     // date, as here; re-recorded by PR 10m for its prompt. A request that differs by one byte from
     // the recorded one would miss.
+    // Recorded before PR 5q demoted ads older than 180 days, which changes the jobs this CV is sent
+    // with, so the search runs with the demotion off (staleFactor 1) until it is re-recorded: one
+    // Opus answer call, ~$0.09 at the recorded 10.3k in / 2.2k out, which needs the CTO's OK.
     const cv = readFileSync(path.join(process.cwd(), "fixtures", "cv", "backend-payments.txt"), "utf8");
     const client = matchClientFromEnv({ LLM_MODE: "replay" })!;
-    const o = await matchCv({ ...depsWith(client), onError: () => {} }, { cv, ip: TEST_IP });
+    const o = await matchCv({ ...depsWith(client, { staleFactor: 1 }), onError: () => {} }, { cv, ip: TEST_IP });
     if (o.status !== "matched") throw new Error(`expected matched, got ${o.status}`);
     expect(o.answer.ok).toBe(true);
     expect(o.jobs).toHaveLength(8);

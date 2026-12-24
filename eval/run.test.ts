@@ -169,11 +169,11 @@ describe("text mode on the fixture corpus (the CI gate)", () => {
   it("the worked example lists every right answer outside the first k: beyond k, and not returned at all", async () => {
     const run = await runFixtureEval(db.sql, GOLD_FIXTURE.filter((g) => g.id === "M05" || g.id === "M10"), "text", null);
     const answers = await answerJobs(db.sql, GOLD_FIXTURE);
-    // M05's answers are at 2, 4 and 11 (PR 5f's tie-break): at k = 3 the cards hold rank 2 and the
-    // other two are missing, one of them past the first ten.
+    // M05's answers are at 2, 3 and 10 (PR 5q moved older ads down past them): at k = 3 the cards
+    // hold ranks 2 and 3 and the third is missing, beyond k.
     const m05 = savedExample(run, answers, "M05", 3);
-    expect(m05.cards.map((c) => [c.rank, c.right])).toEqual([[1, false], [2, true], [3, false]]);
-    expect(m05.missing.map((x) => x.rank)).toEqual([4, 11]);
+    expect(m05.cards.map((c) => [c.rank, c.right])).toEqual([[1, false], [2, true], [3, true]]);
+    expect(m05.missing.map((x) => x.rank)).toEqual([10]);
     // M10's one answer is not returned: missing, with rank null and its title from the corpus.
     const m10 = savedExample(run, answers, "M10");
     const m10Answer = GOLD_FIXTURE.find((g) => g.id === "M10")!.answers[0]!;
