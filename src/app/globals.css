@@ -523,7 +523,7 @@ mark { background: none; color: inherit; text-decoration: underline; text-decora
 /* "Eval" is narrower than a target: it gets the 44 px a target needs. */
 .nav a { min-width: var(--tap); justify-content: center; }
 .foot-nav { display: flex; flex-wrap: wrap; column-gap: var(--space-5); }
-.foot-nav a { min-height: var(--tap); display: inline-flex; align-items: center; color: var(--c-ink); font-weight: 500; text-underline-offset: 4px; }
+.foot-nav a { min-height: var(--tap); display: inline-flex; align-items: center; gap: 6px; color: var(--c-ink); font-weight: 500; text-underline-offset: 4px; }
 .foot-nav a[aria-current="page"] { font-weight: 600; text-decoration-thickness: 2px; }
 .foot p { flex: 1 1 280px; align-self: center; }
 
@@ -701,8 +701,8 @@ code, .path { font: 400 var(--text-sm)/1.4 var(--font-mono); overflow-wrap: anyw
 .files li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 0 var(--space-2); border-bottom: var(--rule) solid var(--c-line); font-size: var(--text-sm); }
 .files .path { color: var(--c-ink); }
 .files span { color: var(--c-muted); }
-/* When the repository's address is known the paths are links, and a link in a list is a full target. */
-.files a { display: inline-flex; align-items: center; min-height: var(--tap); justify-self: start; }
+/* A link in a list is a full target. */
+.files a { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); justify-self: start; }
 .limits { margin-top: var(--space-2); max-width: var(--col-main); }
 .limits li { position: relative; padding: var(--space-2) 0 var(--space-2) var(--space-4); border-bottom: var(--rule) solid var(--c-line); }
 .limits li::before { content: ''; position: absolute; left: 0; top: 17px; width: 7px; height: 1px; background: var(--c-control); }

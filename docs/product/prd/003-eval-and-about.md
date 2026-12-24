@@ -20,7 +20,8 @@ Spec §3.3, §3.4, §10. Design: `design/12-eval-about/`.
   - [ ] "What didn't work" lists at least rerank, contextual retrieval and every variant 6b measured (variants not measured on the slim set are not
         claimed either way).
   - [ ] The per-question table scrolls inside itself at 360 px; the page does not.
-  - [ ] `/about` shows a real takedown contact (not the fallback text) and links each provider's terms.
+  - [ ] `/about` gives employers a working takedown route: a GitHub issue, with a line saying it is public;
+        and links each provider's terms.
   - [ ] Nothing on either page says "Ashby" in a way that suggests a partnership.
 - **States:** no real row yet → the fixture series alone with a line saying the real one is coming
   (acceptable before launch only); a site fact unset → the fallback words (fails acceptance for the
