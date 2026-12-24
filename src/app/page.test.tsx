@@ -157,15 +157,17 @@ describe("the verdict label follows the picked job (CPO, #139: an honesty guard)
 });
 
 describe("caption and View the ad by kind (test 3)", () => {
-  it("today on real jobs: today's caption, and View the ad to the job's ad, same tab", async () => {
+  it("today on real jobs: today's caption, and View the ad to the job's ad, in a new tab", async () => {
     stored.today = todayFile();
     const { container } = await renderHome();
     expect(container.querySelector(".ex-cap")!.textContent).toBe("Example: an invented CV, today’s open ad.");
     fireEvent.click(screen.getByRole("button", { name: "1 Checked · show it in the ad" }));
-    const view = screen.getByRole("link", { name: "View the ad" });
+    // PR 7h: in the installed app the same tab would replace the app, with no Back button to return.
+    const view = screen.getByRole("link", { name: "View the ad: Senior Backend Engineer, Ledger (opens in a new tab)" });
     const job = outcome.jobs.find((j) => j.job.title === "Senior Backend Engineer, Ledger")!;
     expect(view.getAttribute("href")).toBe(new URL(job.job.jobUrl).href);
-    expect(view.getAttribute("target")).toBeNull();
+    expect(view.getAttribute("target")).toBe("_blank");
+    expect(view.getAttribute("rel")).toBe("noopener noreferrer");
   });
 
   it("today on jobs that are not real: the invented caption, and no View the ad (the honesty guard)", async () => {
@@ -173,7 +175,7 @@ describe("caption and View the ad by kind (test 3)", () => {
     const { container } = await renderHome();
     expect(container.querySelector(".ex-cap")!.textContent).toBe("Example on invented jobs: CV and ad are made up.");
     fireEvent.click(screen.getByRole("button", { name: "1 Checked · show it in the ad" }));
-    expect(screen.queryByRole("link", { name: "View the ad" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /View the ad/ })).toBeNull();
     expect(container.querySelector('figure a[href^="https:"]')).toBeNull();
   });
 
@@ -181,7 +183,7 @@ describe("caption and View the ad by kind (test 3)", () => {
     const { container } = await renderHome();
     expect(container.querySelector(".ex-cap")!.textContent).toBe("Example on invented jobs: CV and ad are made up.");
     fireEvent.click(screen.getByRole("button", { name: "1 Checked · show it in the ad" }));
-    expect(screen.queryByRole("link", { name: "View the ad" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /View the ad/ })).toBeNull();
   });
 });
 

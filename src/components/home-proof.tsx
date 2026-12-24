@@ -12,6 +12,7 @@ import { useId, useState, useSyncExternalStore } from "react";
 import type { HomeReason } from "@/lib/match/example/home-reason";
 import { HOME_WORDS as W } from "@/lib/ui/home-words";
 import { VERDICT_WORDS } from "@/lib/ui/match-view";
+import { ArrowOut } from "./icons";
 import { Marked } from "./match/marked";
 
 const WIDE = "(min-width: 1180px)";
@@ -76,7 +77,10 @@ export function ExampleReason({ r }: { r: HomeReason }) {
           {r.jobUrl ? (
             <>
               {" · "}
-              <a href={r.jobUrl}>{W.viewAd}</a>
+              {/* A new tab, like every other link to an ad (PR 7b): the installed app has no Back button (PR 7h). */}
+              <a href={r.jobUrl} target="_blank" rel="noopener noreferrer" aria-label={`${W.viewAd}: ${r.title} (opens in a new tab)`}>
+                {W.viewAd} <ArrowOut />
+              </a>
             </>
           ) : null}
         </cite>
