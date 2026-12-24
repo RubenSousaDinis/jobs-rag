@@ -5,7 +5,11 @@
 #
 #   daemon not ready, hold file present, or another run still busy  -> exit 0, change nothing
 #   every expected service running                                   -> exit 0, silent
+#   docker not found, or found but can't be run                      -> exit 1, change nothing
 #   otherwise  `docker compose up -d --no-build --no-recreate <core>` and/or the crawler's `up`
+#
+# The scheduler's PATH can differ from a shell's, so a run by hand doesn't prove a scheduled one:
+# after installing, read the log once the scheduler has fired.
 #
 # It never builds, pulls, migrates, stops or removes anything. Install and maintenance:
 # README.md next to this file, "Watchdog: ensure-up".
@@ -18,7 +22,7 @@
 #   ENSURE_UP_INFO_TIMEOUT seconds `docker info` may take (default 20)
 #   ENSURE_UP_UP_TIMEOUT   seconds one `up` may take (default 900)
 #   ENSURE_UP_LOCK_STALE_MIN  age after which a leftover mkdir lock is cleared (default 60)
-#   DOCKER                 docker binary (default "docker")
+#   DOCKER                 docker binary (default: "docker" on PATH, else /usr/local/bin/docker)
 #   COMPOSE_FILE, COMPOSE_PROJECT_NAME and other compose env pass through untouched.
 
 set -u
@@ -32,7 +36,9 @@ if ! REPO="$(cd "$REPO" 2>/dev/null && pwd)"; then
 fi
 COMPOSE_DIR="$REPO/deploy/self-hosted"
 LOG="${ENSURE_UP_LOG:-$(dirname "$REPO")/ensure-up.log}"
-DOCKER="${DOCKER:-docker}"
+DOCKER="${DOCKER:-}"
+# Fixed, not a setting: root runs what it finds here. Absolute and, on a normal install, root-owned.
+DOCKER_FALLBACK="/usr/local/bin/docker"
 CORE="${ENSURE_UP_SERVICES:-db service}"
 SCHEDULED="${ENSURE_UP_SCHEDULED-crawler}"
 INFO_TIMEOUT="${ENSURE_UP_INFO_TIMEOUT:-20}"
@@ -120,6 +126,18 @@ else
   LOCK_DIR="$lock" # only now is the lock ours to remove on exit
 fi
 
+# A scheduler's PATH is often shorter than a shell's and can lack the folder docker is in (#96).
+if [ -z "$DOCKER" ]; then
+  if command -v docker >/dev/null 2>&1; then
+    DOCKER=docker
+  elif [ -f "$DOCKER_FALLBACK" ] && [ -x "$DOCKER_FALLBACK" ]; then
+    DOCKER="$DOCKER_FALLBACK"
+  else
+    log "error: docker not found on PATH=$PATH"
+    exit 1
+  fi
+fi
+
 info_start=$SECONDS
 bounded "$INFO_TIMEOUT" "$DOCKER" info >/dev/null
 info_exit=$?
@@ -131,6 +149,11 @@ info_timed_out() {
   [ "$info_exit" -eq 124 ] || [ "$info_exit" -eq 143 ] || return 1
   command -v timeout >/dev/null 2>&1 && [ "$info_secs" -ge "$INFO_TIMEOUT" ]
 }
+# 126 and 127: the command could not be started, so nothing was learned about the daemon.
+if [ "$info_exit" -eq 126 ] || [ "$info_exit" -eq 127 ]; then
+  log "error: can't run DOCKER=$DOCKER, exit=$info_exit$(last_err)"
+  exit 1
+fi
 if [ "$info_exit" -ne 0 ]; then
   why="docker info"
   info_timed_out && why="docker info timed out after ${INFO_TIMEOUT}s,"

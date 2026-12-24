@@ -1,11 +1,12 @@
 // PR 5u (#210): deploy/self-hosted/ensure-up.sh brings the self-hosted stack back after a Docker
 // daemon restart, and must never do anything else. Each case copies the real script into a
 // throwaway repo (the way the README installs a copy) and runs it with a fake `docker` first on
-// PATH. The fake records every call and answers `info` and `compose ps` per scenario.
+// PATH. The fake records every call and answers `info` and `compose ps` per scenario. The copy
+// differs from the real script in one string: the fallback `/usr/local/bin/docker` points into the
+// sandbox, so no case can reach a real docker, and the root script needs no setting for it.
 
 import { spawn, spawnSync } from "node:child_process";
 import {
-  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -22,6 +23,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 const SCRIPT = path.resolve(__dirname, "../deploy/self-hosted/ensure-up.sh");
+const FALLBACK = "/usr/local/bin/docker";
 const dirs: string[] = [];
 
 afterEach(() => {
@@ -67,6 +69,8 @@ interface Sandbox {
   calls: string;
   log: string;
   upMark: string;
+  /** Where this copy of the script looks when docker isn't on PATH; empty unless a case fills it. */
+  fallback: string;
   env: NodeJS.ProcessEnv;
 }
 
@@ -77,14 +81,18 @@ function sandbox(extraEnv: Record<string, string> = {}): Sandbox {
   const deployDir = path.join(repo, "deploy/self-hosted");
   mkdirSync(deployDir, { recursive: true });
   const script = path.join(deployDir, "ensure-up.sh");
-  copyFileSync(SCRIPT, script);
-  chmodSync(script, 0o755);
+  const fallback = path.join(root, "fallback/docker");
+  mkdirSync(path.dirname(fallback));
+  const parts = readFileSync(SCRIPT, "utf8").split(`"${FALLBACK}"`);
+  if (parts.length !== 2) throw new Error(`expected "${FALLBACK}" once in ensure-up.sh`);
+  writeFileSync(script, parts.join(`"${fallback}"`), { mode: 0o755 });
   const bin = path.join(root, "bin");
   mkdirSync(bin);
   writeFileSync(path.join(bin, "docker"), FAKE_DOCKER, { mode: 0o755 });
   const calls = path.join(root, "calls.txt");
   const upMark = path.join(root, "up-started");
   return {
+    fallback,
     upMark,
     root,
     repo,
@@ -130,6 +138,22 @@ function messages(sb: Sandbox): string[] {
 /** Puts a `timeout` first on PATH, so a case doesn't depend on which one the machine has. */
 function fakeTimeout(sb: Sandbox, body: string) {
   writeFileSync(path.join(sb.root, "bin/timeout"), `#!/bin/sh\ns=$1; shift\n${body}\n`, { mode: 0o755 });
+}
+
+/**
+ * A PATH with the tools the script needs and no docker or timeout. Links, not /usr/bin itself,
+ * because CI runners have a real docker there.
+ */
+function barePath(sb: Sandbox) {
+  const bare = path.join(sb.root, "bare");
+  mkdirSync(bare);
+  const tools =
+    "bash sh env basename cat chmod cut date dirname find flock grep mkdir mktemp mv rm rmdir sleep tail touch tr wc";
+  for (const tool of tools.split(" ")) {
+    const dir = (process.env.PATH ?? "").split(":").find((d) => path.isAbsolute(d) && existsSync(path.join(d, tool)));
+    if (dir) symlinkSync(path.join(dir, tool), path.join(bare, tool)); // flock is missing on macOS
+  }
+  sb.env.PATH = bare;
 }
 
 const PS = "compose --profile schedule ps --status running --services";
@@ -241,6 +265,82 @@ describe("ensure-up.sh", () => {
     fakeTimeout(sb, 'exec "$@"');
     expect(run(sb).code).toBe(0);
     expect(messages(sb)).toEqual([`skip: daemon not ready: docker info exit=${code}`]);
+  });
+
+  it("does not claim a timeout when there is no timeout command", () => {
+    const sb = sandbox({ FAKE_INFO: "exit:124", ENSURE_UP_INFO_TIMEOUT: "0" });
+    barePath(sb);
+    sb.env.DOCKER = path.join(sb.root, "bin/docker");
+    expect(run(sb).code).toBe(0);
+    expect(messages(sb)).toEqual(["skip: daemon not ready: docker info exit=124"]);
+  });
+
+  it("finds docker in the fallback folder when PATH lacks it, and stays quiet when all is running", () => {
+    const sb = sandbox({ FAKE_RUNNING: "db service crawler" });
+    barePath(sb);
+    writeFileSync(sb.fallback, FAKE_DOCKER, { mode: 0o755 });
+    expect(run(sb)).toEqual({ code: 0, stderr: "" });
+    expect(argvs(sb)).toEqual(["info", PS]);
+    expect(logLines(sb)).toEqual([]);
+  });
+
+  it("starts what is down with the docker from the fallback folder", () => {
+    const sb = sandbox({ FAKE_RUNNING: "db crawler" });
+    barePath(sb);
+    writeFileSync(sb.fallback, FAKE_DOCKER, { mode: 0o755 });
+    expect(run(sb).code).toBe(0);
+    expect(argvs(sb)).toEqual(["info", PS, UP_CORE, UP_CRAWLER]);
+    expect(messages(sb)).toEqual(["down: service; up core exit=0; up crawler exit=0"]);
+  });
+
+  it("prefers the docker on PATH to the fallback", () => {
+    const sb = sandbox({ FAKE_RUNNING: "db service crawler" });
+    writeFileSync(sb.fallback, "#!/bin/sh\nexit 9\n", { mode: 0o755 });
+    expect(run(sb).code).toBe(0);
+    expect(argvs(sb)).toEqual(["info", PS]);
+  });
+
+  it("logs an error with the PATH, not 'daemon not ready', when docker is nowhere", () => {
+    const sb = sandbox();
+    barePath(sb);
+    expect(run(sb).code).toBe(1);
+    expect(messages(sb)).toEqual([`error: docker not found on PATH=${sb.env.PATH}`]);
+  });
+
+  it("logs an error naming an explicit DOCKER that can't be run, and doesn't try the fallback", () => {
+    const sb = sandbox();
+    writeFileSync(sb.fallback, FAKE_DOCKER, { mode: 0o755 });
+    const missing = path.join(sb.root, "no-such-docker");
+    const notExecutable = path.join(sb.root, "plain-file");
+    writeFileSync(notExecutable, "", { mode: 0o644 });
+    for (const [docker, code] of [[missing, 127], [notExecutable, 126]] as const) {
+      rmSync(sb.log, { force: true });
+      sb.env.DOCKER = docker;
+      expect(run(sb).code).toBe(1);
+      expect(messages(sb)).toHaveLength(1);
+      expect(messages(sb)[0]).toContain(`error: can't run DOCKER=${docker}, exit=${code} (`);
+    }
+    expect(argvs(sb)).toEqual([]);
+  });
+
+  it("still skips on a hold file or a held lock when docker is nowhere", async () => {
+    const sb = sandbox();
+    const hold = path.join(sb.repo, ".hold-ensure-up");
+    writeFileSync(hold, "");
+    const lockHolder = sandbox({ FAKE_RUNNING: "", FAKE_UP_HANG: "1" });
+    const first = spawn("bash", [lockHolder.script], { env: lockHolder.env, detached: true, stdio: "ignore" });
+    try {
+      for (let i = 0; i < 100 && !existsSync(lockHolder.upMark); i++) await new Promise((r) => setTimeout(r, 50));
+      expect(existsSync(lockHolder.upMark)).toBe(true);
+      barePath(sb);
+      barePath(lockHolder);
+      expect(run(sb).code).toBe(0);
+      expect(messages(sb)).toEqual([`skip: hold file ${hold} present`]);
+      expect(run(lockHolder).code).toBe(0);
+      expect(messages(lockHolder)).toEqual(["skip: lock held by another run"]);
+    } finally {
+      process.kill(-(first.pid as number), "SIGKILL");
+    }
   });
 
   it("does nothing at all while the hold file exists", () => {
