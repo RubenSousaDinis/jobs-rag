@@ -88,11 +88,12 @@ few. Lesson 07 explains both limits.
 ## Try it
 
 See when cutting a vector is safe. No keys. You need `psql` and any Postgres with pgvector. Everything
-lives in temporary tables, which vanish when `psql` exits.
+lives in temporary tables, which vanish when `psql` exits. With your own Postgres, skip the
+first line and put your database's address in the second.
 
 ```sh
 docker compose up -d db
-export DATABASE_URL=postgres://jobsrag:jobsrag@localhost:55432/jobsrag   # or your own database
+export DATABASE_URL=postgres://jobsrag:jobsrag@localhost:55432/jobsrag
 
 cat > /tmp/cut.sql <<'SQL'
 \set QUIET on
@@ -129,8 +130,8 @@ for fade in 0 0.5 1; do psql "$DATABASE_URL" -v fade=$fade -f /tmp/cut.sql; done
 ```
 
 `cut_keeps` is the share of the exact top 10 at 512 that is still in the top 10 at 256. `hnsw_finds`
-is the share the graph finds without cutting anything. We got 0.20 and 0.49 at `fade` 0, then 0.89 and
-0.99 at 0.5. `hnsw_finds` and the index size move a little on every run, because the graph is built
+is the share the graph finds without cutting anything. We got 0.20 and about 0.5 at `fade` 0, then
+0.89 and 0.99 at 0.5. `hnsw_finds` and the index size move a little on every run, because the graph is built
 with random numbers of its own.
 
 At `fade` 0 every number matters equally and half of them can't stand in for the whole. A model
@@ -138,5 +139,5 @@ trained for shorter vectors puts more of the meaning first, which `fade` imitate
 about how much Voyage's vectors lose: only an eval on real ones does.
 
 Then, in `/tmp/cut.sql`, add the line `set hnsw.ef_search = 200;` after the `enable_seqscan` line, and
-run the `for` loop again. At `fade` 0, `hnsw_finds` rises (0.92 for us) and `cut_keeps` stays at 0.20. One loss is the index's, and you can buy it back with a
+run the `for` loop again. At `fade` 0, `hnsw_finds` rises (to about 0.9 for us) and `cut_keeps` stays at 0.20. One loss is the index's, and you can buy it back with a
 longer walk. The other is in the data. Lesson 04 starts here: what the graph does once there's a filter.

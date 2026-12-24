@@ -94,8 +94,8 @@ that search's own top 5. A number you get by construction measures nothing.
 ## Try it
 
 Watch pooling turn a win into a loss. No keys, no database: it reads two saved runs over the synthetic
-corpus, where every right answer is known. `ccb6447` is the search before PRs 5g and 5h (rare words count for
-more, and the text search has a limit), and `771bc2e` is after them.
+corpus, where every right answer is known. `ccb6447` is the search before PR 5g made rare words count for more
+(lesson 05g), and `771bc2e` is after it.
 
 ```sh
 cat > /tmp/pool.mjs <<'JS'
