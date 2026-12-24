@@ -129,8 +129,8 @@ export function asDegraded(result: SearchResult, detail: Detail): SearchResult {
 
 /** The result as a service from before PR 5c sends it: every field added since then left out. */
 export function asLegacy(result: SearchResult): SearchResult {
-  const { corpus: _corpus, ...rest } = result;
-  void _corpus;
+  const { corpus: _corpus, staleRule: _staleRule, ...rest } = result;
+  void [_corpus, _staleRule];
   const term = ({ word, df }: SearchResult["terms"]["kept"][number]) => ({ word, df });
   return {
     ...rest,

@@ -10,7 +10,7 @@ import { describeRefusal, searchEmbedRetryable } from "../limits/messages";
 import type { Refusal } from "../limits/refusal";
 import type { AppliedFilters, SearchResult, TermInfo } from "../rag/search-schema";
 import { hasFilters } from "../rag/filters";
-import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, MAX_DF, QUERY_EMBED_TIMEOUT_MS, RRF_K, SEARCH_DEPTH, STALE_AFTER_DAYS, STALE_FACTOR } from "./constants";
+import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, MAX_DF, QUERY_EMBED_TIMEOUT_MS, RRF_K, SEARCH_DEPTH } from "./constants";
 import { chipsOf } from "./chips";
 import { count, ms, quotedList } from "./format";
 import { updatedWords } from "./home-words";
@@ -280,8 +280,10 @@ export function wordTable(r: SearchResult): WordTable {
 }
 
 export function fusionText(r: SearchResult): string {
-  // PR 5q: the order is no longer the scores' alone, so the panel says what else moved it.
-  const stale = ` An ad posted more than ${STALE_AFTER_DAYS} days ago ranks by its score × ${STALE_FACTOR}; the score shown is unchanged.`;
+  // PR 5q: the order is no longer the scores' alone, so the panel says what else moved it. Only what
+  // the service reports: it deploys apart from the app, so its rule is not this build's constants.
+  const rule = r.staleRule;
+  const stale = rule ? ` An ad posted more than ${rule.afterDays} days ago ranks by its score × ${rule.factor}; the score shown is unchanged.` : "";
   return r.mode.used === "text"
     ? `Word search only. Search by meaning did not run, so nothing was fused: a passage scores 1/(${RRF_K} + its rank by words).${stale}`
     : `Both searches run inside your filters: ${count(r.vector.hits)} passages ranked by meaning, ${count(r.text.hits)} by words. A passage scores 1/(${RRF_K} + rank) in each list, added. A job keeps its best passage’s score, and copies of one ad collapse into one card.${stale}`;

@@ -21,7 +21,7 @@
 
 import type { Sql } from "postgres";
 import { andFilters, filterConditions, hasFilters, parseSearchRequest, type Filters } from "./filters";
-import { collapseCopies, demoteStale, fuseChunks, groupByJob, sectionOf, topChunks, type ChunkHit, type Grouping } from "./group";
+import { collapseCopies, demoteStale, fuseChunks, groupByJob, sectionOf, STALE_AFTER_DAYS, STALE_FACTOR, topChunks, type ChunkHit, type Grouping } from "./group";
 import { embedFailureKind, embedQuery, QUERY_EMBED_TIMEOUT_MS, vectorLiteral, type QueryEmbedder } from "./query-cache";
 import { EMBEDDING_DIMENSIONS, EMBEDDING_REQUEST_DIMENSIONS } from "../embedding-config";
 import type { JobCard, SearchResult, Stage, TermInfo } from "./search-schema";
@@ -998,6 +998,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
   const hits = groupByJob(fuseChunks(byVector, byText, rareTextList(byVector, byText)), deps.variant?.grouping);
   timings.fuse = clock.end("fuse");
 
+  const staleFactor = deps.variant?.staleFactor ?? STALE_FACTOR;
   const jobs = await timed("details", async () => {
     if (hits.length === 0) return { cards: 0, jobs: [] as JobCard[] };
     const rows = await sql<JobRow[]>`
@@ -1012,7 +1013,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
       collapseCopies(hits, new Map(rows.map((r) => [r.id, r.dedupe_key]))),
       new Map(rows.map((r) => [r.id, r.published_at === null ? null : new Date(r.published_at)])),
       now,
-      deps.variant?.staleFactor,
+      staleFactor,
     );
     const top = cards.slice(0, request.limit);
 
@@ -1128,6 +1129,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
       textHits: byText.length,
       bestSimilarity: embedded ? (byVector[0]?.similarity ?? null) : null,
     }),
+    ...(staleFactor === 1 ? {} : { staleRule: { afterDays: STALE_AFTER_DAYS, factor: staleFactor } }),
     timings,
     jobs: jobs.jobs,
   };

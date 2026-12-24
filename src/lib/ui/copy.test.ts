@@ -324,6 +324,16 @@ describe("the panel", () => {
     expect(fusionText(asDegraded(makeResult(), "timeout"))).toBe("Word search only. Search by meaning did not run, so nothing was fused: a passage scores 1/(60 + its rank by words). An ad posted more than 180 days ago ranks by its score × 0.9; the score shown is unchanged.");
   });
 
+  it("fusion: the old-ads sentence uses the service's own numbers, and a service without the rule gets no sentence (PR 5q)", () => {
+    const words = (r: ReturnType<typeof makeResult>) => fusionText(r);
+    expect(words(makeResult({ staleRule: { afterDays: 90, factor: 0.5 } }))).toContain("An ad posted more than 90 days ago ranks by its score × 0.5;");
+    for (const r of [makeResult(), asDegraded(makeResult(), "timeout")]) {
+      expect(words(r)).toContain("days ago ranks by");
+      expect(words(asLegacy(r))).not.toContain("days ago");
+      expect(words(asLegacy(r))).toMatch(/(one card|by words\))\.$/);
+    }
+  });
+
   it("timings: the stages present, in order, with their notes and widths against the slowest", () => {
     const rows = timingRows(makeResult());
     expect(rows.map((r) => r.stage)).toEqual(["embed", "terms", "count", "vector", "text", "fuse", "details"]);

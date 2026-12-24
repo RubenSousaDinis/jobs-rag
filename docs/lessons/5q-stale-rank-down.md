@@ -21,7 +21,7 @@ There are three ways to say "lower" after a ranker has done its work:
 A tie-break does almost nothing here: reciprocal rank fusion (RRF) gives each passage 1/(60 + rank),
 so two jobs rarely share a score exactly. A partition does too much: an old ad that is the only exact
 match for "OCaml compiler" would rank below any fresh ad that shares a common word. The factor is the
-middle ground, and its size can be read in ranks. With a factor of 0.9, an old card at rank r ties a
+middle ground. With a factor of 0.9, an old card at rank r ties a
 fresh one at rank (60 + r) / 0.9 − 60: the first card gives up about 7 places, the 20th about 9. So
 it gives way to fresh cards that matched about as well, and stays above much weaker ones.
 
@@ -33,8 +33,8 @@ it gives way to fresh cards that matched about as well, and stays above much wea
 - [`search.ts`](../../../../blob/lesson-5q/src/lib/rag/search.ts): `search()` calls it **before** the cut
   to 20 cards, so an old card can fall off the page and a newer one come in. The dates were already in a
   row the search reads, so it costs no query. The CV match uses the same search and gets the rule too.
-- The card keeps its own score, because its note shows how that score adds up. The "under the hood" panel
-  says what else moved the order.
+- The card keeps its own score, because its note shows how that score adds up. The result carries the rule
+  it was ranked with (`staleRule`), and the "under the hood" panel prints it.
 - [`search-stale.test.ts`](../../../../blob/lesson-5q/src/lib/rag/search-stale.test.ts): six tests through
   `search()`. Every job is first made new, so the starting order is the order without the rule.
 - [`by-age.ts`](../../../../blob/lesson-5q/eval/by-age.ts): the eval now splits its top 5 by the age of the
@@ -69,11 +69,12 @@ top 10 on the live site. If they don't fall, or a newer right answer drops, the 
 
 ## Pitfalls
 
-- **Writing dates into `chunks` changed the search's results.** Every `update` leaves a dead index entry,
-  and the text side sizes its groups from the index, so tests that changed nothing failed. The rule reads
-  only `jobs.published_at`, so the test writes only there.
 - **Copies have different dates.** The age label shows the card's own date, while the rule looks at all
   copies. So a card can rank as new while its label says "Posted 8 months ago": a known gap.
+
+- **Merged is not live.** The page deploys on merge, but the search service deploys later, and only then does
+  the live order change. A sentence built from the page's own constants would describe a rule that isn't
+  running yet. So the page says only what the service reports.
 
 ## Try it
 

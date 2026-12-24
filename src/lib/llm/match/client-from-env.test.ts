@@ -253,7 +253,7 @@ describe("matchCv with the page's client", () => {
 
   it("replay: the recorded match (fixtures/cv/backend-payments.txt) answers on this fresh build of the fixture corpus, with no network", async () => {
     // Recorded by scripts/match-measure.ts after PR 5f's tie order, words-only search at the corpus
-    // date, as here; re-recorded by PR 10m for its prompt. A request that differs by one byte from
+    // date, as here; re-recorded by PR 10m for its prompt and by PR 5q for its order. A request that differs by one byte from
     // the recorded one would miss.
     const cv = readFileSync(path.join(process.cwd(), "fixtures", "cv", "backend-payments.txt"), "utf8");
     const client = matchClientFromEnv({ LLM_MODE: "replay" })!;

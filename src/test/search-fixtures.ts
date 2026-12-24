@@ -102,6 +102,7 @@ export function makeResult(over: Partial<SearchResult> = {}): SearchResult {
     text: { hits: 87 },
     counts: { jobsPassingFilters: 199, jobsRetrieved: jobs.length, cards: jobs.length, jobsNoSalary: null },
     corpus: { jobs: 199, chunks: 1592 },
+    staleRule: { afterDays: 180, factor: 0.9 },
     timings: { embed: 338, terms: 2.1, count: 1.9, vector: 6.2, text: 3.4, fuse: 0.2, details: 4.8, total: 27 },
     jobs,
     ...over,

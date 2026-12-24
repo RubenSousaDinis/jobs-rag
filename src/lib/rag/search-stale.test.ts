@@ -9,6 +9,7 @@ import { CORPUS_DATE } from "../../../scripts/corpus/generate";
 import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
 import { STALE_AFTER_DAYS } from "./group";
 import { search, type SearchResult } from "./search";
+import { searchResultSchema } from "./search-schema";
 import { loadFixtureCorpus } from "./test-support/corpus";
 
 let db: TestDatabase;
@@ -89,6 +90,22 @@ describe("stale ads in Most relevant order (PR 5q)", () => {
   it("a job with no published_at is not penalised", async () => {
     for (const j of base.jobs) await age(j.jobId, null);
     expect(ids(await run())).toEqual(ids(base));
+  });
+
+  it("the result says which rule ranked it, so the page never claims one the service did not run", async () => {
+    expect((await run()).staleRule).toEqual({ afterDays: 180, factor: 0.9 });
+    const off = await search({ sql: db.sql, embedder: null, now, variant: { staleFactor: 1 } }, { query: QUERY, mode: "text" });
+    expect(off).not.toHaveProperty("staleRule");
+  });
+
+  it("over the wire: the rule survives the app's parse, and a result from a service without it still parses", async () => {
+    const wire = JSON.parse(JSON.stringify(await run())) as Record<string, unknown>;
+    expect(searchResultSchema.parse(wire).staleRule).toEqual({ afterDays: 180, factor: 0.9 });
+    const { staleRule: _rule, ...older } = wire;
+    void _rule;
+    const parsed = searchResultSchema.parse(older);
+    expect(parsed.staleRule).toBeUndefined();
+    expect(parsed.jobs).toHaveLength(20);
   });
 
   it("a card is stale only when every copy is: one recent copy keeps the ad's rank", async () => {
