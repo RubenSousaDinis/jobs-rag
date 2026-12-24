@@ -53,6 +53,7 @@ const EXPECTED_TABLES = [
   "public.llm_usage",
   "public.rate_limits",
   "public.crawl_runs",
+  "public.page_loads",
   "eval.jobs",
   "eval.chunks",
 ];
