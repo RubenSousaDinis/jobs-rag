@@ -1,4 +1,4 @@
-# CTO state (2026-12-24 ~03:50 UTC, build run)
+# CTO state (2026-12-24 ~05:00 UTC, build run)
 Server ops commands live in the CTO's local memory, never here. Issue numbers are this repo's; `#NNN` above 100 in older docs = the private `jobs-rag-archive`. Nine issues were re-created on 12-22 (#58):
 1→49, 2→50, 12→51, 14→52, 16→53, 18→54, 19→55, 21→56, 23→57. In issues and PRs write "the server", never its hardware or paths.
 ## Orient checks (every cycle). Also read new CPO comments on `needs-acceptance` issues: rulings there get lost (#43).
@@ -7,8 +7,9 @@ Server ops commands live in the CTO's local memory, never here. Issue numbers ar
 - Crawls: run 16 ok (12-23, 4 h 06, 1.61M Voyage tokens); run 17 started 12-24 03:17 UTC. **#28** waits for three ok days in a row (24, 25 to go), then #49 → needs-acceptance.
 - App: https://jobs-rag-search.vercel.app (public). Vercel is connected to this repo: merges to `main` go live by themselves.
 ## Next cycle
-- **Batch:** #88 (CI flake in `client-from-env.test.ts`, test-only, ai-engineer). Little else is buildable until the deploy (#57). #89 waits for the CPO's ruling.
-- #32 is parked until launch (CPO). Blocked: #77, #52 and #55 on #57; #50 and #51 on #55; #3 on #77 and #8; #41 (lesson 12 only) on #28; #10 on #82. #83 (lesson 06d) needs the CPO.
+- **Nothing is buildable** until someone answers: #57 (CEO, the deploy), #56 (CEO, yes = PR 6e), or the CPO on #83 and #89 (wait issue #91: when an
+  answer is in, unblock that issue, and close #91 when both are). First check crawl 17 (due ~07:30 UTC) for #28.
+- #32 is parked until launch (CPO). Blocked: #77, #52 and #55 on #57; #50 and #51 on #55; #3 on #77 and #8; #41 (lesson 12 only) on #28; #10 on #82.
 - **After every merge that adds a lesson, before anything else:** `git pull`, `pnpm lessons:tags --push`, `pnpm lessons:check --strict`. Until then every
   other PR's CI fails with "forgotten tag" (spec §20.1). A lesson later finished by another PR links to `main` until then. #25 waits (`search-embed-deadline` flake).
 - **Never run anything in an engineer's worktree before its final report.** Verify in your own (`git worktree add --detach`, `pnpm install --offline`; `pnpm build` before `pnpm test:built`).
@@ -36,5 +37,5 @@ Server ops commands live in the CTO's local memory, never here. Issue numbers ar
 - Voyage: ~67.4M of 200M; stop at 150M. A daily crawl may use at most 3M.
 - Tests: Homebrew Postgres 17 on 5432: `DATABASE_URL=postgres://$USER@localhost:5432/postgres`. Pilot DB = Docker
   `jobs-rag-db-1`, 55432 (`open -a Docker`; quit after). `gh`: pass `-R RubenSousaDinis/jobs-rag` (two remotes).
-- Merge a PR, then check it says MERGED before removing its worktree. Two suites at once are fine since #64. Next free: 5af, 1j, 6e, 7j, 10p, 11g, 13g.
+- Merge a PR, then check it says MERGED before removing its worktree. Two suites at once are fine since #64. Next free: 5af, 1j, 6e, 7j, 10q, 11g, 13g.
 - Paid runs: `pnpm exec tsx --env-file=<main checkout>/.env <script>`, never `.env.local`, with an explicit local DATABASE_URL (plan.md, "How a key reaches a command").
