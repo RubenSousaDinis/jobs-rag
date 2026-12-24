@@ -11,6 +11,7 @@ and never enter git.
 | `real/` | Real responses fetched while developing, to check the shape and the rule coverage | **No** (git-ignored, CI fails if tracked) | `scripts/fetch-real-sample.ts`, `scripts/live-check.ts` |
 | `llm/` | Recorded Claude responses for `LLM_MODE=replay` (spec §20.3): `query-parse.json` holds the query → filters answers for the home page's examples, the filter gold set and the fixture gold set, all synthetic sentences (PR 9b) | Yes | `scripts/parse-measure.ts … --record`, from real calls; each holds the response body minus its message id and thinking signatures (`src/lib/llm/replay.ts`). `cv-match.json` holds one recorded CV match for `/match` in replay mode (PR 10b) |
 | `cv/` | Five synthetic CVs for the CV match's real-call measurements (`scripts/match-measure.ts`, PR 10b): three that fit fixture jobs (backend payments, gameplay programmer, physical therapist), one in Portuguese (product designer), one that fits nothing in the corpus (cellist). No real person, employer, or contact detail | Yes | Hand-written |
+| `match/` | `place-answers.json`: ten real Opus answers about invented ads (`scripts/match/place-ads.ts`) for the synthetic gameplay CV, five before and five after PR 10o's rule about place | Yes | `scripts/match-measure.ts place`; each holds the answer's text and citations |
 
 ## `corpus/` (PR 2b)
 

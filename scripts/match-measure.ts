@@ -14,6 +14,9 @@ import { blockedRequests } from "./llm-guard"; // first: removes VOYAGE_API_KEY,
 //                                                         answer is saved under the label
 //   tsx scripts/match-measure.ts place-report             counts the saved answers' gap lines about
 //                                                         place: no key, no database, $0
+//   tsx scripts/match-measure.ts residence                how many passages the ads that say where you
+//                                                         must live have, and how many hold that
+//                                                         line: the run's database, no key, $0
 //   tsx scripts/match-measure.ts forced-401               one match with an invented key: the API's
 //                                                         401, end to end
 //   tsx scripts/match-measure.ts report                   every ledger row of the run, and the sums
@@ -42,9 +45,11 @@ import { FALLBACK_BETA, type AnswerRequest } from "../src/lib/llm/match/answer-r
 import { MATCH_RECORDINGS_FILE, matchClientFromEnv } from "../src/lib/llm/match/client-from-env";
 import { matchCv, type MatchClient, type MatchOutcome, type MatchRequest } from "../src/lib/llm/match/match";
 import { PROFILE_MODEL } from "../src/lib/llm/match/profile";
+import { PASSAGES_PER_JOB } from "../src/lib/llm/match/retrieve";
 import type { MatchResponse } from "../src/lib/llm/match/response";
 import { llmModeFrom, recordingKey } from "../src/lib/llm/mode";
 import { readRecordingFile, recordableResponse, writeRecordingFile } from "../src/lib/llm/replay";
+import { FACTS_SECTION } from "../src/lib/rag/facts";
 import { loadFixtureCorpus } from "../src/lib/rag/test-support/corpus";
 import type { SearchResult } from "../src/lib/rag/search-schema";
 import { createSearchClient, type SearchOutcome } from "../src/lib/search/client";
@@ -52,7 +57,7 @@ import { CORPUS_DATE } from "./corpus/generate";
 import { placeCards, type PlaceSet } from "./match/place-ads";
 import { describePlaceRows, placeRows } from "./match/place-count";
 
-const USAGE = "usage: tsx scripts/match-measure.ts setup | models | run <cv> [--record] | place <a|b|c> <label> | place-report | forced-401 | report | drop";
+const USAGE = "usage: tsx scripts/match-measure.ts setup | models | run <cv> [--record] | place <a|b|c> <label> | place-report | residence | forced-401 | report | drop";
 
 /** A backstop above one answer's worst-case reservation; the budget is RUN_BUDGET_USD. */
 const RUN_CAPS: BudgetCaps = { dayMicros: 1_500_000, monthMicros: 1_500_000 };
@@ -379,6 +384,26 @@ function placeReport(): void {
   }
 }
 
+/** The match sends PASSAGES_PER_JOB passages of an ad: how likely is the residence line among them? */
+async function residence(): Promise<void> {
+  const handle = await openLedger();
+  try {
+    // One row per distinct ad: the corpus holds copies of one ad in several cities.
+    const rows = await handle.sql<{ title: string; passages: number; holding: number }[]>`
+      select title, passages, holding from (
+        select distinct on (j.title) j.title,
+          count(*) filter (where k.heading not like ${`%› ${FACTS_SECTION}`})::int as passages,
+          count(*) filter (where k.text ~* ${"(you live in|right to work)"})::int as holding
+        from jobs j join chunks k on k.job_id = j.id group by j.id, j.title order by j.title) t
+      where holding > 0 order by title`;
+    for (const r of rows) console.log(`  ${r.title}: ${r.holding} of ${r.passages} passages`);
+    const n = rows.map((r) => r.passages).sort((a, b) => a - b);
+    console.log(`${rows.length} ads say where you must live or work; ${rows.filter((r) => r.holding === 1).length} say it in one passage; passages per ad ${n[0]} to ${n.at(-1)}, median ${n[Math.floor(n.length / 2)]}; the match sends at most ${PASSAGES_PER_JOB}`);
+  } finally {
+    await handle.close();
+  }
+}
+
 async function report(): Promise<void> {
   const handle = await openLedger();
   try {
@@ -410,6 +435,8 @@ async function main(): Promise<void> {
     }
     case "place-report":
       return placeReport();
+    case "residence":
+      return residence();
     case "forced-401":
       // An invented string, not a variation of a real key: the API answers 401 before any model runs.
       return runMatch(null, { record: false, key: "sk-ant-api03-invented-for-a-forced-401-0000000000" });
