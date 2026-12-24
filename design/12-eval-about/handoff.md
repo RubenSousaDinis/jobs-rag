@@ -93,7 +93,7 @@ disclaimer `<p>`, unchanged. Links, in order:
 |---|---|---|
 | How the search is measured | `/eval` | always |
 | About, privacy and takedown | `/about` | always |
-| Source code | the repository | only when `SITE.repoUrl` is set (5.5) |
+| Source code | the repository, in a new tab (PR 7i) | always |
 
 `aria-current="page"` on the current one. Each is a 44 px target. On a phone they wrap, one or two to
 a line, above the disclaimer.
@@ -292,8 +292,7 @@ table and its note reads "no run to point at".
 
 - `pre.cmd`: mono 13 px in a 1 px `--c-control` box, `white-space: pre-wrap`.
 - `ul.files`: path (mono) and what it is (muted); two columns from 600 px (300 px and the rest), stacked
-  under it. When `SITE.repoUrl` is set each path is a link to the file on the default branch and a
-  44 px target (`ul.files.linked`); when not, plain text.
+  under it. Each path is a link to the file on the default branch, in a new tab, and a 44 px target.
 - `ul.limits`: a list with a short dash before each item and a hairline between items.
 
 ### 3.12 `/about`: what is kept, who receives it, the contact box
@@ -305,9 +304,8 @@ table and its note reads "no run to point at".
   rows a visitor should notice are the two filled ones.
 - `dl.sent`: who else receives what, one `div` per receiver (`dt` the name, `dd` what it gets, and a
   smaller `dd` with its retention wording and link once known).
-- `div.contact`: the takedown address in a box with a 2 px ink rule on its left: a label ("Takedown
-  requests") and a `mailto:` link in mono 16 px, at least 44 px tall, `word-break: break-all` so the
-  longest address wraps inside 320 px.
+- `div.contact`: the takedown route in a box with a 2 px ink rule on its left: a label ("Takedown
+  requests"), the line that says the issue is public, then the link (`a.link`, 44 px tall). PR 7i.
 - `div.notice[role="note"]`: the built notice, for "Not affiliated with or endorsed by Ashby".
 - `div.points`: short paragraphs that each start with a bold lead-in.
 
@@ -480,7 +478,7 @@ export interface TriedEntry {
   /** After "Also tried.": something tried with no saved run. Words only: no figure (3.10). */
   also?: string;
   /** A path in the repository where the account of `also` is. Shown after it as
-   *  "The account is in {alsoRef}." A link when SITE.repoUrl is set, mono text when not. */
+   *  "The account is in {alsoRef}." The path is a link to the file. */
   alsoRef?: string;
   /** The machine's last line: what moved, by question id. */
   moved?: string;
@@ -495,8 +493,7 @@ that is a file in the repository. The three entries of today are in section 6.2,
 
 ```ts
 export const SITE = {
-  takedownEmail: null as string | null,                         // to be confirmed: Rúben decides it
-  repoUrl: null as string | null,                               // to be confirmed: private until launch
+  repoUrl: "https://github.com/RubenSousaDinis/jobs-rag",       // PR 7i; never null
   anthropicRetention: null as { words: string; href: string } | null,   // to be confirmed: spec Q4
   voyageRetention: null as { words: string; href: string } | null,      // to be confirmed: spec Q4
   runBy: null as { name: string; href: string } | null,         // optional: with Rúben (section 9)
@@ -504,8 +501,8 @@ export const SITE = {
 ```
 
 Plain constants, not environment variables: they are public facts and belong in the diff that sets
-them. What the page shows while one is `null` is in section 6.3. PR 13's checklist should fail while
-`takedownEmail` or `repoUrl` is `null`.
+them. What the page shows while one is `null` is in section 6.3. There is no
+takedown address, by decision (CEO, 2026-12-24, #76): the route is an issue in the repository.
 
 **One sentence of `/about` is decided by a constant that is not in `SITE`:** whether the crawler names
 this page. It is read from the crawler's own constant, so the page cannot claim what the crawler does
@@ -721,8 +718,8 @@ The three entries of today (`eval/tried.ts`):
    - Also tried. A lower threshold for dropping common words fixed the same question. Not kept: one
      question is not a reason to retune a rule that every search uses. It was tried by hand and no run
      was saved, so no number is shown for it. The account is in
-     `docs/lessons/07-measuring-retrieval.md`. (`alsoRef`; the path is a link when `SITE.repoUrl` is
-     set. No figure in this paragraph: CTO, round 1.)
+     `docs/lessons/07-measuring-retrieval.md`. (`alsoRef`; the path is a link to the file.
+     No figure in this paragraph: CTO, round 1.)
    - moved: F01: 0 of 2 → 2 of 2 · no other question moved
 2. **Not measured yet** · Rerank
    - What was tried. A second model reads the first results and puts them in a new order.
@@ -908,9 +905,10 @@ stored. "Not kept" stays the tag of the address row, because the address itself 
 
 **4 Employers: taking your jobs off this site**
 
-- Lead: If you are an employer and do not want your job board on this site, write to the address below
-  and name the board. Its address on Ashby is enough.
-- Box: Takedown requests · {takedownEmail} as a `mailto:` link
+- Lead: If you are an employer and do not want your job board on this site, open a GitHub issue
+  that names the board. Its address on Ashby is enough. (CEO, 2026-12-24, #76; PR 7i)
+- Box: Takedown requests · The issue is public: anyone can read it. You need a GitHub account to open
+  one. · [Open an issue on GitHub]({repoUrl}/issues/new) (`a.link`), after that line, never before it
 - **What happens then.** The board is blocked. It and its jobs are removed within one crawl, and the
   crawl runs once a day. A blocked board stays off this site.
 - **To remove one job and keep the rest.** Close or unlist it on Ashby. It leaves this site at the next
@@ -940,8 +938,6 @@ stored. "Not kept" stays the tag of the address row, because the address itself 
 
 | Slot | What the page shows |
 |---|---|
-| `takedownEmail` | In the box, under "Takedown requests": The address for takedown requests is not published yet. |
-| `repoUrl` | Section 5, first sentence: The whole project is made public when the site launches: the code, the tests, every measurement, and a lesson for each step of building it. Then, in place of the link: The repository is not open yet. In section 1 the link to `#code` reads "the code is published when the site launches". No "Source code" in the footer. The four paths on `/eval` are text. |
 | `anthropicRetention`, `voyageRetention` | That `dd` is left out. What the provider receives is still said. |
 | `runBy` | That sentence is left out. |
 
@@ -981,7 +977,6 @@ All of these are drawn in `#eval-worst` or `#about-worst`.
 | An entry of section 4 | `before`, `after` → rows by `commit` (and `mode`) | a commit that is not in the file | a dash in that column ("this run is not in the saved rows"), a dash for the change ("cannot be computed"), and the note "one of the two runs is not in the saved rows" |
 | | `before` and `after` omitted | | no table; the note is "no run to point at" |
 | | `title`, `tried`, `decided`, `also`, `moved` | very long, or unbroken | wraps inside the column |
-| | `alsoRef` | `SITE.repoUrl` is `null` | the path as mono text, not a link |
 | Questions of a series | `perQuery` of the headline run | absent | the notice "The ranks of this run were not saved." |
 | A question's text, kind, filters | gold file, by `perQuery[].id` | the id is not in the gold file, or the version differs | "The text of this question is not in the current gold file.", under "Questions not in the current gold file" |
 | | `query` | over 160 characters (to 2,000) | cut, with "show all {n} characters" |
@@ -994,7 +989,7 @@ All of these are drawn in `#eval-worst` or `#about-worst`.
 | | | under `depth` | the cells past it are not drawn; the words say "the 14 returned" |
 | What moved | `perQuery` of the run before | absent | "…was saved before ranks were kept…" |
 | Gold table | the gold file | version differs, or the file is not known | "The gold file of this series is not the current one, so its questions cannot be listed." |
-| Paths | `SITE.repoUrl` | `null` | text, not links |
+| Paths | `gold.file` | two files joined by `+` | two links |
 | The whole page | `eval/results.json` | `[]` | 6.2, "The file holds no row" |
 | | | not valid JSON, or a row without `corpus`, `mode`, `gold`, `k` or `depth` | **the build fails.** A broken results file must not publish a page that looks fine |
 
@@ -1006,9 +1001,7 @@ All of these are drawn in `#eval-worst` or `#about-worst`.
 | "It is run by…" | `SITE.runBy` | `null` | left out |
 | Retention wording and link, twice | `SITE.anthropicRetention`, `SITE.voyageRetention` | `null` | left out |
 | | | long wording, long address | wraps; the link's words are fixed, the address is never shown |
-| Takedown address | `SITE.takedownEmail` | `null` | "The address for takedown requests is not published yet." |
-| | | 80 characters | breaks anywhere inside the box, at 320 px too |
-| Repository link, footer "Source code" | `SITE.repoUrl` | `null` | the words of 6.3; no footer link |
+| Takedown route, repository link, footer "Source code" | `SITE.repoUrl` | never `null` (PR 7i) | |
 | Section 4, last paragraph | `CRAWLER_NAMES_ABOUT`, from `USER_AGENT` (5.5) | `false` (today) | "**How the boards are read.** The crawler names itself in its User-Agent. …" |
 | | | `true` (PR 13) | "**If you found this page in your server’s logs.** The crawler that reads the boards names itself and this page in its User-Agent. …" |
 | "Match my CV" in the header | `matchLinksShown(process.env)` | off | left out; "Eval" stays |
@@ -1065,19 +1058,19 @@ h1 About jobs-rag
 | Match my CV, Eval | `/match`, `/eval` | header |
 | The rows of "On this page" | a section of the page | fragment |
 | A question's id in "One found none: M10" and in "3 questions moved: …" | that question's row | fragment, inside a sentence |
-| The four paths of "Run it yourself", and a series' gold file | the file in the repository | only when `SITE.repoUrl` is set. Same tab |
+| The four paths of "Run it yourself", and a series' gold file | the file in the repository | external, new tab |
 | `/about`: "the search is measured against a fixed list of questions" | `/eval` | inside a sentence |
 | `/about`: "the code is public" | `#code` | fragment, inside a sentence |
-| `/about`: "{provider}’s terms on what it keeps" | the provider's page | external, same tab. The link's words name the destination |
-| `/about`: the takedown address | `mailto:` | |
-| `/about`: "The repository" | `SITE.repoUrl` | external, same tab |
+| `/about`: "{provider}’s terms on what it keeps" | the provider's page | external, new tab. The link's words name the destination |
+| `/about`: "Open an issue on GitHub" | `{SITE.repoUrl}/issues/new` | external, new tab |
+| `/about`: "The repository" | `SITE.repoUrl` | external, new tab |
 | Footer links | `/eval`, `/about`, the repository | |
 
 Not links: commits, gold versions, PR numbers ("PR 5d"), question ids in a table or a rank line, the
-word "Ashby". External links open in the same tab (nothing here is lost by leaving), so none needs
-"opens in a new tab". Job links are the exception (CEO, 2026-12-15, PR 7b): every View ad and Apply
-link, on the search results, their copies and the match result, opens in a new tab with
-`rel="noopener noreferrer"`, and its accessible name ends "(opens in a new tab)".
+word "Ashby". A commit stays text because a saved row can name one that is not in the public repository.
+Every external link opens a new tab with `rel="noopener noreferrer"`, and its accessible name ends
+"(opens in a new tab)": job links since PR 7b (CEO, 2026-12-15), the rest since PR 7i, because in the
+installed app (PR 7h) the same tab would replace the app.
 
 **Keyboard.** Tab order is the reading order: skip link, wordmark, header links, then at 1280 px the
 seven rows of the list, at 360 px its one folded row. Three things open, all native `<details>`, so
@@ -1135,7 +1128,7 @@ text 12 px.
     run of each series (the run line) and is in `eval/results.json` for the others. Alternative: a
     column for it; the label is 60 characters.
 13. **"Not kept" is drawn as a plain outlined tag**, the same weight as "Kept" minus the fill.
-14. **External links open in the same tab.**
+14. **External links open in the same tab.** Replaced: job links in PR 7b, the rest in PR 7i.
 
 ### Decided by the CTO in review round 1 (PR #48)
 
@@ -1163,7 +1156,7 @@ Applied in the mock and in this file. The numbers in brackets are the open point
    Until then every series is shown in every section.
 9. **`ResultRow.corpus` widens** (was 11). It is typed `"fixture"` today; the page reads rows as
    `{ corpus: string; mode: string }` so that a value it does not know renders (section 7).
-10. **While `SITE.repoUrl` is `null`, the page says so in words** (6.3): "The whole project is made
+10. **Until PR 7i set `SITE.repoUrl`, the page said so in words:** "The whole project is made
     public when the site launches", "The repository is not open yet.", and in section 1 "the code is
     published when the site launches". No "Source code" link in the footer.
 11. **The snapshot series' "Who decided the right answers" paragraph** (was 7) describes pooling from
@@ -1172,10 +1165,10 @@ Applied in the mock and in this file. The numbers in brackets are the open point
 
 ### Open after this round
 
-Three slots of `SITE`. The page is built with each of them `null` and says what 6.3 says.
+Slots of `SITE`. The page is built with each of them `null` and says what 6.3 says.
 
-1. **The takedown address** (`SITE.takedownEmail`). Rúben decides. Until then the page says "not
-   published yet" and PR 13 must not pass.
+1. **The takedown address.** Closed: there is none, and employers open a GitHub issue (CEO, 2026-12-24,
+   #76, PR 7i).
 2. **Who runs the site** (`SITE.runBy`), a name and a link in section 1 of `/about`. Not in the spec; I
    added the slot because an employer deciding whether to write wants to know who reads the mail. The
    CTO takes it to Rúben together with the takedown address. Left `null`, the sentence is not there.

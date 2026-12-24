@@ -16,11 +16,11 @@ vi.mock("next/font/google", () => {
 });
 vi.mock("next/navigation", () => ({ usePathname: () => "/about" }));
 
-const UNSET: SiteFacts = { takedownEmail: null, repoUrl: null, anthropicRetention: null, voyageRetention: null, runBy: null };
+const REPO = "https://code.example/jobs-rag";
+const UNSET: SiteFacts = { repoUrl: REPO, anthropicRetention: null, voyageRetention: null, runBy: null };
 // Synthetic values: none of them is a decided fact (handoff 9, "Open after this round").
 const SET: SiteFacts = {
-  takedownEmail: "takedown@jobs-rag.example",
-  repoUrl: "https://code.example/jobs-rag",
+  repoUrl: REPO,
   anthropicRetention: { words: "Example provider sentence one.", href: "https://anthropic.example/terms" },
   voyageRetention: { words: "Example provider sentence two.", href: "https://voyage.example/terms" },
   runBy: { name: "An Example Person", href: "https://person.example" },
@@ -37,22 +37,8 @@ afterEach(() => {
   vi.doUnmock("@/lib/ashby/client");
 });
 
-describe("every slot of SITE, null (today: the mock's #about-unset)", () => {
+describe("every optional slot of SITE, null (today)", () => {
   const { html, d, text } = doc(UNSET);
-
-  it("takedown: the box says the address is not published yet, and there is no mailto link", () => {
-    expect(text(".contact")).toEqual(["Takedown requestsThe address for takedown requests is not published yet."]);
-    expect(html).not.toContain("mailto:");
-  });
-
-  it("repository: section 5's sentence and the words in place of the link; section 1's link reads the launch words", () => {
-    const code = text("#code .prose p");
-    expect(code[0]).toBe("The whole project is made public when the site launches: the code, the tests, every measurement, and a lesson for each step of building it.");
-    expect(code[1]).toBe("The repository is not open yet.");
-    expect(d.querySelector("#code a")).toBeNull();
-    const toCode = d.querySelector('#what a[href="#code"]');
-    expect(toCode?.textContent).toBe("the code is published when the site launches");
-  });
 
   it("retention: each provider's retention dd is left out, and what it receives is still said", () => {
     const dds = [...d.querySelectorAll(".sent div")].map((div) => div.querySelectorAll("dd").length);
@@ -67,37 +53,27 @@ describe("every slot of SITE, null (today: the mock's #about-unset)", () => {
   });
 });
 
-describe("every slot of SITE, set", () => {
+describe("every optional slot of SITE, set", () => {
   const { d, text } = doc(SET);
 
-  it("its external links stay in the same tab: only job links open a new one (PR 7b)", () => {
+  it("every link that leaves the site opens a new tab and says so after its visible words (PR 7i)", () => {
     const external = [...d.querySelectorAll<HTMLAnchorElement>("a[href^='http']")];
-    expect(external.length).toBeGreaterThan(0);
+    expect(external.map((a) => [a.textContent?.trim(), a.getAttribute("aria-label")])).toEqual([
+      ["An Example Person", "An Example Person (opens in a new tab)"],
+      ["Anthropic’s terms on what it keeps", "Anthropic’s terms on what it keeps (opens in a new tab)"],
+      ["Voyage AI’s terms on what it keeps", "Voyage AI’s terms on what it keeps (opens in a new tab)"],
+      ["Open an issue on GitHub", "Open an issue on GitHub (opens in a new tab)"],
+      ["The repository", "The repository (opens in a new tab)"],
+    ]);
     for (const a of external) {
-      expect(a.hasAttribute("target")).toBe(false);
-      expect(a.getAttribute("aria-label") ?? "").not.toContain("new tab");
+      expect(a.getAttribute("target")).toBe("_blank");
+      expect(a.getAttribute("rel")).toBe("noopener noreferrer");
     }
-  });
-
-  it("takedown: the address as a mailto link", () => {
-    const a = d.querySelector(".contact a");
-    expect(a?.getAttribute("href")).toBe("mailto:takedown@jobs-rag.example");
-    expect(a?.textContent).toBe("takedown@jobs-rag.example");
-    expect(text(".contact")[0]).not.toContain("not published yet");
-  });
-
-  it("repository: “The whole project is public”, the link, and section 1's “the code is public”", () => {
-    expect(text("#code .prose p")[0]).toBe("The whole project is public: the code, the tests, every measurement, and a lesson for each step of building it.");
-    const a = d.querySelector("#code a.link");
-    expect(a?.getAttribute("href")).toBe("https://code.example/jobs-rag");
-    expect(a?.textContent).toBe("The repository");
-    expect(d.querySelector('#what a[href="#code"]')?.textContent).toBe("the code is public");
-    expect(text("#code")[0]).not.toContain("not open yet");
   });
 
   it("retention: the wording, then a link whose words name the destination", () => {
     const sm = [...d.querySelectorAll(".sent dd.sm")];
-    expect(sm.map((e) => e.textContent)).toEqual([
+    expect(sm.map((e) => e.textContent?.trim())).toEqual([
       "Example provider sentence one. Anthropic’s terms on what it keeps",
       "Example provider sentence two. Voyage AI’s terms on what it keeps",
     ]);
@@ -105,8 +81,50 @@ describe("every slot of SITE, set", () => {
   });
 
   it("who runs it: the sentence, with the name as a link", () => {
-    expect(text("#what .prose p")[3]).toBe("It is free to use, within limits that keep its costs fixed. It is run by An Example Person.");
-    expect(d.querySelector('#what a[href="https://person.example"]')?.textContent).toBe("An Example Person");
+    expect(text("#what .prose p")[3]).toBe("It is free to use, within limits that keep its costs fixed. It is run by An Example Person .");
+    expect(d.querySelector('#what a[href="https://person.example"]')?.textContent?.trim()).toBe("An Example Person");
+  });
+});
+
+describe("the page as it ships: the public repository and the takedown route (PR 7i, #76)", () => {
+  const shipped = async () => {
+    const { default: About } = await import("./page");
+    return new DOMParser().parseFromString(`<!doctype html><body>${renderToStaticMarkup(<About />)}</body>`, "text/html");
+  };
+  const words = (e: Element | null | undefined) => (e?.textContent ?? "").replace(/\s+/g, " ").trim();
+
+  it("section 5 says the project is public and links to the repository; so does section 1", async () => {
+    const d = await shipped();
+    expect(words(d.querySelector("#code .prose p"))).toBe(
+      "The whole project is public: the code, the tests, every measurement, and a lesson for each step of building it.",
+    );
+    const a = d.querySelector("#code a.link");
+    expect(a?.getAttribute("href")).toBe("https://github.com/RubenSousaDinis/jobs-rag");
+    expect(words(a)).toBe("The repository");
+    expect(words(d.querySelector('#what a[href="#code"]'))).toBe("the code is public");
+  });
+
+  it("section 4 tells an employer to open an issue naming the board, and links to the new-issue form", async () => {
+    const d = await shipped();
+    expect(words(d.querySelector("#takedown .sec-lead"))).toBe(
+      "If you are an employer and do not want your job board on this site, open a GitHub issue that names the board. Its address on Ashby is enough.",
+    );
+    const links = [...d.querySelectorAll("#takedown a")];
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["https://github.com/RubenSousaDinis/jobs-rag/issues/new"]);
+    expect(words(links[0])).toBe("Open an issue on GitHub");
+  });
+
+  it("section 4 says the issue is public and needs an account before the link, not after it", async () => {
+    const d = await shipped();
+    const section = words(d.querySelector("#takedown"));
+    const warning = section.indexOf("The issue is public: anyone can read it. You need a GitHub account to open one.");
+    expect(warning).toBeGreaterThan(-1);
+    expect(section.indexOf("Open an issue on GitHub")).toBeGreaterThan(warning);
+  });
+
+  it("nothing says the code or a takedown address is still to come", async () => {
+    const all = words((await shipped()).body);
+    for (const gone of ["address below", "not published yet", "not open yet", "when the site launches"]) expect(all).not.toContain(gone);
   });
 });
 
@@ -305,7 +323,7 @@ describe("headings, landmarks and links (handoff 8)", () => {
     const a = d.querySelector('#what a[href="/eval"]');
     expect(a?.textContent).toBe("the search is measured against a fixed list of questions");
     expect(doc(UNSET).text("#what .prose p")[2]).toBe(
-      "Nothing here is meant to be taken on trust. Every search can show how it ran, the search is measured against a fixed list of questions, and the code is published when the site launches.",
+      "Nothing here is meant to be taken on trust. Every search can show how it ran, the search is measured against a fixed list of questions, and the code is public.",
     );
   });
 

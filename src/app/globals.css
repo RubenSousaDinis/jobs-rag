@@ -523,7 +523,7 @@ mark { background: none; color: inherit; text-decoration: underline; text-decora
 /* "Eval" is narrower than a target: it gets the 44 px a target needs. */
 .nav a { min-width: var(--tap); justify-content: center; }
 .foot-nav { display: flex; flex-wrap: wrap; column-gap: var(--space-5); }
-.foot-nav a { min-height: var(--tap); display: inline-flex; align-items: center; color: var(--c-ink); font-weight: 500; text-underline-offset: 4px; }
+.foot-nav a { min-height: var(--tap); display: inline-flex; align-items: center; gap: 6px; color: var(--c-ink); font-weight: 500; text-underline-offset: 4px; }
 .foot-nav a[aria-current="page"] { font-weight: 600; text-decoration-thickness: 2px; }
 .foot p { flex: 1 1 280px; align-self: center; }
 
@@ -698,12 +698,11 @@ code, .path { font: 400 var(--text-sm)/1.4 var(--font-mono); overflow-wrap: anyw
 /* ---- commands ---- */
 .cmd { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border: var(--rule) solid var(--c-control); border-radius: var(--radius); font: 400 var(--text-sm)/1.6 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; max-width: var(--col-main); }
 .files { margin-top: var(--space-3); max-width: var(--col-main); border-top: var(--rule) solid var(--c-line); }
-.files li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: var(--space-2) 0; border-bottom: var(--rule) solid var(--c-line); font-size: var(--text-sm); }
+.files li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 0 var(--space-2); border-bottom: var(--rule) solid var(--c-line); font-size: var(--text-sm); }
 .files .path { color: var(--c-ink); }
 .files span { color: var(--c-muted); }
-/* When the repository's address is known the paths are links, and a link in a list is a full target. */
-.files.linked li { padding: 0 0 var(--space-2); }
-.files.linked a { display: inline-flex; align-items: center; min-height: var(--tap); justify-self: start; }
+/* A link in a list is a full target. */
+.files a { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); justify-self: start; }
 .limits { margin-top: var(--space-2); max-width: var(--col-main); }
 .limits li { position: relative; padding: var(--space-2) 0 var(--space-2) var(--space-4); border-bottom: var(--rule) solid var(--c-line); }
 .limits li::before { content: ''; position: absolute; left: 0; top: 17px; width: 7px; height: 1px; background: var(--c-control); }
@@ -726,15 +725,13 @@ code, .path { font: 400 var(--text-sm)/1.4 var(--font-mono); overflow-wrap: anyw
 .sent dd + dd { margin-top: var(--space-1); }
 .contact { margin-top: var(--space-3); max-width: var(--col-main); padding: var(--space-3) var(--space-4); border: var(--rule) solid var(--c-control); border-left-width: var(--rule-strong); border-left-color: var(--c-ink); border-radius: var(--radius-sm); }
 .contact b { display: block; font-size: var(--text-sm); font-weight: 600; color: var(--c-muted); }
-.contact a { display: inline-flex; align-items: center; min-height: var(--tap); font: 600 var(--text-input)/1.3 var(--font-mono); overflow-wrap: anywhere; word-break: break-all; }
 
 /* ---- 600 px and up: a little more room for the big numbers ---- */
 @media (min-width: 600px) {
   .stat { grid-template-columns: 164px minmax(0, 1fr); }
   .stat-n { font-size: var(--text-display); }
   .stat-q { margin-top: calc(var(--text-display) + var(--space-1)); }
-  .files li { grid-template-columns: 300px minmax(0, 1fr); gap: var(--space-3); }
-  .files.linked li { padding: 0; align-items: center; }
+  .files li { grid-template-columns: 300px minmax(0, 1fr); gap: var(--space-3); padding: 0; align-items: center; }
 }
 /* ---- 1180 px and up: the margin appears. The machine's lines move into it, beside what they explain ---- */
 @media (min-width: 1180px) {

@@ -19,7 +19,7 @@ waits.
 | | Item | Who | How it is checked |
 |---|---|---|---|
 | [ ] | The note to Ashby is settled (decision 1): if "tell first", it was sent at least 5 days before launch with no objection | Rúben | The sent date, and any reply, recorded in `docs/company/decisions.md` |
-| [ ] | The takedown contact is set and shown on `/about` | Rúben | `/about` on the deployed app shows a working contact, not a placeholder |
+| [ ] | The takedown route is shown on `/about`: a public GitHub issue, no e-mail address (decision 2026-12-24) | CTO | On the deployed app, section 4 of `/about` says the issue is public and needs an account, then links to the repository's new-issue form, and the link opens it |
 | [ ] | Budget and rate limits verified in production with a throwaway key at a $0.10 daily limit | CTO (Rúben makes the key) | The match refuses once the $0.10 is spent; the ledger row and the page's message in the PR or log |
 | [ ] | Three consecutive green crawls | CTO | Three green runs of the crawl alarm in a row, linked |
 | [ ] | Results pages `noindex`; home, `/eval`, `/about` indexable once `SITE_INDEXABLE=1` | CTO | `site-frame.test.tsx` ("robots per route") in CI; on the deployed app, the curl loop in `deploy/README.md` section 7 |

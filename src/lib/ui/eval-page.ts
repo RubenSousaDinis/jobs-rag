@@ -197,6 +197,12 @@ export interface GoldSet {
   queries: readonly GoldQuery[];
 }
 
+/** The files behind a row's `gold.file`: the real series saves two as one string, "a+b" (its
+ *  questions and their labels), and each needs its own link (PR 7i). */
+export function goldFiles(saved: string): string[] {
+  return saved.split("+").filter((file) => file !== "");
+}
+
 /** The series' questions, only when the gold file is the one its runs were scored against. */
 export function goldFor(s: Pick<Series, "corpus" | "gold">, golds: readonly GoldSet[]): readonly GoldQuery[] | null {
   return golds.find((g) => g.corpus === s.corpus && g.version === s.gold.version)?.queries ?? null;
