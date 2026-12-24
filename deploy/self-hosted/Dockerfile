@@ -1,13 +1,15 @@
 # The search service's image, which also runs the batch commands next to the corpus database.
-# PR 5b; spec §14. Build from the repository root (compose.yaml does):
-#   docker build -f deploy/self-hosted/Dockerfile -t jobs-rag-search .
+# PR 5b; spec §14. GitHub builds it (.github/workflows/image.yml) and the server downloads it, because
+# a build there took Docker down (PR 1j). To build it on another machine, from the repository root:
+#   docker build -f deploy/self-hosted/Dockerfile -t jobs-rag-search:local .
 #
 #   default command        the search service (`pnpm service`)
 #   pnpm db:migrate        migrations
 #   pnpm crawl / pnpm embed / pnpm tenants:sync / pnpm term-stats
 #
 # Production dependencies only. tsx is one of them (package.json): the scripts are TypeScript.
-# Only the folders the commands need are copied: no .env, no fixtures, no docs, no .git.
+# Only the folders the commands need are copied: no .env, no fixtures, no docs, no .git. The published
+# image is public, so image/contents.mjs checks that. A new COPY also goes in the workflow's `paths:`.
 
 FROM node:22.11-bookworm-slim
 
