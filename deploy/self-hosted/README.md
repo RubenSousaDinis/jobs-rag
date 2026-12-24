@@ -38,7 +38,7 @@ option and gives what it builds the published name. So the commands below check 
 stop there if something is missing.
 
 The package should be public, so that a pull needs no login. Check it once, after the first
-publication: a pull that says `denied` or `unauthorized` means it is still private.
+publication: a pull that says `denied` or `unauthorized` means it is private, or not published at all.
 
 **1. Find the SHA.** Not every commit on `main` has an image: only a push that touches one of the
 workflow's `paths:` gets one (the image's inputs, their tests, the workflow's own files). From any

@@ -34,11 +34,10 @@ export const APP_TOP_LEVEL = ["drizzle", "node_modules", "package.json", "pnpm-l
 const FIXTURE = /(^|[-_.])fixtures?(\.|$)/i;
 const DOC = /^docs?$|\.mdx?$/i;
 
-// By name, not content. ".pem" and ".key" may be public halves, so a file the base image really needs
-// goes in ALLOWED by its exact path, with the reason.
+// By name, not content. The base image has none of these today. If a new one brings a public ".pem",
+// allow that exact path with the reason; don't loosen the pattern.
 const CREDENTIAL = /^(\.npmrc|\.yarnrc\.yml|[._]netrc|\.pgpass|\.pypirc|\.git-credentials|id_(rsa|dsa|ecdsa|ed25519)|.*\.(pem|key|p12|pfx|ppk))$/i;
 const CREDENTIAL_PATH = /(^|\/)(\.docker\/config\.json|\.aws\/credentials|\.config\/gh\/hosts\.yml)$/;
-const ALLOWED = new Set([]);
 
 /**
  * What is wrong with one path of a layer (no leading slash), or null.
@@ -52,7 +51,7 @@ export function pathProblem(file) {
   if (parts.includes(".git")) return "git data";
   const inPackage = parts.includes("node_modules");
   const isCredential = CREDENTIAL.test(parts.at(-1) ?? "") || CREDENTIAL_PATH.test(parts.join("/"));
-  if (isCredential && !inPackage && !ALLOWED.has(parts.join("/"))) return "a credentials file";
+  if (isCredential && !inPackage) return "a credentials file";
   if (parts[0] !== "app" || parts.length === 1) return null;
   if (!APP_TOP_LEVEL.includes(parts[1])) return "not something the Dockerfile copies";
   if (inPackage) return null;

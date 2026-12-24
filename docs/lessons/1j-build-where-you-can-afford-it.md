@@ -101,6 +101,6 @@ docker save layers-demo -o image.tar && mkdir out && tar -xf image.tar -C out
 find out -type f -exec sh -c 'tar -tf "$1" 2>/dev/null | grep planted' _ {} \;
 ```
 
-The last line prints `planted.txt` and `.wh.planted.txt`. The second is how a layer says "deleted".
+We ran it on GitHub's runner. The last line prints `planted.txt` and `.wh.planted.txt`. The second is how a layer says "deleted".
 Then change the Dockerfile so that the copy and the delete can't be seen: what has to happen in one
 step? That is why our own Dockerfile installs and removes the web app's packages in a single `RUN`.
