@@ -75,8 +75,8 @@ curl -s http://127.0.0.1:$SEARCH_SERVICE_PUBLISH_PORT/v1/health
 rm ../../.hold-ensure-up
 ```
 
-`docker compose run` has no `--no-build`: with a missing image it would try to build one. The pull in
-step 2 is what prevents that.
+`docker compose run` has no `--no-build`. When the image isn't on the disk it builds one here and
+gives it the published name (seen on the runner). The pull in step 2 is what prevents that.
 
 **Go back to the previous version.** Swap the two lines in `.env`, then:
 

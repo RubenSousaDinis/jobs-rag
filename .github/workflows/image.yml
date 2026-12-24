@@ -46,7 +46,6 @@ concurrency:
 
 permissions:
   contents: read
-  packages: read # THROWAWAY
 
 env:
   LOCAL_IMAGE: jobs-rag-search:ci
@@ -79,11 +78,6 @@ jobs:
 
       - name: Smoke test
         run: deploy/self-hosted/image/smoke.sh "$LOCAL_IMAGE"
-
-      - name: THROWAWAY measurements
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: .github/measure.sh
 
       - name: Hand the tested image to the publish job
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
