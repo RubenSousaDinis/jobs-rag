@@ -273,6 +273,8 @@ export type MatchOutcome =
             truncated: boolean;
             droppedSections: number;
             droppedCitations: number;
+            /** Lines under "Gaps:" that were not gaps (parse-answer.ts). For scripts: not on the wire. */
+            movedGaps: number;
           }
         | { ok: false; failure: AnswerFailure; message: string };
       removed: RemovedCounts;
@@ -576,6 +578,7 @@ async function run(
       truncated: a.truncated,
       droppedSections: a.droppedSections,
       droppedCitations: a.droppedCitations,
+      movedGaps: a.movedGaps,
     },
     ...base,
     spend,

@@ -24,6 +24,12 @@
 //     sentences alone, with no offsets. Never a guess, such as the first place the words appear.
 // And each reason written "CV: … Job: …" gets a `pair` beside its spans; a line without both
 // labels keeps `pair: null` and is shown as the paragraph it is. The line itself never changes.
+//
+// PR 10o (#8): two kinds of line under "Gaps:" are not requirements the CV misses, and go to the
+// section's other lines (`notes`) instead, whole: one that cites nothing but the facts block (this
+// site's own title, place and pay, never something the ad asks for), and the prompt's "Location:"
+// line. Moved, not dropped: such a line can be the only one that says the job is in another city.
+// `movedGaps` counts them, a number with none of the text.
 
 import type { MatchResponse, SearchResultCitation } from "./response";
 import type { MatchJob } from "./retrieve";
@@ -108,6 +114,8 @@ export interface ParsedAnswer {
   droppedSections: number;
   /** Citations dropped: an index or source that doesn't match what was sent. */
   droppedCitations: number;
+  /** Lines written under "Gaps:" that are not gaps and were moved to `notes` (header, PR 10o). */
+  movedGaps: number;
 }
 
 export type AnswerRead =
@@ -118,6 +126,8 @@ export type AnswerRead =
 const SECTION = /^###\s*job:\s*(\S+)\s*$/;
 const VERDICT = /^verdict:\s*(strong|possible|stretch|no[ _-]?fit)\b/i;
 const HEADING = /^(reasons|gaps):?\s*$/i;
+/** The prompt's line about where the job is (answer-request.ts, rule 6). */
+const LOCATION = /^location:/i;
 const BULLET = /^\s*[-*•]\s+/;
 /** Labels of a pair (PRD 005), case as the prompt writes them, so "a job: …" in a fact is text. */
 const PAIR_CV = /^CV:\s*/;
@@ -242,12 +252,19 @@ function finishLine(line: readonly RawSpan[], jobId: string, stripBullet: boolea
   return { text: kept.map((s) => s.text).join(""), spans: kept, uncited: kept.every((s) => s.citations.length === 0), pair: reason ? splitPair(kept) : null };
 }
 
-function assess(lines: readonly RawSpan[][], jobId: string): JobAssessment {
+/** Everything the line cites, and it cites something, is the facts block this site wrote. */
+function citesOnlyFacts(line: MatchLine): boolean {
+  const blocks = line.spans.flatMap((s) => s.citations.flatMap((c) => c.blocks));
+  return blocks.length > 0 && blocks.every((b) => b.kind === "facts");
+}
+
+function assess(lines: readonly RawSpan[][], jobId: string): { assessment: JobAssessment; movedGaps: number } {
   let verdict: Verdict | null = null;
   let mode: "reasons" | "gaps" | null = null;
   const reasons: MatchLine[] = [];
   const gaps: MatchLine[] = [];
   const notes: MatchLine[] = [];
+  let movedGaps = 0;
   for (const line of lines) {
     const text = lineText(line).trim();
     if (!text) continue;
@@ -264,12 +281,16 @@ function assess(lines: readonly RawSpan[][], jobId: string): JobAssessment {
     }
     const bullet = BULLET.test(text);
     const target = mode === "reasons" && bullet ? reasons : mode === "gaps" && bullet ? gaps : notes;
-    target.push(finishLine(line, jobId, bullet, target === reasons));
+    const finished = finishLine(line, jobId, bullet, target === reasons);
+    if (target === gaps && (LOCATION.test(finished.text) || citesOnlyFacts(finished))) {
+      movedGaps += 1;
+      notes.push(finished);
+    } else target.push(finished);
   }
   if (verdict === null) {
-    return { parsed: false, raw: lines.map(lineText).join("\n").trim() };
+    return { assessment: { parsed: false, raw: lines.map(lineText).join("\n").trim() }, movedGaps: 0 };
   }
-  return { parsed: true, verdict, reasons, gaps, notes };
+  return { assessment: { parsed: true, verdict, reasons, gaps, notes }, movedGaps };
 }
 
 /**
@@ -325,6 +346,7 @@ export function parseAnswer(response: MatchResponse, jobs: readonly MatchJob[]):
   const index = new Map(jobs.map((j, i) => [j.card.jobId, i]));
   const assessments: (JobAssessment | null)[] = jobs.map(() => null);
   let droppedSections = 0;
+  let movedGaps = 0;
   for (const s of sections) {
     if (s.jobId === null) continue;
     const i = index.get(s.jobId);
@@ -332,7 +354,9 @@ export function parseAnswer(response: MatchResponse, jobs: readonly MatchJob[]):
       droppedSections += 1;
       continue;
     }
-    assessments[i] = assess(s.lines, s.jobId);
+    const read = assess(s.lines, s.jobId);
+    assessments[i] = read.assessment;
+    movedGaps += read.movedGaps;
   }
 
   return {
@@ -344,6 +368,7 @@ export function parseAnswer(response: MatchResponse, jobs: readonly MatchJob[]):
       truncated: response.stop_reason === "max_tokens",
       droppedSections,
       droppedCitations,
+      movedGaps,
     },
   };
 }

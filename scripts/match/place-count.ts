@@ -7,7 +7,7 @@
 
 import { parseAnswer, type JobAssessment, type MatchLine } from "../../src/lib/llm/match/parse-answer";
 import type { MatchResponse } from "../../src/lib/llm/match/response";
-import { PLACE_ADS, placeJobs, type PlaceTruth } from "./place-ads";
+import { PLACE_SETS, placeJobs, type PlaceSet, type PlaceTruth } from "./place-ads";
 
 export interface PlaceRow {
   title: string;
@@ -26,10 +26,10 @@ export function isPlaceLine(line: MatchLine, placeSentences: readonly string[]):
   return placeSentences.some((p) => citations.some((c) => c.citedText.includes(p)));
 }
 
-export function placeRows(response: MatchResponse): PlaceRow[] {
-  const read = parseAnswer(response, placeJobs());
+export function placeRows(set: PlaceSet, response: MatchResponse): PlaceRow[] {
+  const read = parseAnswer(response, placeJobs(set));
   if (!read.ok) throw new Error(`the answer did not parse: ${read.reason}`);
-  return PLACE_ADS.map((ad, i) => {
+  return PLACE_SETS[set].map((ad, i) => {
     const a = read.answer.assessments[i] ?? null;
     const gaps = a?.parsed ? a.gaps : [];
     return {

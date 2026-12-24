@@ -9,8 +9,8 @@ import { blockedRequests } from "./llm-guard"; // first: removes VOYAGE_API_KEY,
 //                                                         lifecycle and allowed fallback models
 //   tsx scripts/match-measure.ts run <cv> [--record]                
 //                                                         one match on fixtures/cv/<cv>.txt
-//   tsx scripts/match-measure.ts place <label>            PR 10o: one match of the Montréal CV on the
-//                                                         invented ads of match/place-ads.ts; the
+//   tsx scripts/match-measure.ts place <a|b|c> <label>    PR 10o: one match of the Montréal CV on a set
+//                                                         of invented ads (match/place-ads.ts); the
 //                                                         answer is saved under the label
 //   tsx scripts/match-measure.ts place-report             counts the saved answers' gap lines about
 //                                                         place: no key, no database, $0
@@ -49,10 +49,10 @@ import { loadFixtureCorpus } from "../src/lib/rag/test-support/corpus";
 import type { SearchResult } from "../src/lib/rag/search-schema";
 import { createSearchClient, type SearchOutcome } from "../src/lib/search/client";
 import { CORPUS_DATE } from "./corpus/generate";
-import { placeCards } from "./match/place-ads";
+import { placeCards, type PlaceSet } from "./match/place-ads";
 import { describePlaceRows, placeRows } from "./match/place-count";
 
-const USAGE = "usage: tsx scripts/match-measure.ts setup | models | run <cv> [--record] | place <label> | place-report | forced-401 | report | drop";
+const USAGE = "usage: tsx scripts/match-measure.ts setup | models | run <cv> [--record] | place <a|b|c> <label> | place-report | forced-401 | report | drop";
 
 /** A backstop above one answer's worst-case reservation; the budget is RUN_BUDGET_USD. */
 const RUN_CAPS: BudgetCaps = { dayMicros: 1_500_000, monthMicros: 1_500_000 };
@@ -271,7 +271,7 @@ async function ledger(sql: postgres.Sql) {
   return { rows: r?.rows ?? 0, maxId: r?.maxId ?? 0, usd: r?.usd ?? "0" };
 }
 
-async function runMatch(cvName: string | null, opts: { record: boolean; key?: string; place?: string }): Promise<void> {
+async function runMatch(cvName: string | null, opts: { record: boolean; key?: string; place?: { set: PlaceSet; label: string } }): Promise<void> {
   if (llmModeFrom(process.env) !== "live") throw new Error("live mode only: LLM_MODE must be unset or live");
   const handle = await openLedger();
   try {
@@ -293,7 +293,7 @@ async function runMatch(cvName: string | null, opts: { record: boolean; key?: st
         clock: { now: () => Date.now() },
         client: wrap(base, calls),
         // The search the service runs, in this process, words only (no embedder), at the corpus date.
-        search: opts.place ? placeSearch : createSearchClient({}, { deps: () => ({ sql: handle.sql, embedder: null, now: () => new Date(CORPUS_DATE) }), onError: (e) => console.error("search:", e instanceof Error ? e.name : typeof e) }),
+        search: opts.place ? placeSearch(opts.place.set) : createSearchClient({}, { deps: () => ({ sql: handle.sql, embedder: null, now: () => new Date(CORPUS_DATE) }), onError: (e) => console.error("search:", e instanceof Error ? e.name : typeof e) }),
         caps: RUN_CAPS,
         onError: (e) => console.error(`match event: ${e.step} ${e.kind}`),
       },
@@ -331,8 +331,8 @@ async function runMatch(cvName: string | null, opts: { record: boolean; key?: st
       // Only the fields the parser reads, so the file stays small.
       const { model, stop_reason, content, usage } = recordableResponse(answer);
       const response = { model, stop_reason, content: content.filter((b) => b.type !== "thinking"), usage: { input_tokens: usage.input_tokens, output_tokens: usage.output_tokens } } as MatchResponse;
-      writeFileSync(PLACE_ANSWERS_FILE, `${JSON.stringify([...readPlaceAnswers(), { label: opts.place, usd: matchUsd.toFixed(6), response }], null, 1)}\n`);
-      for (const l of describePlaceRows(placeRows(answer))) console.log(l);
+      writeFileSync(PLACE_ANSWERS_FILE, `${JSON.stringify([...readPlaceAnswers(), { ...opts.place, usd: matchUsd.toFixed(6), response }], null, 1)}\n`);
+      for (const l of describePlaceRows(placeRows(opts.place.set, answer))) console.log(l);
     }
     if (opts.record) {
       if (!answered) throw new Error("not recorded: the match did not answer");
@@ -350,6 +350,7 @@ async function runMatch(cvName: string | null, opts: { record: boolean; key?: st
 }
 
 interface PlaceAnswer {
+  set: PlaceSet;
   label: string;
   usd: string;
   response: MatchResponse;
@@ -358,18 +359,18 @@ interface PlaceAnswer {
 const readPlaceAnswers = (): PlaceAnswer[] => (existsSync(PLACE_ANSWERS_FILE) ? (JSON.parse(readFileSync(PLACE_ANSWERS_FILE, "utf8")) as PlaceAnswer[]) : []);
 
 /** Stands in for the search: every derived query finds the invented place ads, in the same order. */
-const placeSearch = {
+const placeSearch = (set: PlaceSet) => ({
   async search(): Promise<SearchOutcome> {
-    const jobs = placeCards();
+    const jobs = placeCards(set);
     // Only what retrieve.ts reads of a result.
     return { ok: true, result: { mode: { requested: "hybrid", used: "text", degraded: null }, counts: { jobsPassingFilters: jobs.length }, jobs } as unknown as SearchResult };
   },
-};
+});
 
 function placeReport(): void {
   for (const a of readPlaceAnswers()) {
-    console.log(`${a.label} ($${a.usd})`);
-    for (const l of describePlaceRows(placeRows(a.response))) console.log(l);
+    console.log(`${a.label}, set ${a.set} ($${a.usd})`);
+    for (const l of describePlaceRows(placeRows(a.set, a.response))) console.log(l);
   }
 }
 
@@ -398,9 +399,9 @@ async function main(): Promise<void> {
     case "report":
       return report();
     case "place": {
-      const label = rest[0];
-      if (!label || label.startsWith("--")) throw new Error(USAGE);
-      return runMatch(PLACE_CV, { record: false, place: label });
+      const [set, label] = rest;
+      if ((set !== "a" && set !== "b" && set !== "c") || !label) throw new Error(USAGE);
+      return runMatch(PLACE_CV, { record: false, place: { set, label } });
     }
     case "place-report":
       return placeReport();

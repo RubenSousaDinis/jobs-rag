@@ -144,6 +144,43 @@ describe("the facts passage is never the ad's words", () => {
   });
 });
 
+describe("PR 10o (#8): a job's place is not a gap", () => {
+  const gapsOf = (...gapLines: MatchContentBlock[]) => {
+    const a = parsed([textBlock(`### job:${id(0)}\nVerdict: possible\nReasons:\n- You know Go.\nGaps:\n`), ...gapLines]);
+    return { answer: a, section: assessed(a.assessments[0]!) };
+  };
+
+  it("a gap that cites only this site's facts moves to the other lines, whole, and is counted", () => {
+    const { answer, section } = gapsOf(textBlock("- "), textBlock("Remote – US and Canada only", [cite(jobs, 0, 0)]), textBlock("\n- "), textBlock("5+ years with PostgreSQL", [cite(jobs, 0, 2)]));
+    expect(section.gaps.map((g) => g.text)).toEqual(["5+ years with PostgreSQL"]);
+    expect(section.notes.map((n) => n.text)).toEqual(["Remote – US and Canada only"]);
+    expect(section.notes[0]!.spans[0]!.citations[0]!.includesFacts).toBe(true);
+    expect(answer.movedGaps).toBe(1);
+  });
+
+  it("when it was the only gap, the section has none left, so the page shows no empty heading", () => {
+    const { section } = gapsOf(textBlock("- "), textBlock("Lisbon, Portugal", [cite(jobs, 0, 0)]));
+    expect(section.gaps).toEqual([]);
+  });
+
+  it.each([
+    ["the ad", [cite(jobs, 0, 1)]],
+    ["the facts and the ad", [cite(jobs, 0, 0), cite(jobs, 0, 1)]],
+    ["one range over the facts and the ad", [cite(jobs, 0, 0, 2)]],
+    ["nothing", []],
+  ])("a gap that cites %s stays a gap", (_n, citations) => {
+    const { answer, section } = gapsOf(textBlock("- "), textBlock("No Kafka in the CV", citations));
+    expect(section.gaps.map((g) => g.text)).toEqual(["No Kafka in the CV"]);
+    expect(answer.movedGaps).toBe(0);
+  });
+
+  it.each(["Location: ", "- Location: "])("the prompt's %j line is one of the other lines, also when the ad is cited", (label) => {
+    const { section } = gapsOf(textBlock("- No Kafka in the CV.\n"), textBlock(label), textBlock("the Berlin office three days a week; your CV says Lisbon", [cite(jobs, 0, 1)]));
+    expect(section.gaps.map((g) => g.text)).toEqual(["No Kafka in the CV."]);
+    expect(section.notes.map((n) => n.text)).toEqual(["Location: the Berlin office three days a week; your CV says Lisbon"]);
+  });
+});
+
 describe("a section that doesn't parse", () => {
   it("degrades to its raw text, citations dropped, not to nothing", () => {
     const a = parsed([textBlock(`### job:${id(0)}\nThis looks like a good match because `), textBlock("Go is required", [cite(jobs, 0, 1)]), textBlock(".\n")]);
