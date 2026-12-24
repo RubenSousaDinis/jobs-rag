@@ -10,8 +10,6 @@
 // These rows must say no less than the code stores, and must agree with the match page's "Before you
 // send it" (src/lib/llm/match/words.ts, FORM_WORDS.privacy). If one changes, change both.
 
-import type { SiteFacts } from "./site-facts";
-
 export interface KeptRow {
   /** The thing, in the visitor's words (an h3). */
   what: string;
@@ -81,14 +79,10 @@ export const RECEIVERS = [
   },
 ] as const;
 
-/** Each slot of SITE in words: the fact when it is set, the handoff's words when it is null. */
-export const ABOUT_SLOTS = {
-  /** Section 1's link to #code. */
-  codeLink: (site: SiteFacts) => (site.repoUrl ? "the code is public" : "the code is published when the site launches"),
-  /** Section 5's first words, before ": the code, the tests, …". */
-  codeLead: (site: SiteFacts) => (site.repoUrl ? "The whole project is public" : "The whole project is made public when the site launches"),
-  repoUnset: "The repository is not open yet.",
-  takedownUnset: "The address for takedown requests is not published yet.",
+/** The words of the links that leave the site (handoff 6.3). */
+export const ABOUT_LINKS = {
+  repo: "The repository",
+  newIssue: "Open an issue on GitHub",
   retentionLink: (provider: "Anthropic" | "Voyage AI") => `${provider}’s terms on what it keeps`,
 } as const;
 

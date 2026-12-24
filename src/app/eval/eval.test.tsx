@@ -6,7 +6,7 @@
 // of words fails a test until the handoff changes too. Every invented row is synthetic: commits,
 // dates, questions and numbers below are made up and are not results.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -40,8 +40,8 @@ function parse(html: string) {
   };
 }
 
-const render = (props: { rows: readonly SavedRow[]; tried?: readonly TriedEntry[]; golds?: readonly GoldSet[]; repoUrl?: string | null }) =>
-  parse(renderToStaticMarkup(<EvalPage rows={props.rows} tried={props.tried ?? []} golds={props.golds ?? []} repoUrl={props.repoUrl ?? null} />));
+const render = (props: { rows: readonly SavedRow[]; tried?: readonly TriedEntry[]; golds?: readonly GoldSet[]; repoUrl?: string }) =>
+  parse(renderToStaticMarkup(<EvalPage rows={props.rows} tried={props.tried ?? []} golds={props.golds ?? []} repoUrl={props.repoUrl ?? "https://code.example/jobs-rag"} />));
 
 /** No heading level is skipped, and there is one h1 (handoff 8). */
 function expectHeadingOrder(headings: readonly (readonly [number, string])[]) {
@@ -551,12 +551,30 @@ describe("the number formats of handoff 5.6", () => {
     expect(p.one("#standing .run-line")).toMatch(/^latest run 2031-02-03 · commit ffff001\+dirty · text/);
     expect(p.text("#runs .run-c")).toEqual(["ffff001+dirty"]);
   });
-  it("a commit is a link only once the repository's address is known", () => {
-    const linked = render({ rows: [row({ commit: "ffff002+dirty" })], golds: [GOLD_SET], repoUrl: "https://code.example/jobs-rag" });
-    expect(linked.d.querySelector(".run-c a")?.getAttribute("href")).toBe("https://code.example/jobs-rag/commit/ffff002");
-    expect(linked.d.querySelector(".files a")?.getAttribute("href")).toBe("https://code.example/jobs-rag/blob/HEAD/eval/results.json");
-    const plain = render({ rows: [row()], golds: [GOLD_SET] });
-    expect(plain.d.querySelector("#runs a, #again a")).toBeNull();
+  // PR 7i: a saved row can name a commit that is not in the public repository.
+  it("a commit is never a link, on the committed file or an invented one; a file is, in a new tab that is announced", () => {
+    const committed = parse(renderToStaticMarkup(<Eval />));
+    const invented = render({ rows: [row({ commit: "ffff002+dirty" })], golds: [GOLD_SET], repoUrl: "https://code.example/jobs-rag" });
+    for (const p of [committed, invented]) {
+      expect(p.html).not.toContain("/commit/");
+      expect(p.d.querySelector(".run-c")?.textContent).not.toBe("");
+      expect(p.d.querySelector(".run-c a")).toBeNull();
+    }
+    const file = invented.d.querySelector(".files a");
+    expect(file?.getAttribute("href")).toBe("https://code.example/jobs-rag/blob/HEAD/eval/results.json");
+    expect(file?.getAttribute("target")).toBe("_blank");
+    expect(file?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(file?.getAttribute("aria-label")).toBe("eval/results.json (opens in a new tab)");
+  });
+  it("every file the committed page links to is in the repository", () => {
+    const blob = "https://github.com/RubenSousaDinis/jobs-rag/blob/HEAD/";
+    const outside = [...parse(renderToStaticMarkup(<Eval />)).d.querySelectorAll("a[href^='http']")].map((a) => a.getAttribute("href") ?? "");
+    // The real series saves its two gold files as one string, "a+b": each is its own link.
+    expect(outside).toContain(`${blob}eval/gold-real-labels.json`);
+    for (const href of outside) {
+      expect(href.startsWith(blob), href).toBe(true);
+      expect(existsSync(href.slice(blob.length)), href).toBe(true);
+    }
   });
 });
 

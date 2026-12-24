@@ -11,6 +11,8 @@ export const EVAL_PATH = "/eval";
 export interface SiteLink {
   href: string;
   words: string;
+  /** True for a link that leaves the site: it opens a new tab (PR 7i). */
+  outside?: true;
 }
 
 /** The header's links, in order. "Match my CV" only when a match can run (matchLinksShown); "Eval" always. */
@@ -21,11 +23,11 @@ export function headerLinks(matchShown: boolean): SiteLink[] {
   return links;
 }
 
-/** The footer's links, in order, before the disclaimer. "Source code" only once the repository is public. */
-export function footerLinks(repoUrl: string | null): SiteLink[] {
+/** The footer's links, in order, before the disclaimer. "Source code" leaves the site. */
+export function footerLinks(repoUrl: string): SiteLink[] {
   const links: SiteLink[] = [];
   links.push({ href: EVAL_PATH, words: "How the search is measured" });
   links.push({ href: ABOUT_PATH, words: "About, privacy and takedown" });
-  if (repoUrl) links.push({ href: repoUrl, words: "Source code" });
+  links.push({ href: repoUrl, words: "Source code", outside: true });
   return links;
 }

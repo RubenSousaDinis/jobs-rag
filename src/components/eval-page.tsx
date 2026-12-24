@@ -5,7 +5,7 @@
 // one. Every number is read from them or from the constants in eval-page.ts. Text from a row or the
 // gold file is rendered as text, never as HTML.
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { pooledMetrics, questionCount, type SavedRow } from "../../eval/results";
 import { DEPTH, K } from "../../eval/score";
 import type { TriedEntry } from "../../eval/tried";
@@ -55,12 +55,13 @@ import {
   type Run,
   type Series,
 } from "@/lib/ui/eval-page";
+import { OutsideLink } from "./outside-link";
 
 export interface EvalPageProps {
   rows: readonly SavedRow[];
   tried: readonly TriedEntry[];
   golds: readonly GoldSet[];
-  repoUrl: string | null;
+  repoUrl: string;
 }
 
 const SECTIONS = [
@@ -103,21 +104,16 @@ function ModeLabel({ mode }: { mode: string }) {
   );
 }
 
-/** A commit as saved. A link only once the repository is public; never said to be on a branch. */
-function Commit({ commit, repoUrl }: { commit: string; repoUrl: string | null }) {
-  if (!repoUrl) return <>{commit}</>;
-  return <a href={`${repoUrl}/commit/${encodeURIComponent(commit.replace(/\+dirty$/, ""))}`}>{commit}</a>;
-}
-
-/** A file of the repository: a link when its address is known, the path as text when not. */
-function FilePath({ path, repoUrl }: { path: string; repoUrl: string | null }) {
-  return repoUrl ? (
-    <a className="path" href={`${repoUrl}/blob/HEAD/${path}`}>
-      {path}
-    </a>
-  ) : (
-    <span className="path">{path}</span>
-  );
+/** The files a saved row names, each as a link to it on the default branch: the real series names two,
+ *  joined by "+" (its questions and their labels). A commit is never a link: a saved row can name one
+ *  that is not in the public repository (PR 7i). */
+function FilePath({ path, repoUrl }: { path: string; repoUrl: string }) {
+  return path.split("+").map((file, i) => (
+    <Fragment key={file}>
+      {i > 0 ? " + " : null}
+      <OutsideLink className="path" href={`${repoUrl}/blob/HEAD/${file}`} words={file} />
+    </Fragment>
+  ));
 }
 
 function ChangeFigure({ change }: { change: Change }) {
@@ -499,7 +495,7 @@ function KindsTable({ s, gold }: { s: Series; gold: readonly GoldQuery[] | null 
   );
 }
 
-function SeriesStanding({ s, all, golds, repoUrl }: { s: Series; all: readonly Series[]; golds: readonly GoldSet[]; repoUrl: string | null }) {
+function SeriesStanding({ s, all, golds }: { s: Series; all: readonly Series[]; golds: readonly GoldSet[] }) {
   const row = s.head;
   const heading = corpusKnown(s.corpus) ? `On ${seriesName(s.corpus).toLowerCase()}` : `On the corpus “${s.corpus}”`;
   return (
@@ -513,7 +509,7 @@ function SeriesStanding({ s, all, golds, repoUrl }: { s: Series; all: readonly S
       <WhichNumbers s={s} />
       <Stats s={s} row={row} />
       <p className="run-line machine">
-        latest run {row.date} · commit <Commit commit={row.commit} repoUrl={repoUrl} /> · {row.mode} · corpus {s.corpus} · gold {s.gold.version} · top {s.k} of{" "}
+        latest run {row.date} · commit {row.commit} · {row.mode} · corpus {s.corpus} · gold {s.gold.version} · top {s.k} of{" "}
         {s.depth} returned · vectors {row.vectors ? row.vectors : "not recorded"}
       </p>
       <Caution s={s} all={all} />
@@ -538,7 +534,7 @@ function gradedBy(p: NonNullable<Run["pooled"]>): string {
   return p.mode === "hybrid" ? `the top ${p.top} jobs of the site’s search` : `the top ${p.top} jobs of ${modeInWords(p.mode) ?? p.mode}`;
 }
 
-function PooledStanding({ s, all, repoUrl }: { s: Series; all: readonly Series[]; repoUrl: string | null }) {
+function PooledStanding({ s, all }: { s: Series; all: readonly Series[] }) {
   const row = s.head;
   const p = row.pooled!;
   const m = pooledOf(row)!;
@@ -598,7 +594,7 @@ function PooledStanding({ s, all, repoUrl }: { s: Series; all: readonly Series[]
       <Denominators row={row} />
       <FloorNotice row={row} />
       <p className="run-line machine">
-        latest run {row.date} · commit <Commit commit={row.commit} repoUrl={repoUrl} /> · {row.mode} · corpus {s.corpus} · gold {s.gold.version} · {p.round} round,{" "}
+        latest run {row.date} · commit {row.commit} · {row.mode} · corpus {s.corpus} · gold {s.gold.version} · {p.round} round,{" "}
         {p.mode} {top} graded · {p.dimensions} dims · vectors {row.vectors ? row.vectors : "not recorded"}
       </p>
       <Caution s={s} all={all} />
@@ -739,7 +735,7 @@ function PooledWorked({ all, golds }: { all: readonly Series[]; golds: readonly 
   );
 }
 
-function PooledRuns({ s, repoUrl }: { s: Series; repoUrl: string | null }) {
+function PooledRuns({ s, repoUrl }: { s: Series; repoUrl: string }) {
   const runs = [...s.runs].reverse();
   const name = seriesName(s.corpus);
   const p = s.head.pooled!;
@@ -778,7 +774,7 @@ function PooledRuns({ s, repoUrl }: { s: Series; repoUrl: string | null }) {
                 <th scope="row">
                   {r.date}
                   <span className="sub-line machine">
-                    commit <Commit commit={r.commit} repoUrl={repoUrl} /> · {r.mode}
+                    commit {r.commit} · {r.mode}
                     {r.pooled ? ` · ${r.pooled.dimensions} dims` : ""}
                   </span>
                 </th>
@@ -982,7 +978,7 @@ function Worked({ all, golds }: { all: readonly Series[]; golds: readonly GoldSe
 
 // ---- 3 Every saved run ----
 
-function RunsTable({ s, runs, label, boldFirst, repoUrl }: { s: Series; runs: readonly Run[]; label: string; boldFirst: boolean; repoUrl: string | null }) {
+function RunsTable({ s, runs, label, boldFirst }: { s: Series; runs: readonly Run[]; label: string; boldFirst: boolean }) {
   return (
     <table className="tbl runs" aria-label={label}>
       <colgroup>
@@ -1035,7 +1031,7 @@ function RunsTable({ s, runs, label, boldFirst, repoUrl }: { s: Series; runs: re
                     <ModeLabel mode={r.mode} />
                   </span>
                   <span className="run-c">
-                    <Commit commit={r.commit} repoUrl={repoUrl} />
+                    {r.commit}
                   </span>
                 </span>
               </th>
@@ -1064,7 +1060,7 @@ function RunsTable({ s, runs, label, boldFirst, repoUrl }: { s: Series; runs: re
   );
 }
 
-function SeriesRuns({ s, repoUrl }: { s: Series; repoUrl: string | null }) {
+function SeriesRuns({ s, repoUrl }: { s: Series; repoUrl: string }) {
   const runs = [...s.runs].reverse();
   const shown = runs.slice(0, SHOWN_RUNS);
   const rest = runs.slice(SHOWN_RUNS);
@@ -1085,7 +1081,6 @@ function SeriesRuns({ s, repoUrl }: { s: Series; repoUrl: string | null }) {
         runs={shown}
         label={rest.length ? `${name}: the latest ${shown.length} of ${n(total)} saved runs, newest first` : `${name}: the ${n(total)} saved ${plural(total, "run", "runs")}, newest first`}
         boldFirst
-        repoUrl={repoUrl}
       />
       {rest.length ? (
         <details className="rows-more">
@@ -1094,7 +1089,7 @@ function SeriesRuns({ s, repoUrl }: { s: Series; repoUrl: string | null }) {
             <span className="when-open">Hide the {earlier}</span>
             <i className="chev" aria-hidden="true"></i>
           </summary>
-          <RunsTable s={s} runs={rest} label={`${name}: the ${earlier}, newest first`} boldFirst={false} repoUrl={repoUrl} />
+          <RunsTable s={s} runs={rest} label={`${name}: the ${earlier}, newest first`} boldFirst={false} />
         </details>
       ) : null}
     </>
@@ -1109,7 +1104,7 @@ const DECISION = {
   unmeasured: { tag: "Not measured yet", cls: "verdict verdict-none", lead: "Not measured yet." },
 } as const;
 
-function Tried({ entries, rows, all, repoUrl }: { entries: readonly TriedEntry[]; rows: readonly SavedRow[]; all: readonly Series[]; repoUrl: string | null }) {
+function Tried({ entries, rows, all, repoUrl }: { entries: readonly TriedEntry[]; rows: readonly SavedRow[]; all: readonly Series[]; repoUrl: string }) {
   const find = (commit: string | undefined, mode: string | undefined) =>
     commit === undefined ? null : (rows.filter((r) => r.commit === commit && (!mode || r.mode === mode)).at(-1) ?? null);
   return (
@@ -1204,7 +1199,7 @@ function Tried({ entries, rows, all, repoUrl }: { entries: readonly TriedEntry[]
                   {e.before && e.after ? (
                     <>
                       {" "}
-                      · runs <Commit commit={e.before} repoUrl={repoUrl} /> → <Commit commit={e.after} repoUrl={repoUrl} />
+                      · runs {e.before} → {e.after}
                     </>
                   ) : null}
                 </p>
@@ -1413,7 +1408,7 @@ function KindExample({ g, gold }: { g: GoldQuery["group"]; gold: readonly GoldQu
   );
 }
 
-function Gold({ all, golds, repoUrl }: { all: readonly Series[]; golds: readonly GoldSet[]; repoUrl: string | null }) {
+function Gold({ all, golds, repoUrl }: { all: readonly Series[]; golds: readonly GoldSet[]; repoUrl: string }) {
   const onlyText = all.every((s) => s.modes.every((m) => m === "text"));
   const fixture = all.find((s) => s.corpus === "fixture");
   const first = all.find((s) => !isPooled(s));
@@ -1545,7 +1540,7 @@ const FILES = [
   ["docs/lessons/07-measuring-retrieval.md", "the lesson: why it is measured this way"],
 ] as const;
 
-function Again({ repoUrl }: { repoUrl: string | null }) {
+function Again({ repoUrl }: { repoUrl: string }) {
   return (
     <>
       <p className="sec-lead">
@@ -1556,7 +1551,7 @@ function Again({ repoUrl }: { repoUrl: string | null }) {
         It loads the synthetic ads into a database of its own, asks every question, prints the rank of every right answer, and removes the database. It writes
         nothing unless <code>--save</code> is added. This page is rendered from the first file below, and nothing else.
       </p>
-      <ul className={repoUrl ? "files linked" : "files"}>
+      <ul className="files">
         {FILES.map(([path, what]) => (
           <li key={path}>
             <FilePath path={path} repoUrl={repoUrl} />
@@ -1633,7 +1628,7 @@ export function EvalPage({ rows, tried, golds, repoUrl }: EvalPageProps) {
               : "The latest saved run. One series so far: one set of questions over one set of ads."}
           </p>
           {all.map((s) => (
-            isPooled(s) ? <PooledStanding key={s.id} s={s} all={all} repoUrl={repoUrl} /> : <SeriesStanding key={s.id} s={s} all={all} golds={golds} repoUrl={repoUrl} />
+            isPooled(s) ? <PooledStanding key={s.id} s={s} all={all} /> : <SeriesStanding key={s.id} s={s} all={all} golds={golds} />
           ))}
         </>,
       )}

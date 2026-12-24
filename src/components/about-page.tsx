@@ -1,13 +1,14 @@
 // The body of /about (design 12 handoff 3.2, 3.12, 6.3, 8). PR 12b.
 //
 // A server component with no state: the facts come in as props, so a test renders the page with
-// every slot null and every slot set. Each null slot is left out or says so in words (handoff 6.3,
-// "While a slot of SITE is null"); nothing here ever renders "to be confirmed" or an empty slot.
+// every optional slot null and every one set. A null slot is left out (handoff 6.3, "While a slot of
+// SITE is null"); nothing here ever renders "to be confirmed" or an empty slot.
 
-import { ABOUT_SECTIONS, ABOUT_SLOTS, crawlerParagraph, KEPT_ROWS, RECEIVERS } from "@/lib/ui/about-words";
-import type { SiteFacts } from "@/lib/ui/site-facts";
+import { ABOUT_SECTIONS, ABOUT_LINKS, crawlerParagraph, KEPT_ROWS, RECEIVERS } from "@/lib/ui/about-words";
+import { newIssueUrl, type SiteFacts } from "@/lib/ui/site-facts";
 import { EVAL_PATH } from "@/lib/ui/site-links";
 import type { ReactNode } from "react";
+import { OutsideLink } from "./outside-link";
 
 function Toc() {
   return (
@@ -46,7 +47,7 @@ function Retention({ slot, provider }: { slot: SiteFacts["anthropicRetention"]; 
   if (!slot) return null;
   return (
     <dd className="sm">
-      {slot.words} <a href={slot.href}>{ABOUT_SLOTS.retentionLink(provider)}</a>
+      {slot.words} <OutsideLink href={slot.href} words={ABOUT_LINKS.retentionLink(provider)} />
     </dd>
   );
 }
@@ -85,14 +86,14 @@ export function AboutPage({ site, crawlerNamesAbout }: { site: SiteFacts; crawle
           </p>
           <p>
             Nothing here is meant to be taken on trust. Every search can show how it ran,{" "}
-            <a href={EVAL_PATH}>the search is measured against a fixed list of questions</a>, and <a href="#code">{ABOUT_SLOTS.codeLink(site)}</a>.
+            <a href={EVAL_PATH}>the search is measured against a fixed list of questions</a>, and <a href="#code">the code is public</a>.
           </p>
           <p>
             It is free to use, within limits that keep its costs fixed.
             {site.runBy ? (
               <>
                 {" "}
-                It is run by <a href={site.runBy.href}>{site.runBy.name}</a>.
+                It is run by <OutsideLink href={site.runBy.href} words={site.runBy.name} />.
               </>
             ) : null}
           </p>
@@ -162,11 +163,14 @@ export function AboutPage({ site, crawlerNamesAbout }: { site: SiteFacts; crawle
 
       <Section n={4}>
         <p className="sec-lead">
-          If you are an employer and do not want your job board on this site, write to the address below and name the board. Its address on Ashby is enough.
+          If you are an employer and do not want your job board on this site, open a GitHub issue that names the board. Its address on Ashby is
+          enough.
         </p>
         <div className="contact">
           <b>Takedown requests</b>
-          {site.takedownEmail ? <a href={`mailto:${site.takedownEmail}`}>{site.takedownEmail}</a> : <p>{ABOUT_SLOTS.takedownUnset}</p>}
+          {/* Before the link: whoever follows it should already know the request can be read by anyone. */}
+          <p>The issue is public: anyone can read it. You need a GitHub account to open one.</p>
+          <OutsideLink className="link" href={newIssueUrl(site.repoUrl)} words={ABOUT_LINKS.newIssue} />
         </div>
         <div className="points">
           <p>
@@ -184,15 +188,9 @@ export function AboutPage({ site, crawlerNamesAbout }: { site: SiteFacts; crawle
 
       <Section n={5}>
         <div className="prose">
-          <p>{ABOUT_SLOTS.codeLead(site)}: the code, the tests, every measurement, and a lesson for each step of building it.</p>
+          <p>The whole project is public: the code, the tests, every measurement, and a lesson for each step of building it.</p>
           <p>
-            {site.repoUrl ? (
-              <a className="link" href={site.repoUrl}>
-                The repository
-              </a>
-            ) : (
-              ABOUT_SLOTS.repoUnset
-            )}
+            <OutsideLink className="link" href={site.repoUrl} words={ABOUT_LINKS.repo} />
           </p>
           <p className="sm muted">
             The code is under the MIT licence. The lessons and the synthetic job ads are under CC BY 4.0. Real job ads are not in the repository.
