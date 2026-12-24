@@ -243,8 +243,8 @@ describe("matchCv with the page's client", () => {
   it(`the profile's own ${PROFILE_TIMEOUT_MS} ms deadline ends a hung profile call, well before the client's ${ANSWER_TIMEOUT_MS} ms`, async () => {
     pageRespond = hangUntilAborted;
     const client = matchClientFromEnv({ ANTHROPIC_API_KEY: `${KEY}-profile-deadline` })!;
-    // Faked only once the database work before the call is under way: the deadline's timer is
-    // created when the call starts, after the limiter.
+    // Faked before matchCv runs, so that the deadline's timer, created when the profile call starts,
+    // is a faked one. The database work before that call is socket I/O, and runs in real time.
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     let outcome: MatchOutcome | "pending" = "pending";
     const run = matchCv({ ...depsWith(client), onError: () => {} }, { cv: "Synthetic CV: eight years of Go.", ip: TEST_IP }).then((o) => (outcome = o));
