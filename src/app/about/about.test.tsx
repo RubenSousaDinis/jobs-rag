@@ -171,7 +171,7 @@ describe("section 4's last paragraph follows the crawler's User-Agent (handoff 5
   });
 });
 
-describe("what happens to what you type: the six rows, word for word", () => {
+describe("what happens to what you type: the seven rows, word for word", () => {
   // Handoff 6.3, with the CTO's review addition to row 4 and the CTO's three corrections against the
   // code (PR 12b): "to the millisecond" (twice) and "the rate limits".
   const ROWS = [
@@ -206,6 +206,13 @@ describe("what happens to what you type: the six rows, word for word", () => {
       "For each call to a model: when it was made, to the millisecond, what it was for (reading a search or matching a CV), tokens, cost, time taken, which model, how it ended, and that day’s scramble of the network address it came from. Nothing of what was typed or pasted.",
       "table llm_usage: at (to the millisecond), kind, model, tokens, cost, ms, outcome, ip_hash (the daily hash)",
     ],
+    // PR 13e, #10.
+    [
+      "The pages that are opened",
+      "Kept",
+      "About how many times each page was opened that day, and from which site or app: its name only, such as www.linkedin.com or com.linkedin.android. It is kept with no network address, no browser, nothing of what was typed, and no time finer than the day.",
+      "table page_loads: day, path, referring site or app, loads · no IP or hash of it, no cookie, no query string, no timestamp finer than a day",
+    ],
   ];
   const { d } = doc(UNSET);
   const rows = [...d.querySelectorAll("li.kept-row")].map((li) =>
@@ -216,9 +223,9 @@ describe("what happens to what you type: the six rows, word for word", () => {
     expect(rows).toEqual(ROWS);
   });
 
-  it("filled tag for the two rows that keep something, outlined for the rest", () => {
+  it("filled tag for the three rows that keep something, outlined for the rest", () => {
     const filled = [...d.querySelectorAll("li.kept-row .verdict")].map((v) => v.classList.contains("verdict-strong"));
-    expect(filled).toEqual([false, false, false, true, false, true]);
+    expect(filled).toEqual([false, false, false, true, false, true, true]);
   });
 
   // The three sentences the CTO corrected against the code, pinned one by one.
@@ -285,6 +292,7 @@ describe("headings, landmarks and links (handoff 8)", () => {
       "h3 What you type in the search box",
       "h3 Your network (IP) address",
       "h3 Usage counters",
+      "h3 The pages that are opened",
       "h3 Who else receives it",
       "h2 Employers: taking your jobs off this site",
       "h2 The code",

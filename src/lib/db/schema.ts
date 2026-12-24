@@ -249,6 +249,21 @@ export const rateLimits = pgTable(
   (t) => [primaryKey({ name: "rate_limits_pkey", columns: [t.key, t.windowStart] })],
 );
 
+// Page loads a day, by path and by the site they came from (PR 13e, spec §11). App database only.
+// Written by src/proxy.ts. The three key columns are all it knows about a load: no address, no
+// browser, no query, no time of day. `referrer` is a hostname or a marker in brackets, such as
+// "(none)" (src/lib/page-loads/countable.ts).
+export const pageLoads = pgTable(
+  "page_loads",
+  {
+    day: date("day").notNull(),
+    path: text("path").notNull(),
+    referrer: text("referrer").notNull(),
+    loads: integer("loads").notNull(),
+  },
+  (t) => [primaryKey({ name: "page_loads_pkey", columns: [t.day, t.path, t.referrer] })],
+);
+
 // ---------------------------------------------------------------------------------------------
 // crawl_runs: one row per crawl (spec §5.3, §5.5), and one per `pnpm embed` run
 // ---------------------------------------------------------------------------------------------

@@ -50,6 +50,13 @@
       "when": 1797807524452,
       "tag": "0006_chunks_employment_type",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798075003141,
+      "tag": "0007_page_loads",
+      "breakpoints": true
     }
   ]
 }

@@ -66,6 +66,13 @@ export const KEPT_ROWS: readonly KeptRow[] = [
     why: "For each call to a model: when it was made, to the millisecond, what it was for (reading a search or matching a CV), tokens, cost, time taken, which model, how it ended, and that day’s scramble of the network address it came from. Nothing of what was typed or pasted.",
     how: "table llm_usage: at (to the millisecond), kind, model, tokens, cost, ms, outcome, ip_hash (the daily hash)",
   },
+  {
+    what: "The pages that are opened",
+    kept: true,
+    tag: "Kept",
+    why: "About how many times each page was opened that day, and from which site or app: its name only, such as www.linkedin.com or com.linkedin.android. It is kept with no network address, no browser, nothing of what was typed, and no time finer than the day.",
+    how: "table page_loads: day, path, referring site or app, loads · no IP or hash of it, no cookie, no query string, no timestamp finer than a day",
+  },
 ];
 
 /** "Who else receives it": where a visitor's words go besides this site (handoff 6.3; CTO, round 1

@@ -4,39 +4,23 @@
 // in the wrong folder, a route that swallows the URL or a stale export all look right in the source.
 // Run it with `pnpm build && pnpm test:built`; it reads whatever build is in .next.
 
-import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ROOT, startBuiltApp, type BuiltApp } from "./server";
 
-const ROOT = path.resolve(__dirname, "../../..");
 // The page's background, from the stylesheet itself: the light value comes first, then the dark one.
 const [light, dark] = [...readFileSync(path.join(ROOT, "src/app/tokens.css"), "utf8").matchAll(/--c-bg:\s*(#[0-9A-Fa-f]{6})/g)].map((m) => m[1]);
 const PAGE = { light, dark };
 
-let server: ChildProcess;
+let app: BuiltApp;
 let base = "";
 
 beforeAll(async () => {
-  if (!existsSync(path.join(ROOT, ".next/BUILD_ID"))) throw new Error("No build in .next: run `pnpm build` first.");
-  // Next's file run by node, not `pnpm start`: killing pnpm could leave the server behind.
-  // Port 0: the system picks a free one, and Next prints it.
-  server = spawn(process.execPath, [path.join(ROOT, "node_modules/next/dist/bin/next"), "start", "-p", "0"], { cwd: ROOT });
-  base = await new Promise<string>((resolve, reject) => {
-    let out = "";
-    const read = (d: Buffer) => {
-      out += d;
-      const url = /http:\/\/localhost:\d+/.exec(out);
-      if (url && /Ready/.test(out)) resolve(url[0]);
-    };
-    server.stdout!.on("data", read);
-    server.stderr!.on("data", read);
-    server.on("exit", (code) => reject(new Error(`next start exited with ${code}:\n${out}`)));
-  });
+  app = await startBuiltApp();
+  base = app.base;
 });
-afterAll(() => {
-  server?.kill();
-});
+afterAll(() => app?.stop());
 
 /** The pixel size written inside the image itself. A PNG's is in its first chunk; an ICO lists its images'. */
 function realSizes(bytes: Buffer): string[] {

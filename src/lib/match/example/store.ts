@@ -11,12 +11,12 @@
 import type { Sql } from "postgres";
 import { connect, type DbHandle } from "../../db/client";
 import { resolveAppDatabaseUrl } from "../../db/config";
+import { utcDayOf } from "../../utc-day";
 import { packStrings, type ExampleFile } from "./example";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-/** The UTC calendar day of an instant, as Postgres' `date` text: "2026-12-15". */
-export const utcDayOf = (d: Date): string => d.toISOString().slice(0, 10);
+export { utcDayOf };
 
 /** The newest stored example, as stored (packed JSON), or null when the table is empty. Throws on a database error. */
 export async function readNewestExample(sql: Sql): Promise<unknown> {

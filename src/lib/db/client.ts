@@ -28,6 +28,11 @@ export interface ConnectOptions {
   queueTimeoutSeconds?: number;
   /** Seconds to open a connection before it fails. postgres.js' default is 30. */
   connectTimeoutSeconds?: number;
+  /**
+   * Seconds a query may take from here, waiting included (postgres.js `query_timeout`, PR 13e). Unlike
+   * `statementTimeoutMs` it also ends a query whose server went silent. Unset: no limit.
+   */
+  queryTimeoutSeconds?: number;
   /** Shown in `pg_stat_activity`, so an operator (and a test) can tell whose queries are running. */
   applicationName?: string;
   /**
@@ -57,6 +62,7 @@ export function connect(url: string, options: ConnectOptions = {}): DbHandle {
     connection,
     ...(options.queueTimeoutSeconds !== undefined ? { queue_timeout: options.queueTimeoutSeconds } : {}),
     ...(options.connectTimeoutSeconds !== undefined ? { connect_timeout: options.connectTimeoutSeconds } : {}),
+    ...(options.queryTimeoutSeconds !== undefined ? { query_timeout: options.queryTimeoutSeconds } : {}),
   });
   const db = drizzle(sql, { schema });
   return { sql, db, close: () => sql.end({ timeout: 5 }) };
