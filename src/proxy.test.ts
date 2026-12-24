@@ -6,6 +6,8 @@ import { NextRequest, type NextFetchEvent } from "next/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { connect } from "./lib/db/client";
 import { createTestDatabase, type TestDatabase } from "./lib/db/test-support/db";
+import { utcDayOf } from "./lib/utc-day";
+import { COUNTED_PATHS } from "./lib/page-loads/countable";
 import { addPageLoad } from "./lib/page-loads/store";
 import { config, proxy } from "./proxy";
 
@@ -16,6 +18,7 @@ let db: TestDatabase;
 
 beforeAll(async () => {
   db = await createTestDatabase("page_loads", { max: 20 });
+  vi.stubEnv("PAGE_LOADS", "on");
   vi.stubEnv("APP_DATABASE_URL", db.url);
   // A wrong choice of database must fail here, not count somewhere else.
   vi.stubEnv("DATABASE_URL", "postgres://nobody@127.0.0.1:1/none");
@@ -62,7 +65,11 @@ describe("what a load leaves", () => {
     for (const page of PAGES) await load(page);
     await load("/about");
     expect(await rows()).toEqual(["/ (none) 1", "/about (none) 2", "/eval (none) 1", "/match (none) 1", "/match/example (none) 1", "/search (none) 1"]);
-    expect([...config.matcher].sort()).toEqual([...PAGES].sort());
+  });
+
+  it("the matcher, the rules and the six pages are the same list", () => {
+    expect(config.matcher).toEqual(COUNTED_PATHS);
+    expect(COUNTED_PATHS).toEqual(PAGES);
   });
 
   it("nothing of a search's query, in any column", async () => {
@@ -101,7 +108,11 @@ describe("the referrer", () => {
     ["a name ending in a dot", "https://news.example.org./", "news.example.org"],
     ["our own host", "https://jobs-rag.example/match", "(own)"],
     ["not a URL", "not a url", "(unreadable)"],
-    ["not a website", "android-app://com.example.mail/", "(unreadable)"],
+    ["an Android app", "android-app://com.linkedin.android/", "com.linkedin.android"],
+    ["an Android app's package in capitals, with a path", "android-app://com.Example.Mail/https/x?q=private", "com.example.mail"],
+    ["an Android app spelled like a marker", "android-app://(own)/", "(unreadable)"],
+    ["an Android app named like us", "android-app://jobs-rag.example/", "jobs-rag.example"],
+    ["another scheme", "ftp://files.example.org/", "(unreadable)"],
     ["a host spelled like a marker", "http://(own)/", "(unreadable)"],
     ["an IPv4 address", "http://203.0.113.7/", "(unreadable)"],
     ["an IPv6 address", "http://[2001:db8::1]/", "(unreadable)"],
@@ -118,7 +129,7 @@ describe("the referrer", () => {
 });
 
 describe("the cap on outside hosts", () => {
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = () => utcDayOf(new Date());
   const seed = (n: number) => db.sql`insert into page_loads select ${today()}::date, '/', 'h' || i || '.example', 1 from generate_series(1, ${n}::int) i`;
   const outside = async () =>
     (await db.sql<{ n: number }[]>`select count(distinct referrer)::int as n from page_loads where referrer not like '(%'`)[0]!.n;
@@ -198,6 +209,35 @@ describe("what is not a visit", () => {
   ])("but a person inside an app's browser is counted: %s", async (_app, ua) => {
     await load("/about", { headers: { "user-agent": ua } });
     expect(await rows()).toEqual(["/about (none) 1"]);
+  });
+});
+
+describe("off unless PAGE_LOADS=on", () => {
+  it.each([undefined, "", "off", "true"])("%j: no connection, no log line, no row", async (value) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    let connections = 0;
+    const server = createServer((s) => void (connections++, s.destroy()));
+    await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+    vi.stubEnv("PAGE_LOADS", value);
+    vi.stubEnv("APP_DATABASE_URL", `postgres://nobody@127.0.0.1:${(server.address() as AddressInfo).port}/none`);
+    vi.resetModules();
+    const fresh = await import("./proxy");
+    const waiting: Promise<unknown>[] = [];
+    const event = { waitUntil: (p: Promise<unknown>) => waiting.push(p) } as unknown as NextFetchEvent;
+    try {
+      fresh.proxy(request("/about"), event);
+      await Promise.all(waiting);
+      expect([connections, log.mock.calls.length]).toEqual([0, 0]);
+      // The same server process once it is on: it does reach for that database.
+      vi.stubEnv("PAGE_LOADS", "on");
+      fresh.proxy(request("/about"), event);
+      await Promise.all(waiting);
+      expect(connections).toBeGreaterThan(0);
+    } finally {
+      vi.stubEnv("PAGE_LOADS", "on");
+      vi.stubEnv("APP_DATABASE_URL", db.url);
+      server.close();
+    }
   });
 });
 

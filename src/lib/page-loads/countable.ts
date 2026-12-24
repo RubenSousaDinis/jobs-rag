@@ -7,17 +7,17 @@ export const COUNTED_PATHS = ["/", "/search", "/match", "/match/example", "/abou
 
 export interface PageLoad {
   path: string;
-  /** A hostname, or one of REFERRER. */
+  /** A site's hostname, an Android app's package name, or one of REFERRER. */
   referrer: string;
 }
 
-/** What `referrer` says when it isn't an outside host. No hostname passes HOSTNAME with a bracket. */
+/** What `referrer` says when it isn't an outside host or app. Nothing passes HOSTNAME with a bracket. */
 export const REFERRER = {
   none: "(none)",
   own: "(own)",
-  /** Not a public website's address: not a URL, an app (android-app://), an IP address, `intranet`. */
+  /** Neither a public website nor an Android app: not a URL, another scheme, an IP address, `intranet`. */
   unreadable: "(unreadable)",
-  /** An outside host past the day's cap (store.ts). */
+  /** An outside host or app past the day's cap (store.ts). */
   other: "(other)",
 } as const;
 
@@ -51,6 +51,9 @@ function isCrawler(userAgent: string | null): boolean {
   return /(?<!cu)bot|crawl|spider|slurp|facebookexternalhit|headless|lighthouse|preview|inspectiontool/i.test(userAgent);
 }
 
+/** How an Android app names itself: android-app://com.linkedin.android/. Its host is the package name. */
+const ANDROID_APP = "android-app:";
+
 /** At least two labels of letters, digits, "-" and "_", the last not a number: no IP address. */
 const HOSTNAME = /^([a-z0-9_-]+\.)+(?!\d+$)[a-z0-9_-]+$/;
 const MAX_HOSTNAME = 253; // DNS' own limit.
@@ -59,13 +62,14 @@ function referrerOf(referer: string | null, host: string | null): string {
   if (!referer) return REFERRER.none;
   const from = hostnameOf(referer);
   if (!from) return REFERRER.unreadable;
-  if (host && from === hostnameOf(`http://${host}`)) return REFERRER.own;
+  if (host && /^https?:/i.test(referer.trim()) && from === hostnameOf(`http://${host}`)) return REFERRER.own;
   return from.length <= MAX_HOSTNAME && HOSTNAME.test(from) ? from : REFERRER.unreadable;
 }
 
 /** Lower case, with no port, path, query or credentials: URL parses them all away. */
 function hostnameOf(url: string): string | null {
   const parsed = URL.parse(url);
-  if (parsed?.protocol !== "http:" && parsed?.protocol !== "https:") return null;
-  return parsed.hostname.replace(/\.$/, "");
+  if (!parsed || !["http:", "https:", ANDROID_APP].includes(parsed.protocol)) return null;
+  // URL lowers a website's host by itself, and leaves another scheme's as it was sent.
+  return parsed.hostname.toLowerCase().replace(/\.$/, "");
 }

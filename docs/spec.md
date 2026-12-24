@@ -160,7 +160,7 @@ The full description is **not** stored on `jobs`; its text lives once, in `chunk
 - `query_cache(hash PK, model, text, embedding halfvec(512), parsed jsonb, created_at)`.
 - `llm_usage(id, at, kind, model, input_tokens, output_tokens, cache_read, cache_write, cost_usd, ms, outcome, ip_hash)`.
 - `rate_limits(key, window_start, count)`, PK `(key, window_start)`.
-- `page_loads(day, path, referrer, loads)`, PK `(day, path, referrer)`: page loads a UTC day (§11). `referrer` is a hostname or one of `(none)`, `(own)`, `(unreadable)`, `(other)`. At most 200 outside hosts a day, a few more when loads arrive together; the rest are `(other)` (PR 13e). App database only.
+- `page_loads(day, path, referrer, loads)`, PK `(day, path, referrer)`: page loads a UTC day (§11). `referrer` is a site's hostname, an Android app's package name, or one of `(none)`, `(own)`, `(unreadable)`, `(other)`. At most 200 outside sites and apps a day, a few more when loads arrive together; the rest are `(other)` (PR 13e). App database only.
 - `crawl_runs(id, started_at, finished_at, status, tenants, ok, not_modified, failed, jobs_added, jobs_updated, jobs_deleted, chunks_embedded, embed_tokens, error, kind, ceiling_reached)`. `kind` is `crawl` or `embed` (null on rows from before PR 11a: `tenants = 0` reads as `embed`); `embed_tokens` is written as each Voyage call returns, and its sum is what `VOYAGE_TOKEN_CEILING` caps (PR 11a).
 - Schema `eval`: frozen copies `eval.jobs`, `eval.chunks` (§10).
 
@@ -475,7 +475,7 @@ the search rejects and "no jobs" still count (issues #179 and #43).
 | Search queries | Yes, text only | In `query_cache`, with no IP, session or timestamp finer than a day. Used for caching and for growing the gold set. |
 | IP address | No | Only a salted HMAC, in two places: the rate-limit counters and each usage row. The salt rotates daily, so hashes can't be joined across days. |
 | Usage counters | Yes | Per model call: its time (to the millisecond as built; PR 13 decides whether it needs to be that fine), its kind (reading a search or matching a CV), tokens, cost, latency, model, outcome, and that day's HMAC of the IP. Never the text. |
-| Page loads | Yes, as counts | In `page_loads`: loads per UTC day, path and referrer hostname (PR 13e, #10). No IP or hash of it, no cookie, no user agent, no query string, nothing finer than a day. The user agent is read to leave crawlers out, and not stored or logged. |
+| Page loads | Yes, as counts | In `page_loads`: about how many loads per UTC day, path and referring site or app (its hostname or package name) (PR 13e, #10). Counted only while `PAGE_LOADS=on` (§14). No IP or hash of it, no cookie, no user agent, no query string, nothing finer than a day. The user agent is read to leave crawlers out, and not stored or logged. |
 
 - CV text is sent to Anthropic (profile, answer) and derived queries to Voyage. The form says so
   before submit. A search sentence is sent to Anthropic (to read its filters) and to Voyage (to
@@ -593,6 +593,9 @@ browser ─ Vercel: pages, rate limits, both LLM steps
 
 - **On Vercel:** the pages, the limit checks and every Anthropic call (through `callClaude`). It
   holds the Anthropic key and the app database's URL. It never holds the corpus database's URL.
+- **`PAGE_LOADS`:** `on` makes the app count page loads (§11). Unset or anything else, it opens no
+  connection for them. Every counted load wakes the app database, so set it only after the migration
+  and after checking the compute hours. On Vercel a change takes a redeploy, not a code change.
 - **App database (Neon Free):** only `rate_limits`, `llm_usage`, `page_loads` and the parse cache, a few MB. They are not on the
   self-hosted machine for two reasons: limits are checked before a request may travel there, so a
   flood is refused on managed infrastructure; and the budget keeps counting when that machine is

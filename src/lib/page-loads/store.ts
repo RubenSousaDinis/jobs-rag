@@ -4,8 +4,9 @@ import type { Sql } from "postgres";
 import { REFERRER, type PageLoad } from "./countable";
 
 /**
- * Outside hosts kept in one day. A visitor writes the Referer header, so without a cap one script
- * could add a row per request. With it a day is at most 6 paths x (200 hosts + 4 markers) rows.
+ * Outside hosts and apps kept in one day. A visitor writes the Referer header, so without a cap one
+ * script could add a row per request. With it a day is about 6 paths x (200 hosts + 4 markers) rows,
+ * plus 6 for each host of the overshoot below.
  */
 const MAX_HOSTS_A_DAY = 200;
 

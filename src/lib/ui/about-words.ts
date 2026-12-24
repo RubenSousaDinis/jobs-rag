@@ -71,8 +71,8 @@ export const KEPT_ROWS: readonly KeptRow[] = [
     what: "The pages that are opened",
     kept: true,
     tag: "Kept",
-    why: "How many times each page was opened that day, and from which site: its host name only, such as www.linkedin.com. It is a count, with nothing about who opened the page: no network address, no browser, nothing of what was typed, and no time finer than the day.",
-    how: "table page_loads: day, path, referrer host, loads · no IP or hash of it, no cookie, no query string, no timestamp finer than a day",
+    why: "About how many times each page was opened that day, and from which site or app: its name only, such as www.linkedin.com or com.linkedin.android. It is kept with no network address, no browser, nothing of what was typed, and no time finer than the day.",
+    how: "table page_loads: day, path, referring site or app, loads · no IP or hash of it, no cookie, no query string, no timestamp finer than a day",
   },
 ];
 
