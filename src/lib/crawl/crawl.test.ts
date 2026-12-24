@@ -658,7 +658,7 @@ describe("boards with no hosted page (PR 11f, spec §5.5)", () => {
     await crawl();
     const lines = crawlReportLines(await crawl(), null, 1_000, false);
     expect(lines.find((l) => l.startsWith("hosted pages"))).toMatch(
-      /checked 2, no page 1 .*first 404: 0 boards, 0 jobs kept.*removed: 1 boards, 2 jobs.*already out: 0 boards/,
+      /checked 2, no page 1, .*first 404: 0 boards, 0 jobs kept.*removed: 1 boards, 2 jobs.*already out: 0 boards/,
     );
   });
 });
