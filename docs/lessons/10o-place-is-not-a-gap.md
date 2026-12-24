@@ -54,7 +54,7 @@ pnpm exec tsx scripts/match-measure.ts place-report
 meets, in different wordings), the model never listed the place as a gap. What did reproduce, every
 time, is its sibling: "You already have the right to work in Canada" as a gap for a CV that says
 nothing about permits. So the prompt is shown to fix the sibling. For the reported line there is only
-the parser's rule, which works if the line cited the facts block; nobody saved what the live line cited.
+the parser's rule, which works if the line cited only the facts block; nobody saved what the live line cited.
 
 **What lost: the first version of the parser's rule.** The idea was that a gap citing only the facts
 block is never something the ad asks for, so it can be dropped. Two real answers said otherwise:
@@ -71,7 +71,7 @@ stays a gap.
 
 - **The model can only judge what it was sent.** In the fixture corpus, 22 ads say where you must live
   or work. All 22 say it in one passage out of 6 to 11, and the match sends at most three, chosen by
-  how well they match the CV's skills. "You live in the United States" matches no skill, so it's often
+  how well they match the CV's skills. "You live in the United States" matches no skill, so it can be
   left out, and then no prompt can help. (`match-measure.ts residence` counts this.) Fixing it is a
   retrieval change: always send that passage, or extract the residence rule at ingest and add it to
   the facts.
