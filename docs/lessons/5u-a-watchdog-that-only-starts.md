@@ -66,23 +66,40 @@ Mac. The new version is not on the server yet, so its log hasn't confirmed it th
 
 The fix splits one message into four:
 
-| What happened | Before | After |
-|---|---|---|
-| `docker info` failed | daemon not ready, exit 0 | the same, with its exit code and last error line |
-| `docker info` hung | daemon not ready, exit 0 | the same, "timed out after 20s" |
-| `docker` isn't on `PATH` | daemon not ready, exit 0 | tries `/usr/local/bin/docker`; if absent, an error with the `PATH`, exit 1 |
-| `docker` can't be started | daemon not ready, exit 0 | an error with its name, exit 1 |
+| What happened | Before | After | "After" measured with |
+|---|---|---|---|
+| `docker info` failed | daemon not ready, exit 0 | the same, with its exit code and reason | real client 28.0.1, no daemon |
+| `docker info` hung | daemon not ready, exit 0 | the same, "timed out after 20s" | fake docker, 2 s limit |
+| `docker` isn't on `PATH` | daemon not ready, exit 0 | tries `/usr/local/bin/docker`; if absent, an error with the `PATH`, exit 1 | bare `PATH`, fake docker |
+| `docker` can't be started | daemon not ready, exit 0 | an error with its name, exit 1 | a path with no file |
+
+Of the "before" column, we ran only the `PATH` row. The others are read from the old code, which had one
+message for all of them.
 
 Telling a timeout from a failure needs more than the exit code. GNU `timeout` exits 124, an older
 busybox one 143, and any program may exit with those numbers itself. The script says "timed out" only
 if a `timeout` command exists and the limit has passed. It counts whole seconds, so it can be
 wrong in the last second before the limit.
 
+Our first version of this fix still hid the reason. It logged the last line of stderr, and the fake
+`docker` printed one tidy error there. The real client prints two lines:
+
+```text
+ERROR: Cannot connect to the Docker daemon at unix:///nonexistent.sock. Is the docker daemon running?
+errors pretty printing info
+```
+
+So the log said "errors pretty printing info" (measured, client 28.0.1). Client 20.10 prints the
+`ERROR:` line to stdout instead (read in its source, not run). The script now looks for that line in
+both streams, and the fake prints the real shapes. You can see the real one without a daemon:
+`DOCKER_HOST=unix:///nonexistent.sock docker info`.
+
 The old tests passed all along, because each put a fake `docker` first on `PATH`. They never tried
 the scheduler's situation. The new ones build a `PATH` without `docker`.
 
 The rule: "I couldn't check" and "I checked, and it's down" are different results, so log them
-differently. And test a scheduled job by letting the scheduler run it.
+differently. Copy a fake's output from the real program. And test a scheduled job by letting the
+scheduler run it.
 
 ## Pitfalls
 

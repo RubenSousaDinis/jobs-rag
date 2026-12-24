@@ -79,10 +79,12 @@ bounded() {
 
 # A failing call's last stderr line goes into the log, so a failure can be read without a shell.
 ERR="$(mktemp "${TMPDIR:-/tmp}/ensure-up.XXXXXX")" || exit 1
+INFO_OUT=""
 LOCK_DIR=""
 # shellcheck disable=SC2329 # invoked by the EXIT trap
 cleanup() {
   rm -f "$ERR"
+  if [ -n "$INFO_OUT" ]; then rm -f "$INFO_OUT"; fi
   if [ -n "$LOCK_DIR" ]; then rmdir "$LOCK_DIR" 2>/dev/null; fi
   return 0
 }
@@ -138,8 +140,10 @@ if [ -z "$DOCKER" ]; then
   fi
 fi
 
+# A file, not $(...): a child docker leaves behind would hold the pipe open past the timeout.
+INFO_OUT="$(mktemp "${TMPDIR:-/tmp}/ensure-up.XXXXXX")" || exit 1
 info_start=$SECONDS
-bounded "$INFO_TIMEOUT" "$DOCKER" info >/dev/null
+bounded "$INFO_TIMEOUT" "$DOCKER" info >"$INFO_OUT"
 info_exit=$?
 info_secs=$((SECONDS - info_start))
 
@@ -155,6 +159,10 @@ if [ "$info_exit" -eq 126 ] || [ "$info_exit" -eq 127 ]; then
   exit 1
 fi
 if [ "$info_exit" -ne 0 ]; then
+  # `docker info` ends with a generic "errors pretty printing info". The reason is the "ERROR:" line
+  # before it, on stderr or, from client 20.10, on stdout.
+  reason="$(cat "$INFO_OUT" "$ERR" | grep '^ERROR:' | tail -n 1)"
+  [ -n "$reason" ] && printf '%s\n' "$reason" >"$ERR"
   why="docker info"
   info_timed_out && why="docker info timed out after ${INFO_TIMEOUT}s,"
   log "skip: daemon not ready: $why exit=$info_exit$(last_err)"

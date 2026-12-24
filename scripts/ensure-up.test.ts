@@ -31,7 +31,8 @@ afterEach(() => {
 });
 
 // The fake records "<cwd> | <COMPOSE_PROJECT_NAME> | <argv>" per call. `info` obeys FAKE_INFO
-// (ok, fail, hang, or exit:N); `compose ... ps` prints FAKE_RUNNING one service per line, the way
+// (ok, ok-error, fail, fail-stdout, fail-plain, hang, or exit:N). `fail` is client 28.0.1 without a
+// daemon, as recorded; `fail-stdout` is 20.10, from docker/cli's source. `compose ... ps` prints FAKE_RUNNING one service per line, the way
 // `docker compose ps --services` does; `compose ... up` touches FAKE_UP_MARK and, with
 // FAKE_UP_HANG=1, hangs like a stuck `up`.
 const FAKE_DOCKER = `#!/usr/bin/env bash
@@ -40,7 +41,12 @@ case "$1" in
   info)
     case "\${FAKE_INFO:-ok}" in
       ok) exit 0 ;;
-      fail) printf 'warning: x\n  Cannot connect to the   Docker daemon \n' >&2; exit 1 ;;
+      ok-error) echo "ERROR: a line in a healthy answer"; exit 0 ;;
+      fail) printf 'Client:\n Version: 28.0.1\n\nServer:\n'
+        printf 'ERROR: Cannot connect to the Docker daemon at unix:///x.sock. Is the docker daemon running?\nerrors pretty printing info\n' >&2; exit 1 ;;
+      fail-stdout) printf 'Client:\n\nServer:\nERROR: Cannot connect to the Docker daemon at unix:///x.sock. Is the docker daemon running?\n'
+        echo "errors pretty printing info" >&2; exit 1 ;;
+      fail-plain) printf 'warning: x\n  context "x":   not found \n' >&2; exit 1 ;;
       hang) echo "waiting for the daemon" >&2; exec sleep 30 ;;
       exit:*) exit "\${FAKE_INFO#exit:}" ;;
     esac ;;
@@ -227,13 +233,23 @@ describe("ensure-up.sh", () => {
     expectOnlySafeCalls(sb);
   });
 
-  it("says why when docker info fails, and makes no compose call", () => {
-    const sb = sandbox({ FAKE_INFO: "fail" });
+  const NO_DAEMON = "ERROR: Cannot connect to the Docker daemon at unix:///x.sock. Is the docker daemon running?";
+  it.each([
+    ["the ERROR line on stderr, not the generic line after it", "fail", NO_DAEMON],
+    ["the ERROR line on stdout, where client 20.10 prints it", "fail-stdout", NO_DAEMON],
+    ["the last stderr line when there is no ERROR line", "fail-plain", 'context "x": not found'],
+  ])("says why docker info failed, and makes no compose call: %s", (_name, info, reason) => {
+    const sb = sandbox({ FAKE_INFO: info });
     expect(run(sb).code).toBe(0);
     expect(argvs(sb)).toEqual(["info"]);
-    expect(messages(sb)).toEqual([
-      "skip: daemon not ready: docker info exit=1 (Cannot connect to the Docker daemon)",
-    ]);
+    expect(messages(sb)).toEqual([`skip: daemon not ready: docker info exit=1 (${reason})`]);
+  });
+
+  it("logs nothing when docker info succeeds, even with an ERROR line in its output", () => {
+    const sb = sandbox({ FAKE_INFO: "ok-error", FAKE_RUNNING: "db service crawler" });
+    expect(run(sb).code).toBe(0);
+    expect(argvs(sb)).toEqual(["info", PS]);
+    expect(logLines(sb)).toEqual([]);
   });
 
   // GNU `timeout` exits 124. An older busybox one becomes the command and has a child send it

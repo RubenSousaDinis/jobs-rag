@@ -386,7 +386,10 @@ docker compose stop service
 tail -n 1 ../../../ensure-up.log         # a new line: "... down: service; up core exit=0; up crawler exit=0"
 ```
 
-An unchanged log is not a pass here: with `service` stopped, it means the task didn't run.
+An unchanged log is not a pass here. The task may not have run, or it ran with a wrong repo path, or
+it couldn't write the log. Check the task's command and its output in the scheduler: a repo path that
+doesn't exist and a log it can't write are printed there. A wrong path that does exist gets its own
+`ensure-up.log`, beside that folder.
 
 If the log says `error: compose ps exit=N (...)`, the host's Compose is too old for `--status`: the
 watchdog starts nothing until that is fixed.
@@ -405,15 +408,16 @@ line per action, UTC:
 
 ```text
 2026-12-21T10:05:01Z down: db service crawler; up core exit=0; up crawler exit=0
-2026-12-21T10:10:01Z skip: daemon not ready: docker info exit=1 (Cannot connect to the Docker daemon ...)
+2026-12-21T10:10:01Z skip: daemon not ready: docker info exit=1 (ERROR: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?)
 2026-12-21T10:15:01Z skip: daemon not ready: docker info timed out after 20s, exit=124
 2026-12-21T10:20:01Z down: service; up core exit=1 (Error response from daemon: ...); up crawler exit=0
 2026-12-21T10:25:01Z error: docker not found on PATH=/usr/bin:/bin
 2026-12-21T10:30:01Z error: can't run DOCKER=/opt/docker, exit=127 (timeout: failed to run command ...)
 ```
 
-The two `skip: daemon not ready` lines are about the daemon, and the script exits 0. The two
-`docker` errors are about the task's setup: nothing was checked or started, and the script exits 1.
+`skip: daemon not ready` means `docker` ran but got no healthy answer, and the script exits 0. The
+daemon may be down or slow, but a wrong Docker context or missing permission on its socket lands here
+too: read the reason in the brackets, docker's `ERROR:` line if it printed one. The two `docker` errors are about the task's setup: nothing was checked or started, and the script exits 1.
 Fix the task's `PATH` or `DOCKER`. An older busybox `timeout` gives `exit=143` instead of 124.
 
 `exit=` other than 0 means `up` failed (the script exits 1 so the scheduler can flag it); the
