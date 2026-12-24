@@ -2111,3 +2111,27 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **What went wrong:** the CTO ran a break-it in the backend engineer's worktree while the engineer was still working there. The two edits overlapped and spoiled two of the engineer's results; nothing wrong was committed, and the engineer ran them again. The CTO's first break-its on 7i ran no tests at all (an unquoted variable in zsh); they were repeated before the merge.
 - **Brief lessons:** the 13e brief didn't ask what a new write does to the free plan's hours; ask that of anything on every page. For lessons, a reviewer told to check every statement as well as every number found what tests can't.
 - **Filed:** #82 (switch the counter on), #83 (lesson 06d's brackets).
+
+## 2026-12-24 (build run, 02:20–03:50 UTC): PRs 11f (#85, issue #77), 5q (#86, issue #52) and 10o (#87, issue #8) merged
+
+- **Frontier:** #77 and #52 in parallel, then #8 when it could start. No directives; no answers on #56, #57 or #82. Crawl 17 started at 03:17.
+- **PR 11f boards without a hosted page (#85, backend-engineer): merged after 1 rejection.** ~209k tokens, ~36 min over two rounds, 3,911 requests to Ashby.
+  - Measured first: 56 of 3,651 boards have a 404 page; 17 of them list 755 jobs (1.33%).
+  - Rejected for two bugs the spec reviewer traced. The guard divided by every board, so checks that stopped early could make a 100% 404 rate look like 4%. And a new board with a 404 page was stored after one timeout.
+  - The engineer caught a contradiction in the CTO's rules: "unknown = crawl as usual" would have brought a removed board's dead links back.
+  - CTO: read the runtime code line by line; eight break-its fail as they should.
+- **PR 5q old ads rank lower (#86, ai-engineer): merged after 1 rejection.** ~282k tokens, ~47 min, counting a stop for a missing key. Ported from the private archive as new commits only.
+  - Top 5: 51 → 50 of 57; answers ≤180 days old 45 → 45 of 51; MRR 0.904 → 0.844. The CTO re-ran both and got the same.
+  - Rejected for: a new example recording that called a US-only healthcare job "possible" for a London CV; "never removed", which isn't true at the cut to 20 cards; a public text that left out that the bar was changed after the result.
+  - Added on the CTO's early read: the service reports its own rule, so the page doesn't describe a rule that isn't live yet.
+- **PR 10o a place is not a gap (#87, ai-engineer): merged after 1 rejection.** ~290k tokens, ~32 min.
+  - The reported line didn't reproduce in 26 chances; a sibling (a work permit the CV doesn't mention) did, 4 of 4.
+  - Rejected for: a parser rule so wide that it moved real gaps; a changed verdict that wasn't reported; a wrong count of ads.
+  - The new recording has lines that don't hold against the full ads, so it serves the replay test only. The public example is unchanged, and has some of the same faults (#89).
+- **Not verified:** all of 11f and 5q on the server (deploy freeze, #57); a full crawl with the page checks; #8 with the real ad.
+- **Subagent tokens:** ~780k for the engineers (last totals reported); ~677k for six review subagents.
+- **Lesson tags:** `lesson-5q` pushed; `--strict` ok, 53 tags. 11f and 10o are untagged and link to `main`.
+- **Spend:** Anthropic **$1.13** ($0.092 for the 5q recording that wasn't used, $1.035 for 10o; approved $0.30 and $1.20). Voyage 0 by the factory.
+- **What went wrong:** the CTO's brief named the wrong key file, which cost 5q a stop. The approved one is in `docs/plan.md`, "How a key reaches a command". Recording in 5q, just before 10o changed the prompt, wasted $0.09.
+- **Brief lessons:** record a replay once, in the last PR that changes its request. "Don't list X as missing" in a brief hid a fact from the reader: say where the fact goes. A reviewer asked to trace sequences of runs found both 11f bugs, which passing tests and a correct happy path didn't show.
+- **Filed:** #88 (CI flake in a match timeout test), #89 (region-limited jobs called strong). #77 and #52 are now blocked by #57.
