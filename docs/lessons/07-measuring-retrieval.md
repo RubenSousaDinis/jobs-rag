@@ -1,137 +1,123 @@
 > **Draft.** Not yet edited by Rúben. Remove this line when the edit pass is done.
 
-# 07. Measuring retrieval
+# 07. Measuring retrieval: gold set, recall@k, MRR, a frozen corpus, pooling bias
 
-> Not tagged yet: the links go to `main` until this lesson covers the real snapshot's numbers too.
-> This draft covers the half that needs no keys: the harness and the synthetic corpus.
+> Code at tag [`lesson-07`](../../../../tree/lesson-07). Later fixes don't reach this tag; see `main`
+> for the current code.
 
 ## The concept
 
 A search change "looks better" on the three queries you tried. That is not a measurement. A
-measurement is a fixed list of queries, each with the jobs that are right answers, written down
-**before** you look at any result, and a number computed the same way every time.
+measurement is a fixed list of queries with their right answers (the **gold set**), a corpus that
+doesn't move, and a number computed the same way every time. The numbers count jobs, not chunks
+(lesson 06):
 
-Three numbers, at job level, because a person wants jobs, not chunks (lesson 06):
-
-- **recall@10**: of all the right answers, the share that made the top 10 cards. The headline.
-- **hit@10**: the share of queries with at least one right answer in the top 10. Forgiving.
+- **recall@10**: of all the right answers, the share in the top 10 cards.
+- **hit@k**: the share of queries with at least one right answer in the top k.
 - **MRR**: the mean of 1 / (rank of the first right card). Rank 1 scores 1, rank 4 scores 0.25.
-  It sees what recall can't: a right answer at 1 beats one at 9.
+- **Right in the top 5**: of the cards shown first, the share that is right, averaged per question.
 
-Worked example, query E06 "SOC 2", three right answers: they came back at ranks 3, 1 and 2. All three
-are in the top 10, so recall is 3/3; the first right card is at rank 1, so its MRR term is 1.
-
-One rule carried from the earlier project (vagas): **the gold set does not change after a result has
-been seen.** If you edit the answers once you know what the search returns, the eval starts measuring
-your tuning, not the search. A changed gold set gets a new version and starts a new series of rows.
+Recall needs every right answer to be known. On a small corpus you can read every ad. On a real one
+you can't, so you grade only what a search returned. That is **pooling**, and it has a bias: a right
+job outside the pool was never graded, and scores the same as a wrong one.
 
 ## What was built
 
-- [`eval/gold-fixture.ts`](../../eval/gold-fixture.ts): 30 queries over the synthetic corpus, in the
-  four groups of the spec: 10 by meaning, 8 exact terms, 6 with structured filters, 6 written as a CV
-  paragraph. 57 right answers. Committed in its own commit before the eval ran once.
-- [`eval/score.ts`](../../eval/score.ts): the scoring, pure functions, ported from vagas.
-- [`eval/run.ts`](../../eval/run.ts) and [`scripts/eval.ts`](../../scripts/eval.ts): `pnpm eval
-  --corpus fixture` loads the corpus into a throwaway database, runs every query through the
-  production `search()`, prints each answer's rank, and with `--save` appends a row to
-  [`docs/eval-results.md`](../eval-results.md).
-- [`eval/run.test.ts`](../../eval/run.test.ts): the CI gate. A PR that lowers fixture recall fails.
-- PR: 6a
+- [`eval/gold-fixture.ts`](../../../../blob/lesson-07/eval/gold-fixture.ts): 30 queries and 57 right
+  answers over the 199 synthetic jobs. Every ad was read, so there is no pool. Committed before the
+  eval ran once.
+- [`eval/score.ts`](../../../../blob/lesson-07/eval/score.ts): recall, hit and MRR, as pure functions.
+- [`eval/run.test.ts`](../../../../blob/lesson-07/eval/run.test.ts): the CI gate. A PR that lowers
+  recall on the synthetic corpus fails.
+- [`eval/snapshot.ts`](../../../../blob/lesson-07/eval/snapshot.ts): the frozen copy of the real
+  corpus (lesson 06b). Jobs close every day; the copy doesn't change.
+- [`eval/gold-real-labels.json`](../../../../blob/lesson-07/eval/gold-real-labels.json): 71 grades by
+  one person, for the top 5 cards of 15 real questions. 0 is wrong; 1 and 2 count as right.
+- [`eval/results.ts`](../../../../blob/lesson-07/eval/results.ts): `pooledMetrics`, which computes
+  right in the top 5 and its upper bound from a saved row.
+- PRs: 6a (harness), 6b and 6c (snapshot, grading), 6d (first real row). Rows in `docs/plan.md`.
 
 ## What was measured
 
-**Fixture corpus, text mode, measured** with `pnpm eval --corpus fixture` (gold version
-`8c6b97bdc810`, five runs, identical output each time):
+All measured. The saved rows are in [`eval/results.json`](../../../../blob/lesson-07/eval/results.json),
+named here by their `commit`.
 
-| Group | Queries | recall@10 |
-|---|---|---|
-| meaning | 10 | 92.9% |
-| exact-term | 8 | 100.0% |
-| filter | 6 | 84.6% |
-| cv | 6 | 100.0% |
-| **All** | **30** | **94.7%** (hit@10 93.3%, MRR 0.812) |
+**Synthetic corpus**, text search, 30 questions, `pnpm eval --corpus fixture --mode text`:
 
-Vector and hybrid have no row yet: the corpus' vectors arrive with PR 4c.
+| Row | recall@10 | hit@10 | MRR |
+|---|---|---|---|
+| `db524d0`, the first | 94.7% | 93.3% | 0.812 |
+| `771bc2e`, the latest | 96.5% | 96.7% | 0.904 |
 
-Two queries failed outright, and both are lessons:
+One question still fails outright: M10 asks about genuine designer handbags, and the right ad is in
+French. Text search finds no shared word. Vector and hybrid have no row here, because the synthetic
+corpus has no committed vectors.
 
-- **M10 "check whether secondhand designer handbags are genuine"**: the right ad is written in
-  French. Text search has no shared word to find, and the company's six English ads, which mention
-  handbags and authentication in their "about" section, crowd the list instead. Not in the top 20.
-- **F01 "senior software engineer", remote, EU, senior, ≥ €120k**: the filters pass exactly the two
-  right jobs, and the search returned **nothing**. "senior" (in 13.6% of chunks) and "engineer"
-  (36.7%) are dropped as too common (lesson 05's 10% rule); "software" (9.99%) is kept, and neither
-  right ad says "software". With the rule at 5% instead, "software" is dropped too, the search keeps
-  all three words, and both jobs come back at ranks 1 and 2 (overall recall 98.2%, measured with
-  the rule edited by hand, not committed). One query is not a reason to retune: the 10% came from
-  vagas' measurement and must be re-measured on real ads (PR 6b). PR 5d fixed it without retuning:
-  inside a filter that passes few jobs, the dropped words get a second pass (lesson 05). Fixture
-  text recall@10 went from 94.7% to 98.2%, with F01's two jobs at ranks 1 and 2 and no other query
-  moving.
+**Real snapshot**, 4,190 jobs at 179 companies, hybrid search, 15 questions, 71 cards shown:
 
-## What these numbers don't say
+| Vector size | Right in the top 5 | hit@5 | MRR | Cards nobody graded | Source |
+|---|---|---|---|---|---|
+| 256 (deployed) | **49.3%, a floor** | 80.0% | 0.741 | 22 of 71 | row `12c875c` |
+| 512 (lost: too big, lesson 03) | 68.0% | 93.3% | 0.817 | 6 of 71 | lesson 06d; never saved as a row |
 
-- **They are text mode only.** The question the eval exists to answer, "what does hybrid add?", has
-  no fixture answer yet.
-- **The corpus is ours, and small.** We wrote every ad, so they are cleaner than real ones, and
-  there are 199 jobs, at most 16 per company apart from one board of 30 near-identical ads. Text search found 9 of the 10 "meaning" queries, but
-  often by finding the right **company**, not the right role. For M05 (crop insurance after a
-  drought) the kept words were "crop", "farmer", "insur" and "quick"; the top three cards were
-  saltmarsh ads whose best chunk is the shared "About Saltmarsh" section, and the three right
-  answers came 3rd, 4th and 8th. With about ten ads per company, the right one lands in the top 10
-  anyway. On real data, where a company can have hundreds of ads, that luck runs out. The meaning
-  group was meant to be hard for text; on this corpus it isn't. That is a finding about the gold
-  set, not a win for text, and harder meaning queries would start a second series.
-- **No pooling bias, but labeller bias.** Pooling (label only what some search returned) can't
-  credit a right job that no mode found. Here every ad was read, so that bias is gone. What's left
-  is one labeller's judgement of "right"; the near misses and why they were left out are written next
-  to each query.
-- **The real snapshot's numbers will be lower.** That is expected and will be shown side by side.
+**49.3% is a floor because 22 of the 71 cards weren't graded.** The grades were made on the top 5 of
+the search at 512. At 256 the search brings up other cards, nobody has read them, and each one counts
+as not right. An ungraded card isn't a wrong card. If all 22 were right, the number would be 78.7%, so
+the truth is between the two.
+
+**So did 256 lose?** On these grades, on every column. But the grades favour 512, whose cards they
+are. If 14 of the 22 ungraded cards were right, 256 would match 512's 68.0% (computed: each card is
+worth 1/5 of a question, and 14 ÷ 5 ÷ 15 is 18.7 points). And 512 has 6 ungraded cards of its
+own, which could lift it to 76.0% (lesson 06d). The two ranges overlap. What we can say: 256 ranks the
+jobs already graded right lower on the whole, and 5 of those 50 fell out of its top 10.
+Whether a person sees fewer good jobs is open until the cards are graded.
+
+**Fifteen questions is few.** One question moves hit@5 by 6.7 points (lesson 12d). The gap between
+80.0% and 93.3% is two questions.
+
+**recall@10 isn't in the real table on purpose.** At 512 it is 100%: every job graded right came from
+that search's own top 5. A number you get by construction measures nothing.
 
 ## Pitfalls
 
-- **A degraded search is not a vector result.** Without vectors, `search()` quietly falls back to
-  text and says so in its result. The harness refuses to score such a run as "vector": a row that
-  lies about its mode is worse than no row.
-- **Never the shared database.** The eval loads the corpus into `jobsrag_test_eval_*` and drops it;
-  it checks the connected database's name before writing and refuses anything else.
-- **Recall per answer, not per query.** "Thistlecove" has seven right answers and weighs seven times
-  a one-answer query. That was chosen (each right job is one a person wanted), and it changes the
-  number: say which one you report.
-- **A tie broken by row id is a hidden variable** *(PR 5f)*. On the fixture, 59 to 200 of a word
-  query's top 200 chunks share a `ts_rank_cd` score, and the order among them came from `c.id`, which
-  follows the order the crawl happened to write the boards in. The 98.2% recall@10 row depended on
-  it. Broken by the chunk's place in its ad, then the job, the same search scores 96.5%. That
-  is a loss on the number but not on the search: the old figure was luck that a fresh database
-  could take away. A test now reverses every chunk id and checks that nothing moves. The row was
-  first saved from a dirty tree, so it named a commit without the change; it was saved again from a
-  clean tree at the commit that has it. Commit the code, then `--save`, then commit the row.
-
-## Showing the numbers (PR 12c, `/eval`)
-
-The saved rows are published as a page, `/eval`, rendered at build time from `eval/results.json`
-and nothing else. Three rules came out of building it:
-
-- **The page types no number.** Every figure on it comes from a saved row, the gold file or a
-  constant like `K`. A test collects each value the committed rows hold (98.2, 56, 57, `4482ec4`, the
-  dates, the gold version) and fails if any of them appears in the page's source. A typed number
-  stays the same when the next saved run changes the real one.
-- **A row is a log entry, so the page says what it lacks.** The first two rows were saved before the
-  rank of each answer was kept. The page does not fill the gap: their questions section reads "The
-  ranks of this run were not saved", and the line comparing the latest run with the one before says
-  the questions that moved "cannot be listed". The code that lists them is there, and tested with
-  invented rows, for the day two runs in a row both have ranks.
-- **A count is shown only when it is one.** "56 of 57" is printed only when share × total is within
-  1e-6 of a whole number; otherwise the sentence says "this share". A recall saved from a different
-  gold file would otherwise print a count that never happened.
+- **Changing the answers after seeing a result.** The eval then measures your tuning. A changed gold
+  set gets a new version (a hash of the file) and starts a new series.
+- **A synthetic corpus flatters.** We wrote the ads, and they are cleaner than real ones. For M05, about
+  crop insurance, all ten top cards are from the right *company*, and with about ten ads per company
+  that alone puts two of the three right jobs there. A real company can have hundreds of ads.
+- **A tie broken by row id is a hidden variable.** Recall was 98.2% (`f97a3a1`) while equal
+  scores kept the order the crawl had written them in. With a stable rule it is 96.5% (`9f27a66`). The
+  number fell and the search didn't get worse: the old figure was luck.
+- **A search that quietly fell back.** Without vectors, `search()` returns text results and says so.
+  The harness refuses to score that run as "vector" or "hybrid".
 
 ## Try it
 
+Watch pooling turn a win into a loss. No keys, no database: it reads two saved runs over the synthetic
+corpus, where every right answer is known. `ccb6447` is the search before PRs 5g and 5h (rare words count for
+more, and the text search has a limit), and `771bc2e` is after them.
+
 ```sh
-docker compose up -d db
-pnpm eval --corpus fixture --mode text
+cat > /tmp/pool.mjs <<'JS'
+import { readFileSync } from "node:fs";
+const rows = JSON.parse(readFileSync("eval/results.json", "utf8"));
+const ranks = (commit) => rows.find((r) => r.commit === commit).perQuery.flatMap((q) => q.ranks);
+const [before, after] = [ranks("ccb6447"), ranks("771bc2e")]; // the same 57 answers, in the same order
+const inTop5 = (rank) => rank !== null && rank <= 5;
+const count = (run, graded) => run.filter((rank, i) => inTop5(rank) && graded(i)).length;
+const show = (name, graded) => console.log(name.padEnd(26), "before", count(before, graded), " after", count(after, graded));
+show("every answer known", () => true);
+show("graded: before's top 5", (i) => inTop5(before[i]));
+show("graded: after's top 5", (i) => inTop5(after[i]));
+JS
+node /tmp/pool.mjs
 ```
 
-Find F01 in the output. Then open `src/lib/rag/search.ts`, change `MAX_DF` from `0.1` to `0.05`, and
-run it again. F01 is fixed. Now look at C01: one right answer moved from rank 2 to 5. Is the new rule
-better? On what evidence would you change it for everyone?
+Each number is how many right jobs a run is credited with in its top 5. Read the first line: which
+search is better? Now read the second, where only the jobs the old search showed were ever graded. The
+winner changes, and neither search did. The new search put two right jobs in its top 5 that nobody had
+graded.
+
+Then set `rank <= 5` to `rank <= 1` in `/tmp/pool.mjs`, so only first places count and only first places
+were graded, and run `node /tmp/pool.mjs` again. Does the winner still flip? Before you trust a
+comparison, ask whose cards were graded.
