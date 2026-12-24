@@ -40,7 +40,7 @@ it gives way to fresh cards that matched about as well, and stays above much wea
 - [`by-age.ts`](../../../../blob/lesson-5q/eval/by-age.ts): the eval now splits its top 5 by the age of the
   ad, and `--stale-factor` runs it with another factor (1 is no rule).
 
-Issue: [#52](https://github.com/RubenSousaDinis/jobs-rag/issues/52).
+PR: [#86](https://github.com/RubenSousaDinis/jobs-rag/pull/86) (issue [#52](https://github.com/RubenSousaDinis/jobs-rag/issues/52)).
 
 ## What was measured
 
