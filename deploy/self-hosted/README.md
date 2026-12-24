@@ -340,7 +340,8 @@ same for the crawler (profile `schedule`). It never builds, pulls, migrates, sto
 anything. When everything is running it writes nothing.
 
 **Install once, as root.** It runs as root, so run a root-owned copy, not the file in this
-user-writable folder (re-copy it after a change to the script):
+user-writable folder. **After every change to the script, run this again**: a `git pull` doesn't
+update the installed copy.
 
 ```sh
 sudo install -o root -g root -m 755 deploy/self-hosted/ensure-up.sh /usr/local/sbin/jobs-rag-ensure-up.sh
@@ -361,9 +362,12 @@ ENSURE_UP_SERVICES="db service" /usr/local/sbin/jobs-rag-ensure-up.sh /path/to/t
   `COMPOSE_FILE` or `COMPOSE_PROJECT_NAME`, set the same values on the task; they pass straight
   through. With a different project, `up` creates a second stack with a new, empty database volume.
 - `ENSURE_UP_SCHEDULED=""` leaves the crawler alone (default `crawler`).
+- **The task's `PATH` can differ from your shell's.** The script looks for `docker` on the `PATH`,
+  then at `/usr/local/bin/docker`. If it is anywhere else, set `DOCKER=/full/path/to/docker` on the
+  task.
 
-**Verify the install once**, as root, with the task's variables (this also proves the host's
-Compose supports `ps --status running --services`):
+**Verify the install in two steps.** First by hand, as root, with the task's variables (this also
+proves the host's Compose supports `ps --status running --services`):
 
 ```sh
 cd /path/to/the/repo/deploy/self-hosted
@@ -373,6 +377,16 @@ docker compose --profile schedule ps --status running --services   # must not li
 tail -n 1 ../../../ensure-up.log         # "... down: service; up core exit=0; up crawler exit=0"
 docker compose ps service                # running again; then the /v1/health check from "Start it"
 ```
+
+Then through the scheduler, because a run by hand uses your shell's `PATH`, not the task's:
+
+```sh
+docker compose stop service
+# wait until the scheduler has fired (up to 5 minutes); don't run the script yourself
+tail -n 1 ../../../ensure-up.log         # a new line: "... down: service; up core exit=0; up crawler exit=0"
+```
+
+An unchanged log is not a pass here: with `service` stopped, it means the task didn't run.
 
 If the log says `error: compose ps exit=N (...)`, the host's Compose is too old for `--status`: the
 watchdog starts nothing until that is fixed.
@@ -391,9 +405,16 @@ line per action, UTC:
 
 ```text
 2026-12-21T10:05:01Z down: db service crawler; up core exit=0; up crawler exit=0
-2026-12-21T10:10:01Z skip: daemon not ready (docker info failed or took over 20s)
-2026-12-21T10:15:01Z down: service; up core exit=1 (Error response from daemon: ...); up crawler exit=0
+2026-12-21T10:10:01Z skip: daemon not ready: docker info exit=1 (Cannot connect to the Docker daemon ...)
+2026-12-21T10:15:01Z skip: daemon not ready: docker info timed out after 20s, exit=124
+2026-12-21T10:20:01Z down: service; up core exit=1 (Error response from daemon: ...); up crawler exit=0
+2026-12-21T10:25:01Z error: docker not found on PATH=/usr/bin:/bin
+2026-12-21T10:30:01Z error: can't run DOCKER=/opt/docker, exit=127 (timeout: failed to run command ...)
 ```
+
+The two `skip: daemon not ready` lines are about the daemon, and the script exits 0. The two
+`docker` errors are about the task's setup: nothing was checked or started, and the script exits 1.
+Fix the task's `PATH` or `DOCKER`. An older busybox `timeout` gives `exit=143` instead of 124.
 
 `exit=` other than 0 means `up` failed (the script exits 1 so the scheduler can flag it); the
 brackets hold the last line it wrote to stderr. Run the same `docker compose up -d --no-build` by hand for the

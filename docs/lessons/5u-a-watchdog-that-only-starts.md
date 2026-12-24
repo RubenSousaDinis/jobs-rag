@@ -53,6 +53,37 @@ definition changed since it was created. A watchdog that can quietly recreate th
 watchdog with more power than its job needs. Name matching lost because `docker ps` sees every
 container on the host: a stray container called `db` would mean "all fine".
 
+## Later: a watchdog that hid its reason (PR 5af)
+
+On the server, every scheduled run logged "daemon not ready" while Docker was running (issue #96).
+The script could not say why, because it sent the error from `docker info` to `/dev/null` and printed
+one message for every failure.
+
+We have a likely cause, not a proven one. A scheduler often starts programs with a shorter `PATH`
+than a shell does. If that `PATH` lacks the folder `docker` is in, the command is never found, and the
+old script reported that as a daemon problem. We reproduced this with a bare `PATH` on a development
+Mac. The new version is not on the server yet, so its log hasn't confirmed it there.
+
+The fix splits one message into four:
+
+| What happened | Before | After |
+|---|---|---|
+| `docker info` failed | daemon not ready, exit 0 | the same, with its exit code and last error line |
+| `docker info` hung | daemon not ready, exit 0 | the same, "timed out after 20s" |
+| `docker` isn't on `PATH` | daemon not ready, exit 0 | tries `/usr/local/bin/docker`; if absent, an error with the `PATH`, exit 1 |
+| `docker` can't be started | daemon not ready, exit 0 | an error with its name, exit 1 |
+
+Telling a timeout from a failure needs more than the exit code. GNU `timeout` exits 124, an older
+busybox one 143, and any program may exit with those numbers itself. The script says "timed out" only
+if a `timeout` command exists and the limit has passed. It counts whole seconds, so it can be
+wrong in the last second before the limit.
+
+The old tests passed all along, because each put a fake `docker` first on `PATH`. They never tried
+the scheduler's situation. The new ones build a `PATH` without `docker`.
+
+The rule: "I couldn't check" and "I checked, and it's down" are different results, so log them
+differently. And test a scheduled job by letting the scheduler run it.
+
 ## Pitfalls
 
 - **The daemon can hang instead of failing.** `docker info` is wrapped in `timeout`, or each run
