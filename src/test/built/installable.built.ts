@@ -97,7 +97,7 @@ describe("every page's <head>", () => {
   beforeAll(async () => {
     const html = await (await fetch(`${base}/about`)).text();
     tags = [...html.slice(0, html.indexOf("</head>")).matchAll(/<(?:link|meta) [^>]*>/g)].map(([tag]) =>
-      Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [name, value.replaceAll("&amp;", "&")])),
+      Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [name, (value ?? "").replaceAll("&amp;", "&")])),
     );
   });
 
@@ -109,7 +109,7 @@ describe("every page's <head>", () => {
     const icons = tags.filter((t) => t.rel === "icon" || t.rel === "apple-touch-icon");
     expect(icons.map((t) => t.rel).sort()).toEqual(["apple-touch-icon", "icon", "icon"]);
     for (const icon of icons) {
-      const got = await image(icon.href);
+      const got = await image(icon.href ?? "no href");
       expect(got.status, icon.href).toBe(200);
       expect(got.type, icon.href).toBe(icon.type);
       if (icon.type === "image/svg+xml") expect(icon.sizes).toBe("any");

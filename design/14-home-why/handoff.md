@@ -141,7 +141,7 @@ opens it.
 
 | State | Condition | What changes |
 |---|---|---|
-| `today` | `loadExample` returned `kind: "today"`, `jobsAreReal: true`, and the pick found a reason | Caption **"Example: an invented CV, today’s open ad."** `cite` ends with **View the ad**, which links to the job's `jobUrl` in the same tab (Design 07's rule; only the match *result* opens new tabs). |
+| `today` | `loadExample` returned `kind: "today"`, `jobsAreReal: true`, and the pick found a reason | Caption **"Example: an invented CV, today’s open ad."** `cite` ends with **View the ad**, which links to the job's `jobUrl` in a new tab (changed by PR 7h: the installed app has no Back button; every other ad link already did, PR 7b). |
 | `fallback` | Fallback file in use, or today's had no reason to pick | Caption **"Example on invented jobs: CV and ad are made up."** No **View the ad** (no ad exists). Same layout. |
 | `paused` | `matchLinksShown(process.env)` is false. The header's "Match my CV" is already hidden by today's code. | `.proof-go` shows `p.paused-line` instead of the button and claims: **CV matching is paused until 00:00 UTC.** followed by `a.link` **See the whole example match** → `/match/example`. The example stays. If the pause isn't the daily cap (e.g. no API key), leave out "until 00:00 UTC". |
 | `nocorpus` | `homeCorpus` returned null | `.hero-sub` drops the count and the time. Nothing else moves. |
