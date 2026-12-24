@@ -9,6 +9,10 @@
 // the corpus date, as client-from-env.test.ts replays it. A request that differs by one byte from
 // the recording misses and the script fails, so a change to the prompt means re-recording first.
 //
+// The committed fallback.json is still PR 10m's match. PR 10o's recording serves the replay test
+// only: read against the full ads, some of its lines don't hold (PR #87), and this page is public.
+// Running this script replaces the example with that recording.
+//
 // The output is deterministic: madeAt is the corpus date (the day the invented jobs are dated
 // from, so their ages read as they would have), the run's timings are left out, and chunk ids are
 // renumbered (stableChunkIds). Run it twice and `git diff` shows nothing.

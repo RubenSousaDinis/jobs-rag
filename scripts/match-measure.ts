@@ -60,8 +60,11 @@ import { describePlaceRows, placeRows, placeTotals } from "./match/place-count";
 
 const USAGE = "usage: tsx scripts/match-measure.ts setup | models | run <cv> [--record] | place <a|b|c> <before|lost|final> | place-report | residence | forced-401 | report | drop";
 
-/** A backstop above one answer's worst-case reservation; the budget is RUN_BUDGET_USD. */
-const RUN_CAPS: BudgetCaps = { dayMicros: 1_500_000, monthMicros: 1_500_000 };
+/**
+ * A backstop: RUN_BUDGET_USD plus one answer's worst-case reservation (~$0.65), or the run's last
+ * matches are refused while the budget still has room (PR 10o). The budget is RUN_BUDGET_USD.
+ */
+const RUN_CAPS: BudgetCaps = { dayMicros: 1_850_000, monthMicros: 1_850_000 };
 /** The CTO's approval for PR 10o's run: $1.20 in all. PR 10m's was $1.50, PR 10h's $0.60. */
 const RUN_BUDGET_USD = 1.2;
 /** What one match may cost before the run stops (10b's dearest was $0.087; the bar is $0.11). */
