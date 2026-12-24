@@ -83,6 +83,11 @@ docker pull "$IMAGE" && docker image inspect -f 'on the disk: {{.Id}}' "$IMAGE" 
   && git fetch origin && git checkout "$SHA"        # compose.yaml from the same commit
 ```
 
+If the folder on the server is a copy without `.git`, the two `git` parts can't run there. Leave out
+`git rev-parse` and everything from `&& git fetch`, and once the pull has worked copy that commit's
+files over from a checkout (`git archive "$SHA"`). The same goes for `git checkout` in the way back,
+so write down which SHA the folder holds.
+
 **No `on the disk:` line, or an error after it: stop here**, `rm ../../.hold-ensure-up`, and nothing has
 changed.
 
