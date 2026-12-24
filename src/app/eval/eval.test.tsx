@@ -124,13 +124,13 @@ describe("the committed eval/results.json, as the route renders it", () => {
     expect(page.one("#standing .pooled")).not.toMatch(/recall@10|90\.0%/);
   });
 
-  it("section 1: the synthetic series' three numbers, 55 of 57 and 29 of 30", () => {
-    expect(page.text("#standing .stat-n").slice(3)).toEqual(["96.5%", "96.7%", "0.904"]);
+  it("section 1: the synthetic series' three numbers, 56 of 57 and 29 of 30", () => {
+    expect(page.text("#standing .stat-n").slice(3)).toEqual(["98.2%", "96.7%", "0.844"]);
     expect(page.text("#standing .stat-s").slice(3, 5)).toEqual([
-      "55 of the 57 right answers came back in the top 10 results.",
+      "56 of the 57 right answers came back in the top 10 results.",
       "29 of the 30 questions got at least one right answer in the top 10.",
     ]);
-    expect(page.text("#standing .stat-m")[3]).toBe("55 ÷ 57 = 0.9649one answer more or less moves it 1.8 points");
+    expect(page.text("#standing .stat-m")[3]).toBe("56 ÷ 57 = 0.9825one answer more or less moves it 1.8 points");
     expect(page.text("#standing .series-what").at(-1)).toBe("199 job ads this project wrote itself, at 19 invented companies · 30 questions · 57 right answers");
     expect(page.text("#standing .shown").at(-1)).toBe(
       "These three numbers are for word search only, the one way of searching with a run. The site itself runs both searches fused, and that has no run yet.",
@@ -142,9 +142,9 @@ describe("the committed eval/results.json, as the route renders it", () => {
   it("section 2: M05 is the worked example, right answers at 2, 3 and 10 (PR 5q)", () => {
     expect(page.one("#numbers .asked")).toBe("M05“crop insurance that pays farmers quickly after a drought”");
     const right = [...page.d.querySelector("#numbers ol.worked")!.querySelectorAll("li.right .pos")].map((e) => e.textContent);
-    expect(right).toEqual(["2", "4"]);
-    expect(page.body).toContain("ranks 2, 4, 11 · 11 is below the top 10 · first at 2 → 1 ÷ 2 = 0.500");
-    expect(page.body).toContain("The first right answer is second, so this question scores 1 ÷ 2 = 0.500. The mean of the 30 such scores is 0.904.");
+    expect(right).toEqual(["2", "3", "10"]);
+    expect(page.body).toContain("ranks 2, 3, 10 · first at 2 → 1 ÷ 2 = 0.500");
+    expect(page.body).toContain("The first right answer is second, so this question scores 1 ÷ 2 = 0.500. The mean of the 30 such scores is 0.844.");
     expect(page.one("#numbers .takeaway")).toBe(
       "Recall calls this question perfect. MRR does not: 1 job that is not a right answer sits above the first right one, and a person would read past it.",
     );
@@ -218,14 +218,15 @@ describe("the committed eval/results.json, as the route renders it", () => {
       "And one the search missed",
       "On real ads: right in the top 5, worked through",
       "Real ads: 2 runs",
-      "Synthetic ads: 7 runs",
+      "Synthetic ads: 8 runs",
+      "Old ads rank a little lower",
       "Rare words count for more in word search",
       "Rare words only, with no credit for repeating a word",
       "A fixed order for passages with the same score",
       "Common words inside a filtered search",
       "Rerank",
       "Contextual retrieval",
-      "Synthetic ads: word search only, run of 2026-12-15",
+      "Synthetic ads: word search only, run of 2026-12-24",
       "Real ads: 15 questions, 50 right answers",
       "Synthetic ads: 30 questions, 57 right answers",
       "What these numbers do not say",

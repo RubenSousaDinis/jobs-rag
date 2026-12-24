@@ -1,4 +1,4 @@
-// Most relevant order ranks stale ads lower (PR 5q, issue #166, PRD 008 Flow 1).
+// Most relevant order ranks stale ads lower (PR 5q, issue #52, PRD 008 Flow 1).
 //
 // Own database: the tests rewrite publication dates. Every job is first made fresh (10 days old), so
 // the order searched is the order before any demotion; each test then ages the cards it names and
