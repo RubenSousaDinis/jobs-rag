@@ -5,11 +5,14 @@ import { normaliseJob } from "../normalise/job";
 import {
   DEAD_AFTER_404S,
   decideOutcome,
+  decidePages,
   deletionGuard,
   diffJobs,
+  MAX_PAGE_404_SHARE,
   nextCompanyState,
   planBoardChunks,
   planJobChunks,
+  type BoardPage,
   type CompanyState,
 } from "./decide";
 import { job, uuid } from "./test-support/boards";
@@ -20,8 +23,11 @@ const company = (over: Partial<CompanyState> = {}): CompanyState => ({
   name: "Acme",
   etag: '"old"',
   consecutiveFailures: 0,
+  page404Streak: 0,
   ...over,
 });
+
+const page = (over: Partial<BoardPage> = {}): BoardPage => ({ slug: "acme", streak: 0, page: "present", storedJobs: 5, ...over });
 
 const result = (status: FetchBoardResult["status"], over: Partial<FetchBoardResult> = {}): FetchBoardResult => ({
   status,
@@ -182,5 +188,85 @@ describe("deletionGuard", () => {
     [1, 0, false],
   ])("%i of %i jobs: ok = %s", (toDelete, total, ok) => {
     expect(deletionGuard(toDelete, total).ok).toBe(ok);
+  });
+});
+
+describe("decidePages (PR 11f)", () => {
+  const decide = (over: Partial<BoardPage>, totalJobs = 1_000) => decidePages([page(over)], totalJobs).boards[0];
+
+  it.each<[string, Partial<BoardPage>, string, number]>([
+    ["a present page", { page: "present" }, "fetch", 0],
+    ["a present page after one 404", { page: "present", streak: 1 }, "fetch", 0],
+    ["a page that came back after its jobs were removed", { page: "present", streak: 7, storedJobs: 0 }, "fetch", 0],
+    ["the first 404", { page: "missing" }, "keep", 1],
+    ["the second 404", { page: "missing", streak: 1 }, "remove", 2],
+    ["a 404 on a board already removed", { page: "missing", streak: 2, storedJobs: 0 }, "out", 3],
+    ["a second 404 on a board that never had a job stored", { page: "missing", streak: 1, storedJobs: 0 }, "out", 2],
+    ["an unknown answer on a board that was 404 before its first fetch", { page: "unknown", streak: 1, storedJobs: 0 }, "out", 1],
+    ["an unknown answer on a new board", { page: "unknown", storedJobs: 0 }, "fetch", 0],
+    // An older crawler, run after a rollback, doesn't check pages and stores the jobs again.
+    ["a 404 on a removed board whose jobs were stored again", { page: "missing", streak: 5 }, "remove", 6],
+    ["an unknown answer", { page: "unknown" }, "fetch", 0],
+    ["an unknown answer after one 404", { page: "unknown", streak: 1 }, "fetch", 1],
+    ["an unknown answer on a board already removed", { page: "unknown", streak: 2, storedJobs: 0 }, "out", 2],
+  ])("%s", (_, over, action, streak) => {
+    expect(decide(over)).toEqual({ slug: "acme", action, streak });
+  });
+
+  it("believes 404s up to the job share, and none of them past it", () => {
+    const total = 1_000;
+    const limit = total * MAX_PAGE_404_SHARE;
+    const at = decidePages([page({ page: "missing", streak: 1, storedJobs: limit })], total);
+    expect(at).toMatchObject({ believed: true, jobsAtRisk: limit, boards: [{ action: "remove", streak: 2 }] });
+
+    const over = decidePages([page({ page: "missing", streak: 1, storedJobs: limit + 1 })], total);
+    expect(over).toMatchObject({ believed: false, boards: [{ action: "fetch", streak: 1 }] });
+  });
+
+  it("counts the jobs of first 404s too: a day of all-404 pages is caught on day one", () => {
+    const boards = [page({ slug: "a", page: "missing", storedJobs: 500 }), page({ slug: "b", page: "missing", storedJobs: 500 })];
+    expect(decidePages(boards, 1_000)).toMatchObject({
+      believed: false,
+      boards: [{ slug: "a", action: "fetch", streak: 0 }, { slug: "b", action: "fetch", streak: 0 }],
+    });
+  });
+
+  it("an empty corpus has no job share: too many 404 boards are not believed either", () => {
+    const many = (n: number, missing: number) =>
+      Array.from({ length: n }, (_, i) => page({ slug: `b${i}`, storedJobs: 0, page: i < missing ? "missing" : "present" }));
+    expect(decidePages(many(1_000, 1_000), 0).believed).toBe(false);
+    expect(decidePages(many(1_000, 20), 0).believed).toBe(true);
+    // A handful of boards says nothing about Ashby's routing: `--boards acme` is 1 of 1.
+    expect(decidePages(many(3, 3), 0).believed).toBe(true);
+  });
+
+  it.each<[string, number]>([["with jobs stored", 10], ["on an empty corpus", 0]])(
+    "checks that stop early are judged on the boards that answered, %s: 150 of 150 are 404 is not 150 of 3,651",
+    (_, storedJobs) => {
+      const boards = Array.from({ length: 3_651 }, (_, i) =>
+        page({ slug: `b${i}`, streak: storedJobs > 0 ? 1 : 0, storedJobs, page: i < 150 ? "missing" : "unknown" }),
+      );
+      const decision = decidePages(boards, 3_651 * storedJobs);
+      expect(decision.believed).toBe(false);
+      expect(decision.boards.every((b) => b.action === "fetch")).toBe(true);
+    },
+  );
+
+  it("a few answers before the checks stop are judged on their own jobs, not on the whole corpus", () => {
+    const boards = Array.from({ length: 1_000 }, (_, i) => page({ slug: `b${i}`, streak: 1, page: i < 5 ? "missing" : "unknown" }));
+    expect(decidePages(boards, 5_000)).toMatchObject({ believed: false, jobsAtRisk: 25, jobsCompared: 25, boardsCompared: 5 });
+  });
+
+  it("a run of a few named boards is compared with the whole corpus", () => {
+    expect(decidePages([page({ page: "missing", streak: 1 })], 1_000).boards[0]).toMatchObject({ action: "remove" });
+    expect(decidePages([page({ page: "missing", streak: 1 })], 50).believed).toBe(false);
+  });
+
+  it("a day it doesn't believe leaves removed boards out: their 404s were believed before", () => {
+    const boards = [page({ slug: "gone", page: "missing", streak: 4, storedJobs: 0 }), page({ slug: "big", page: "missing", storedJobs: 1_000 })];
+    expect(decidePages(boards, 1_000)).toMatchObject({
+      believed: false,
+      boards: [{ slug: "gone", action: "out", streak: 4 }, { slug: "big", action: "fetch", streak: 0 }],
+    });
   });
 });

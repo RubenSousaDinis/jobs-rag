@@ -38,7 +38,7 @@ vi.mock("../normalise/workplace", async (importActual) => {
 
 let db: TestDatabase;
 let ashby: FakeAshby;
-/** The If-None-Match header of every request, in order (null when absent). */
+/** The If-None-Match header of every board (API) request, in order (null when absent). */
 let conditional: (string | null)[];
 
 beforeAll(async () => {
@@ -60,7 +60,7 @@ beforeEach(async () => {
 function crawl(opts: CrawlOptions & { embed?: Embedder } = {}) {
   const { embed, ...options } = opts;
   const fetch: typeof globalThis.fetch = (input, init) => {
-    conditional.push(new Headers(init?.headers).get("if-none-match"));
+    if (init?.method !== "HEAD") conditional.push(new Headers(init?.headers).get("if-none-match"));
     return ashby.fetch(input, init);
   };
   return runCrawl({ sql: db.sql, fetch, clock: instantClock(), embed }, { minGapMs: 0, ...options });
