@@ -10,11 +10,13 @@
 !scripts/**
 !src/**
 **/.env*
-# Tests and what only they use. The image is public (PR 1j) and image/contents.mjs refuses fixtures.
+# Tests, what only they use, and the repo's own checks. The image is public (PR 1j) and
+# image/contents.mjs refuses fixtures. No "/**" after a folder: that leaves it behind, empty.
 **/*.test.ts
 **/*.test.tsx
-src/test/**
+src/test
 **/test-support.ts
-**/test-support/**
-**/test-fixtures/**
+**/test-support
+**/test-fixtures
+scripts/check-*.sh
 **/node_modules/**
