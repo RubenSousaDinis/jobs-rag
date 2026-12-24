@@ -1,6 +1,7 @@
 // The page-load counter where the site meets it: a request into src/proxy.ts, rows out of a real
 // Postgres. PR 13e, #10. The pool is the counter's own, opened from APP_DATABASE_URL as on Vercel.
 
+import { connect as dial, createServer, type AddressInfo } from "node:net";
 import { NextRequest, type NextFetchEvent } from "next/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { connect } from "./lib/db/client";
@@ -240,6 +241,40 @@ describe("when it can't count", () => {
       expect(log).toHaveBeenCalledTimes(2);
     } finally {
       vi.stubEnv("APP_DATABASE_URL", db.url);
+    }
+  });
+
+  it("a database that goes silent after it has worked: the wait ends, and a new connection counts", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    // Stands between the counter and Postgres, and can stop passing on what Postgres says.
+    let silent = false;
+    const { hostname, port } = new URL(db.url);
+    const relay = createServer((client) => {
+      const server = dial(Number(port || 5432), hostname);
+      client.pipe(server);
+      server.on("data", (d) => void (silent || client.write(d)));
+      for (const [a, b] of [[client, server], [server, client]] as const) a.on("error", () => b.destroy()).on("close", () => b.destroy());
+    });
+    await new Promise<void>((ready) => relay.listen(0, "127.0.0.1", ready));
+    const url = new URL(db.url);
+    url.hostname = "127.0.0.1";
+    url.port = String((relay.address() as AddressInfo).port);
+    vi.stubEnv("APP_DATABASE_URL", url.toString());
+    try {
+      const fresh = await freshProxy();
+      await loadWith(fresh);
+      expect(await rows()).toEqual(["/search private.example 1"]);
+      silent = true;
+      const from = performance.now();
+      await loadWith(fresh);
+      expect(performance.now() - from).toBeLessThan(12_000);
+      expect(log.mock.calls).toEqual([["page loads: not counted:", "QUERY_TIMEOUT"]]);
+      silent = false;
+      await loadWith(fresh, "https://after.example/");
+      expect(await rows()).toContain("/search after.example 1");
+    } finally {
+      vi.stubEnv("APP_DATABASE_URL", db.url);
+      relay.close();
     }
   });
 

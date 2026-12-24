@@ -1,4 +1,4 @@
-// The words of /about that depend on a fact, and the six rows of "What happens to what you type"
+// The words of /about that depend on a fact, and the rows of "What happens to what you type"
 // (design 12 handoff 6.3). PR 12b. The rest of the page's sentences are fixed and live in its JSX.
 //
 // Three sentences differ from the handoff, corrected against the code and decided by the CTO in
@@ -66,6 +66,13 @@ export const KEPT_ROWS: readonly KeptRow[] = [
     tag: "Kept",
     why: "For each call to a model: when it was made, to the millisecond, what it was for (reading a search or matching a CV), tokens, cost, time taken, which model, how it ended, and that day’s scramble of the network address it came from. Nothing of what was typed or pasted.",
     how: "table llm_usage: at (to the millisecond), kind, model, tokens, cost, ms, outcome, ip_hash (the daily hash)",
+  },
+  {
+    what: "The pages that are opened",
+    kept: true,
+    tag: "Kept",
+    why: "How many times each page was opened that day, and from which site: its host name only, such as www.linkedin.com. It is a count, with nothing about who opened the page: no network address, no browser, nothing of what was typed, and no time finer than the day.",
+    how: "table page_loads: day, path, referrer host, loads · no IP or hash of it, no cookie, no query string, no timestamp finer than a day",
   },
 ];
 

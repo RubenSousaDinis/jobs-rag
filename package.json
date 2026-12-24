@@ -48,7 +48,8 @@
     "lessons:check": "tsx scripts/lesson-tags.ts check",
     "lessons:tags": "tsx scripts/lesson-tags.ts tags",
     "icons": "tsx scripts/render-icons.ts",
-    "match:example": "tsx scripts/match-example.ts"
+    "match:example": "tsx scripts/match-example.ts",
+    "visits": "tsx --env-file-if-exists=.env.local scripts/visits.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.20.0",

@@ -28,3 +28,26 @@ export async function addPageLoad(sql: Sql, load: PageLoad, day: string): Promis
     select ${day}::date, ${path}::text, ${kept}, 1
     on conflict (day, path, referrer) do update set loads = page_loads.loads + 1`;
 }
+
+export interface DayCount {
+  day: string;
+  /** A path or a referrer. */
+  name: string;
+  loads: number;
+}
+
+export interface PageLoadCounts {
+  byPath: DayCount[];
+  byReferrer: DayCount[];
+}
+
+/** The `days` days up to `today` (UTC, included), newest first, then most loads first. */
+export async function readPageLoads(sql: Sql, today: string, days: number): Promise<PageLoadCounts> {
+  const by = async (column: "path" | "referrer") => [
+    ...(await sql<DayCount[]>`
+      select day::text as day, ${sql(column)} as name, sum(loads)::float as loads
+      from page_loads where day > ${today}::date - ${days}::int and day <= ${today}::date
+      group by page_loads.day, ${sql(column)} order by page_loads.day desc, sum(loads) desc, ${sql(column)}`),
+  ];
+  return { byPath: await by("path"), byReferrer: await by("referrer") };
+}
