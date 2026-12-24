@@ -125,7 +125,7 @@ const VARIANTS: Record<VariantKey, Case[]> = {
       outcome: {
         status: "matched",
         jobs,
-        answer: { ok: true, answeredBy: "claude-opus-4-8", declined: [{ model: "claude-opus-5-5", category: "cyber" }], truncated: true, droppedSections: 1, droppedCitations: 2 },
+        answer: { ok: true, answeredBy: "claude-opus-4-8", declined: [{ model: "claude-opus-5-5", category: "cyber" }], truncated: true, droppedSections: 1, movedGaps: 0, droppedCitations: 2 },
         removed,
         profile,
         profileDropped: ["wizard"],

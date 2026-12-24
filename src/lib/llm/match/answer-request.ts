@@ -35,6 +35,11 @@
 // requirement the model had to write one anyway, and once wrote a gap that said the requirement
 // was met. A format that demands N items makes the model invent them; now 0 to 2, and no gaps is
 // written as no "Gaps:" line (parse-answer.ts reads a missing or empty heading as `gaps: []`).
+//
+// PR 10o (#8): that didn't stop a met location, or a work permit the CV is silent about, from being
+// listed as a gap. Rule 6 takes place out of the gaps altogether and gives it somewhere to go: a
+// place that rules the person out decides the verdict, and one that only differs gets its own
+// "Location:" line (parse-answer.ts keeps both out of the gaps). Lesson 10o.
 
 import type { LlmParams } from "../budget";
 import { FALLBACK_TARGETS } from "../budget";
@@ -76,7 +81,7 @@ Verdict: strong, Verdict: possible or Verdict: stretch, on its own line.
 Reasons:
 - 2 to 4 lines, each written as "CV: <one fact from the CV> Job: <the requirement of the ad it meets>". Cite the ad for the requirement, after "Job:". Keep the words "CV:" and "Job:" in English.
 Gaps:
-- 0 to 2 lines, each a requirement of the ad that the CV does not show. Cite the ad. A requirement the CV shows is never a gap: it belongs in Reasons, or nowhere. If the CV shows everything you would list, leave out the "Gaps:" line and write no gap lines; never write a placeholder such as "none".
+- 0 to 2 lines, each a requirement of the ad that the CV does not show. Cite the ad. A requirement the CV shows is never a gap: it belongs in Reasons, or nowhere. If the CV shows everything you would list, leave out the "Gaps:" line and write no gap lines; never write a placeholder such as "none". Rule 6 says what is never a gap.
 
 For a job that does not fit, the section has "Verdict: no fit" and one line saying why.
 
@@ -84,8 +89,12 @@ Rules:
 1. Claims about a job come only from its search result. Never use anything you know about the company from elsewhere.
 2. Claims about the person come only from the CV. Never invent a fact about them. Placeholders such as [email removed] mean a contact detail was removed; ignore them.
 3. Plain text only: no markdown besides the lines above, no links, no HTML.
-4. Write in the language the CV is written in. Keep "### job:", "Verdict:", "Reasons:", "Gaps:" and the verdict words in English.
-5. No introduction and no summary at the end.`;
+4. Write in the language the CV is written in. Keep "### job:", "Verdict:", "Reasons:", "Gaps:", "Location:" and the verdict words in English.
+5. No introduction and no summary at the end.
+6. Place is never a gap: where the job is, the region or time zone a remote job is open to, where the person must live, and the right to work there. A region includes the countries and cities in it. Instead:
+- If the CV shows the person meets it, or doesn't say, write no line that presents it as missing.
+- If the ad excludes people who live where the CV says the person lives, the job does not fit: "Verdict: no fit", and its one line gives that reason and cites it.
+- If the job is somewhere else but the ad doesn't exclude the person, judge the fit on the rest and add one last line, "Location: <where the job is, and where the CV says the person is>", and cite it.`;
 
 export const ANSWER_INSTRUCTION = "Match the CV above against each job's search result, following the format in your instructions.";
 

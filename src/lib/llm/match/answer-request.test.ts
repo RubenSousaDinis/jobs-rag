@@ -157,6 +157,19 @@ describe("PR 10h: one block per sentence, and labelled reasons", () => {
   });
 });
 
+describe("PR 10o (#8): place is never a gap", () => {
+  it("says so, and says where each case goes: nowhere, the verdict, or a Location line", () => {
+    expect(ANSWER_SYSTEM_PROMPT).toContain("6. Place is never a gap: where the job is, the region or time zone a remote job is open to, where the person must live, and the right to work there.");
+    expect(ANSWER_SYSTEM_PROMPT).toContain("- If the CV shows the person meets it, or doesn't say, write no line that presents it as missing.");
+    expect(ANSWER_SYSTEM_PROMPT).toContain('- If the ad excludes people who live where the CV says the person lives, the job does not fit: "Verdict: no fit"');
+    expect(ANSWER_SYSTEM_PROMPT).toContain('add one last line, "Location: <');
+  });
+
+  it("the Gaps rule points at it", () => {
+    expect(ANSWER_SYSTEM_PROMPT).toContain("Rule 6 says what is never a gap.");
+  });
+});
+
 describe("PR 10m (#124): gaps are optional, and a met requirement is never one", () => {
   it("allows 0 to 2 gap lines, never a fixed count", () => {
     expect(ANSWER_SYSTEM_PROMPT).toContain("- 0 to 2 lines, each a requirement of the ad that the CV does not show.");

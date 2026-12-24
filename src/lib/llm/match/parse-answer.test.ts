@@ -174,6 +174,20 @@ describe("PR 10o (#8): a job's place is not a gap", () => {
     expect(answer.movedGaps).toBe(0);
   });
 
+  it("a gap about the job's title stays a gap: the title is in the facts too", () => {
+    // Seen in a real answer (fixtures/match/place-answers.json, after-1, set c).
+    const { answer, section } = gapsOf(textBlock("- The CV shows programming roles, not backend ones. "), textBlock("Backend  engineer 1 is a job at Company 1.", [cite(jobs, 0, 0)]));
+    expect(section.gaps).toHaveLength(1);
+    expect(section.notes).toEqual([]);
+    expect(answer.movedGaps).toBe(0);
+  });
+
+  it("a gap that quotes the title and the place is about the place", () => {
+    const { section } = gapsOf(textBlock("- "), textBlock("Backend Engineer 1 is a job at Company 1. The location is Lisbon, Portugal.", [cite(jobs, 0, 0)]));
+    expect(section.gaps).toEqual([]);
+    expect(section.notes).toHaveLength(1);
+  });
+
   it.each(["Location: ", "- Location: "])("the prompt's %j line is one of the other lines, also when the ad is cited", (label) => {
     const { section } = gapsOf(textBlock("- No Kafka in the CV.\n"), textBlock(label), textBlock("the Berlin office three days a week; your CV says Lisbon", [cite(jobs, 0, 1)]));
     expect(section.gaps.map((g) => g.text)).toEqual(["No Kafka in the CV."]);

@@ -26,10 +26,10 @@ export function isPlaceLine(line: MatchLine, placeSentences: readonly string[]):
   return placeSentences.some((p) => citations.some((c) => c.citedText.includes(p)));
 }
 
-export function placeRows(set: PlaceSet, response: MatchResponse): PlaceRow[] {
+export function placeRows(set: PlaceSet, response: MatchResponse): { rows: PlaceRow[]; movedGaps: number } {
   const read = parseAnswer(response, placeJobs(set));
   if (!read.ok) throw new Error(`the answer did not parse: ${read.reason}`);
-  return PLACE_SETS[set].map((ad, i) => {
+  const rows = PLACE_SETS[set].map((ad, i) => {
     const a = read.answer.assessments[i] ?? null;
     const gaps = a?.parsed ? a.gaps : [];
     return {
@@ -42,12 +42,13 @@ export function placeRows(set: PlaceSet, response: MatchResponse): PlaceRow[] {
       assessment: a,
     };
   });
+  return { rows, movedGaps: read.answer.movedGaps };
 }
 
 /** Wrong place gaps: the CV meets the place, or the ad or the CV says nothing about it. */
 export const wrongPlaceGaps = (r: PlaceRow) => (r.truth === "met" || r.truth === "not_stated" ? r.placeGaps.length : 0);
 
-export function describePlaceRows(rows: readonly PlaceRow[]): string[] {
+export function describePlaceRows({ rows, movedGaps }: ReturnType<typeof placeRows>): string[] {
   const sum = (f: (r: PlaceRow) => number) => rows.reduce((n, r) => n + f(r), 0);
   const out: string[] = [];
   for (const r of rows) {
@@ -58,7 +59,7 @@ export function describePlaceRows(rows: readonly PlaceRow[]): string[] {
   }
   const ruledOut = rows.filter((r) => r.truth === "ruled_out");
   out.push(
-    `  total: ${sum((r) => r.gaps)} gap lines, ${sum((r) => r.placeGaps.length)} about place, ${sum(wrongPlaceGaps)} of them wrong, ${sum((r) => r.uncitedGaps)} uncited; ruled-out jobs called no fit: ${ruledOut.filter((r) => r.verdict === "no_fit").length} of ${ruledOut.length}`,
+    `  total: ${sum((r) => r.gaps)} gap lines, ${sum((r) => r.placeGaps.length)} about place, ${sum(wrongPlaceGaps)} of them wrong, ${sum((r) => r.uncitedGaps)} uncited, ${movedGaps} moved out of the gaps by the parser; ruled-out jobs called no fit: ${ruledOut.filter((r) => r.verdict === "no_fit").length} of ${ruledOut.length}`,
   );
   return out;
 }

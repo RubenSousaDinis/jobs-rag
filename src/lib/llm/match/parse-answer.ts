@@ -26,9 +26,10 @@
 // labels keeps `pair: null` and is shown as the paragraph it is. The line itself never changes.
 //
 // PR 10o (#8): two kinds of line under "Gaps:" are not requirements the CV misses, and go to the
-// section's other lines (`notes`) instead, whole: one that cites nothing but the facts block (this
-// site's own title, place and pay, never something the ad asks for), and the prompt's "Location:"
-// line. Moved, not dropped: such a line can be the only one that says the job is in another city.
+// section's other lines (`notes`) instead, whole: the prompt's "Location:" line, and one that cites
+// nothing but the facts block (this site's own title, company, place and pay). Not when it names the
+// title and not the place: "not a designer" is a real gap, and the title is where the model read it.
+// Moved, not dropped: such a line can be the only one that says the job is in another city.
 // `movedGaps` counts them, a number with none of the text.
 
 import type { MatchResponse, SearchResultCitation } from "./response";
@@ -252,13 +253,18 @@ function finishLine(line: readonly RawSpan[], jobId: string, stripBullet: boolea
   return { text: kept.map((s) => s.text).join(""), spans: kept, uncited: kept.every((s) => s.citations.length === 0), pair: reason ? splitPair(kept) : null };
 }
 
-/** Everything the line cites, and it cites something, is the facts block this site wrote. */
-function citesOnlyFacts(line: MatchLine): boolean {
+const plain = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+const names = (line: string, field: string) => plain(field) !== "" && plain(line).includes(plain(field));
+
+/** A line under "Gaps:" that is about the job's place or pay, not about something the CV misses. */
+function isNotAGap(line: MatchLine, card: MatchJob["card"]): boolean {
+  if (LOCATION.test(line.text)) return true;
   const blocks = line.spans.flatMap((s) => s.citations.flatMap((c) => c.blocks));
-  return blocks.length > 0 && blocks.every((b) => b.kind === "facts");
+  if (blocks.length === 0 || blocks.some((b) => b.kind !== "facts")) return false;
+  return !names(line.text, card.title) || names(line.text, card.location);
 }
 
-function assess(lines: readonly RawSpan[][], jobId: string): { assessment: JobAssessment; movedGaps: number } {
+function assess(lines: readonly RawSpan[][], card: MatchJob["card"]): { assessment: JobAssessment; movedGaps: number } {
   let verdict: Verdict | null = null;
   let mode: "reasons" | "gaps" | null = null;
   const reasons: MatchLine[] = [];
@@ -281,8 +287,8 @@ function assess(lines: readonly RawSpan[][], jobId: string): { assessment: JobAs
     }
     const bullet = BULLET.test(text);
     const target = mode === "reasons" && bullet ? reasons : mode === "gaps" && bullet ? gaps : notes;
-    const finished = finishLine(line, jobId, bullet, target === reasons);
-    if (target === gaps && (LOCATION.test(finished.text) || citesOnlyFacts(finished))) {
+    const finished = finishLine(line, card.jobId, bullet, target === reasons);
+    if (target === gaps && isNotAGap(finished, card)) {
       movedGaps += 1;
       notes.push(finished);
     } else target.push(finished);
@@ -354,7 +360,7 @@ export function parseAnswer(response: MatchResponse, jobs: readonly MatchJob[]):
       droppedSections += 1;
       continue;
     }
-    const read = assess(s.lines, s.jobId);
+    const read = assess(s.lines, jobs[i]!.card);
     assessments[i] = read.assessment;
     movedGaps += read.movedGaps;
   }
