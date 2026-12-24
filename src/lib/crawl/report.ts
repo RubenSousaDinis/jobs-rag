@@ -3,7 +3,7 @@
 
 import type { Sql } from "postgres";
 import { LOWER_BOUND_NOTE } from "../rag/token-ceiling";
-import { describePages, type CrawlSummary } from "./crawl";
+import type { CrawlSummary, PageSummary } from "./crawl";
 
 export interface DatabaseCounts {
   jobs: number;
@@ -16,6 +16,15 @@ export async function readDatabaseCounts(sql: Sql): Promise<DatabaseCounts> {
     select (select count(*)::int from jobs) as jobs, (select count(*)::int from chunks) as chunks,
            (select count(*)::int from chunks where embedding is null) as pending`;
   return row ?? { jobs: 0, chunks: 0, pending: 0 };
+}
+
+/** One line, in the crawl's log and again in its closing summary. */
+export function describePages(p: PageSummary): string {
+  return (
+    `hosted pages: checked ${p.checked}, no page ${p.missing}${p.believed ? "" : " (NOT BELIEVED, over the guard)"}, unknown ${p.unknown}; ` +
+    `first 404: ${p.keptBoards} boards, ${p.keptJobs} jobs kept; removed: ${p.removedBoards} boards, ${p.removedJobs} jobs; ` +
+    `already out: ${p.outBoards} boards; ${(p.ms / 1000).toFixed(1)} s`
+  );
 }
 
 export function crawlReportLines(summary: CrawlSummary, counts: DatabaseCounts | null, wallMs: number, dryRun: boolean): string[] {

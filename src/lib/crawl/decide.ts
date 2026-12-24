@@ -27,7 +27,7 @@ export interface CompanyState {
   name: string | null;
   etag: string | null;
   consecutiveFailures: number;
-  /** Runs in a row whose believed page check answered 404 (`decidePages`). */
+  /** Runs whose believed page check was 404 since the page's last 200 (`decidePages`). */
   page404Streak: number;
 }
 
@@ -230,19 +230,25 @@ export function deletionGuard(toDelete: number, totalJobs: number, maxShare: num
 // Boards with no hosted page (PR 11f, spec §5.5). Decided once per run, on every board's check.
 // ---------------------------------------------------------------------------------------------
 
-/** A board's jobs are removed on the second consecutive run whose page check answers 404. */
+/**
+ * A board's jobs are removed on the second 404 with no 200 in between. It counts runs, not days:
+ * unknown and disbelieved answers in between don't reset it, and the rerun after a killed run counts.
+ */
 export const REMOVE_AFTER_PAGE_404S = 2;
 
 /**
- * 404s that would hold back more than this share of the stored jobs, or of the boards checked, are
- * not believed. Measured 2026-12-24 (scripts/measure-hosted-pages.ts): 1.33% of the jobs and 1.53%
+ * 404s that would hold back more than this share of the boards that answered (200 or 404), or of
+ * those boards' stored jobs, are not believed. Measured 2026-12-24 (scripts/measure-hosted-pages.ts): 1.33% of the jobs and 1.53%
  * of the boards, so the first run fits more than three times over. The share of boards is the only
  * signal while the corpus is empty.
  */
 export const MAX_PAGE_404_SHARE = 0.05;
 
-/** Up to this many boards, their share of the run means nothing (`--boards supercell` is 100%). */
-export const MIN_PAGE_404_BOARDS = 10;
+/**
+ * A run of this many boards or fewer (`--boards acme`) says nothing about Ashby's routing: one 404
+ * is most of it. It skips the share of boards, and its jobs are compared with the whole corpus.
+ */
+export const SMALL_RUN_BOARDS = 10;
 
 export interface BoardPage {
   slug: string;
@@ -255,8 +261,9 @@ export interface BoardPage {
 /**
  * - `fetch`: ask the API, as every crawl did before the checks existed.
  * - `keep`: first 404. No API request this run, and the stored jobs stay as they are.
- * - `remove`: delete the stored jobs and clear the ETag. No API request.
- * - `out`: removed by an earlier run and not seen at 200 since. No API request.
+ * - `remove`: second 404. Delete the stored jobs and clear the ETag. No API request.
+ * - `out`: 404 at its last clear answer with nothing stored, because an earlier run removed its jobs
+ *   or it was never fetched. No API request until a 200.
  */
 export type PageAction = "fetch" | "keep" | "remove" | "out";
 
@@ -266,6 +273,9 @@ export interface PageDecision {
   /** Stored jobs, and boards, that this run's 404s would hold back or remove. */
   jobsAtRisk: number;
   boardsAtRisk: number;
+  /** What the two are a share of. */
+  jobsCompared: number;
+  boardsCompared: number;
   boards: { slug: string; action: PageAction; streak: number }[];
 }
 
@@ -277,21 +287,29 @@ export interface PageDecision {
  * it, skip every API request, and freeze the corpus for a day. Not believed means `unknown`: the
  * streaks stay where they are and the boards are crawled as usual.
  *
+ * Only boards that answered are compared: when the checks stop early, a 404 rate of 100% must not
+ * look small next to all the boards never asked.
+ *
  * A board that is already out comes back only on a 200. An `unknown` there must not fetch it: one
  * timeout would store, embed and show its dead links for a day.
  */
 export function decidePages(boards: readonly BoardPage[], totalJobs: number): PageDecision {
-  const isOut = (b: BoardPage) => b.page !== "present" && b.streak >= REMOVE_AFTER_PAGE_404S && b.storedJobs === 0;
+  const isOut = (b: BoardPage) => b.page !== "present" && b.streak > 0 && b.storedJobs === 0;
   const atRisk = boards.filter((b) => b.page === "missing" && !isOut(b));
   const jobsAtRisk = atRisk.reduce((sum, b) => sum + b.storedJobs, 0);
+  const smallRun = boards.length <= SMALL_RUN_BOARDS;
+  const answered = boards.filter((b) => b.page !== "unknown");
+  const jobsCompared = smallRun ? totalJobs : answered.reduce((sum, b) => sum + b.storedJobs, 0);
   const believed =
-    deletionGuard(jobsAtRisk, totalJobs, MAX_PAGE_404_SHARE).ok &&
-    atRisk.length <= Math.max(MIN_PAGE_404_BOARDS, boards.length * MAX_PAGE_404_SHARE);
+    deletionGuard(jobsAtRisk, jobsCompared, MAX_PAGE_404_SHARE).ok &&
+    (smallRun || atRisk.length <= answered.length * MAX_PAGE_404_SHARE);
 
   return {
     believed,
     jobsAtRisk,
     boardsAtRisk: atRisk.length,
+    jobsCompared,
+    boardsCompared: answered.length,
     boards: boards.map((b) => {
       if (b.page === "present") return { slug: b.slug, action: "fetch", streak: 0 };
       const streak = b.page === "missing" && believed ? b.streak + 1 : b.streak;

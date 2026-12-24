@@ -52,7 +52,8 @@ export const companies = pgTable(
     lastCrawledAt: timestamptz("last_crawled_at"),
     lastOkAt: timestamptz("last_ok_at"),
     consecutiveFailures: integer("consecutive_failures").notNull().default(0),
-    // Runs in a row whose check of the board's hosted page answered 404 (PR 11f; crawl/decide.ts).
+    // Runs whose believed check of the board's hosted page was 404 since its last 200. Unknown and
+    // disbelieved answers leave it as it is (PR 11f; crawl/decide.ts).
     page404Streak: integer("page_404_streak").notNull().default(0),
     jobCount: integer("job_count").notNull().default(0),
   },

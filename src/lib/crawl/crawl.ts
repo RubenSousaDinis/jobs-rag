@@ -28,7 +28,7 @@
 // PR 11f: before any board is fetched, one HEAD per board asks whether its Ashby-hosted page still
 // exists. All the answers come first and are judged once (decide.ts, `decidePages`), because
 // "every page is 404" can only be told from "this page is 404" with all of them in hand. Boards
-// with no page are not fetched, and on the second such run their jobs go, in their own transaction
+// with no page are not fetched, and on the second such answer their jobs go, in their own transaction
 // and on their own guard, like takedowns. That guard never aborts the run: it falls back to the
 // crawl as it was before the checks. Fixture runs have no pages to check.
 //
@@ -64,6 +64,7 @@ import {
   type CompanyState,
   type PageDecision,
 } from "./decide";
+import { describePages } from "./report";
 import { createPacer, MAX_IN_FLIGHT, MIN_GAP_MS, pacedFetch } from "./pacer";
 import {
   applyDeletions,
@@ -171,10 +172,10 @@ export interface PageSummary {
   /** First 404: not fetched, jobs still stored. */
   keptBoards: number;
   keptJobs: number;
-  /** 404 again: jobs deleted. */
+  /** 404 again, with no 200 in between: jobs deleted. */
   removedBoards: number;
   removedJobs: number;
-  /** Removed by an earlier run. Not fetched, so how many jobs they list now is unknown. */
+  /** Nothing stored and no 200 since a 404. Not fetched, so how many jobs they list now is unknown. */
   outBoards: number;
   ms: number;
 }
@@ -573,11 +574,11 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
       ...(takedownJobs > 0 ? [`${takedownJobs} takedown`] : []),
       ...(removedJobs > 0 ? [`${removedJobs} no-page`] : []),
     ].join(" and ");
-    const takedownNote = applied && !dryRun ? ` (the ${applied} deletions were applied)` : "";
+    const appliedNote = applied && !dryRun ? ` (the ${applied} deletions were applied)` : "";
 
     if (state.abortReason) {
       summary.status = "aborted";
-      summary.error = `${state.abortReason}; ${deleteIds.size} deletions not applied${takedownNote}`;
+      summary.error = `${state.abortReason}; ${deleteIds.size} deletions not applied${appliedNote}`;
       log(`ABORTED: ${summary.error}`);
       return;
     }
@@ -585,7 +586,7 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
     const share = `${deleteIds.size} of ${jobsForGuard} jobs (${(guard.share * 100).toFixed(1)}%)`;
     if (!guard.ok) {
       summary.status = "aborted";
-      summary.error = `would delete ${share}, over the ${MAX_DELETE_SHARE * 100}% guard; nothing deleted${takedownNote}`;
+      summary.error = `would delete ${share}, over the ${MAX_DELETE_SHARE * 100}% guard; nothing deleted${appliedNote}`;
       log(`ABORTED: ${summary.error}`);
       return;
     }
@@ -653,8 +654,8 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
 
     if (!decision.believed) {
       log(
-        `WARNING: hosted pages: ${pages.missing} of ${pages.checked} are 404, which would hold back ${decision.jobsAtRisk} of ${totalJobs} jobs ` +
-          `on ${decision.boardsAtRisk} boards, over the guard (${MAX_PAGE_404_SHARE * 100}% of jobs or of boards). ` +
+        `WARNING: hosted pages: ${pages.missing} of ${pages.checked} are 404, which would hold back ${decision.jobsAtRisk} of ${decision.jobsCompared} jobs ` +
+          `and ${decision.boardsAtRisk} of ${decision.boardsCompared} boards that answered, over the guard (${MAX_PAGE_404_SHARE * 100}% of jobs or of boards). ` +
           "Not believed: no job removed, no streak moved, these boards are crawled as usual. Has Ashby changed its page addresses?",
       );
     }
@@ -684,20 +685,11 @@ export async function runCrawl(deps: CrawlDeps, options: CrawlOptions = {}): Pro
         ms: checks.get(company.slug)?.ms ?? 0,
       };
       summary.boards.push(report);
-      log(`${formatReport(report)} (404 streak ${streak}, ${action === "keep" ? `${jobsOf(company.slug)} jobs kept until the next run` : "not fetched"})`);
+      log(`${formatReport(report)} (404 streak ${streak}, ${action === "keep" ? `${jobsOf(company.slug)} jobs kept` : "not fetched"})`);
     }
     log(describePages(pages));
     return { toFetch, removedJobs: pages.removedJobs };
   }
-}
-
-/** One line, in the crawl's log and again in its closing summary (report.ts). */
-export function describePages(p: PageSummary): string {
-  return (
-    `hosted pages: checked ${p.checked}, no page ${p.missing}${p.believed ? "" : " (NOT BELIEVED, over the guard)"}, unknown ${p.unknown}; ` +
-    `first 404: ${p.keptBoards} boards, ${p.keptJobs} jobs kept; removed: ${p.removedBoards} boards, ${p.removedJobs} jobs; ` +
-    `already out: ${p.outBoards} boards; ${(p.ms / 1000).toFixed(1)} s`
-  );
 }
 
 /** MAX_IN_FLIGHT workers, one request each at a time: never more than 2 in flight (spec §5.6). */

@@ -1,7 +1,7 @@
 // Does a board still have its Ashby-hosted page? PR 11f; lesson 11f; spec §5.6.
 //
-// A company can turn that page off while the public API keeps listing its jobs, with `jobUrl`s that
-// are all 404. One HEAD per board tells: the answer carries a status and no body. One attempt, a
+// That page can be a 404 while the public API keeps listing the board's jobs, with `jobUrl`s that
+// are 404 too. One HEAD per board tells: the answer carries a status and no body. One attempt, a
 // short timeout and no backoff, because "don't know" is a fine answer here: only a 404 means the
 // page is gone, and anything else leaves the board exactly as it was.
 
@@ -26,7 +26,11 @@ export interface PageCheck {
   error: string | null;
 }
 
-export async function checkPage(url: string, deps: { fetch: typeof globalThis.fetch; clock: Clock }): Promise<PageCheck> {
+export async function checkPage(
+  url: string,
+  deps: { fetch: typeof globalThis.fetch; clock: Clock },
+  timeoutMs: number = PAGE_TIMEOUT_MS,
+): Promise<PageCheck> {
   const startedAt = deps.clock.now();
   try {
     const response = await deps.fetch(url, {
@@ -34,7 +38,7 @@ export async function checkPage(url: string, deps: { fetch: typeof globalThis.fe
       headers: { "User-Agent": USER_AGENT },
       // A redirect could lead to the company's own site, which we never asked to visit.
       redirect: "manual",
-      signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     await response.body?.cancel().catch(() => undefined);
     const status = response.status === 200 ? "present" : response.status === 404 ? "missing" : "unknown";

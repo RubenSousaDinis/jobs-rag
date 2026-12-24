@@ -510,7 +510,7 @@ describe("boards with no hosted page (PR 11f, spec §5.5)", () => {
     expect(summary.pages).toMatchObject({ checked: 2, missing: 1, believed: true, keptBoards: 1, keptJobs: 2, removedBoards: 0 });
   });
 
-  it("the second 404 in a row deletes the jobs and clears the ETag; after that nothing is fetched or embedded", async () => {
+  it("the second 404 deletes the jobs and clears the ETag; after that nothing is fetched or embedded", async () => {
     await setUp();
     await crawl();
     const summary = await crawl();
@@ -628,6 +628,22 @@ describe("boards with no hosted page (PR 11f, spec §5.5)", () => {
     // The second worker may have one more in flight when the tenth lands.
     expect(ashby.pageCalls.length).toBeLessThanOrEqual(MAX_CONSECUTIVE_SKIPS + 1);
     expect(summary).toMatchObject({ status: "ok", counters: { ok: 30, jobsAdded: 30 } });
+  });
+
+  it("a new board whose page is 404 before its first fetch stays out until a 200, whatever comes between", async () => {
+    await setUp();
+    await addCompanies("newcomer");
+    ashby.boards.set("newcomer", board([job({ id: uuid(9), company: "newcomer" })]));
+    for (const answer of [404, 500, "timeout", 404] as const) {
+      ashby.pages.set("newcomer", answer);
+      await crawl();
+    }
+    expect(ashby.calls).not.toContain("newcomer");
+    expect(await jobsOf("newcomer")).toBe(0);
+
+    ashby.pages.delete("newcomer");
+    await crawl();
+    expect(await jobsOf("newcomer")).toBe(1);
   });
 
   it("--dry-run checks the pages, says what would go, and writes nothing", async () => {
