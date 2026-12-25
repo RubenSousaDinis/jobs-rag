@@ -160,7 +160,7 @@ The full description is **not** stored on `jobs`; its text lives once, in `chunk
 - `term_stats(word PK, ndoc)` + a one-row chunk count. Rebuilt after each crawl (§7).
 - `query_cache(hash PK, model, text, embedding halfvec(512), parsed jsonb, created_at)`.
 - `llm_usage(id, at, kind, model, input_tokens, output_tokens, cache_read, cache_write, cost_usd, ms, outcome, ip_hash)`.
-- `rate_limits(key, window_start, count)`, PK `(key, window_start)`.
+- `rate_limits(key, window_start, count)`, PK `(key, window_start)`. Also holds the search page's one free retry (PR 7j): a `search_retry:` key, an HMAC of the visitor's daily hash and the search, usable once within a minute.
 - `page_loads(day, path, referrer, loads)`, PK `(day, path, referrer)`: page loads a UTC day (§11). `referrer` is a site's hostname, an Android app's package name, or one of `(none)`, `(own)`, `(unreadable)`, `(other)`. At most 200 outside sites and apps a day, a few more when loads arrive together; the rest are `(other)` (PR 13e). App database only.
 - `crawl_runs(id, started_at, finished_at, status, tenants, ok, not_modified, failed, jobs_added, jobs_updated, jobs_deleted, chunks_embedded, embed_tokens, error, kind, ceiling_reached)`. `kind` is `crawl` or `embed` (null on rows from before PR 11a: `tenants = 0` reads as `embed`); `embed_tokens` is written as each Voyage call returns, and its sum is what `VOYAGE_TOKEN_CEILING` caps (PR 11a).
 - Schema `eval`: frozen copies `eval.jobs`, `eval.chunks` (§10).
@@ -635,8 +635,9 @@ browser ─ Vercel: pages, rate limits, both LLM steps
   (plain JSON, validated by zod on both sides) travel over HTTPS.
 - **Crawl and embedding** run on a schedule next to the corpus database (§5.3).
 - **When the service is down or slow** (5 s timeout): a typed `unavailable` result, and the page
-  says search is temporarily down. The search's limit slot already taken is not given back; a CV
-  match's is (§11).
+  says search is temporarily down. With JavaScript the page first asks once more by itself, without
+  a second limit slot (PR 7j). The search's limit slot already taken is not given back; a CV match's
+  is (§11).
 - **Client IP for the limits:** read from the header Vercel sets itself. PR 1b proves a visitor
   can't forge it.
 - **To measure in PR 1b:** what the hop Vercel → tunnel → service adds to a search (E: 30–100 ms),
