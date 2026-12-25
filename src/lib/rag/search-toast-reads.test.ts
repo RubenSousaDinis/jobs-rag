@@ -1,7 +1,7 @@
 // PR 5ah (#55): choosing and ranking chunks must not read the TOAST relation.
 //
-// The server keeps the chunk heap and every index in shared buffers and has no room for TOAST, so each
-// TOAST block a stage reads there is a random disk read. The tsvs are inline since PR 1f, but the
+// The server keeps the chunk heap and every index in shared buffers and has no room for TOAST, so a
+// TOAST block a stage reads there can be a random disk read. The tsvs are inline since PR 1f, but the
 // toaster then moves smaller values out of a long row: the hash, the countries, the regions. The
 // text side read every ranked chunk's hash to drop duplicates, and the candidate count read the
 // locations row by row in a sequential scan. Neither shows in a result, only in what was read, so
@@ -15,7 +15,7 @@ import { CORPUS_DATE } from "../../../scripts/corpus/generate";
 import { connect, type DbHandle } from "../db/client";
 import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
 import { andFilters, parseSearchRequest, type Filters, type SearchRequestInput } from "./filters";
-import { countCandidates, countJobs, isRare, queryTerms, SEARCH_DEPTH, explainTextTerms, explainCountCandidates, termWeight, textOptionsOf, textSide, type TextTerm } from "./search";
+import { candidateTiers, countCandidates, countJobs, isRare, queryTerms, SEARCH_DEPTH, explainTextTerms, explainCountCandidates, termWeight, textOptionsOf, textSide, tierSize, type TextTerm } from "./search";
 import { fillStandInVectors, loadFixtureCorpus } from "./test-support/corpus";
 
 let db: TestDatabase;
@@ -62,7 +62,7 @@ describe("choosing and ranking chunks reads nothing from TOAST (PR 5ah)", () => 
     expect(blocks).toBe(0);
   });
 
-  it("the candidate count answers a location filter from the indexes", async () => {
+  it("the candidate count reads a location filter from the jobs, not from the chunks", async () => {
     const f = filtersOf({ workplace: ["remote"], regions: ["Europe"] });
     const [out] = await db.sql<{ n: number }[]>`
       select count(*)::int as n from chunks
@@ -73,7 +73,7 @@ describe("choosing and ranking chunks reads nothing from TOAST (PR 5ah)", () => 
     expect(blocks).toBe(0);
   });
 
-  it("the text side checks a location by job, not on the chunk's own arrays", async () => {
+  it("the text side checks a location without reading the arrays the toaster moved out", async () => {
     // Remote jobs only: an index can't narrow by workplace, so the planner filters the rows it reads.
     const { kept } = await queryTerms(one.sql, "backend engineer payments");
     for (const f of [filtersOf({ regions: ["Europe"], workplace: ["remote"] }), filtersOf({ countries: ["PT"], includeUnknownLocation: true })]) {
@@ -81,24 +81,39 @@ describe("choosing and ranking chunks reads nothing from TOAST (PR 5ah)", () => 
       const { blocks, result } = await blocksFor(() => textSide(one.sql, kept, f, now, opts));
       expect(result.length).toBeGreaterThan(0);
       expect(blocks).toBe(0);
-      // Not vacuous: checked on the chunk, the same search reads TOAST.
-      const onChunk = await blocksFor(() => textSide(one.sql, kept, f, now, { ...opts, locationByJobMaxRows: 0 }));
-      expect(onChunk.blocks).toBeGreaterThan(0);
-      expect(onChunk.result).toEqual(result);
+      // Not vacuous: with the plain condition, the same search reads TOAST.
+      const plain = await blocksFor(() => textSide(one.sql, kept, f, now, { ...opts, locationRowByRowMax: 0 }));
+      expect(plain.blocks).toBeGreaterThan(0);
+      expect(plain.result).toEqual(result);
     }
   });
 });
 
 describe("the plan stays cheap (PR 5ah)", () => {
   const terms: TextTerm[] = [{ word: "engin", df: 0.3 }];
-  const checkedByJob = async (opts: Parameters<typeof textSide>[4]) =>
-    (await explainTextTerms(one.sql, terms, filtersOf({ countries: ["PT"] }), now, opts)).some((l) => l.includes("CTE located"));
+  /** Tiers whose location is checked row by row, from the plan. */
+  const rowByRow = async (words: TextTerm[], opts: Parameters<typeof textSide>[4]) =>
+    (await explainTextTerms(one.sql, words, filtersOf({ countries: ["PT"] }), now, opts)).filter((l) => l.includes("pg_column_toast_chunk_id")).length;
 
-  it("checks the location by job only up to a number of rows, after the filters an index narrows by", async () => {
+  it("checks the location row by row only up to a number of rows, after the filters an index narrows by", async () => {
     // "engin" is in ~570 fixture chunks: more than 100 rows, but not once 1% of them are left.
-    expect(await checkedByJob({})).toBe(true);
-    expect(await checkedByJob({ locationByJobMaxRows: 100 })).toBe(false);
-    expect(await checkedByJob({ locationByJobMaxRows: 100, passIndexed: 0.01 })).toBe(true);
+    expect(await rowByRow(terms, {})).toBe(1);
+    expect(await rowByRow(terms, { locationRowByRowMax: 100 })).toBe(0);
+    expect(await rowByRow(terms, { locationRowByRowMax: 100, passIndexed: 0.01 })).toBe(1);
+  });
+
+  it("the number is for the whole search, not for each tier", async () => {
+    const two: TextTerm[] = [{ word: "engin", df: 0.3 }, { word: "python", df: 0.02 }];
+    // As the search sizes them, dead rows included: a vacuum can leave some behind (PR 5ac).
+    const [both, either] = await one.sql.begin(async (tx) => {
+      const t = tx as unknown as typeof one.sql;
+      const [first, second] = candidateTiers(two);
+      return [(await tierSize(t, first!))!, (await tierSize(t, second!))!] as const;
+    });
+    expect(both).toBeGreaterThan(0);
+    // Each tier fits alone; together they are one row over.
+    expect(await rowByRow(two, { locationRowByRowMax: both + either })).toBe(2);
+    expect(await rowByRow(two, { locationRowByRowMax: both + either - 1 })).toBe(1);
   });
 
   // Vacuous where Postgres was built without JIT (Homebrew's); the project's image and CI have it.
@@ -163,13 +178,13 @@ describe("the results are those of the filters on the chunks (PR 5ah)", () => {
     expect(hits).toBeGreaterThan(1_000);
   }, 60_000);
 
-  it("with the cap binding, checking the location by job picks the same candidates", async () => {
+  it("with the cap binding, checking the location row by row picks the same candidates", async () => {
     const terms: TextTerm[] = [{ word: "engin", df: 0.3 }, { word: "python", df: 0.02 }];
     for (const raw of FILTERS.filter((x) => x?.countries || x?.regions)) {
       const f = filtersOf(raw);
       const opts = { ...textOptionsOf(await countJobs(one.sql, f, now)), candidates: 40 };
-      const byJob = await textSide(one.sql, terms, f, now, { ...opts, locationByJobMaxRows: Infinity });
-      expect(byJob, JSON.stringify(raw)).toEqual(await textSide(one.sql, terms, f, now, { ...opts, locationByJobMaxRows: 0 }));
+      const checked = await textSide(one.sql, terms, f, now, { ...opts, locationRowByRowMax: Infinity });
+      expect(checked, JSON.stringify(raw)).toEqual(await textSide(one.sql, terms, f, now, { ...opts, locationRowByRowMax: 0 }));
     }
   });
 

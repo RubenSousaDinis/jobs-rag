@@ -21,7 +21,7 @@ import { connect } from "../src/lib/db/client";
 import { resolveDatabaseUrl } from "../src/lib/db/config";
 import { EMBEDDING_REQUEST_DIMENSIONS } from "../src/lib/embedding-config";
 import { parseSearchRequest, type SearchRequestInput } from "../src/lib/rag/filters";
-import { countJobs, explainCountCandidates, explainTextTerms, queryTerms, search } from "../src/lib/rag/search";
+import { countJobs, explainCountCandidates, explainTextTerms, queryTerms, search, textOptionsOf } from "../src/lib/rag/search";
 import { formatStageLine, StageClock } from "../src/lib/rag/stage-clock";
 import { standInVector } from "../src/lib/rag/test-support/corpus";
 
@@ -68,7 +68,7 @@ async function main(): Promise<void> {
       const f = parseSearchRequest(c.input).request.filters;
       const counted = await countJobs(sql, f, now);
       const terms = await queryTerms(sql, parseSearchRequest(c.input).request.query);
-      const opts = counted.total > 0 ? { passFraction: counted.passing / counted.total } : {};
+      const opts = textOptionsOf(counted);
 
       await evict();
       const candCold = await explainCountCandidates(sql, f, now);

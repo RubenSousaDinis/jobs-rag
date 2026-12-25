@@ -13,7 +13,7 @@ import type { Sql } from "postgres";
 import { connect } from "../src/lib/db/client";
 import { createTestDatabase, type TestDatabase } from "../src/lib/db/test-support/db";
 import { parseSearchRequest, type Filters, type SearchRequestInput } from "../src/lib/rag/filters";
-import { candidateTiers, countJobs, explainTextTerms, planTiers, SEARCH_DEPTH, TEXT_CANDIDATES, tierSize, type TextTerm } from "../src/lib/rag/search";
+import { candidateTiers, countJobs, explainTextTerms, planTiers, SEARCH_DEPTH, TEXT_CANDIDATES, textOptionsOf, tierSize, type TextOptions, type TextTerm } from "../src/lib/rag/search";
 import { loadFixtureCorpus } from "../src/lib/rag/test-support/corpus";
 import { CORPUS_DATE } from "./corpus/generate";
 
@@ -37,8 +37,8 @@ const sizesOf = (sql: Sql, terms: readonly TextTerm[]) =>
   });
 
 /** Chunks read from the table, entries read from the job-id index, and how the slice was applied. */
-async function read(sql: Sql, terms: readonly TextTerm[], cap: number, f: Filters = filters, passFraction = 1) {
-  const plan = await explainTextTerms(sql, terms, f, now, { candidates: cap, passFraction });
+async function read(sql: Sql, terms: readonly TextTerm[], cap: number, f: Filters = filters, opts: TextOptions = {}) {
+  const plan = await explainTextTerms(sql, terms, f, now, { ...opts, candidates: cap });
   const rows = (l: string) => Number(/actual time=\S+ rows=(\d+)/.exec(l)?.[1] ?? 0);
   let heap = 0;
   let jobIndex = 0;
@@ -199,11 +199,12 @@ async function full(db: TestDatabase, copies: number) {
         const f = parseSearchRequest({ query: "x", filters: input }).request.filters;
         const counted = await countJobs(sql, f, now);
         const share = counted.passing / counted.total;
+        const opts = textOptionsOf(counted);
         const byHow = new Map<string, { queries: number; table: number; jobIndex: number; slice: number }>();
         let second = 0;
         let secondTable = 0;
         for (const q of queries) {
-          const r = await read(sql, q, TEXT_CANDIDATES, f, share);
+          const r = await read(sql, q, TEXT_CANDIDATES, f, opts);
           const sizes = await sizesOf(sql, q);
           const plan = planTiers(candidateTiers(q), sizes, TEXT_CANDIDATES, share);
           const slice = plan.at(-1)?.slice ?? 1;
@@ -213,7 +214,7 @@ async function full(db: TestDatabase, copies: number) {
           second++;
           // A share under which the tiers of `plan` just fit, so all are read whole and the next one isn't.
           const upTo = candidateTiers(q).indexOf(plan.at(-1)!.tsquery) + 1;
-          const again = await read(sql, q, TEXT_CANDIDATES, f, (TEXT_CANDIDATES * 0.999999) / sizes.slice(0, upTo).reduce((x, y) => x + y, 0));
+          const again = await read(sql, q, TEXT_CANDIDATES, f, { ...opts, passFraction: (TEXT_CANDIDATES * 0.999999) / sizes.slice(0, upTo).reduce((x, y) => x + y, 0) });
           secondTable = Math.max(secondTable, again.heap);
         }
         console.log(`\n== ${label}, filter ${JSON.stringify(input)}: ${(share * 100).toFixed(1)}% of the jobs pass`);
