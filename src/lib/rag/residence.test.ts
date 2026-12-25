@@ -42,9 +42,13 @@ describe("residenceStrength", () => {
     "You're located in Kenya or Uganda.",
     "Fluent in Dutch, and based in the Netherlands.",
     "We hire in Sweden, Norway and Denmark.",
+    "Some roles sit in our Oslo office, and we also hire remotely across Europe.",
+    "It can be done remotely anywhere within the province where you reside, in Canada.",
+    "US-based; mornings preferred.",
+    "Located on the Atlantic coast, or close to it.",
   ])("says where one may work from: %s", (s) => expect(residenceStrength(s)).toBe(2));
 
-  it.each(["Work from anywhere in the world.", "Location: Porto, Portugal", "New hires must verify their eligibility to work in the United States."])("a weaker sign: %s", (s) =>
+  it.each(["Work from anywhere in the world.", "Location: Porto, Portugal", "We hire people regardless of location.", "New hires must verify their eligibility to work in the United States."])("a weaker sign: %s", (s) =>
     expect(residenceStrength(s)).toBe(1));
 
   it.each([
@@ -76,6 +80,15 @@ describe("residenceStrength", () => {
     "We care anywhere, anytime.",
     "Experience hiring in Germany is a plus.",
     "Permanent contracts only.",
+    "You will work with EU-based, US-based and local partners.",
+    "Solutions should be based on Kubernetes.",
+    "Location: Remote",
+    "Location: Fully remote.",
+    "More information for California residents is on our site.",
+    "We help EU citizens open an account.",
+    "You will write applications for EU and national grants.",
+    "The role is fully remote, works with a US-based team.",
+    "Those based in Porto may use the coworking space.",
   ])("not one: %s", (s) => expect(residenceStrength(s)).toBe(0));
 
   it("stays fast on text built to make a pattern backtrack", () => {

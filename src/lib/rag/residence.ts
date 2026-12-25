@@ -25,9 +25,9 @@ import { sectionOf } from "./group";
 
 export type ResidenceStrength = 0 | 1 | 2 | 3;
 
-/** Capitalised words that follow "in" in an ad and aren't places: languages first. */
+/** Capitalised words that follow "in" or "Location:" in an ad and aren't places: languages first. */
 const NOT_A_PLACE =
-  /^(?:English|French|German|Spanish|Portuguese|Italian|Dutch|Polish|Japanese|Chinese|Mandarin|Korean|Arabic|Q[1-4]|January|February|March|April|May|June|July|August|September|October|November|December|SaaS|B2B|AI|IT|I|We|You)\b/;
+  /^(?:English|French|German|Spanish|Portuguese|Italian|Dutch|Polish|Japanese|Chinese|Mandarin|Korean|Arabic|Q[1-4]|January|February|March|April|May|June|July|August|September|October|November|December|SaaS|B2B|AI|IT|I|We|You|Remote|Fully|Virtual|Hybrid|On-?site|In-person|Flexible)\b/;
 
 /** Words that may stand between the preposition and the place. */
 const LEAD = /^(?:[\s(:,–-]+|(?:the|a|an|any|our|one|either|both|of|greater|continental|mainland|anywhere|in|within|following|these|same|eligible|approved|central|eastern|western|northern|southern)\b)+/;
@@ -48,7 +48,7 @@ const placeAfter = (tail: string) => {
 };
 
 const LIVE =
-  "(?:based|located|living|residing|domiciled|live|reside|(?:an? )?(?:permanent |legal )?residents?)(?: and work(?:ing)?)? (?:in|within|near|of|across|inside|outside|anywhere)\\b";
+  "(?:based|located|living|residing|domiciled|live|reside|(?:an? )?(?:permanent |legal )?residents?)(?: and work(?:ing)?)? (?:in|within|near|of|across|inside|outside|anywhere|on the)\\b";
 const PEOPLE = "(?:candidates?|applicants?|applications?|people|persons?|talent|anyone|those|individuals|professionals|residents)";
 const JOB = "(?:role|position|job|opportunity|vacancy|contract)";
 
@@ -69,35 +69,38 @@ const RULES: readonly Rule[] = [
 
   rule(2, `\\b(?:open|available|limited|restricted|seeking|considering|prioriti[sz]ing|accepting|looking for|welcome)\\b[^.;:]{0,40}?\\b${PEOPLE}\\b[^.;:]{0,30}?\\b(?:in|across|within|anywhere|${LIVE})`, placeAfter),
   rule(2, `\\b(?:open|available|limited|restricted|seeking|considering|accepting)\\b[^.;:]{0,40}?\\b${PEOPLE} from\\b`, namedAfter),
-  rule(2, `\\b${PEOPLE} (?:who )?(?:are )?(?:currently )?${LIVE}`, placeAfter),
+  rule(2, `\\b(?!those)${PEOPLE} (?:who )?(?:are )?(?:currently )?${LIVE}`, placeAfter),
   rule(2, `\\b(?:authori[sz](?:ed|ation)|eligible|eligibility|right|permit(?:ted)?|permission|entitled|allowed)\\b (?:[a-z]+ )?(?:to|for) (?:[a-z]+ )?(?:work|employment)\\b[^.;:]{0,30}?\\b(?:in|within|for)\\b`, placeAfter),
   rule(2, `\\bwork (?:permit|visa|authori[sz]ation) (?:in|for)\\b`, placeAfter),
-  rule(2, `\\bremote(?:ly)?\\b(?:[\\s,:()–—-]+(?:work|working|working from|${JOB}|opportunity|but|and|is|fully|only|anywhere|based|located|open|to|within|in|from|across|throughout|the)\\b){0,5}[\\s,:()–—-]+(?=\\S)`, (t) => named(clause(t).slice(0, 22))),
+  rule(2, `\\bremote(?:ly)?\\b(?:[\\s,:()–—-]+(?:work|working|working from|${JOB}|opportunity|but|and|is|fully|only|anywhere|based|located|open|to|within|in|from|across|throughout|the)\\b){0,5}[\\s,:()/|·•–—-]+(?=\\S)`, (t) => named(t.replace(LEAD, "").split(/\s+/, 3).join(" "))),
   rule(2, `\\b(?:work|working|live|living|located|based|be|hire|hiring|remote|remotely)\\b[^.;:]{0,30}?\\banywhere (?:in|within|across|outside)(?: of)?\\b(?! the world)`, placeAfter),
   rule(2, `\\b${JOB}\\b[^.;:]{0,40}?\\b(?:based|located|open|performed|done|available|remote|remotely)\\b[^.;:]{0,20}?\\b(?:in|within|from|across|to)\\b`, placeAfter),
   rule(2, `^(?:currently |already |must be )?${LIVE}`, placeAfter),
   rule(2, `\\byou(?:'re| are)?(?: currently| already)? ${LIVE}`, placeAfter),
   rule(2, `\\band (?:currently )?based in\\b`, namedAfter),
-  rule(2, `\\bwe(?:'re| are)?(?: can| currently| are able to| only)? (?:hire|hiring|employ)\\b[^.;:]{0,30}?\\b(?:in|from|within|across)\\b`, namedAfter),
+  rule(2, `\\bwe(?:'re| are)?(?: can| also| currently| are able to| only)? (?:hire|hiring|employ)\\b[^.;:]{0,30}?\\b(?:in|from|within|across)\\b`, namedAfter),
 
+  rule(2, `\\bwork (?:remotely )?from\\b(?! anywhere)`, namedAfter),
+  rule(1, `\\bhire (?:[a-z]+ )?regardless of (?:location|where)\\b`, () => true),
   rule(1, `\\b(?:work|working|live|based|remotely) (?:[a-z]+ ){0,2}?(?:from )?anywhere\\b(?! else)`, () => true),
   rule(1, `^(?:[a-z]+ )?locations? ?[:–-]`, placeAfter),
 ];
 
 /** "US work permit", "must be a US citizen": the place comes first. */
-const PLACE_FIRST: readonly { strength: 2 | 3; pattern: RegExp; back: number }[] = [
-  { strength: 3, pattern: /\b(?:residents?|citizens?|nationals?|persons?)\b/gi, back: 3 },
+const PLACE_FIRST: readonly { strength: 2 | 3; pattern: RegExp; back: number; needs?: RegExp }[] = [
+  { strength: 3, pattern: /\b(?:residents?|citizens?|nationals)\b/gi, back: 3, needs: /\b(?:must|required to|needs? to|ha(?:ve|s) to|only)\b/i },
   { strength: 3, pattern: /\bonly\b/gi, back: 3 },
+  { strength: 2, pattern: /-based(?=$|[,;)])/gi, back: 3, needs: /^(?:[^\s,;]+ ){0,2}[^\s,;]+-based\b/i },
   { strength: 2, pattern: /\b(?:work (?:authori[sz]ation|permit|visa)|remote)\b/gi, back: 1 },
 ];
 
 /** The company, its people or its customers, close before the match: they are who is in the place. */
 const OTHERS =
-  /\b(?:data|servers?|customers?|clients?|users?|patients?|vendors?|suppliers?|partners?|equipment|offices?|headquarter(?:s|ed)|hq|teams?|company|startup|business|colleagues|employees|portfolio|investors|founded)\b[^.;]{0,30}$/i;
+  /\b(?:data|servers?|customers?|clients?|users?|patients?|vendors?|suppliers?|partners?|equipment|offices?|headquarter(?:s|ed)|hq|teams?|company|startup|business|colleagues|employees|portfolio|investors|founded)\b[^.;,]{0,30}$/i;
 const WE_ARE = /\b(?:we|company|studio|agency)(?: are|'re| is)(?: a| an)?[^.;,]{0,20}$/i;
 const PAY = /\b(?:salary|salaries|compensation|pay|ote|insurance|bonus|stipend|benefits)\b/i;
-const CONDITION = /\b(?:if|when|whether|where) (?:you|candidates|applicants)\b|^for (?:all |any )?(?:candidates|applicants|jobs|roles|positions|those|residents|employees)\b/i;
-const LEGAL = /\b(?:regardless|without regard|national origin|equal[ -](?:opportunity|employment)|protected|discriminat\w*|accommodations?|criminal|arrest|fair chance|privacy)\b/i;
+const CONDITION = /\b(?:if|when|whether) (?:you|candidates|applicants)\b|^for (?:all |any )?(?:candidates|applicants|jobs|roles|positions|those|residents|employees)\b/i;
+const LEGAL = /\b(?:regardless of (?!location|where)|without regard|national origin\b|equal[ -](?:opportunity|employment)|protected|discriminat\w*|accommodations?|criminal|arrest|fair chance|privacy)\b/i;
 const FOR_A_WHILE = /\b(?:weeks?|days?|months?)\b/i;
 const VERIFY = /\bverif(?:y|ication)\b/i;
 /** "Based in Berlin, we build …": the company again, this time after the place. */
@@ -135,7 +138,7 @@ export function residenceStrength(sentence: string): ResidenceStrength {
   }
   if (soft) return best;
   for (const r of PLACE_FIRST) {
-    if (r.strength <= best) continue;
+    if (r.strength <= best || r.needs?.test(s) === false) continue;
     for (const m of s.matchAll(r.pattern)) {
       // "US only", "EU residents only", "UK-based candidates only": the noun is not the place.
       const before = s
