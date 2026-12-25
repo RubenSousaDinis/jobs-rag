@@ -48,9 +48,9 @@ All on a copy of the pilot (4,190 jobs, 571 different location texts), 2026-12-2
 | Chosen | Jobs found for Portugal in one company's search | 33 before, 11 after | measured | `pnpm search "account executive" --mode text --country PT` |
 | Chosen, first pass | Held-out strings that match their label | 73 of 110 | measured | `pnpm vitest run src/lib/normalise/anywhere.test.ts` |
 | Chosen, final | The same | 74 of 110 | measured | the same |
-| Final | Held-out strings that wrongly lost a tag they had | 0 | measured | the same |
+| Final | Held-out strings that wrongly lost a tag, one wrong label aside | 0 | measured | the same |
 
-74 of 110 looks poor, and it is the number we want to be honest about. Of the 36 misses, 34 keep a tag
+74 of 110 looks poor. Of the 36 misses, 34 keep a tag
 that a careful reader would remove: "Anywhere in the lower 48", "Worldwide role. US citizens only.",
 "Global HQ (San Francisco, CA)". Each is a job shown to too many people, as before this change. The
 other two are a label that was wrong ("anywhere in England") and a text that never had the tag
@@ -67,7 +67,7 @@ change the tags of every job that uses them, not only of those that say "anywher
 
 - **The first pass scored below what the design allowed.** "And" was on the list of words that name no place,
   so the code deleted it before the check that looks for it. "US and anywhere" lost its tag. The
-  hand-written cases caught it, not the held-out ones.
+  hand-written cases showed it at once.
 - **A guard that no test needs may not be a guard.** Removing each line in turn showed two that changed
   nothing. Both went. A third had no test, and got one.
 - **Fixing the tag by hand in SQL hides the row from the crawl.** We put the old tags back with an
@@ -76,8 +76,7 @@ change the tags of every job that uses them, not only of those that say "anywher
 - **The page and the data don't change on the same day.** The app reads old tags until the crawl runs.
   With the new rule alone, a card would have read "Anywhere in France · also Worldwide".
 - **A default can point at the wrong database.** Without `DATABASE_URL`, our scripts use the local
-  pilot. One command nearly ran a migration on it. A wrapper that sets the address each time is safer
-  than remembering to.
+  pilot. One command nearly ran a migration on it. Set the address in a wrapper, every time.
 
 ## Try it
 
