@@ -25,6 +25,7 @@ import type { Sql } from "postgres";
 import type { QueryEmbedder } from "../src/lib/rag/query-cache";
 import { search, type JobCard, type SearchVariant } from "../src/lib/rag/search";
 import { GOLD_REAL, slimGold, SLIM_IDS, type RealGoldQuery } from "./gold-real";
+import type { Label } from "./labels";
 import { K, type Mode } from "./score";
 
 export const POOL_DIR = path.join("fixtures", "real");
@@ -79,12 +80,30 @@ export const SLIM_DEPTH = 5;
 export const SLIM_POOLED_AT_DIMENSIONS = 512;
 export const SLIM_RUNS: readonly PoolRun[] = [{ name: "hybrid", mode: "hybrid", variant: {}, depth: SLIM_DEPTH }];
 
-export type PoolScope = "all" | "text-only" | "slim";
+/**
+ * The ungraded round's runs (PR 6e, #56): the slim run as the search ranks today, at both vector
+ * sizes. The slim grades are 512's top 5 only, so 256 was scored on cards nobody had judged; pooling
+ * both sides and asking for what is missing gives each the same chance. The pilot's eval.chunks
+ * holds 512 values, so 256 is the cut at query time (eval/real.ts, vectorVariantFor).
+ */
+export const UNGRADED_RUNS: readonly PoolRun[] = [
+  { name: "hybrid 256", mode: "hybrid", variant: { vectors: "cut-256" }, depth: SLIM_DEPTH },
+  { name: "hybrid 512", mode: "hybrid", variant: { vectors: "native-512" }, depth: SLIM_DEPTH },
+];
+/** The ungraded round's own files and localStorage suffix: the earlier rounds' page and grades stay as they are. */
+export const UNGRADED_POOL_JSON = path.join(POOL_DIR, "eval-pool-ungraded.json");
+export const UNGRADED_PAGE = path.join(POOL_DIR, "eval-labelling-ungraded.html");
+export const UNGRADED_STORE = "ungraded";
+
+export type PoolScope = "all" | "text-only" | "slim" | "ungraded";
 
 export interface PoolPlan {
   gold: readonly RealGoldQuery[];
   runs: readonly PoolRun[];
-  /** Shown on the labelling page when the pool is not the full one; null for the full pool. */
+  /**
+   * Shown on the labelling page when the pool is not the full one; null for the full pool, and for
+   * the ungraded round, whose text needs the pool's size (ungradedRound).
+   */
   round: string | null;
   /** Whether every query needs a cached vector (any run that isn't text). */
   needsVectors: boolean;
@@ -95,6 +114,7 @@ export function poolPlan(scope: PoolScope): PoolPlan {
   if (scope === "slim") {
     return { gold: slimGold(), runs: SLIM_RUNS, round: `Slim round: ${SLIM_IDS.length} questions, hybrid's top ${SLIM_DEPTH}`, needsVectors: true };
   }
+  if (scope === "ungraded") return { gold: slimGold(), runs: UNGRADED_RUNS, round: null, needsVectors: true };
   const runs = scope === "text-only" ? POOL_RUNS.filter((r) => r.mode === "text") : POOL_RUNS;
   return { gold: GOLD_REAL, runs, round: null, needsVectors: scope !== "text-only" };
 }
@@ -207,6 +227,21 @@ export async function buildPool(sql: Sql, gold: readonly RealGoldQuery[], o: Poo
     queries.push({ ...q, candidates: shuffled(q.id, candidates) });
   }
   return { goldVersion: o.goldVersion, capturedOn: o.capturedOn, k: K, runs: o.runs.map((r) => ({ name: r.name, depth: r.depth })), queries };
+}
+
+/** The pool without the cards a label already covers, through any copy, and without emptied queries. Pure. */
+export function ungradedOnly(pool: Pool, labels: readonly Label[]): Pool {
+  const graded = new Set(labels.map((l) => `${l.q} ${l.job}`));
+  const queries = pool.queries
+    .map((q) => ({ ...q, candidates: q.candidates.filter((c) => !c.copies.some((id) => graded.has(`${q.id} ${id}`))) }))
+    .filter((q) => q.candidates.length > 0);
+  return { ...pool, queries };
+}
+
+/** The ungraded round's name on the page. It doesn't say what is being compared: the grader is blind. */
+export function ungradedRound(pool: Pool): string {
+  const cards = pool.queries.reduce((n, q) => n + q.candidates.length, 0);
+  return `Ungraded round: ${cards} cards nobody has graded yet, ${pool.queries.length} questions`;
 }
 
 /** Judgements the pool asks for, and how many of them existing labels already cover. */

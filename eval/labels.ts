@@ -89,6 +89,27 @@ export function encodeLabels(f: LabelsFile): string {
   return `{\n  "version": 1,\n  "goldVersion": ${JSON.stringify(f.goldVersion)},\n  "labels": [${lines.length ? `\n${lines.join(",\n")}\n  ` : ""}]\n}\n`;
 }
 
+export interface LabelsChange {
+  /** Old grades that are in the new file as they were. */
+  kept: number;
+  added: Label[];
+  /** Old labels the new file doesn't have. */
+  lost: Label[];
+  /** Labels in both files with another grade, as the new file has them. */
+  changed: Label[];
+}
+
+/** What replacing `before` with `after` does to the grades: a new round's export may only add (PR 6e). */
+export function labelsChange(before: LabelsFile, after: LabelsFile): LabelsChange {
+  if (after.goldVersion !== before.goldVersion) throw new Error(`the file's grades are for gold version ${after.goldVersion}, the committed ones for ${before.goldVersion}`);
+  const key = (l: Label) => `${l.q} ${l.job}`;
+  const old = new Map(before.labels.map((l) => [key(l), l]));
+  const now = new Set(after.labels.map(key));
+  const changed = after.labels.filter((l) => old.has(key(l)) && old.get(key(l))!.grade !== l.grade);
+  const lost = before.labels.filter((l) => !now.has(key(l)));
+  return { kept: before.labels.length - lost.length - changed.length, added: after.labels.filter((l) => !old.has(key(l))), lost, changed };
+}
+
 export type LabelState =
   | { ok: true; answers: Map<string, string[]>; noRelevant: string[]; labelled: number }
   | { ok: false; reason: string };

@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { JobCard } from "../src/lib/rag/search";
 import { labelPageHtml, pageData, scriptJson } from "./label-page";
 import { GOLD_REAL } from "./gold-real";
-import { addCards, BASE_DEPTH, PASSAGES_MAX, POOL_RUNS, VARIANT_DEPTH, poolPlan, poolSize, shuffled, type Candidate, type Pool } from "./pool";
+import { parseLabels } from "./labels";
+import { addCards, BASE_DEPTH, PASSAGES_MAX, POOL_RUNS, VARIANT_DEPTH, poolPlan, poolSize, shuffled, ungradedOnly, ungradedRound, type Candidate, type Pool } from "./pool";
 
 const J = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 function card(n: number, copies: number[] = [], passages: string[] = [`passage ${n}`], title = `Role ${n}`): JobCard {
@@ -68,6 +69,44 @@ describe("poolPlan", () => {
     expect(text.runs.map((r) => r.name)).toEqual(["text", "text job-df", "text all-then-any"]);
     expect(text.needsVectors).toBe(false);
     expect(text.round).toBeNull();
+  });
+});
+
+describe("the ungraded round (PR 6e)", () => {
+  it("pools hybrid's top 5 at 256 and at 512 dims, for the 15 slim questions", () => {
+    const plan = poolPlan("ungraded");
+    expect(plan.runs.map((r) => [r.mode, r.variant, r.depth])).toEqual([
+      ["hybrid", { vectors: "cut-256" }, 5],
+      ["hybrid", { vectors: "native-512" }, 5],
+    ]);
+    expect(plan.gold.map((q) => q.id)).toEqual(poolPlan("slim").gold.map((q) => q.id));
+    expect(plan.needsVectors).toBe(true);
+  });
+
+  const cs: Candidate[] = [];
+  addCards(cs, "a", [card(1), card(2, [3]), card(4)]);
+  addCards(cs, "b", [card(4), card(5)]);
+  const pool = {
+    queries: [
+      { id: "M01", candidates: cs },
+      { id: "M02", candidates: cs.slice(0, 1) },
+    ],
+  } as unknown as Pool;
+
+  it("keeps only cards with no grade on any copy for that query, and drops queries with none left", () => {
+    const left = ungradedOnly(pool, [
+      { q: "M01", job: J(3), grade: 0 },
+      { q: "M02", job: J(1), grade: 2 },
+      { q: "M02", job: J(4), grade: 2 },
+    ]);
+    expect(left.queries.map((q) => [q.id, q.candidates.map((c) => c.job)])).toEqual([["M01", [J(1), J(4), J(5)]]]);
+    expect(pool.queries).toHaveLength(2);
+  });
+
+  it("names the round and its size, and not the two sizes being compared", () => {
+    const text = ungradedRound(ungradedOnly(pool, []));
+    expect(text).toBe("Ungraded round: 5 cards nobody has graded yet, 2 questions");
+    expect(text).not.toMatch(/256|512|dim/);
   });
 });
 
@@ -175,5 +214,61 @@ describe("the labelling page", () => {
       { q: "M01", job: J(1), grade: 2 },
       { q: "M02", job: J(8), grade: 1 },
     ]);
+  });
+
+  describe("a round with its own store (PR 6e)", () => {
+    const page = { round: "Ungraded round", store: "ungraded" };
+    const press = (key: string) => document.dispatchEvent(new KeyboardEvent("keydown", { key }));
+    async function exported(): Promise<string> {
+      let blob: Blob | undefined;
+      URL.createObjectURL = (b: Blob) => ((blob = b), "blob:x");
+      URL.revokeObjectURL = () => {};
+      press("e");
+      return new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.readAsText(blob!); });
+    }
+
+    it("ignores, and leaves alone, what earlier rounds left in the browser", () => {
+      const before = JSON.stringify({ [`M01 ${J(1)}`]: 0, [`M02 ${J(8)}`]: 1 });
+      localStorage.setItem("jobs-rag-labels:v1", before);
+      open([], { ...page, carryOver: ["old"] });
+      expect(document.getElementById("judged")!.textContent).toBe("0 / 3");
+      press("2");
+      expect(localStorage.getItem("jobs-rag-labels:v1")).toBe(before);
+      expect(JSON.parse(localStorage.getItem("jobs-rag-labels:v1:ungraded")!)).toEqual({ [`M01 ${J(1)}`]: 2 });
+    });
+
+    it("exports the committed grades unchanged plus the new ones, as a file the validation takes", async () => {
+      const committed = [{ q: "M02", job: J(8), grade: 2 as const }, { q: "E01", job: J(7), grade: 0 as const }];
+      // This round's own store from an earlier version of the page: a card since graded and committed.
+      localStorage.setItem("jobs-rag-labels:v1:ungraded", JSON.stringify({ [`M02 ${J(8)}`]: 0 }));
+      open(committed, page);
+      press("2");
+      press("1");
+      press("0");
+      expect(document.getElementById("judged")!.textContent).toBe("3 / 3");
+      const file = parseLabels(await exported(), GOLD_REAL);
+      expect(file.labels).toEqual([
+        { q: "E01", job: J(7), grade: 0 },
+        { q: "E01", job: J(9), grade: 0 },
+        { q: "M01", job: J(1), grade: 2 },
+        { q: "M01", job: J(2), grade: 1 },
+        { q: "M02", job: J(8), grade: 2 },
+      ]);
+    });
+
+    it("embeds nothing that tells the runs apart: not their names, not which found a card, not their sizes", () => {
+      const two: Candidate[] = [];
+      addCards(two, "hybrid 256", [card(1), card(2)]);
+      addCards(two, "hybrid 512", [card(2), card(3)]);
+      const from = (candidates: Candidate[]): Pool => ({ ...pool, runs: [{ name: "hybrid 256", depth: 5 }, { name: "hybrid 512", depth: 5 }], queries: [{ ...pool.queries[0]!, candidates: shuffled("M01", candidates) }] });
+      const none = { version: 1 as const, goldVersion: "v1", labels: [] };
+      const html = labelPageHtml(from(two), none, page);
+      expect(JSON.stringify(pageData(from(two), none, page))).not.toMatch(/foundBy|hybrid|256|512/);
+      // The same cards found by the other run give the same page, byte for byte.
+      const swapped: Candidate[] = [];
+      addCards(swapped, "hybrid 256", [card(3), card(2)]);
+      addCards(swapped, "hybrid 512", [card(2), card(1)]);
+      expect(labelPageHtml(from(swapped), none, page)).toBe(html);
+    });
   });
 });

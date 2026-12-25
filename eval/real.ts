@@ -87,6 +87,12 @@ export async function chunkVectorDimensions(sql: Sql): Promise<number> {
 
 export const CUT_256_INDEX = "eval_chunks_embedding_cut256_hnsw_idx";
 
+/** Whether schema eval has the index the 256-d cut is searched through (ensureCut256Index). Read-only. */
+export async function hasCut256Index(sql: Sql): Promise<boolean> {
+  const [have] = await sql<{ n: number }[]>`select count(*)::int as n from pg_indexes where schemaname = 'eval' and indexname = ${CUT_256_INDEX}`;
+  return have!.n > 0;
+}
+
 /**
  * An HNSW index on migration 0004's cut of eval.chunks' 512-d vectors, so a cut-256 run walks a
  * graph the way the deployed search walks its 256-d column, instead of scanning every chunk.
@@ -94,8 +100,7 @@ export const CUT_256_INDEX = "eval_chunks_embedding_cut256_hnsw_idx";
  * eval.eval_chunks_embedding_cut256_hnsw_idx` removes it. True when it was built by this call.
  */
 export async function ensureCut256Index(sql: Sql): Promise<boolean> {
-  const [have] = await sql<{ n: number }[]>`select count(*)::int as n from pg_indexes where schemaname = 'eval' and indexname = ${CUT_256_INDEX}`;
-  if (have!.n > 0) return false;
+  if (await hasCut256Index(sql)) return false;
   await sql.unsafe(`create index ${CUT_256_INDEX} on eval.chunks using hnsw ((${cut256Expr("embedding")}) halfvec_cosine_ops)`);
   return true;
 }

@@ -7,6 +7,12 @@
 //   pnpm eval:pool --slim       the slim round (decision 2026-12-17): SLIM_IDS only, hybrid's top 5;
 //                               needs those queries' vectors. Same files, so the page keeps the
 //                               same localStorage origin and the grades already given show
+//   pnpm eval:pool --ungraded   the cards nobody has graded in hybrid's top 5 at 256 and at 512 dims
+//                               (PR 6e, #56), SLIM_IDS only. Its own files and its own localStorage
+//                               key; the page doesn't say which size showed a card, and neither does
+//                               this output, per query: the person who grades may read it
+//   pnpm eval:pool --check F    an exported file against the committed labels, no database: exits 1
+//                               unless every committed grade is in F unchanged
 //
 // Writes only under fixtures/real/ (git-ignored: the pool holds real ad text). No keys, no network.
 
@@ -14,18 +20,51 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { resolveDatabaseUrl } from "../src/lib/db/config";
 import { GOLD_REAL } from "../eval/gold-real";
 import { labelPageHtml } from "../eval/label-page";
-import { CARRY_OVER_GOLD_VERSIONS, goldRealVersion, readLabels } from "../eval/labels";
-import { buildPool, LABEL_PAGE, POOL_DIR, POOL_JSON, poolPlan, poolSize } from "../eval/pool";
-import { cacheOnlyEmbedder, missingQueryVectors, snapshotNow } from "../eval/real";
+import { CARRY_OVER_GOLD_VERSIONS, goldRealVersion, labelsChange, LABELS_FILE, readLabels } from "../eval/labels";
+import {
+  buildPool,
+  LABEL_PAGE,
+  POOL_DIR,
+  POOL_JSON,
+  poolPlan,
+  poolSize,
+  UNGRADED_PAGE,
+  UNGRADED_POOL_JSON,
+  UNGRADED_STORE,
+  ungradedOnly,
+  ungradedRound,
+  type Pool,
+  type PoolScope,
+} from "../eval/pool";
+import { cacheOnlyEmbedder, chunkVectorDimensions, CUT_256_INDEX, hasCut256Index, missingQueryVectors, snapshotNow, vectorVariantFor } from "../eval/real";
 import { assertSnapshotReady, readManifest, snapshotConnection } from "../eval/snapshot";
 
-const USAGE = "usage: pnpm eval:pool [--text-only | --slim]";
+const USAGE = "usage: pnpm eval:pool [--text-only | --slim | --ungraded | --check <exported labels file>]";
+const SCOPES: Readonly<Record<string, PoolScope>> = { "--text-only": "text-only", "--slim": "slim", "--ungraded": "ungraded" };
+
+/** `--check`: says what the exported file would do to the committed grades. Ids only, no ad text. */
+async function check(file: string) {
+  const change = labelsChange(await readLabels(GOLD_REAL), await readLabels(GOLD_REAL, file));
+  console.log(`${file}: ${change.kept} committed grades unchanged, ${change.added.length} new, ${change.lost.length} lost, ${change.changed.length} changed`);
+  for (const l of change.lost) console.log(`  lost     ${l.q} ${l.job}`);
+  for (const l of change.changed) console.log(`  changed  ${l.q} ${l.job}`);
+  if (change.lost.length || change.changed.length) throw new Error(`not safe to put in place of ${LABELS_FILE}`);
+}
+
+/** Per run, how many of the pool's cards it showed; a card both showed counts in both. */
+const shownBy = (pool: Pool) => pool.runs.map((r) => `${r.name} ${pool.queries.reduce((n, q) => n + q.candidates.filter((c) => c.foundBy.includes(r.name)).length, 0)}`).join(" · ");
 
 async function main() {
   const args = process.argv.slice(2);
-  for (const a of args) if (a !== "--text-only" && a !== "--slim") throw new Error(`unknown argument ${a}\n${USAGE}`);
-  if (args.includes("--text-only") && args.includes("--slim")) throw new Error(`--text-only and --slim don't go together\n${USAGE}`);
-  const plan = poolPlan(args.includes("--slim") ? "slim" : args.includes("--text-only") ? "text-only" : "all");
+  if (args[0] === "--check") {
+    if (args.length !== 2) throw new Error(USAGE);
+    return check(args[1]!);
+  }
+  if (args.length > 1) throw new Error(`one option at a time\n${USAGE}`);
+  const scope = args.length === 0 ? "all" : SCOPES[args[0]!];
+  if (!scope) throw new Error(`unknown argument ${args[0]}\n${USAGE}`);
+  const ungraded = scope === "ungraded";
+  const plan = poolPlan(scope);
   const { gold, runs } = plan;
   const manifest = await readManifest();
   if (!manifest) throw new Error("no eval/snapshot-manifest.json: run pnpm eval:snapshot first");
@@ -39,21 +78,33 @@ async function main() {
         throw new Error(`${missing.length} of ${gold.length} gold queries have no vector in eval.query_cache (${missing.join(", ")}): run pnpm eval:seed-queries with VOYAGE_API_KEY, or pool with --text-only`);
       }
     }
+    if (ungraded) {
+      // Throws, naming the sizes, on a column that can't be searched at 512.
+      vectorVariantFor(await chunkVectorDimensions(handle.sql), 512);
+      if (!(await hasCut256Index(handle.sql))) throw new Error(`eval.${CUT_256_INDEX} is missing, so the 256 side would rank by another path than pnpm eval: run pnpm eval --corpus snapshot --mode hybrid once, which builds it`);
+    }
     const goldVersion = goldRealVersion();
     const existing = await readLabels(GOLD_REAL);
+    if (ungraded && existing.goldVersion !== goldVersion) throw new Error(`${LABELS_FILE} is for gold version ${existing.goldVersion}, not ${goldVersion}: every card would look ungraded`);
     const started = Date.now();
-    const pool = await buildPool(handle.sql, gold, {
+    const pooled = await buildPool(handle.sql, gold, {
       runs,
       embedder: cacheOnlyEmbedder,
       now: snapshotNow(manifest.capturedOn),
       goldVersion,
       capturedOn: manifest.capturedOn,
     });
+    const pool = ungraded ? ungradedOnly(pooled, existing.labels) : pooled;
+    if (ungraded && pool.queries.length === 0) {
+      console.log(`nothing to grade: every card in the top 5 of ${runs.map((r) => r.name).join(" and ")} has a grade. No page written`);
+      return;
+    }
+    const [jsonFile, pageFile] = ungraded ? [UNGRADED_POOL_JSON, UNGRADED_PAGE] : [POOL_JSON, LABEL_PAGE];
     await mkdir(POOL_DIR, { recursive: true });
     const json = JSON.stringify(pool, null, 1);
-    const html = labelPageHtml(pool, existing, { round: plan.round, carryOver: CARRY_OVER_GOLD_VERSIONS });
-    await writeFile(POOL_JSON, json);
-    await writeFile(LABEL_PAGE, html);
+    const html = labelPageHtml(pool, existing, ungraded ? { round: ungradedRound(pool), store: UNGRADED_STORE } : { round: plan.round, carryOver: CARRY_OVER_GOLD_VERSIONS });
+    await writeFile(jsonFile, json);
+    await writeFile(pageFile, html);
 
     const labelled = new Set(existing.goldVersion === goldVersion ? existing.labels.map((l) => `${l.q} ${l.job}`) : []);
     const size = poolSize(pool, labelled);
@@ -62,10 +113,11 @@ async function main() {
     for (const q of pool.queries) console.log(`  ${q.id.padEnd(4)} ${String(q.candidates.length).padStart(3)} candidates  ${q.query.length > 60 ? `${q.query.slice(0, 57)}...` : q.query}`);
     const per = pool.queries.map((q) => q.candidates.length).sort((a, b) => a - b);
     console.log(`judgements: ${size.judgements} (${size.done} already labelled), per query min ${per[0]} · median ${per[Math.floor(per.length / 2)]} · max ${per.at(-1)}`);
+    if (ungraded) console.log(`ungraded cards shown by: ${shownBy(pool)}`);
     console.log(`found by one run only: ${Object.entries(size.perRun).map(([r, n]) => `${r} ${n}`).join(" · ") || "none"}`);
     const left = size.judgements - size.done;
     console.log(`at 15-20 s a judgement: ${Math.round((left * 15) / 60)}-${Math.round((left * 20) / 60)} min of labelling`);
-    console.log(`wrote ${POOL_JSON} (${(Buffer.byteLength(json) / 1024).toFixed(0)} KB) and ${LABEL_PAGE} (${(Buffer.byteLength(html) / 1024).toFixed(0)} KB): open the page in a browser`);
+    console.log(`wrote ${jsonFile} (${(Buffer.byteLength(json) / 1024).toFixed(0)} KB) and ${pageFile} (${(Buffer.byteLength(html) / 1024).toFixed(0)} KB): open the page in a browser`);
   } finally {
     await handle.close();
   }
