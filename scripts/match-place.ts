@@ -219,13 +219,24 @@ async function pilot(cv: string, placeText: string, filters: string | undefined,
   allowSearchService(process.env.SEARCH_SERVICE_URL);
   const search = createSearchClient(process.env, old ? { fetch: oldService } : {});
   if (search.mode !== "remote") throw new Error("SEARCH_SERVICE_URL must name the local service");
+  // What Voyage charged the service for this match: every search result says it.
+  let voyageTokens = 0;
+  const counted: MatchSearch = {
+    residence: (ids) => search.residence(ids),
+    search: async (i) => {
+      const o = await search.search(i);
+      if (o.ok) voyageTokens += o.result.embedding.tokens;
+      return o;
+    },
+  };
   const place = placeArg(placeText);
   await withLedger(MATCH_MAX_USD, async (sql, client) => {
     const o = await matchCv(
-      { sql, env: { IP_HASH_SECRET: IP_SECRET }, clock: { now: () => Date.now() }, client, search, caps: RUN_CAPS },
+      { sql, env: { IP_HASH_SECRET: IP_SECRET }, clock: { now: () => Date.now() }, client, search: counted, caps: RUN_CAPS },
       { cv: cvText(cv), ip: "198.51.100.1", ...(filters ? { filters: JSON.parse(filters) as never } : {}), ...(place ? { place } : {}) },
     );
     describe(o);
+    console.log(`Voyage tokens: ${voyageTokens} (searches that answered)`);
   });
 }
 
