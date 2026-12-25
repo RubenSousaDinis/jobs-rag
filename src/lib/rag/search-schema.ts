@@ -27,7 +27,8 @@
 // them; a follow-up makes them required once the app that reads them is out. Added in PR 5d, on the
 // same terms: `terms.retried`. Added in PR 5e, on the same terms: `corpus`, `counts.jobsNoSalary`,
 // `chunks` and `typed` on each term, `publishedAt` and `applyUrl` on each copy. Added in PR 5m, on
-// the same terms: `closeness`. Added in PR 5q, on the same terms: `staleRule`.
+// the same terms: `closeness`. Added in PR 5q, on the same terms: `staleRule`. Added in PR 5ag:
+// `filters.includeUnknownLocation`, with a default instead (see there).
 
 import { z } from "zod";
 import { EMPLOYMENT_TYPES, FUNCTIONS, REGIONS, SENIORITIES, WORKPLACES } from "../normalise/enums";
@@ -41,6 +42,8 @@ export const filtersSchema = z.object({
   includeUnknownWorkplace: z.boolean(),
   countries: z.array(z.string().regex(/^[A-Z]{2}$/)),
   regions: z.array(z.enum(REGIONS)),
+  /** A service older than PR 5ag doesn't send it, and didn't apply it: false is what happened. */
+  includeUnknownLocation: z.boolean().default(false),
   functions: z.array(z.enum(FUNCTIONS)),
   seniority: z.array(z.enum(SENIORITIES)),
   employmentTypes: z.array(z.enum(EMPLOYMENT_TYPES)),
@@ -242,6 +245,16 @@ export const corpusSchema = z.object({
   lastCrawlAt: z.iso.datetime().nullable(),
 });
 
+/**
+ * The search service's `POST /v1/residence` (PR 5ag): per job, the passage of its ad that says where
+ * the person must live or may work from. A job without one is absent. `text` is the stored chunk,
+ * character for character, so a sentence of it can be cited.
+ */
+export const residenceSchema = z.object({
+  passages: z.array(z.object({ jobId: z.guid(), chunkId: z.number().int(), section: z.string(), text: z.string() })),
+});
+
+export type ResidencePassage = z.infer<typeof residenceSchema>["passages"][number];
 export type Corpus = z.infer<typeof corpusSchema>;
 export type AppliedFilters = z.infer<typeof filtersSchema>;
 export type JobCard = z.infer<typeof jobCardSchema>;

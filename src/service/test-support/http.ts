@@ -50,6 +50,16 @@ export function postSearch(port: number, body: unknown, secret: string | null, e
   });
 }
 
+/** POST /v1/residence, as postSearch does. */
+export function postResidence(port: number, body: unknown, secret: string | null): Promise<Response> {
+  return request(port, {
+    method: "POST",
+    path: "/v1/residence",
+    headers: { "content-type": "application/json", ...(secret === null ? {} : { authorization: `Bearer ${secret}` }) },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
 export interface RawConnection {
   socket: net.Socket;
   /** Everything the server sent so far. */

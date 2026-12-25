@@ -132,6 +132,7 @@ const EMPTY_FILTERS: Filters = {
   includeUnknownWorkplace: false,
   countries: [],
   regions: [],
+  includeUnknownLocation: false,
   functions: [],
   seniority: [],
   employmentTypes: [],

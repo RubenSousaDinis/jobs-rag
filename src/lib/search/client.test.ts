@@ -15,6 +15,7 @@ import { createSearchService } from "../../service/server";
 import { testSecret } from "../../service/test-support/http";
 import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
 import { loadFixtureCorpus } from "../rag/test-support/corpus";
+import { addResidenceAds, removeResidenceAds, RESIDENCE_JOBS as ADS } from "../rag/test-support/residence-ads";
 import { createSearchClient, REMOTE_TIMEOUT_MS, SearchServiceError, type SearchOutcome } from "./client";
 import { SearchConfigError } from "./config";
 
@@ -269,6 +270,87 @@ describe("corpus() (PR 5e)", () => {
     } finally {
       await dead.end({ timeout: 1 });
     }
+  });
+});
+
+describe("residence() (PR 5ag)", () => {
+  const local = () => createSearchClient({}, { deps: () => ({ sql: db.sql, now }) });
+  const unavailable = (detail: string) => ({ ok: false, reason: "unavailable", cause: "search_service", detail });
+  beforeAll(async () => addResidenceAds(db.sql));
+  afterAll(async () => removeResidenceAds(db.sql));
+
+  it("remote and in-process give the same passages", async () => {
+    const ids = [ADS.tie, ADS.silent, ADS.strict, ADS.gone];
+    const a = await remote(serviceUrl()).residence(ids);
+    expect(a).toMatchObject({ ok: true, passages: [{ jobId: ADS.tie }, { jobId: ADS.strict }] });
+    expect(await local().residence(ids)).toEqual(a);
+  });
+
+  it("an input error, both modes, with the issue's path", async () => {
+    for (const client of [remote(serviceUrl()), local()]) {
+      expect(await client.residence([ADS.open, "nope"])).toEqual({ ok: false, reason: "invalid_input", issues: [{ path: ["jobIds", 1], message: expect.any(String) }] });
+      expect(await client.residence([])).toMatchObject({ ok: false, reason: "invalid_input" });
+    }
+  });
+
+  it("posts the ids and nothing else to /v1/residence, under the URL's path prefix", async () => {
+    let seen: { url?: string; method?: string; auth?: string; body?: string } = {};
+    const url = await stub(async (req, res) => {
+      let body = "";
+      for await (const c of req) body += String(c);
+      seen = { url: req.url, method: req.method, auth: req.headers.authorization, body };
+      res.end('{"passages":[]}');
+    });
+    await remote(`${url}/tunnel/route`).residence([ADS.open]);
+    expect(seen).toEqual({ url: "/tunnel/route/v1/residence", method: "POST", auth: `Bearer ${secret}`, body: JSON.stringify({ jobIds: [ADS.open] }) });
+  });
+
+  // The answer the service gave for an unknown path before PR 5ag (server.ts at fccbb1d).
+  it("a service older than the route (404) → no passages, and nothing reported as an error", async () => {
+    const url = await stub((_req, res) => {
+      res.writeHead(404, { "content-type": "application/json; charset=utf-8", connection: "close" });
+      res.end('{"error":"not_found"}');
+    });
+    const errors: unknown[] = [];
+    const client = createSearchClient({ SEARCH_SERVICE_URL: url, SEARCH_SERVICE_SECRET: secret }, { onError: (e) => errors.push(e) });
+    expect(await client.residence([ADS.open])).toEqual({ ok: true, passages: [] });
+    expect(errors).toEqual([]);
+  });
+
+  it.each([
+    ["a timeout", "timeout", () => {}],
+    ["a 503", "server_error", (_req: http.IncomingMessage, res: http.ServerResponse) => ((res.statusCode = 503), res.end('{"error":"unavailable"}'))],
+    ["a 404 page that isn't the service's", "bad_response", (_req: http.IncomingMessage, res: http.ServerResponse) => ((res.statusCode = 404), res.end("<html>no such tunnel</html>"))],
+    ["a body that fails the schema", "bad_response", (_req: http.IncomingMessage, res: http.ServerResponse) => res.end('{"passages":[{"jobId":"x"}]}')],
+  ] as const)("%s → unavailable: %s, as a value", async (_label, detail, handler) => {
+    expect(await remote(await stub(handler), secret, 300).residence([ADS.open])).toEqual(unavailable(detail));
+  });
+
+  it("in-process with the database down → unavailable: database, never a throw", async () => {
+    const dead = postgres("postgres://x:y@127.0.0.1:1/none", { connect_timeout: 1, max: 1, onnotice: () => {} });
+    try {
+      expect(await createSearchClient({}, { deps: () => ({ sql: dead }) }).residence([ADS.open])).toEqual({ ok: false, reason: "unavailable", cause: "database" });
+    } finally {
+      await dead.end({ timeout: 1 });
+    }
+  });
+});
+
+describe("includeUnknownLocation against an older service (PR 5ag)", () => {
+  it("the older service's answer, whose filters don't name the flag, is accepted and reads as not applied", async () => {
+    const real = await remote(serviceUrl()).search({ query: "OCaml", mode: "text", filters: { countries: ["PT"] } });
+    if (!real.ok) throw new Error("the service should answer");
+    // What the service at fccbb1d sends: today's answer without the field.
+    const { includeUnknownLocation, ...filters } = real.result.filters;
+    expect(includeUnknownLocation).toBe(false);
+    const url = await stub((_req, res) => res.end(JSON.stringify({ ...real.result, filters })));
+    const outcome = await remote(url).search({ query: "OCaml", mode: "text", filters: { countries: ["PT"], includeUnknownLocation: true } });
+    expect(outcome).toEqual(real);
+  });
+
+  it("this service applies it and says so", async () => {
+    const outcome = await remote(serviceUrl()).search({ query: "OCaml", mode: "text", filters: { countries: ["PT"], includeUnknownLocation: true } });
+    expect(outcome).toMatchObject({ ok: true, result: { filters: { countries: ["PT"], includeUnknownLocation: true } } });
   });
 });
 

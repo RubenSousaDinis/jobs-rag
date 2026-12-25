@@ -72,6 +72,7 @@ const NO_FILTERS: SearchResult["filters"] = {
   includeUnknownWorkplace: false,
   countries: [],
   regions: [],
+  includeUnknownLocation: false,
   functions: [],
   seniority: [],
   employmentTypes: [],

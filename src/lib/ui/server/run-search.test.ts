@@ -22,6 +22,7 @@ function fakeClient(outcome: SearchOutcome = { ok: true, result: makeResult() })
       return outcome;
     },
     corpus: async () => ({ ok: true, corpus: { jobs: 1, companies: 1, chunks: 1, lastCrawlAt: null } }) as never,
+    residence: async () => ({ ok: true, passages: [] }),
   };
   return { calls, client: () => client };
 }
