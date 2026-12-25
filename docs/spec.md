@@ -207,9 +207,13 @@ with an empty body; gzip cuts the `ashby` board from 2.88 MB to 0.83 MB; unknown
 
 - **Daily**, 03:17 UTC, from a scheduled job that runs `pnpm crawl` next to the corpus database
   (§14): the `crawler` service in the self-hosted compose file, off until its profile is turned on
-  (PR 11b). If the last crawl started more than 24 h ago when it starts, it crawls at once; if the
-  crawl lock is held, it retries every 15 min for up to 6 h, then skips the day with one log line.
-  Each day's crawl is capped by `CRAWL_DAILY_MAX_TOKENS`. Not GitHub Actions: its runners can't reach a database with no public port, and a
+  (PR 11b). When it starts, it crawls at once if the last crawl started more than 24 h ago, or was
+  interrupted: its process ended before the run did (PR 11h). A `running` row counts as interrupted
+  only when the crawl lock is free, never by its age. If the crawl lock is held, it retries every
+  15 min for up to 6 h, then skips the day with one log line; before each try it asks again whether a
+  crawl is still due. Each crawl is capped by `CRAWL_DAILY_MAX_TOKENS`, and an interrupted one is not
+  run again once 3 crawls have started in the last 24 h: with the scheduled one, at most 4 in any
+  24 h, plus any run by hand. Not GitHub Actions: its runners can't reach a database with no public port, and a
   self-hosted runner on a repository about to go public would let a pull request run code on that
   machine. Not a Vercel cron: the crawl takes ~30 min **(E)** and Vercel functions stop at 300 s
   **(D)**.
@@ -261,10 +265,10 @@ response per board instead of a `304`, about 3,600 requests at the daily crawl's
 | Page `404`s would hold back more than 5% of the boards that answered (`200` or `404`), or of those boards' stored jobs | None of the run's page `404`s is believed: no streak moves, no job is removed, those boards are crawled as usual, one `WARNING` line, and the run can still end `ok`. If Ashby moves its pages, every one is `404` at once. First `404`s count, so it is caught on day one. Boards already out stay out. A run of 10 boards or fewer (`--boards`) skips the share of boards, and its jobs are compared with the whole corpus. |
 | 10 page checks in a row are "unknown" | The checks stop for this run; the boards not checked are "unknown". |
 | `429` / `5xx` | Honour `Retry-After`, else back off 2 s → 8 s → 30 s, then skip the board. 10 skips in a row abort the run. |
-| A run would delete > 20% of all jobs | Abort before deleting, mark the run `aborted`, exit non-zero. The alarm is a GitHub Actions check of the search service's health endpoint, twice a day (PR 11b): it fails, so GitHub e-mails the owner, when the last crawl is more than 36 h old, ended `failed` or `aborted`, reached the token ceiling, or nothing answers. |
+| A run would delete > 20% of all jobs | Abort before deleting, mark the run `aborted`, exit non-zero. The alarm is a GitHub Actions check of the search service's health endpoint, twice a day (PR 11b): it fails, so GitHub e-mails the owner, when the last crawl is more than 36 h old, ended `failed` or `aborted`, reached the token ceiling, when no crawl has ended `ok` for 36 h (PR 11h), or when nothing answers. GitHub can start the check hours late. |
 | `200` with zero jobs | Legitimate (6 of 50 boards **(M)**). Deletes that board's jobs, inside the 20% guard. |
 | Voyage down | Boards with new text are skipped; `304` boards and deletions still proceed. |
-| Crashed run | The next run is a full, idempotent pass. No resume state, with one exception: the page `404` counts are stored before the boards are fetched, so the rerun's checks count as another run. |
+| Crashed run | Run again as soon as the crawler starts, within the cap in §5.3; health reports it as `failed` while it isn't (PR 11h). The next run is a full, idempotent pass. No resume state, with one exception: the page `404` counts are stored before the boards are fetched, so the rerun's checks count as another run. |
 
 ### 5.6 Politeness
 
@@ -657,7 +661,7 @@ browser ─ Vercel: pages, rate limits, both LLM steps
   refreshed at most once a minute, PR 5e) and `GET /v1/health` (cached, refreshed at most every 5 s;
   one query per interval whoever asks). With no secret it answers `{ database }` only. With
   `SERVICE_HEALTH_SECRET` (32+ characters, never the search secret, compared in constant time) it
-  adds `lastCrawl` (status, age, `ceilingReached`, crawl rows only) for the alarm; unset, the details
+  adds `lastCrawl` (status, age, `ceilingReached`, `sinceOkHours`, crawl rows only; a `running` crawl whose process is gone is `failed`, PR 11h) for the alarm; unset, the details
   are never served, and a wrong secret gets 401 (PR 11b). Later PRs add what they need (a job's chunks for the CV match). It is reached over
   HTTPS through a tunnel, so the machine opens no inbound port. Every request carries a bearer secret of at least 32 characters, compared in constant
   time; with no secret configured the service refuses to start. Bodies and run time are capped.

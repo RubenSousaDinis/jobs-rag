@@ -1,7 +1,8 @@
 # The crawl alarm (PR 11b; spec §5.5): twice a day, after the 03:17 UTC crawl, ask the search
 # service's health endpoint about the last crawl. The job fails, and GitHub e-mails the owner, when
-# the last crawl is older than 36 h, ended `failed` or `aborted`, reached VOYAGE_TOKEN_CEILING, or
-# nothing answers. What it checks: scripts/alarm/judge.mjs.
+# the last crawl is older than 36 h, ended `failed` or `aborted`, was cut short and not run again
+# (PR 11h), or reached VOYAGE_TOKEN_CEILING; when no crawl has ended ok for 36 h; or when nothing
+# answers. What it checks: scripts/alarm/judge.mjs.
 #
 # Rules this file keeps:
 #   - Forks: triggers are schedule and workflow_dispatch only (never pull_request_target), so a fork
@@ -19,7 +20,9 @@ name: crawl-alarm
 
 on:
   schedule:
-    # 07:41 and 19:41 UTC: a failed 03:17 crawl is seen the same morning.
+    # Asked for 07:41 and 19:41 UTC, but GitHub starts scheduled runs when it can: 4 to 7.5 h late on
+    # 2026-12-23 and 24. So a failed 03:17 crawl is seen the same day, not always the same morning,
+    # and nothing in judge.mjs may depend on the hour it runs.
     - cron: "41 7,19 * * *"
   workflow_dispatch:
     inputs:

@@ -17,9 +17,10 @@
 //   → search(), inside a deadline (503). Both POST routes share all of it, slots included.
 // Health needs no secret, so it must cost nothing per request (PR 5b review): it answers from a
 // value refreshed at most every `healthRefreshMs`, one refresh at a time, each with its own short
-// time limit, and never takes a search slot. A flood of health requests makes one query per interval.
+// time limit, and never takes a search slot. A flood of health requests makes one refresh per interval:
+// one query, or two while the last crawl looks dead (PR 11h, readLastCrawl).
 // PR 11b: both of health's answers (public and detailed) come from that one cached value, so a
-// flood with a secret, without one, or mixed still makes one query per interval. Details need the
+// flood with a secret, without one, or mixed still makes one refresh per interval. Details need the
 // health secret (`healthSecret`); unset, they are never served, and any Authorization header gets
 // 401, so an alarm sending a stale secret fails loudly instead of reading the public answer.
 // PR 11e: the search probe is cached the same way (cachedReply), at most one real probe per

@@ -559,7 +559,7 @@ describe("health costs nothing per request (review round 1)", () => {
     const { service, port } = await serve(
       async () => {
         calls++;
-        return { status: "ok", ageHours: calls, ceilingReached: false };
+        return { status: "ok", ageHours: calls, ceilingReached: false, sinceOkHours: calls };
       },
       { healthRefreshMs: 150 },
     );

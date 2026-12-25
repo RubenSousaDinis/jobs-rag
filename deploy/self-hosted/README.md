@@ -263,9 +263,12 @@ docker compose run --rm service pnpm embed --dry-run    # prints "tokens recorde
 ## The daily crawl and its alarm (PR 11b)
 
 The `crawler` service runs `pnpm crawl` every day at 03:17 UTC, next to the database
-(`scripts/crawl-daily.ts`). If the last crawl started more than 24 h ago when it starts, it crawls at
-once. If another crawl or a `pnpm embed` holds the lock, it tries again every 15 minutes for up to
-6 hours, then skips the day and says so in one log line. It is off until you turn it on.
+(`scripts/crawl-daily.ts`). If the last crawl started more than 24 h ago when it starts, or was
+interrupted (the machine or the container stopped mid-crawl), it crawls at once. An interrupted crawl
+is not run again once 3 crawls have started in the last 24 h, so one that dies every time can't loop:
+with the day's own crawl, at most 4 in 24 h, each under `CRAWL_DAILY_MAX_TOKENS`. If another crawl or
+a `pnpm embed` holds the lock, it tries again every 15 minutes for up to 6 hours, then skips the day
+and says so in one log line. It is off until you turn it on.
 
 **Before turning it on**, in `.env`:
 
@@ -297,9 +300,10 @@ docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "
   from crawl_runs order by id desc limit 10"'
 ```
 
-**The alarm** is `.github/workflows/crawl-alarm.yml`. It runs at 07:41 and 19:41 UTC and fails, so
-GitHub e-mails you, when the last crawl is more than 36 h old, ended `failed` or `aborted`, reached
-the token ceiling, or the service doesn't answer. It needs two repository secrets (GitHub → the
+**The alarm** is `.github/workflows/crawl-alarm.yml`. It is set for 07:41 and 19:41 UTC (GitHub
+can start it hours late) and fails, so GitHub e-mails you, when the last crawl is more than 36 h old,
+ended `failed` or `aborted`, was cut short and not run again, or reached the token ceiling, when no
+crawl has ended `ok` for 36 h, or when the service doesn't answer. It needs two repository secrets (GitHub → the
 repository → Settings → Secrets and variables → Actions):
 
 - `CRAWL_ALARM_URL`: `https://<service-hostname>`, the same base as the app's `SEARCH_SERVICE_URL`.
