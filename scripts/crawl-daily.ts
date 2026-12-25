@@ -1,5 +1,6 @@
 // The daily crawl: the `crawler` service of deploy/self-hosted/compose.yaml runs this. PR 11b;
-// spec §5.3. The schedule (03:17 UTC, catch-up, retries while the lock is held) is
+// spec §5.3. The schedule (03:17 UTC, catch-up, reruns and their limit, retries while the lock is
+// held) is
 // src/lib/schedule/daily.ts; this file wires it to a real crawl.
 //
 //   CRAWL_DAILY_MAX_TOKENS=800000 VOYAGE_TOKEN_CEILING=... tsx scripts/crawl-daily.ts
@@ -15,20 +16,22 @@
 // receives SIGTERM. In the container, `init: true` puts tini first, and tini forwards the signal to
 // this process; there is no `tsx` command in between, which could kill it before it reacts (PR 1i;
 // src/lib/schedule/crawl-daily.test.ts). On SIGTERM it exits at once: Postgres ends the
-// session and frees the lock, and the next run marks this one `failed` (interrupted).
+// session and frees the lock. The next crawl marks this one `failed` (interrupted). In schedule
+// mode the next start sees the row still `running` with the lock free and crawls again at once, unless
+// the schedule's limit is reached; `--once` never looks. PR 11h.
 
 import path from "node:path";
 import { systemClock } from "../src/lib/ashby/client";
 import { runCrawl } from "../src/lib/crawl/crawl";
 import { createFileFetch, fixtureSlugs } from "../src/lib/crawl/file-fetch";
 import { crawlReportLines, readDatabaseCounts } from "../src/lib/crawl/report";
-import { lastCrawlStartedAt } from "../src/lib/crawl/store";
+import { readCrawlState } from "../src/lib/crawl/store";
 import { connect } from "../src/lib/db/client";
 import { resolveDatabaseUrl } from "../src/lib/db/config";
 import { EMBEDDING_MODEL_LABEL } from "../src/lib/embedding-config";
 import { crawlEmbedPlan, isConfigError } from "../src/lib/rag/embed-preflight";
 import { voyageEmbedder } from "../src/lib/rag/embedder";
-import { DailyConfigError, parseDailyCap, runSchedule, type Attempt, type DailyDeps } from "../src/lib/schedule/daily";
+import { DailyConfigError, LOCK_HELD, parseDailyCap, runSchedule, type Attempt, type DailyDeps } from "../src/lib/schedule/daily";
 import { errorKind } from "../src/lib/search/error-kind";
 
 const USAGE = "usage: tsx scripts/crawl-daily.ts [--once] [--fixtures <dir>]";
@@ -57,7 +60,7 @@ async function main(): Promise<void> {
 
   for (const signal of ["SIGTERM", "SIGINT"] as const) {
     process.on(signal, () => {
-      log(`${signal}: stopping now; the next crawl marks a run left unfinished as interrupted`);
+      log(`${signal}: stopping now; a crawl left unfinished is marked interrupted, and the schedule decides whether to run it again`);
       process.exit(143);
     });
   }
@@ -79,12 +82,13 @@ async function main(): Promise<void> {
           tokenCeiling,
         },
       );
-      if (summary.lockHeld) return { kind: "retry", reason: "another crawl or `pnpm embed` holds the lock" };
+      if (summary.lockHeld) return { kind: "retry", reason: LOCK_HELD };
       for (const line of crawlReportLines(summary, await readDatabaseCounts(handle.sql), Date.now() - started, false)) log(line);
       return { kind: "done" };
     } catch (err) {
-      // The database not answering at 03:17 (restarting, say) is worth another try in 15 minutes.
-      return { kind: "retry", reason: `the crawl could not start: ${errorKind(err)}` };
+      // The database not answering at 03:17 (restarting, say) is worth another try in 15 minutes. If
+      // it went away mid-crawl, the row is left `running` and the try counts under the cap (PR 11h).
+      return { kind: "retry", reason: `the crawl could not start, or lost the database: ${errorKind(err)}` };
     }
   };
 
@@ -92,7 +96,7 @@ async function main(): Promise<void> {
     now: () => new Date(),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     attempt,
-    lastCrawlStartedAt: () => lastCrawlStartedAt(handle.sql),
+    crawlState: () => readCrawlState(handle.sql),
     log,
   };
   try {

@@ -155,7 +155,9 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    # Same room as a crawl run by hand under the service's cap; PR 11c measures the real peak.
+    # Same room as a crawl run by hand under the service's cap. The first full crawl (PR 11c, 12-15,
+    # text only, no embedding) peaked at about 213 MB; the daily crawl's own peak isn't measured. A
+    # crawl killed for memory is run again, within a limit (src/lib/schedule/daily.ts).
     mem_limit: ${CRAWLER_MEMORY_LIMIT:-768m}
     memswap_limit: ${CRAWLER_MEMORY_LIMIT:-768m}
     depends_on:

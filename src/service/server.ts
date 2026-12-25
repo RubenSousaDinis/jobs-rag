@@ -17,9 +17,10 @@
 //   → search(), inside a deadline (503). Both POST routes share all of it, slots included.
 // Health needs no secret, so it must cost nothing per request (PR 5b review): it answers from a
 // value refreshed at most every `healthRefreshMs`, one refresh at a time, each with its own short
-// time limit, and never takes a search slot. A flood of health requests makes one query per interval.
+// time limit, and never takes a search slot. A flood of health requests makes one refresh per interval:
+// one query, or two while the last crawl looks dead (PR 11h, readLastCrawl).
 // PR 11b: both of health's answers (public and detailed) come from that one cached value, so a
-// flood with a secret, without one, or mixed still makes one query per interval. Details need the
+// flood with a secret, without one, or mixed still makes one refresh per interval. Details need the
 // health secret (`healthSecret`); unset, they are never served, and any Authorization header gets
 // 401, so an alarm sending a stale secret fails loudly instead of reading the public answer.
 // PR 11e: the search probe is cached the same way (cachedReply), at most one real probe per
@@ -42,7 +43,7 @@
 
 import http from "node:http";
 import type { Sql } from "postgres";
-import { RUN_KIND_SQL } from "../lib/crawl/store";
+import { CRAWL_LOCK_HELD_SQL, PARTIAL_OK_SQL, RUN_KIND_SQL } from "../lib/crawl/store";
 import { readCorpus } from "../lib/rag/corpus";
 import { SearchInputError } from "../lib/rag/filters";
 import type { QueryEmbedder } from "../lib/rag/query-cache";
@@ -119,21 +120,58 @@ export interface LastCrawl {
   ageHours: number;
   /** The token ceiling stopped (or prevented) this crawl's embedding (PR 11a). */
   ceilingReached: boolean;
+  /**
+   * Hours since a crawl last ended `ok`, or since the first one started if none ever did (PR 11h).
+   * A crawl of only a few boards doesn't count (PARTIAL_OK_SQL).
+   * Without it, each new `running` row hides that the ones before it never finished.
+   */
+  sinceOkHours: number;
 }
 
 /**
- * The last crawl's status, age and ceiling flag, or null when none has run: health's one query.
+ * The last crawl's status, age and ceiling flag, or null when none has run. One query, or two when
+ * the last crawl looks dead (below). An `ok` crawl of only a few boards, run by hand, is left out
+ * (PARTIAL_OK_SQL): it would cover up the full crawl that failed before it.
+ *
  * Crawl rows only (PR 11b): a `pnpm embed` run is not a crawl, and its `aborted` (stopped by its
  * budget) or a week-long `running` would otherwise read as the crawl's. Old rows through RUN_KIND_SQL.
+ *
+ * A `running` row whose process is gone is reported `failed` (PR 11h): a live run holds the crawl
+ * lock from before its row is written until after it is finished. One statement can't settle it,
+ * because it sees the rows as they were when it started and the locks as they are: a run ending
+ * in between looks dead. So a row that looks dead is read once more. The lock was seen free
+ * before that second look, so a run that had ended shows its end, and only a dead one is still
+ * `running`. (A new row there is a crawl that just started.) Both are behind the same cache.
  */
 export async function readLastCrawl(sql: Sql): Promise<LastCrawl | null> {
-  const rows = await sql<{ status: string; age_hours: number; ceiling_reached: boolean }[]>`
-    select status,
+  const first = await readLastCrawlRow(sql);
+  if (first === null) return null;
+  if (!looksDead(first)) return first.crawl;
+  const again = await readLastCrawlRow(sql);
+  if (again === null) return null;
+  const dead = again.id === first.id && again.crawl.status === "running";
+  return dead ? { ...again.crawl, status: "failed" } : again.crawl;
+}
+
+const looksDead = (row: { crawl: LastCrawl; lockHeld: boolean }) => row.crawl.status === "running" && !row.lockHeld;
+
+async function readLastCrawlRow(sql: Sql): Promise<{ id: string; crawl: LastCrawl; lockHeld: boolean } | null> {
+  const rows = await sql<{ id: string; status: string; age_hours: number; ceiling_reached: boolean; since_ok_hours: number; lock_held: boolean }[]>`
+    with crawls as (select * from crawl_runs where ${sql.unsafe(RUN_KIND_SQL)} = 'crawl')
+    select id::text as id, status,
            round((extract(epoch from now() - coalesce(finished_at, started_at)) / 3600)::numeric, 1)::float8 as age_hours,
-           ceiling_reached
-    from crawl_runs where ${sql.unsafe(RUN_KIND_SQL)} = 'crawl' order by id desc limit 1`;
-  const last = rows[0];
-  return last ? { status: last.status, ageHours: last.age_hours, ceilingReached: last.ceiling_reached } : null;
+           ceiling_reached,
+           (select round((extract(epoch from now() - coalesce(max(finished_at) filter (where status = 'ok' and not ${sql.unsafe(PARTIAL_OK_SQL)}), min(started_at))) / 3600)::numeric, 1)::float8
+              from crawls) as since_ok_hours,
+           case when status = 'running' then ${sql.unsafe(CRAWL_LOCK_HELD_SQL)} else false end as lock_held
+    from crawls where not ${sql.unsafe(PARTIAL_OK_SQL)} order by id desc limit 1`;
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    id: row.id,
+    lockHeld: row.lock_held,
+    crawl: { status: row.status, ageHours: row.age_hours, ceilingReached: row.ceiling_reached, sinceOkHours: row.since_ok_hours },
+  };
 }
 
 export interface ServiceDeps {

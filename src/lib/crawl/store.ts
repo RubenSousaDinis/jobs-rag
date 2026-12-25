@@ -9,6 +9,7 @@
 import type { Sql, TransactionSql } from "postgres";
 import type { NormalisedJob } from "../normalise/job";
 import type { ExistingChunk, JobPlan } from "../rag/plan";
+import { CATCH_UP_AFTER_MS, type CrawlState, type LastRun } from "../schedule/daily";
 import type { CompanyState, CompanyStatus, CompanyWrite, StoredJob } from "./decide";
 
 type Tx = TransactionSql<Record<string, unknown>>;
@@ -400,6 +401,9 @@ export interface RunCounters {
   embedTokens: number;
 }
 
+/** How the error of a run marked by markInterruptedRuns starts; readCrawlState knows it by this. */
+const INTERRUPTED = "interrupted:";
+
 /**
  * Runs still `running` when the lock is free were killed (no `finally` ran): mark them `failed`,
  * so the table never shows a crawl in progress that isn't. Call only while holding the lock.
@@ -407,7 +411,7 @@ export interface RunCounters {
 export async function markInterruptedRuns(sql: Sql): Promise<number> {
   const rows = await sql`
     update crawl_runs set status = 'failed', finished_at = now(),
-           error = coalesce(error, 'interrupted: the process ended before the run finished')
+           error = coalesce(error, ${`${INTERRUPTED} the process ended before the run finished`}::text)
     where status = 'running'
     returning id`;
   return rows.length;
@@ -420,6 +424,14 @@ export type RunKind = "crawl" | "embed";
  * one that fetched no boards (`tenants = 0`), the convention backfill.ts kept until then.
  */
 export const RUN_KIND_SQL = `coalesce(kind, case when tenants = 0 then 'embed' else 'crawl' end)`;
+
+/**
+ * An `ok` crawl of fewer than half of the boards that aren't blocked (`pnpm crawl --boards`,
+ * `--limit`), in SQL. It says nothing about the rest, so it is neither the day's crawl nor a sign that
+ * crawls work: the schedule and health leave it out (PR 11h). Only `ok` rows: a run cut short, or
+ * failed early, never stored how many boards it asked.
+ */
+export const PARTIAL_OK_SQL = `(status = 'ok' and tenants * 2 < (select count(*) from companies where status <> 'blocked'))`;
 
 export async function startRun(sql: Sql, kind: RunKind): Promise<number> {
   const [row] = await sql<{ id: number }[]>`insert into crawl_runs (kind) values (${kind}) returning id::int as id`;
@@ -446,14 +458,6 @@ export async function addRunTokens(sql: Sql, runId: number | null, chunks: numbe
 export async function sumRunTokens(sql: Sql): Promise<number> {
   const [row] = await sql<{ total: string }[]>`select coalesce(sum(embed_tokens), 0)::bigint::text as total from crawl_runs`;
   return Number(row?.total ?? 0);
-}
-
-/** When the last crawl (not `pnpm embed`) started, or null if none ever did. The daily crawl's catch-up reads it. */
-export async function lastCrawlStartedAt(sql: Sql): Promise<Date | null> {
-  // Epoch milliseconds, not a timestamp: no parsing of Postgres' text format, whatever the client's serialisers.
-  const [row] = await sql<{ ms: number | null }[]>`
-    select (extract(epoch from max(started_at)) * 1000)::float8 as ms from crawl_runs where ${sql.unsafe(RUN_KIND_SQL)} = 'crawl'`;
-  return row?.ms == null ? null : new Date(row.ms);
 }
 
 export async function finishRun(
@@ -491,4 +495,50 @@ export async function tryLock(sql: Sql): Promise<(() => Promise<void>) | null> {
     await conn`select pg_advisory_unlock(${CRAWL_LOCK_KEY})`;
     conn.release();
   };
+}
+
+/**
+ * Whether any session holds the crawl lock, in SQL, without trying to take it: health's question
+ * (PR 11h). A one-argument advisory lock is in pg_locks as its key's two halves (`classid` high,
+ * `objid` low) with `objsubid` 1.
+ */
+export const CRAWL_LOCK_HELD_SQL = `exists (
+  select 1 from pg_locks where locktype = 'advisory' and granted and classid = 0 and objid = ${CRAWL_LOCK_KEY} and objsubid = 1
+    and database = (select oid from pg_database where datname = current_database()))`;
+
+/**
+ * The last crawl, partial `ok` ones left out, and how many of any kind started in the schedule's
+ * window (crawls only, not `pnpm embed`), for the daily crawl's schedule. PR 11h. It takes the crawl lock for the moment it reads: with the lock in
+ * hand no run is alive, so a `running` row is dead for certain, and none can end `ok` between the
+ * lock's answer and the row's. If another session holds it, the rows are read anyway, `lockHeld`.
+ */
+export async function readCrawlState(sql: Sql): Promise<CrawlState> {
+  const unlock = await tryLock(sql);
+  try {
+    // Epoch milliseconds, not timestamps: no parsing of Postgres' text format, whatever the client's serialisers.
+    const rows = await sql<{ status: LastRun["status"] | null; interrupted: boolean; started: number; finished: number | null; in_window: number }[]>`
+      with crawls as (select * from crawl_runs where ${sql.unsafe(RUN_KIND_SQL)} = 'crawl')
+      select status, (status = 'failed' and coalesce(starts_with(error, ${INTERRUPTED}), false)) as interrupted,
+             (extract(epoch from started_at) * 1000)::float8 as started,
+             (extract(epoch from finished_at) * 1000)::float8 as finished,
+             counted.in_window
+      from (select count(*)::int as in_window from crawls where started_at > now() - ${CATCH_UP_AFTER_MS / 1000} * interval '1 second') counted
+      left join lateral (select * from crawls where not ${sql.unsafe(PARTIAL_OK_SQL)} order by id desc limit 1) last on true`;
+    const counted = rows[0]!;
+    const row = counted.status === null ? null : counted;
+    return {
+      lockHeld: unlock === null,
+      last: row
+        ? {
+            status: row.status as LastRun["status"],
+            interrupted: row.interrupted,
+            startedAt: new Date(row.started),
+            finishedAt: row.finished === null ? null : new Date(row.finished),
+          }
+        : null,
+      startedInWindow: counted.in_window,
+    };
+  } finally {
+    await unlock?.();
+  }
 }

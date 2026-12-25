@@ -50,7 +50,9 @@ export function judgeHealth(status, body, maxAgeHours) {
     !STATUSES.has(last.status) ||
     typeof last.ageHours !== "number" ||
     !Number.isFinite(last.ageHours) ||
-    typeof last.ceilingReached !== "boolean"
+    typeof last.ceilingReached !== "boolean" ||
+    // Absent from a service older than PR 11h: the alarm on main runs before the server is deployed.
+    ("sinceOkHours" in last && !(typeof last.sinceOkHours === "number" && Number.isFinite(last.sinceOkHours)))
   ) {
     return fail("health gave crawl details the alarm doesn't recognise");
   }
@@ -67,6 +69,11 @@ export function judgeHealth(status, body, maxAgeHours) {
         ? `a crawl has been running for ${last.ageHours} h (limit ${maxAgeHours} h)`
         : `the last crawl is ${last.ageHours} h old (limit ${maxAgeHours} h)`,
     );
+  }
+  // A crawl that just started, or was cut short, says nothing about the ones before it (PR 11h). An
+  // `ok` last crawl has the same age by both numbers, and is judged above.
+  if (maxAgeHours !== 0 && last.status !== "ok" && last.sinceOkHours > maxAgeHours) {
+    reasons.push(`no crawl has ended ok for ${last.sinceOkHours} h (limit ${maxAgeHours} h)`);
   }
   if (last.ceilingReached) reasons.push("the last crawl reached VOYAGE_TOKEN_CEILING: it embedded less than its cap, or nothing");
   return { ok: reasons.length === 0, reasons };

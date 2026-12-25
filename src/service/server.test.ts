@@ -14,7 +14,7 @@ import { corpusSchema, residenceSchema, searchResultSchema, type Corpus } from "
 import { loadFixtureCorpus } from "../lib/rag/test-support/corpus";
 import { addResidenceAds, OPEN_TEXT, removeResidenceAds, RESIDENCE_JOBS as ADS, STRICT_TEXT } from "../lib/rag/test-support/residence-ads";
 import { APPLICATION_NAME, startService, type RunningService } from "./main";
-import { createSearchService, DEFAULT_LIMITS, readLastCrawl, type ServiceLimits } from "./server";
+import { createSearchService, DEFAULT_LIMITS, readLastCrawl, type LastCrawl, type ServiceLimits } from "./server";
 import { postResidence, postSearch, rawConnection, request, sleep, testSecret, within } from "./test-support/http";
 
 let db: TestDatabase;
@@ -468,7 +468,7 @@ describe("the stage timings line", () => {
 });
 
 describe("health costs nothing per request (review round 1)", () => {
-  type Probe = () => Promise<{ status: string; ageHours: number; ceilingReached: boolean } | null>;
+  type Probe = () => Promise<LastCrawl | null>;
   const healthSecret = testSecret();
   async function serve(lastCrawl: Probe, limits: Partial<ServiceLimits> = {}) {
     const service = createSearchService({ sql: db.sql, embedder: null, secret, healthSecret, log: () => {}, lastCrawl, limits });
@@ -559,7 +559,7 @@ describe("health costs nothing per request (review round 1)", () => {
     const { service, port } = await serve(
       async () => {
         calls++;
-        return { status: "ok", ageHours: calls, ceilingReached: false };
+        return { status: "ok", ageHours: calls, ceilingReached: false, sinceOkHours: calls };
       },
       { healthRefreshMs: 150 },
     );
