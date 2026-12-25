@@ -15,6 +15,7 @@
   "lesson-09": { "commit": "14d58b5a3157d4fd4bb4709d10fe482ddd864779", "why": "PR 8 built it. PRs 12b and 11a added sections about later work; 11a's links to main because it isn't in this tag." },
   "lesson-10": { "commit": "710c67c52c9fa8bfc82461a7414ba064af0dc0a1", "why": "PR 9b completed it: the replay and eval files it links aren't in 9a or 9c, and the draft said 'untagged until then'." },
   "lesson-11": { "commit": "ddfb2988860bce1d4b5cbe6215f512079d6e3350", "why": "PR 10b completed it: before that the draft said 'incomplete, untagged until then', and its replay recording didn't exist." },
+  "lesson-12": { "commit": "0b5a3ec060d9f6e3b2aa3a4ac2ae471f443ce529", "why": "PR 11g completed it with the real runs; PR 11b (80705f0) only started it." },
   "lesson-12d": { "commit": "5e479d58043b94063bb6af4d05d2ef24765398b2", "why": "The only merge that changed it." },
   "lesson-1d": { "commit": "05c759f9062a56964eb08a72a6c6fe1df6fee972", "why": "PR 1d built it. PR 13b only reworded a phrase." },
   "lesson-1e": { "commit": "47ab507d4741a89c1f3edf37b274aacf1245ab52", "why": "The only merge that changed it." },
