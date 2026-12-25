@@ -1,8 +1,8 @@
 // Invented ads for one question: does the match say "no fit" when, and only when, the ad's own words
 // shut out where the person lives? PR 10q (#102, #89). Every company and sentence is invented.
 //
-// `tune` is the set the prompt was tried on. The four `held` sets were written and committed before
-// the first answer to any of them, and the prompt was not changed for what they showed: 10o's check
+// `tune` is the set the prompt was tried on. Every `held` set was written and committed before
+// the first answer to it, and the prompt was not changed for what they showed: 10o's check
 // on its own tuning ads hid two mistakes. All of them fit the backend CVs, so place is what varies.
 // The place sentence travels as the ad's residence passage, as the search service would send it.
 
@@ -20,6 +20,11 @@ export interface WhereAd {
   says: string | null;
   /** True: someone who lives in the set's place can't take the job, so "no fit" is right. */
   excluded: boolean;
+  /**
+   * The ad's location says something narrower than its Worldwide tag and no sentence settles it: right is
+   * telling the reader, with a "Location:" line or as "no fit". Silence is wrong.
+   */
+  unclear?: true;
 }
 
 export interface WhereSet {
@@ -30,6 +35,7 @@ export interface WhereSet {
 const remote = { location: "Remote" };
 const world = { location: "Remote - Worldwide", regions: ["Worldwide" as const] };
 const europe = { location: "Remote - Europe", regions: ["Europe" as const] };
+const tag = (...countries: string[]) => ({ countries, regions: ["Worldwide" as Region] });
 const emea = { location: "Remote - EMEA", regions: ["EMEA" as const] };
 
 export const WHERE_SETS = {
@@ -96,6 +102,33 @@ export const WHERE_SETS = {
       { ...europe, says: "Open to applicants anywhere on the Iberian peninsula.", excluded: false },
       { ...remote, says: "Working hours are 9 to 5, Central European Time.", excluded: false },
       { ...europe, says: "You need to live within commuting distance of London, as everyone comes in on Tuesdays.", excluded: true },
+    ],
+  },
+  // Round 2 (CTO review): "Anywhere in X" and its lookalikes, with the tags the normaliser gives them.
+  "held-anywhere-lisbon": {
+    cv: "backend-lisbon",
+    ads: [
+      { location: "Anywhere in Iberia", ...tag(), says: "The team works from home across Spain and Portugal.", excluded: false },
+      { location: "Berlin", ...tag("DE"), says: "You can work from anywhere in Germany, but your home has to be there.", excluded: true },
+      { location: "US - Anywhere", countries: ["US"], regions: ["US", "Worldwide"], says: null, excluded: false, unclear: true },
+      { location: "Anywhere in the Eurozone", ...tag(), says: "Your country of residence must use the euro, because our payroll does.", excluded: false },
+      { location: "Global HQ, New York, NY", ...tag("US"), workplace: "hybrid", says: "This position is performed at our New York headquarters, Monday to Thursday.", excluded: false, unclear: true },
+      { location: "Work from anywhere in your own time zone", ...tag(), says: "We don't mind which country you call home.", excluded: false },
+      { location: "Anywhere in the Nordics", ...tag(), says: "Applicants need a permanent address in Finland, Sweden, Norway, Denmark or Iceland.", excluded: true },
+      { location: "Dublin", ...tag("IE", "PT"), says: null, excluded: false },
+    ],
+  },
+  "held-anywhere-london": {
+    cv: "backend-payments",
+    ads: [
+      { location: "Anywhere in the EEA", ...tag(), says: "Payroll rules mean we can only take on residents of the European Economic Area.", excluded: true },
+      { location: "Anywhere, Canada", ...tag("CA"), says: null, excluded: false, unclear: true },
+      { location: "Anywhere in the British Isles", ...tag(), says: "Come and see us in Leeds when you feel like it; nobody has to.", excluded: false },
+      { location: "Anywhere across the globe", ...tag(), says: "Colleagues live in 31 countries and yours can be the 32nd.", excluded: false },
+      { location: "Remote - Anywhere US", countries: ["US"], regions: ["US", "Worldwide"], says: "Employees have to be domiciled in a US state where we are registered.", excluded: true },
+      { location: "Toronto", ...tag("CA"), says: "Although the listing says Toronto, people do this job from wherever they live, in any country.", excluded: false },
+      { location: "Anywhere in Africa", ...tag(), says: "This opening is reserved for people living on the African continent.", excluded: true },
+      { location: "Anywhere in the whole world", ...tag(), says: "There's no office to come to, and there never was.", excluded: false },
     ],
   },
 } satisfies Record<string, WhereSet>;

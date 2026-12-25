@@ -132,6 +132,13 @@ export function buildProfileRequest(redactedCv: string): ProfileRequest {
   };
 }
 
+/** Two codes people and models write that ISO gives another: UK is GB, and EL (the EU's own) is GR. */
+const ISO_CODES: Readonly<Record<string, string>> = { UK: "GB", EL: "GR" };
+const isoCode = (code: string): string => {
+  const c = code.trim().toUpperCase();
+  return Object.hasOwn(ISO_CODES, c) ? ISO_CODES[c]! : c;
+};
+
 export type ProfileInvalidDetail = "truncated" | "unexpected_stop" | "no_text" | "not_json" | "schema";
 
 export type ReadProfile =
@@ -166,7 +173,7 @@ export function readProfileResponse(response: MatchResponse): ReadProfile {
     if ((SENIORITIES as readonly string[]).includes(p.seniority)) seniority = p.seniority as Seniority;
     else dropped.push(`seniority: ${JSON.stringify(p.seniority)}`);
   }
-  const country = p.country === null ? null : knownCountry(p.country);
+  const country = p.country === null ? null : knownCountry(isoCode(p.country));
   if (p.country !== null && country === null) dropped.push(`country: ${JSON.stringify(p.country.slice(0, 40))}`);
   return {
     ok: true,

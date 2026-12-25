@@ -80,6 +80,8 @@ describe("readProfileResponse", () => {
     ["none", null, null, []],
     ["a missing field", undefined, null, []],
     ["not text", 351, null, []],
+    ["UK for GB", "UK", "GB", []],
+    ["EL for GR", "el", "GR", []],
     ["a country's name", "Portugal", null, ['country: "Portugal"']],
     ["a code no country has", "XX", null, ['country: "XX"']],
     ["a name every object has", "constructor", null, ['country: "constructor"']],

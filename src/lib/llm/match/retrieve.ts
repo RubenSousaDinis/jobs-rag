@@ -25,7 +25,7 @@ import type { SearchRequestInput } from "../../rag/filters";
 import type { JobCard, SearchResult } from "../../rag/search-schema";
 import type { SearchClient, SearchOutcome } from "../../search/client";
 import { MATCH_JOBS } from "./constants";
-import { listedPlaces, MAX_PLACES_NAMED, stillOpen, type WorkPlace } from "./place";
+import { listedPlaces, MAX_PLACES_NAMED, stillOpen, worldwideUnclear, type WorkPlace } from "./place";
 
 export { MATCH_JOBS } from "./constants";
 export const MAX_JOBS_PER_COMPANY = 2;
@@ -90,6 +90,7 @@ export function factsOf(card: JobCard, places: readonly string[] = []): string {
     location: card.location,
     places,
     maxPlaces: MAX_PLACES_NAMED,
+    anywhereUnclear: worldwideUnclear(card),
     workplace: card.workplace && WORKPLACES.includes(card.workplace) ? card.workplace : null,
     salaryMinEur: card.salary.minEur,
     salaryMaxEur: card.salary.maxEur,

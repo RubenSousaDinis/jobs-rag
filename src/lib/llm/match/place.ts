@@ -6,7 +6,9 @@
 //   else the country the CV says they live in ─ or none
 //   "anywhere", or no country in the CV ─ no location filter
 //
-// A request without `place` never gets here: it matches as it did before this file existed.
+// A request without `place` has no such value: no location filter of ours, no residence passages, and
+// the same rules for the model as before. Two things did change for it: the facts sentence names every
+// place the ad lists (`listedPlaces`), and the profile has the CV's country.
 //
 // The CV's country is text a model read from an untrusted document. It is a value of this repo's
 // closed country list or it is nothing (`knownCountry`, the check the search filters use), so what
@@ -14,8 +16,8 @@
 
 import { COUNTRY_NAMES } from "../../normalise/countries";
 import { REGIONS, type Region } from "../../normalise/enums";
-import { countriesInText, regionsInText } from "../../normalise/location";
-import { expandLocationFilter, passesLocation, regionsContaining } from "../../normalise/regions";
+import { countriesInText, countryCode, normaliseText, regionByName, regionsInText } from "../../normalise/location";
+import { expandLocationFilter, passesLocation, REGION_COUNTRIES, regionsAreComplete, regionsContaining, territoryOf } from "../../normalise/regions";
 import { hasFilters, knownCountry, knownRegion } from "../../rag/filters";
 import type { VisitorFilters } from "./retrieve";
 import type { PlaceRequest } from "./wire";
@@ -114,20 +116,83 @@ interface Tagged {
   regions?: readonly string[];
 }
 
-/**
- * "Anywhere in France" is not anywhere: the normaliser reads the first word and tags the job
- * Worldwide, which passes every location filter. 69 of the pilot's 89 Worldwide jobs are this. The
- * stored tags can only change on the search server, so the match drops the misread tag here.
- */
-const ANYWHERE_IN_A_PLACE = /\banywhere\s+(?:in|within|across)\s+(?!the\s+world\b)/i;
-const regionsOf = (card: Tagged): readonly string[] => (ANYWHERE_IN_A_PLACE.test(card.location) ? (card.regions ?? []).filter((r) => r !== "Worldwide") : (card.regions ?? []));
+// The normaliser tags a location Worldwide for one word, "anywhere", "global" or "worldwide", whatever
+// stands beside it: "Anywhere in France", "US - Anywhere", "Global HQ, New York, NY" (69 of the
+// pilot's 89 Worldwide jobs are the first kind; lesson 10q has the query). The tag passes every
+// location filter and can only be corrected on the search server, so the match reads the text again:
+//   - the tag settles nothing unless a location really says anywhere (`worldwideUnclear`), and
+//   - a job is dropped only when its text says "anywhere in X", every place in X is one this repo
+//     knows, and none of them includes the person (`stillOpen`). X unknown ("Iberia", "Lisbon", "your
+//     own time zone"): the job stays, and the model judges.
+// What a card can't show: only its first location comes as text, the others as tags. So "Anywhere in
+// France" beside a second location that really is "Worldwide" looks the same as without it, and is
+// dropped. Telling them apart needs each location's text from the search service.
 
-/** False for a card that passed the location filter only by that misread tag. */
+/** Several places in one text: "London, UK | Anywhere". As the normaliser splits them. */
+const PLACES_APART = /[|;/\n•]| or /;
+/** Words that name no place. A place made only of them, one of them a world word, is anywhere. */
+const NO_PLACE = new Set("anywhere worldwide global globally world globe the in within across around whole entire remote remotely fully 100 hybrid work working from home based only first and any location flexible".split(" "));
+const namesNoPlace = (text: string) => normaliseText(text).split(" ").every((w) => w === "" || NO_PLACE.has(w));
+const saysAnywhere = (text: string) => /\b(?:anywhere|worldwide|global|globally|world|globe)\b/.test(normaliseText(text));
+
+/** True when the card has a Worldwide tag that no location it shows bears out. */
+export function worldwideUnclear(card: Tagged): boolean {
+  const regions = card.regions ?? [];
+  if (!regions.includes("Worldwide")) return false;
+  if (saysAnywhere(card.location)) return !card.location.split(PLACES_APART).some((p) => saysAnywhere(p) && namesNoPlace(p));
+  // The tag comes from a location the card has no text for. With no other tag to narrow it, take it.
+  return !(namesNoPlace(card.location) && regions.length === 1 && !card.countries?.length);
+}
+
+const regionsOf = (card: Tagged): readonly string[] => (worldwideUnclear(card) ? (card.regions ?? []).filter((r) => r !== "Worldwide") : (card.regions ?? []));
+
+const ANYWHERE_IN = /\banywhere\s+(?:in|within|inside|across|throughout)\b/gi;
+
+/** The countries and regions of one phrase that is nothing but a place this repo knows, or null. */
+function knownPlace(phrase: string): PlaceLimits | null {
+  const name = normaliseText(phrase).replace(/^the /, "");
+  const country = countryCode(name);
+  // Georgia is also a US state, and Jersey also what people call New Jersey.
+  if (country) return { countries: country === "GE" || country === "JE" ? [country, "US"] : [country], regions: [] };
+  // "Asia" is tagged APAC, which leaves out the Gulf: too narrow to say who it excludes.
+  const region = name === "asia" ? null : regionByName(name);
+  return region && region !== "Worldwide" ? { countries: [], regions: [region] } : null;
+}
+
+/** Every place "Anywhere in X, Y or Z" is limited to, or null when it isn't that or one is unknown. */
+function anywhereIn(location: string): PlaceLimits | null {
+  if (location.search(ANYWHERE_IN) < 0) return null;
+  const out: PlaceLimits = { countries: [], regions: [] };
+  for (const part of location.replace(ANYWHERE_IN, ",").split(/[,()[\]|;/\n•]| or /)) {
+    // Whole first, so "Bosnia and Herzegovina" and "Guinea-Bissau" are one place.
+    const whole = knownPlace(part);
+    for (const phrase of whole ? [part] : part.split(/ and |&|\p{Dash}/u)) {
+      if (namesNoPlace(phrase) && !saysAnywhere(phrase)) continue;
+      const known = knownPlace(phrase);
+      if (!known) return null;
+      out.countries.push(...known.countries);
+      out.regions.push(...known.regions);
+    }
+  }
+  return out.countries.length || out.regions.length ? out : null;
+}
+
+/** True when no place in `x` includes, or is in, where the person can work from, as far as the table can tell. */
+function shutsOut(x: PlaceLimits, person: PlaceLimits): boolean {
+  if (x.regions.length && person.countries.some((c) => !regionsAreComplete(c) && territoryOf(c) === null)) return false;
+  const members = (p: PlaceLimits) => [...p.countries, ...p.regions.flatMap((r) => REGION_COUNTRIES[r])];
+  // A territory counts as its country too: "Anywhere in France" may well take someone in Réunion.
+  const theirs = new Set(members(person).flatMap((c) => [c, territoryOf(c) ?? c]));
+  return !members(x).some((c) => theirs.has(c));
+}
+
+/** False for a card that passed the location filter only by a tag read from "Anywhere in X", X elsewhere. */
 export function stillOpen(card: Tagged, place: WorkPlace | null): boolean {
   const limits = place && limitsOf(place);
-  const regions = regionsOf(card);
-  if (!limits || regions.length === (card.regions ?? []).length) return true;
-  return passesLocation({ countries: card.countries ?? [], regions }, expandLocationFilter(limits.countries, limits.regions));
+  if (!limits || !worldwideUnclear(card)) return true;
+  const x = anywhereIn(card.location);
+  if (!x || !shutsOut(x, limits)) return true;
+  return passesLocation({ countries: card.countries ?? [], regions: regionsOf(card) }, expandLocationFilter(limits.countries, limits.regions));
 }
 
 /** Places named in the facts sentence before the rest is only counted. */
@@ -169,8 +234,14 @@ export function placeLine(place: WorkPlace): string | null {
   for (const c of countries) {
     const name = countryWords(c)!;
     const inside = regionsContaining(c).filter((r) => REGION_WORDS[r] !== name);
+    const isIn = inside.length ? `in ${inside.map((r) => REGION_WORDS[r]).join(", ")}` : "";
+    // What the table can't tell isn't said: to the model a wrong "not in the United States" is a fact.
+    if (!regionsAreComplete(c)) {
+      if (isIn) out.push(`${name} is ${isIn}.`);
+      continue;
+    }
     const outside = REGIONS.filter((r) => r !== "Worldwide" && !inside.includes(r) && REGION_WORDS[r] !== name);
-    out.push(`${name} is ${inside.length ? `in ${inside.map((r) => REGION_WORDS[r]).join(", ")}; it is ` : ""}not in ${either(outside.map((r) => REGION_WORDS[r]))}.`);
+    out.push(`${name} is ${isIn ? `${isIn}; it is ` : ""}not in ${either(outside.map((r) => REGION_WORDS[r]))}.`);
   }
   return out.join(" ");
 }

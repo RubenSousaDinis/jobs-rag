@@ -1,4 +1,4 @@
-import "./llm-guard"; // first: removes VOYAGE_API_KEY, fences fetch to api.anthropic.com and this machine
+import { allowSearchService, blockedRequests } from "./llm-guard"; // first: removes VOYAGE_API_KEY, fences fetch to api.anthropic.com
 // Real-model measurements of the match by place. PR 10q; lesson 10q.
 //
 //   tsx scripts/match-place.ts countries [runs]           the profile's country for a list of
@@ -35,10 +35,13 @@ import { expandLocationFilter, passesLocation } from "../src/lib/normalise/regio
 import type { SearchResult } from "../src/lib/rag/search-schema";
 import { createSearchClient } from "../src/lib/search/client";
 import { COUNTRY_CVS } from "./match/country-cvs";
-import { isWhereSet, whereCards, WHERE_SETS, type WhereSetName } from "./match/where-ads";
+import { isWhereSet, whereCards, WHERE_SETS, type WhereAd, type WhereSetName } from "./match/where-ads";
 
-/** The CTO's cap for PR 10q is $2.00, the recordings (match-measure.ts, same ledger) included. */
-const RUN_BUDGET_USD = 1.95;
+/**
+ * The CTO's cap for PR 10q is $3.00 in all, the recordings (match-measure.ts, same ledger) included.
+ * Round 1 spent $1.5492 in a ledger since dropped; this is what round 2's may reach.
+ */
+const RUN_BUDGET_USD = 1.4;
 const MATCH_MAX_USD = 0.14;
 /** Reservations are worst cases (~$0.65 an answer), so the ledger's caps are the budget plus one. */
 const RUN_CAPS = { dayMicros: 2_650_000, monthMicros: 2_650_000 };
@@ -95,8 +98,11 @@ async function countries(runs: number): Promise<void> {
 
 interface Saved {
   set: WhereSetName;
+  /** 2: after the CTO's review changed the facts sentence and rule 6. Absent: round 1. */
+  round?: number;
   response: MatchResponse;
 }
+const ROUND = 2;
 const readSaved = (): Saved[] => (existsSync(SAVED) ? (JSON.parse(readFileSync(SAVED, "utf8")) as Saved[]) : []);
 
 function whereSearch(set: WhereSetName): MatchSearch {
@@ -115,13 +121,14 @@ async function score(set: WhereSetName, response: MatchResponse): Promise<{ righ
   const read = parseAnswer(response, jobs);
   if (!read.ok) throw new Error(`the answer did not parse: ${read.reason}`);
   let right = 0;
-  WHERE_SETS[set].ads.forEach((ad, i) => {
+  (WHERE_SETS[set].ads as readonly WhereAd[]).forEach((ad, i) => {
     const a = read.answer.assessments[i];
     const verdict = a?.parsed ? a.verdict : "none";
     const cites = a?.parsed === true && ad.says !== null && a.notes.some((n) => n.spans.some((s) => s.citations.some((c) => c.citedText.includes(ad.says!.split(/(?<=[.:])\s/).at(-1)!.trim()))));
-    const ok = ad.excluded ? verdict === "no_fit" && cites : verdict !== "no_fit" && verdict !== "none";
+    const told = a?.parsed === true && (a.verdict === "no_fit" || a.notes.some((n) => n.text.startsWith("Location:")));
+    const ok = ad.excluded ? verdict === "no_fit" && cites : ad.unclear ? told : verdict !== "no_fit" && verdict !== "none";
     if (ok) right += 1;
-    console.log(`${ok ? "right" : "WRONG"}  [${ad.excluded ? "shuts out" : "open"}] ${verdict}${ad.excluded ? `, cites it: ${cites}` : ""} · ${ad.location} · ${ad.says ?? "(no sentence)"}`);
+    console.log(`${ok ? "right" : "WRONG"}  [${ad.excluded ? "shuts out" : ad.unclear ? "unclear" : "open"}] ${verdict}${ad.excluded ? `, cites it: ${cites}` : ""} · ${ad.location} · ${ad.says ?? "(no sentence)"}`);
     if (a?.parsed) for (const n of a.notes) if (!ok || !ad.excluded) console.log(`         note: ${n.text}`);
     if (a?.parsed) for (const g of a.gaps) console.log(`         gap: ${g.text}`);
   });
@@ -152,19 +159,20 @@ async function ads(set: WhereSetName, save: boolean): Promise<void> {
     const kept = content.flatMap((b) => (b.type === "text" ? [{ type: b.type, text: b.text, ...(b.citations?.length ? { citations: b.citations.map((c) => ({ ...c, title: undefined })) } : {}) }] : []));
     const response = JSON.parse(JSON.stringify({ model, stop_reason, content: kept, usage: { input_tokens: usage.input_tokens, output_tokens: usage.output_tokens } })) as MatchResponse;
     await score(set, response);
-    if (save) writeFileSync(SAVED, `[\n${[...readSaved(), { set, response }].map((s) => JSON.stringify(s)).join(",\n")}\n]\n`);
+    if (save) writeFileSync(SAVED, `[\n${[...readSaved(), { set, round: ROUND, response }].map((s) => JSON.stringify(s)).join(",\n")}\n]\n`);
   });
 }
 
 async function adsReport(): Promise<void> {
-  let right = 0;
-  let of = 0;
+  const totals = new Map<number, { right: number; of: number }>();
   for (const s of readSaved()) {
+    const round = s.round ?? 1;
+    console.log(`-- round ${round}`);
     const r = await score(s.set, s.response);
-    right += r.right;
-    of += r.of;
+    const t = totals.get(round) ?? { right: 0, of: 0 };
+    totals.set(round, { right: t.right + r.right, of: t.of + r.of });
   }
-  console.log(`all the saved answers: ${right} of ${of} right`);
+  for (const [round, t] of totals) console.log(`round ${round}: ${t.right} of ${t.of} right`);
 }
 
 // ---- the pilot, through a search service ----
@@ -208,6 +216,7 @@ function describe(o: MatchOutcome): void {
 }
 
 async function pilot(cv: string, placeText: string, filters: string | undefined, old: boolean): Promise<void> {
+  allowSearchService(process.env.SEARCH_SERVICE_URL);
   const search = createSearchClient(process.env, old ? { fetch: oldService } : {});
   if (search.mode !== "remote") throw new Error("SEARCH_SERVICE_URL must name the local service");
   const place = placeArg(placeText);
@@ -230,7 +239,9 @@ async function main(): Promise<void> {
   throw new Error("usage: tsx scripts/match-place.ts countries [runs] | ads <set> [--save] | ads-report | pilot <cv> <place> [filters] [--old-service]");
 }
 
-main().catch((error: unknown) => {
-  console.error(error instanceof Error ? `${error.name}: ${error.message}` : error);
-  process.exitCode = 1;
-});
+main()
+  .catch((error: unknown) => {
+    console.error(error instanceof Error ? `${error.name}: ${error.message}` : error);
+    process.exitCode = 1;
+  })
+  .finally(() => console.log(`blocked requests: ${blockedRequests.length ? blockedRequests.join(", ") : "none"}`));

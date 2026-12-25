@@ -387,7 +387,9 @@ query ─┬─ Haiku: filters + keywords ──┐
 3. **Retrieve.** Embed the three queries (Voyage, `query`), run §7 for each inside the visitor's
    chips and the place, fuse with RRF, group by job, at most 2 jobs per company → **top 8 jobs**. With
    a place in force, remote ads with no place tag are kept (`includeUnknownLocation`, §7), and a job
-   tagged Worldwide only because its location says "Anywhere in France" is dropped. With `place`, each
+   tagged Worldwide only because its location says "Anywhere in France" is dropped when every place it
+   names is known and none includes the person's. Any other Worldwide tag the location text doesn't bear
+   out settles nothing: the facts sentence says so and the model judges. With `place`, each
    ad's residence passage (§14) is read too, for at most 1.5 s.
 4. **Answer** (ported from vagas `answer.ts`):
    - `claude-opus-5-5`, `output_config.effort: "low"`, `betas: ["server-side-fallback-2026-07-01"]`,
@@ -479,9 +481,12 @@ A CV match takes its slot before the first model call. The address gets the slot
 fails on our side: the profile call times out, errors (any status) or can't be reached; the budget or
 the ledger refuses that call; or search is down. A CV the model refuses, an unusable profile, filters
 the search rejects and "no jobs" still count (issues #179 and #43), but for one case: no job is open to
-the place in force, no filter was set by hand, and the same searches find jobs without the place. That
-one is given back, at most 3 times a UTC day per address, because a visitor can cause it after the paid
-profile call: 6 profile calls a day for an address, and the site's 30 matches still bound them all (PR 10q).
+the place in force, no filter was set by hand, and the same searches find jobs without the place (or fail
+when asked, which is on us). That one is given back at most 3 times a UTC day per address, because a
+visitor can cause it after the paid profile call. A search step that fails with a place in force, when the
+searches that did answer found nothing, goes through the same cap. So picking a place buys an address at
+most 6 profile calls a day (PR 10q). Failures of ours alone (the profile call, or every search) are given
+back outside the cap; the site's 30 matches a day bound them all.
 
 - A failure at the answer step still counts: the visitor gets the jobs.
 - An internal fault after the slot was taken keeps it, unless the slot had already gone back.
@@ -517,8 +522,9 @@ profile call: 6 profile calls a day for an address, and the site's 30 matches st
   embed it); `/about` says so (corrected 2026-12-13: this paragraph named only the CV). Each provider's retention terms get linked from `/about` (open question Q4).
 - E-mail addresses, phone numbers and URLs are stripped before any external call.
 - The search service (§14) receives search queries and the three queries derived from a CV. When a
-  match is limited to where the person lives, it also receives the country read from the CV, as a
-  filter: one code of the closed list (PR 10q). It never receives the CV text, any other field of the
+  match has a place (PR 10q), it also receives the country, read from the CV or picked by the visitor, as
+  a filter (one code of the closed list), and the ids of the jobs the match found, to read their
+  residence passages. It never receives the CV text, any other field of the
   profile or an IP address, and it logs no request body.
 - No analytics cookies, no client-side analytics and no third-party scripts in the MVP. The one visit count is the server's own, in `page_loads` above.
 

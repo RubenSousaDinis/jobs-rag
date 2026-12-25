@@ -166,14 +166,23 @@ describe("PR 10o (#8): a job's place is not a gap", () => {
     expect(movedGaps).toBe(1);
   });
 
-  it("a gap that names another place the ad lists moves too (PR 10q); a job without that list keeps it", () => {
-    const line = "Based in Lithuania (the CV says Lisbon)";
+  it("a gap that is nothing but another place the ad lists moves too (PR 10q); a job without that list keeps it", () => {
     for (const [places, gaps] of [[["Portugal", "Lithuania"], 0], [[], 1]] as const) {
       const sent = [{ ...matchJob(1, { location: "Vilnius" }), places: [...places] }, jobs[1]!, jobs[2]!];
-      const { section } = read(sent, textBlock("Gaps:\n- "), textBlock(line, [cite(sent, 0, 0)]));
+      const { section } = read(sent, textBlock("Gaps:\n- "), textBlock("Lithuania.", [cite(sent, 0, 0)]));
       expect(section.gaps).toHaveLength(gaps);
-      expect(texts(section.notes)).toEqual(gaps ? [] : [line]);
+      expect(texts(section.notes)).toEqual(gaps ? [] : ["Lithuania."]);
     }
+  });
+
+  it.each([
+    ["Experience with United States employment law", "United States"],
+    ["No experience leading teams across Europe", "Europe"],
+  ])("a skill that only mentions a listed place stays a gap: %j", (line, place) => {
+    const sent = [{ ...matchJob(1, { location: "Vilnius" }), places: ["Lithuania", place] }, jobs[1]!, jobs[2]!];
+    const { section, movedGaps } = read(sent, textBlock("Gaps:\n- "), textBlock(line, [cite(sent, 0, 0)]));
+    expect(texts(section.gaps)).toEqual([line]);
+    expect(movedGaps).toBe(0);
   });
 
   it.each(["facts", "ad", "both", "range", "nothing"] as const)("a gap that is nothing but the job's location moves, citing %s (the line of #8)", (cited) => {

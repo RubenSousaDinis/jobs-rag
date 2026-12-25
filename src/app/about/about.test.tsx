@@ -257,7 +257,7 @@ describe("who else receives it: each receiver's sentence, whole (CTO review, PR 
     ["Voyage AI", "The three search phrases drafted from your CV, and your search sentence, to search by meaning."],
     [
       "This site’s own search server",
-      "Your search sentence, and the three search phrases drafted from a CV. When a match looks only for jobs open to where you live, also the country read from the CV, as a filter. It never receives the CV, the rest of the profile or a network address, and it does not log what requests contain.",
+      "Your search sentence, and the three search phrases drafted from a CV. When a match looks only for jobs open to one place, also that country: the one read from your CV, or the one you picked. When a match uses a place, also the ids of the jobs it found, to ask what each ad says about where you must live. It never receives the CV, the rest of the profile or a network address, and it does not log what requests contain.",
     ],
   ];
   const rows = (facts: SiteFacts) =>

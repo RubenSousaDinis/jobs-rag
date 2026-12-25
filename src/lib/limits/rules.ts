@@ -38,9 +38,10 @@ export const LIMITS: Readonly<Record<Action, readonly WindowRule[]>> = {
 };
 
 /**
- * Matches one address gets back a UTC day because its place alone left no jobs (PR 10q). A visitor
- * can cause that after the paid profile call, by picking a country no job is open to, so with
- * cv_match's 3 this bounds an address to 6 profile calls a day.
+ * Matches one address gets back a UTC day when a place in force left no jobs (PR 10q). A visitor can
+ * cause that after the paid profile call, by picking a country no job is open to, so with cv_match's 3
+ * this bounds an address to 6 profile calls a day by that road. Outside it: a failure of ours alone (the
+ * profile call, or every search), which is always given back; the site's 30 a day bound those.
  */
 export const EMPTY_GIVE_BACKS_PER_DAY = 3;
 

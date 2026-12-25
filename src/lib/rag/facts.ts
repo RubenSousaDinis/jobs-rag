@@ -23,6 +23,8 @@ export type JobFacts = {
   places?: readonly string[];
   /** How many of `places` are named; the rest are counted. */
   maxPlaces?: number;
+  /** A location says "anywhere" or the like, and we can't tell whether it means it. Set as `places` is. */
+  anywhereUnclear?: boolean;
   workplace?: Workplace | null;
   /** Per year, in euros, as normalised (spec §4 `salary_min_eur`, `salary_max_eur`). */
   salaryMinEur?: number | null;
@@ -74,9 +76,11 @@ export function factsText(facts: JobFacts): string {
   if (places.length > 1) {
     const named = places.slice(0, facts.maxPlaces ?? places.length);
     const more = places.length - named.length;
-    sentences.push(`The ad lists ${places.length} places, and the job is open to people in each of them: ${named.join(", ")}${more ? ` and ${more} more` : ""}.`);
+    sentences.push(`The ad lists ${places.length} places: ${named.join(", ")}${more ? ` and ${more} more` : ""}.`);
     if (location) sentences.push(`The first location it names is ${location}.`);
   } else if (location) sentences.push(`The location is ${location}${places.length ? ` (${places[0]})` : ""}.`);
+
+  if (facts.anywhereUnclear) sentences.push('One of its locations uses a word like "anywhere" or "global", which may be limited to a place it names.');
 
   if (facts.workplace) sentences.push(`The job is ${WORKPLACES[facts.workplace]}.`);
 

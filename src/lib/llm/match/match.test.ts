@@ -315,6 +315,8 @@ describe("the place the person can work from (PR 10q)", () => {
     const req = answerCalls()[0]!.params as AnswerRequest;
     expect(req.system).toBe(ANSWER_SYSTEM_PROMPT);
     expect(answerText(req)).toBe(ANSWER_INSTRUCTION);
+    // What does change without a place (the CTO's ruling): the profile's country, and the facts.
+    expect(o.profile.country).toBe("PT");
     expect(o).not.toHaveProperty("place");
     expect(outcomeLine(o).outcome).not.toHaveProperty("place");
   });
@@ -361,8 +363,10 @@ describe("the place the person can work from (PR 10q)", () => {
     const o = matched(await matchCv(deps(fake(inCountry("GB")).client, { search }), { cv: CV, ip: IP, place: cv }));
     expect(o.jobs.map((j) => j.job.location)).toEqual(["Anywhere in Belgium or the UK", "Anywhere in the world", "Remote"]);
     expect(o.jobs[0]!.facts).toContain("The location is Anywhere in Belgium or the UK.");
-    // Without a place the search's jobs stay as they came.
+    // Without a place the search's jobs stay as they came, but the facts name every place the ad lists.
     expect(matched(await matchCv(deps(fake().client, { search }), { cv: CV, ip: IP })).jobs).toHaveLength(5);
+    const listed = service(() => [card(1, { location: "Vilnius", countries: ["LT", "PT"], regions: [] })]).search;
+    expect(matched(await matchCv(deps(fake().client, { search: listed }), { cv: CV, ip: IP })).jobs[0]!.facts).toContain("The ad lists 2 places: Lithuania, Portugal. The first location it names is Vilnius.");
   });
 
   it("a service older than 5ag: the match works, and nothing claims the ads with no place were searched", async () => {
@@ -436,6 +440,46 @@ describe("the place the person can work from (PR 10q)", () => {
       expect((await usageRows()).filter((r) => r.kind === "cv_profile")).toHaveLength(6);
       // Another address has its own.
       expect(countedOf(await run({ ip: "203.0.113.99" }))).toBe(false);
+    });
+
+    it("the same cap covers a search that keeps failing while the others find nothing: no free profile calls (CTO review)", async () => {
+      // Two searches answer with no job, one never does: a failed search, which is given back without a place.
+      const flaky = (): { search: MatchDeps["search"]; seen: SearchRequestInput[] } => {
+        const s = service(() => []);
+        const real = s.search.search;
+        s.search.search = async (i) => (i.query === QUERIES[0] ? { ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" } : real(i));
+        return s;
+      };
+      const counted: boolean[] = [];
+      for (let i = 0; i < 6; i++) {
+        const o = await run({ place: { from: "country", country: "TV" } }, flaky());
+        expect(o).toMatchObject({ status: "failed", step: "search" });
+        counted.push(countedOf(o));
+      }
+      expect(counted).toEqual([false, false, false, true, true, true]);
+      expect(await run({}, flaky())).toMatchObject({ status: "refused", refusal: { reason: "rate_limited", scope: "ip" } });
+      expect((await usageRows()).filter((r) => r.kind === "cv_profile")).toHaveLength(6);
+      // One cap for both kinds of give-back, and an outage of every search is outside it: ours alone.
+      const down = { ...service(() => []), search: { search: async () => ({ ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" }), residence: async () => ({ ok: true, passages: [] }) } as MatchDeps["search"] };
+      await tdb.sql`delete from rate_limits where key like 'cv_match:%'`;
+      expect(countedOf(await run({}))).toBe(true);
+      expect(countedOf(await run({}, down))).toBe(false);
+    });
+
+    it("the check without the place fails: our outage doesn't cost the match, within the same cap (CTO review)", async () => {
+      const half = (): ReturnType<typeof service> => {
+        const s = service(() => []);
+        const real = s.search.search;
+        s.search.search = async (i) => (i.filters?.countries?.length ? real(i) : { ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" });
+        return s;
+      };
+      const counted: boolean[] = [];
+      for (let i = 0; i < 4; i++) {
+        const o = await run({}, half());
+        expect(o.status).toBe("no_jobs");
+        counted.push(countedOf(o));
+      }
+      expect(counted).toEqual([false, false, false, true]);
     });
 
     it("a run with its own window has nothing to give back and asks nothing more", async () => {

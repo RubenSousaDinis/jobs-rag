@@ -43,9 +43,11 @@
 //   the CV, its profile is unusable, the search calls the filters `invalid_input`. Given back, those
 //   would let one address try without limit and use up the site's day.
 //   Given back too, for a result (PR 10q): no jobs, when the place alone is why. That means a place in
-//   force, no filter set by hand, and the same searches finding jobs without the place. A visitor can
-//   cause it at will by picking a country, after the paid profile call, so an address gets it back
-//   at most EMPTY_GIVE_BACKS_PER_DAY times a day; after that, or if that count can't be read, it counts.
+//   force, no filter set by hand, and the same searches finding jobs without the place, or failing when
+//   asked. A visitor can cause it at will by picking a country, after the paid profile call, so an
+//   address gets it back at most EMPTY_GIVE_BACKS_PER_DAY times a day; after that, or if that count
+//   can't be read, it counts. The same cap covers a search step that failed with a place in force when
+//   the searches that did answer found nothing.
 //   Kept too: a failure at the answer step, because the visitor still gets the jobs; no jobs found
 //   for any other reason, which is a result; and an internal fault after the slot was taken (a bug), unless the slot had
 //   already gone back.
@@ -546,6 +548,12 @@ async function run(
   // The place is decided here, once; the search, the model and the outcome all read this value.
   const place = input.place ? decidePlace(input.place, input.filters, profile.country) : null;
   const filters = place ? filtersFor(place, input.filters) : input.filters;
+  const inForce = place !== null && limitsOf(place) !== null;
+  /** The slot back, through the day's cap on what a visitor can cause by picking a place (header). */
+  const giveBackEmpty = async () => {
+    if (ipHash === null) return;
+    if (await takeEmptyGiveBack({ sql: deps.sql, clock: deps.clock, onError: (e) => log({ step: "limit", kind: errorKind(e) }) }, ipHash)) await giveBack();
+  };
   const endSearch = begin("search");
   const found = await retrieve(deps.search, profile.searchQueries, filters, place);
   if (!found.ok) {
@@ -553,23 +561,24 @@ async function run(
     log({ step: "search", kind: found.reason });
     // Search being down is a failure on our side: the address gets its slot back. Not for
     // `invalid_input`, which the visitor's filters can cause at will after a paid profile call.
-    if (found.reason === "unavailable") await giveBack();
+    // When some searches did answer and found no job in the place, it goes through the cap: a visitor
+    // who picks a country with no jobs would otherwise get every match back while one search fails.
+    if (found.reason === "unavailable") await (inForce && found.searches.answered > 0 ? giveBackEmpty() : giveBack());
     return { status: "failed", step: "search", failure: { reason: found.reason }, message: MESSAGES.searchFailed, counted: state.counted, removed, profile, searches: found.searches, ...usedPlace(place, false), spend, limit, timings: timed() };
   }
   const used = usedPlace(place, found.unplacedIncluded);
   if (found.jobs.length === 0) {
-    if (place && limitsOf(place) && !narrowsByHand(input.filters) && ipHash !== null) {
-      // Is the place the reason? The same searches without it say. Then the day's cap (header).
+    if (inForce && !narrowsByHand(input.filters) && ipHash !== null) {
+      // Is the place the reason? The same searches without it say. If they fail, that is on us.
       const without = await retrieve(deps.search, profile.searchQueries, input.filters);
-      if (without.ok && without.jobs.length > 0) {
-        if (await takeEmptyGiveBack({ sql: deps.sql, clock: deps.clock, onError: (e) => log({ step: "limit", kind: errorKind(e) }) }, ipHash)) await giveBack();
-      }
+      if (!without.ok || without.jobs.length > 0) await giveBackEmpty();
     }
     endSearch("done");
     return { status: "no_jobs", message: MESSAGES.noJobs, counted: state.counted, removed, profile, searchMode: found.mode, searches: found.searches, ...used, spend, limit, timings: timed() };
   }
 
-  // Only a request with a place reads the residence passages: without one, a match sends what it always did.
+  // Only a request with a place reads the residence passages. Without one, all that changed in what the
+  // model is sent is the facts sentence, which names every place the ad lists (place.ts).
   const jobs = place ? await withResidence(deps.search, found.jobs, deps.timeouts?.residenceMs ?? RESIDENCE_TIMEOUT_MS) : found.jobs;
   endSearch("done");
 

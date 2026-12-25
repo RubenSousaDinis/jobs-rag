@@ -267,10 +267,11 @@ function namesWhole(text: string, field: string): boolean {
 
 /** A line under "Gaps:" that only says where the job is (header, PR 10o). */
 function isOnlyPlace(line: MatchLine, { card, places }: MatchJob): boolean {
-  // The location field, and each listed place the facts sentence names beside it (PR 10q).
-  const names = [card.location, ...places].map(plain).filter(Boolean);
+  const names = [card.location].map(plain).filter(Boolean);
   const text = plain(line.text);
-  if (names.includes(text)) return true;
+  // Or a place the facts sentence lists beside it (PR 10q), but only as the whole line: these are
+  // countries and regions, which skills name too ("United States employment law").
+  if ([...names, ...places.map(plain)].includes(text)) return true;
   const blocks = line.spans.flatMap((s) => s.citations.flatMap((c) => c.blocks));
   if (blocks.length === 0 || blocks.some((b) => b.kind !== "facts")) return false;
   // The title and the company can hold the location's name ("Remote Support Lead"): not the place.

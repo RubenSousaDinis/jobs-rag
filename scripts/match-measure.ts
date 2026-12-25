@@ -27,7 +27,7 @@ import { blockedRequests } from "./llm-guard"; // first: removes VOYAGE_API_KEY,
 // call goes through matchCv, so through callClaude and the ledger of the database DATABASE_URL
 // names: one database for the whole measurement (`setup` makes it), never `jobsrag`. The ledger
 // caps every call's reservation at RUN_CAPS and at MAX_LEDGER_ROWS rows; BUDGET_CAPS is not
-// changed. The run's budget (PR 10q: $2.00, the CTO's approval) is RUN_BUDGET_USD: a match is
+// changed. The run's budget (PR 10q: $3.00 in all, the CTO's approval) is RUN_BUDGET_USD: a match is
 // refused before any call when the ledger's total plus MATCH_MAX_USD would pass it. The ledger cap
 // can't be the budget itself, because one answer reserves its worst case (~$0.65), not its cost.
 // Search is words only (no embedder: no Voyage call), on the fixture corpus.
@@ -65,8 +65,8 @@ const USAGE = "usage: tsx scripts/match-measure.ts setup | models | run <cv> [--
  * matches are refused while the budget still has room (PR 10o). The budget is RUN_BUDGET_USD.
  */
 const RUN_CAPS: BudgetCaps = { dayMicros: 2_650_000, monthMicros: 2_650_000 };
-/** The CTO's cap for PR 10q: $2.00 in all, shared with match-place.ts. PR 10o's was $1.20, PR 10m's $1.50. */
-const RUN_BUDGET_USD = 1.95;
+/** The CTO's cap for PR 10q: $3.00 in all, less round 1's $1.5492; shared with match-place.ts. PR 10o's was $1.20. */
+const RUN_BUDGET_USD = 1.4;
 /** What one match may cost before the run stops (10b's dearest was $0.087; the bar is $0.11). */
 const MATCH_MAX_USD = 0.12;
 /** 20 matches are two rows each; a few more for the 401 and failures. */
