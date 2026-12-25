@@ -193,7 +193,7 @@ the same folder.
 | 09 | [A public LLM endpoint: rate limits, budgets, what to do when the money runs out](docs/lessons/09-limits-and-budget.md) | 8 | Yes | Draft · tag [`lesson-09`](../../tree/lesson-09) |
 | 10 | [Query understanding: plain words → filters with structured output](docs/lessons/10-query-to-filters.md) | 9 | Replay | Draft · tag [`lesson-10`](../../tree/lesson-10) |
 | 11 | [Grounded answers: citations from `search_result` blocks, refusals, fallbacks](docs/lessons/11-grounded-answers.md) | 10 | Replay | Draft · tag [`lesson-11`](../../tree/lesson-11) |
-| 12 | [Running it every day: a schedule, a lock, and an alarm that can't leak](docs/lessons/12-running-it-every-day.md) (the full-size part, from 5,000 to 60,000 jobs, is not written) | 11b | Yes | Coming: the full-size part waits for three good crawl days. First part is a draft · untagged |
+| 12 | [Running it every day: a schedule, a lock, and an alarm that can't leak](docs/lessons/12-running-it-every-day.md) | 11b, 11g | Yes | Draft · tag [`lesson-12`](../../tree/lesson-12) |
 | 13 | Measuring answers: does each citation support its claim? | 14 | Replay | Not part of the launch |
 
 Every lesson uses the same five headings: [docs/lessons/TEMPLATE.md](docs/lessons/TEMPLATE.md).
