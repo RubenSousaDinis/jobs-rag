@@ -326,8 +326,13 @@ export interface TextOptions {
    * The jobs' share stands in for it. Absent: 1, as with no filters.
    */
   passFraction?: number;
-  /** The same share without the location filter: how many of a tier's rows a location is checked on. Absent: 1. */
-  passWithoutLocation?: number;
+  /**
+   * The share passing the filters that narrow a tier through an index: all but the location and the
+   * workplace (it has none). How many of a tier's rows a location is checked on. Absent: 1.
+   */
+  passIndexed?: number;
+  /** Overrides LOCATION_BY_JOB_MAX_ROWS. Tests compare 0 (never by job) with Infinity (always). */
+  locationByJobMaxRows?: number;
 }
 
 /** Text side: the chunks holding any of the terms, ranked by IDF-weighted matches (textQuery), top SEARCH_DEPTH. */
@@ -623,16 +628,24 @@ export function appendNew<T extends ChunkHit>(first: readonly T[], second: reado
  * enough to keep their arrays inline, and each tier row probes a hash of the passing ids. No TOAST,
  * but no index either: every row of the tier's slice is read from the heap.
  *
- * So by job while that is few rows; above it the planner has always combined the location indexes
- * with the words' (0 TOAST reads in all 35 bench queries with a location). 15,000: at 40,000, warm times rose
- * by up to 130 ms (30-odd thousand heap rows) and no more TOAST was saved.
+ * So by job while that is few rows; above it the planner combines the location indexes with the words'
+ * by itself (0 TOAST reads in all 25 location queries measured). Not at any size: always by job read
+ * up to 41,000 heap pages. 10,000 is the smallest of 3,000, 6,000, 10,000 and 15,000 that read no
+ * TOAST for any of them, at the same warm time (PR 5ah).
  */
-export const LOCATION_BY_JOB_MAX_ROWS = 15_000;
+export const LOCATION_BY_JOB_MAX_ROWS = 10_000;
+
+/**
+ * The same with `includeUnknownLocation`, whose third branch tests the workplace: no index covers
+ * the whole condition, so on the chunk it always reads the arrays, whatever the plan.
+ */
+export const UNKNOWN_LOCATION_BY_JOB_MAX_ROWS = 40_000;
 
 /** Whether a tier checks the location by job (LOCATION_BY_JOB_MAX_ROWS). A tier of unknown size doesn't. */
 function locationByJob(tier: TierPlan, filters: Filters, opts: TextOptions): boolean {
   if (!hasLocation(filters) || tier.size === undefined) return false;
-  return tier.size * tier.slice * (opts.passWithoutLocation ?? 1) <= LOCATION_BY_JOB_MAX_ROWS;
+  const max = opts.locationByJobMaxRows ?? (filters.includeUnknownLocation ? UNKNOWN_LOCATION_BY_JOB_MAX_ROWS : LOCATION_BY_JOB_MAX_ROWS);
+  return tier.size * tier.slice * (opts.passIndexed ?? 1) <= max;
 }
 
 const hasLocation = (f: Filters) => f.countries.length > 0 || f.regions.length > 0;
@@ -796,7 +809,7 @@ function countCandidatesQuery(sql: Sql, filters: Filters, now: Date) {
 /** What the count stage tells the text side about the filters. No count, or an empty corpus: the defaults. */
 export function textOptionsOf(c: JobCounts | null): TextOptions {
   if (!c || c.total === 0) return {};
-  return { passFraction: c.passing / c.total, ...(c.passingWithoutLocation === null ? {} : { passWithoutLocation: c.passingWithoutLocation / c.total }) };
+  return { passFraction: c.passing / c.total, ...(c.passingIndexed === null ? {} : { passIndexed: c.passingIndexed / c.total }) };
 }
 
 export interface JobCounts {
@@ -806,8 +819,8 @@ export interface JobCounts {
   passing: number;
   /** Jobs passing every filter but the salary floor, with no published salary; null unless asked (see below). */
   noSalary: number | null;
-  /** Jobs passing every filter but the location; null without a location filter. Sizes the text side's reads (PR 5ah). */
-  passingWithoutLocation: number | null;
+  /** Jobs passing every filter but the location and the workplace; null without a location filter. Sizes the text side's reads (PR 5ah). */
+  passingIndexed: number | null;
 }
 
 /**
@@ -827,8 +840,8 @@ export interface JobCounts {
  */
 export async function countJobs(sql: Sql, f: Filters, now: Date): Promise<JobCounts> {
   const askNoSalary = f.salaryMinEur !== null && !f.includeNoSalary;
-  const [row] = await sql<{ total: number; passing: number; no_salary: number | null; no_location: number | null }[]>`${countJobsQuery(sql, f, now)}`;
-  return { total: row?.total ?? 0, passing: row?.passing ?? 0, noSalary: askNoSalary ? (row?.no_salary ?? 0) : null, passingWithoutLocation: row?.no_location ?? null };
+  const [row] = await sql<{ total: number; passing: number; no_salary: number | null; indexed: number | null }[]>`${countJobsQuery(sql, f, now)}`;
+  return { total: row?.total ?? 0, passing: row?.passing ?? 0, noSalary: askNoSalary ? (row?.no_salary ?? 0) : null, passingIndexed: row?.indexed ?? null };
 }
 
 /** `EXPLAIN (ANALYZE, BUFFERS)` of the count stage's statement, as text lines (PR 5l, issue #130). */
@@ -843,12 +856,12 @@ function countJobsQuery(sql: Sql, f: Filters, now: Date) {
   const askNoSalary = f.salaryMinEur !== null && !f.includeNoSalary;
   const passing = filterConditions(sql, f, "j", "jobs", now);
   const others = filterConditions(sql, { ...f, salaryMinEur: null }, "j", "jobs", now);
-  const anywhere = filterConditions(sql, splitLocation(f).others, "j", "jobs", now);
+  const indexed = filterConditions(sql, { ...splitLocation(f).others, workplace: [], includeUnknownWorkplace: false }, "j", "jobs", now);
   return sql`
     select count(*)::int as total,
            count(*) filter (where ${all(passing)})::int as passing,
            ${askNoSalary ? sql`count(*) filter (where ${all(others)} and j.salary_max_eur is null)::int` : sql`null::int`} as no_salary,
-           ${hasLocation(f) ? sql`count(*) filter (where ${all(anywhere)})::int` : sql`null::int`} as no_location
+           ${hasLocation(f) ? sql`count(*) filter (where ${all(indexed)})::int` : sql`null::int`} as indexed
     from jobs j`;
 }
 

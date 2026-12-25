@@ -14,8 +14,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CORPUS_DATE } from "../../../scripts/corpus/generate";
 import { connect, type DbHandle } from "../db/client";
 import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
-import { parseSearchRequest, type SearchRequestInput } from "./filters";
-import { countCandidates, queryTerms, textSide } from "./search";
+import { andFilters, parseSearchRequest, type Filters, type SearchRequestInput } from "./filters";
+import { countCandidates, countJobs, isRare, queryTerms, SEARCH_DEPTH, termWeight, textOptionsOf, textSide, type TextTerm } from "./search";
 import { fillStandInVectors, loadFixtureCorpus } from "./test-support/corpus";
 
 let db: TestDatabase;
@@ -71,5 +71,100 @@ describe("choosing and ranking chunks reads nothing from TOAST (PR 5ah)", () => 
     const { blocks, result } = await blocksFor(() => countCandidates(one.sql, f, now));
     expect(result).toBeGreaterThan(0);
     expect(blocks).toBe(0);
+  });
+
+  it("the text side checks a location by job, not on the chunk's own arrays", async () => {
+    // Remote jobs only: an index can't narrow by workplace, so the planner filters the rows it reads.
+    const { kept } = await queryTerms(one.sql, "backend engineer payments");
+    for (const f of [filtersOf({ regions: ["Europe"], workplace: ["remote"] }), filtersOf({ countries: ["PT"], includeUnknownLocation: true })]) {
+      const opts = textOptionsOf(await countJobs(one.sql, f, now));
+      const { blocks, result } = await blocksFor(() => textSide(one.sql, kept, f, now, opts));
+      expect(result.length).toBeGreaterThan(0);
+      expect(blocks).toBe(0);
+      // Not vacuous: checked on the chunk, the same search reads TOAST.
+      const onChunk = await blocksFor(() => textSide(one.sql, kept, f, now, { ...opts, locationByJobMaxRows: 0 }));
+      expect(onChunk.blocks).toBeGreaterThan(0);
+      expect(onChunk.result).toEqual(result);
+    }
+  });
+});
+
+const QUERIES = ["backend engineer payments", "customer support associate", "senior data scientist python", "OCaml compiler engineer", "nurse night shifts", "delivery driver van"];
+const FILTERS: SearchRequestInput["filters"][] = [
+  {},
+  { countries: ["PT"] },
+  { countries: ["DE"], includeUnknownLocation: true },
+  { regions: ["Europe"], workplace: ["remote"] },
+  { regions: ["EU"], workplace: ["remote"], includeUnknownWorkplace: true, includeUnknownLocation: true },
+  { countries: ["US"], functions: ["engineering"], postedWithinDays: 60 },
+  { regions: ["UK"], salaryMinEur: 50_000, includeNoSalary: true },
+  { functions: ["engineering"], seniority: ["senior"] },
+  { employmentTypes: ["PartTime"] },
+  { companies: ["trundlepike"], regions: ["Europe"] },
+];
+
+/**
+ * What the text side must return, written the plain way: every chunk holding a word and passing the
+ * filters on its own columns, scored, no tiers, no jobs table. Same order whenever the words match
+ * fewer chunks than the candidate cap, which is always on the fixture (1,561 chunks).
+ */
+const reference = (terms: readonly TextTerm[], f: Filters) => db.sql<{ id: string; job_id: string; rare: boolean }[]>`
+  with t as (
+    select w, to_tsquery('simple', quote_literal(w)) as q, wt, rare
+    from unnest(${terms.map((t) => t.word)}::text[], ${terms.map((t) => termWeight(t.df))}::float8[], ${terms.map(isRare)}::bool[]) as x(w, wt, rare)
+  )
+  select c.id, c.job_id, s.rare from chunks c,
+    lateral (select sum(t.wt * (1 + ln(ts_rank_cd('{0.1, 0.2, 1, 1}', c.tsv, t.q)))) as score, bool_or(t.rare) as rare
+             from t where c.tsv @@ t.q) s
+  where s.score is not null ${andFilters(db.sql, f, "c", "chunks", now)}
+  order by s.score desc, ts_rank_cd(c.tsv, (select to_tsquery('simple', string_agg(quote_literal(w), ' | ')) from t)) desc, c.position, c.job_id, c.hash
+  limit ${SEARCH_DEPTH}`;
+
+describe("the results are those of the filters on the chunks (PR 5ah)", () => {
+  it("60 searches rank the same chunks in the same order as the plain statement", async () => {
+    let hits = 0;
+    for (const raw of FILTERS) {
+      const f = filtersOf(raw);
+      const opts = textOptionsOf(await countJobs(one.sql, f, now));
+      for (const query of QUERIES) {
+        const { kept } = await queryTerms(one.sql, query);
+        const got = await textSide(one.sql, kept, f, now, opts);
+        const want = (await reference(kept, f)).map((r) => ({ id: Number(r.id), jobId: r.job_id, rare: r.rare }));
+        expect(got, `${query} ${JSON.stringify(raw)}`).toEqual(want);
+        hits += got.length;
+      }
+    }
+    expect(hits).toBeGreaterThan(1_000);
+  }, 60_000);
+
+  it("with the cap binding, checking the location by job picks the same candidates", async () => {
+    const terms: TextTerm[] = [{ word: "engin", df: 0.3 }, { word: "python", df: 0.02 }];
+    for (const raw of FILTERS.filter((x) => x?.countries || x?.regions)) {
+      const f = filtersOf(raw);
+      const opts = { ...textOptionsOf(await countJobs(one.sql, f, now)), candidates: 40 };
+      const byJob = await textSide(one.sql, terms, f, now, { ...opts, locationByJobMaxRows: Infinity });
+      expect(byJob, JSON.stringify(raw)).toEqual(await textSide(one.sql, terms, f, now, { ...opts, locationByJobMaxRows: 0 }));
+    }
+  });
+
+  it("the candidate count is the chunks with a vector passing the filters on their own columns", async () => {
+    // Some chunks still wait for their vector, as after a crawl; those don't count.
+    await db.sql`update chunks set embedding = null where id % 7 = 0`;
+    for (const raw of FILTERS) {
+      const f = filtersOf(raw);
+      const [want] = await db.sql<{ n: number }[]>`
+        select count(*)::int as n from chunks c where c.embedding is not null ${andFilters(db.sql, f, "c", "chunks", now)}`;
+      expect(await countCandidates(one.sql, f, now), JSON.stringify(raw)).toBe(want!.n);
+    }
+  });
+
+  it("the crawl keeps a job's filter columns and its chunks' equal, which both rely on", async () => {
+    const [r] = await db.sql<{ drifted: number; total: number }[]>`
+      select count(*)::int as total, count(*) filter (where
+        (c.workplace, c.countries, c.regions, c.function, c.seniority, c.salary_max_eur, c.published_at, c.employment_type) is distinct from
+        (j.workplace, j.countries, j.regions, j.function, j.seniority, j.salary_max_eur, j.published_at, j.employment_type))::int as drifted
+      from chunks c left join jobs j on j.id = c.job_id`;
+    expect(r!.total).toBeGreaterThan(1_000);
+    expect(r!.drifted).toBe(0);
   });
 });
