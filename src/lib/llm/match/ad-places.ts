@@ -8,7 +8,8 @@
 
 import { COUNTRY_NAMES } from "../../normalise/countries";
 import type { Region } from "../../normalise/enums";
-import { countriesInText, normaliseText, regionsInText } from "../../normalise/location";
+import { namesNoPlace, PLACES_APART, saysAnywhere } from "../../normalise/anywhere";
+import { countriesInText, regionsInText } from "../../normalise/location";
 import { expandLocationFilter } from "../../normalise/regions";
 import type { WireOutcome } from "./wire";
 
@@ -73,10 +74,17 @@ export interface Tagged {
   regions?: readonly string[];
 }
 
-// The normaliser tags a location Worldwide for one word, "anywhere", "global" or "worldwide", whatever
-// stands beside it: "Anywhere in France", "US - Anywhere", "Global HQ, New York, NY" (69 of the
-// pilot's 89 Worldwide jobs are the first kind; lesson 10q has the query). The tag passes every
-// location filter and can only be corrected on the search server, so the match reads the text again:
+// Until PR 2d the normaliser tagged a location Worldwide for one word, "anywhere", "global" or
+// "worldwide", whatever stood beside it: "Anywhere in France", "US - Anywhere", "Global HQ, New York, NY".
+// The tag passes every location filter, and a stored row keeps it until it is crawled again (spec
+// §5.3), so the match reads the text again.
+//
+// Once every row has today's tags, this is redundant for those three and their like: the normaliser has
+// taken the tag off, and `worldwideUnclear` is false. It is NOT redundant for the texts where the
+// normaliser keeps the tag because it can't be sure: "Anywhere in Iberia", "Anywhere in the EEA", "US,
+// Canada, Worldwide". For those the facts still tell the model the word may be limited, and `stillOpen`
+// still drops "Anywhere in Georgia" and "Anywhere in Jersey" for someone in neither reading. So the
+// re-tag alone is no reason to delete it.
 //   - the tag settles nothing unless a location really says anywhere (`worldwideUnclear`), and
 //   - a job is dropped only when its text says "anywhere in X", every place in X is one this repo
 //     knows, and none of them includes the person (`stillOpen`, place.ts). X unknown ("Iberia",
@@ -84,13 +92,6 @@ export interface Tagged {
 // What a card can't show: only its first location comes as text, the others as tags. So "Anywhere in
 // France" beside a second location that really is "Worldwide" looks the same as without it, and is
 // dropped. Telling them apart needs each location's text from the search service.
-
-/** Several places in one text: "London, UK | Anywhere". As the normaliser splits them. */
-const PLACES_APART = /[|;/\n•]| or /;
-/** Words that name no place. A place made only of them, one of them a world word, is anywhere. */
-const NO_PLACE = new Set("anywhere worldwide global globally world globe the in within across around whole entire remote remotely fully 100 hybrid work working from home based only first and any location flexible".split(" "));
-export const namesNoPlace = (text: string) => normaliseText(text).split(" ").every((w) => w === "" || NO_PLACE.has(w));
-export const saysAnywhere = (text: string) => /\b(?:anywhere|worldwide|global|globally|world|globe)\b/.test(normaliseText(text));
 
 /** True when the card has a Worldwide tag that no location it shows bears out. */
 export function worldwideUnclear(card: Tagged): boolean {

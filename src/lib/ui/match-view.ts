@@ -7,7 +7,8 @@
 // Browser-safe: no server import.
 
 import { MATCH_JOBS } from "../llm/match/constants";
-import { listedPlaces, namesNoPlace, nearestRank, textRank, type UsedPlace } from "../llm/match/ad-places";
+import { listedPlaces, nearestRank, textRank, type UsedPlace } from "../llm/match/ad-places";
+import { namesNoPlace } from "../normalise/anywhere";
 import type { WireOutcome } from "../llm/match/wire";
 
 export type Matched = Extract<WireOutcome, { status: "matched" }>;

@@ -3,7 +3,8 @@
 
 import { describe, expect, it } from "vitest";
 import { factsText } from "../../rag/facts";
-import { expandLocationFilter } from "../../normalise/regions";
+import { normaliseLocation } from "../../normalise/location";
+import { expandLocationFilter, passesLocation } from "../../normalise/regions";
 import { decidePlace, filtersFor, listedPlaces, MAX_PLACES_NAMED, narrowsByHand, placeLine, stillOpen, worldwideUnclear, type WorkPlace } from "./place";
 import { factsOf, fuseJobs } from "./retrieve";
 import { card } from "./test-support";
@@ -140,6 +141,18 @@ describe("a Worldwide tag read from \"Anywhere in X\" (CTO review, round 1)", ()
 
   it("drops only for a place in force", () => {
     for (const place of [null, { from: "anywhere" }, { from: "no_country" }] as const) expect(stillOpen(tagged("Anywhere in France", ["FR"]), place)).toBe(true);
+  });
+});
+
+// PR 2d: the same location with the tags of today's normaliser. The search has already left it out for
+// Portugal; the match has nothing to correct, and says nothing about "anywhere".
+describe("a row tagged again", () => {
+  it.each(["Anywhere in France", "France - Anywhere", "Global HQ, France"])("%j", (location) => {
+    const tags = normaliseLocation({ location });
+    expect(tags).toEqual({ countries: ["FR"], regions: [] });
+    expect(passesLocation(tags, expandLocationFilter(["PT"], []))).toBe(false);
+    expect(worldwideUnclear({ location, ...tags })).toBe(false);
+    expect(stillOpen({ location, ...tags }, { from: "cv", country: "FR" })).toBe(true);
   });
 });
 

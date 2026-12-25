@@ -4,8 +4,10 @@
 // NY"), the structured `address.postalAddress.addressCountry` ("USA", "Czech Republic", "European
 // Union"), and the same two for each secondary location. Countries come from both; regions only
 // from what a string literally says (spec §5.4): "Remote - European Union" → ['EU'], never a
-// region inferred from a list of countries.
+// region inferred from a list of countries. One exception: the word "anywhere", "worldwide" or
+// "global" gives Worldwide only when the location isn't limited to places (anywhere.ts, PR 2d).
 
+import { oneSpace, reallyAnywhere } from "./anywhere";
 import { COUNTRY_NAMES } from "./countries";
 import type { Region } from "./enums";
 
@@ -93,6 +95,9 @@ const US_STATE_CODES = new Set(
  */
 const AMBIGUOUS_US_STATE_CODES = new Set(["DE", "IN"]);
 const CANADA_PROVINCE_CODES = new Set("AB BC MB NB NL NS ON PE QC SK".split(" "));
+/** US or CA for a state or province code that is no country's code (NY, TX, ON), else null (CA, IL, IN). */
+export const clearPostalCode = (code: string): string | null =>
+  COUNTRY_NAMES[code] ? null : US_STATE_CODES.has(code) ? "US" : CANADA_PROVINCE_CODES.has(code) ? "CA" : null;
 const US_STATE_NAME_SET = new Set(US_STATE_NAMES);
 /** In job locations these full names mean the city, so they never mark the part before as a town. */
 const STATE_NAMES_USED_AS_CITIES = new Set(["new york", "washington"]);
@@ -314,7 +319,10 @@ const REGION_PHRASES: readonly (readonly [string, Region])[] = [
 // Longest first, blanking matches, for the same reason as countries.
 const REGION_PHRASES_LONGEST_FIRST = [...REGION_PHRASES].sort((a, b) => b[0].length - a[0].length);
 
-/** Region tags a free-text string names. "European Union" is EU only, not also Europe. */
+/**
+ * Region tags a free-text string names. "European Union" is EU only, not also Europe. Word by word:
+ * "Anywhere in France" gives Worldwide here, and `normaliseLocation` decides whether a job gets it.
+ */
 export function regionsInText(text: string): Region[] {
   let haystack = ` ${normaliseText(text)} `;
   const found = new Set<Region>();
@@ -345,19 +353,23 @@ export interface LocationTags {
 
 /** Countries and regions for one job, sorted so equal inputs give equal arrays (and hashes). */
 export function normaliseLocation(input: LocationInput): LocationTags {
-  const places = [
-    { location: input.location, addressCountry: input.addressCountry ?? null },
-    ...(input.secondary ?? []).map((s) => ({ location: s.location, addressCountry: s.addressCountry ?? null })),
-  ];
+  const places = [{ location: input.location, addressCountry: input.addressCountry }, ...(input.secondary ?? [])].map((p) => ({
+    // Before any pattern runs: some take quadratic time on a long run of spaces.
+    location: oneSpace(p.location),
+    addressCountry: oneSpace(p.addressCountry ?? ""),
+  }));
 
   const countries = new Set<string>();
   const regions = new Set<Region>();
   for (const place of places) {
+    const texts = [place.location, place.addressCountry];
+    const own = { countries: new Set(countriesInText(place.location)), regions: new Set(texts.flatMap(regionsInText)) };
     const fromAddress = countryCode(place.addressCountry);
-    if (fromAddress) countries.add(fromAddress);
-    for (const code of countriesInText(place.location)) countries.add(code);
-    for (const region of regionsInText(place.location)) regions.add(region);
-    if (place.addressCountry) for (const region of regionsInText(place.addressCountry)) regions.add(region);
+    if (fromAddress) own.countries.add(fromAddress);
+    own.regions.delete("Worldwide");
+    if (texts.some((t) => reallyAnywhere(t, own))) own.regions.add("Worldwide");
+    for (const code of own.countries) countries.add(code);
+    for (const region of own.regions) regions.add(region);
   }
 
   return { countries: [...countries].sort(), regions: [...regions].sort() };

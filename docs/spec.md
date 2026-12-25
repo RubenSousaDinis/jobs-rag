@@ -251,7 +251,12 @@ response per board instead of a `304`, about 3,600 requests at the daily crawl's
   ignored), from a static FX table in the repo with its date. Sample mix **(M)**: 370 USD, 33 GBP,
   4 EUR; 297 yearly, 65 hourly, 41 weekly.
 - **Location:** country names → ISO-2; region tags from the location strings ("Remote - European
-  Union", "Remote | Worldwide", "Remote (USA)") by rules.
+  Union", "Remote | Worldwide", "Remote (USA)") by rules. **`Worldwide` needs a location that really
+  says anywhere** (PR 2d): "Anywhere in France", "US - Anywhere" and "Global HQ, New York, NY" get
+  their country and no `Worldwide`. The tag goes only when the word is joined to places, every one of
+  them is in the country and region tables, and the job carries their tags. An unknown place
+  ("Iberia", "the EEA", "the Nordics"), an exclusion, a list ("US, Canada, Worldwide") or anything
+  unclear keeps it. Rule: `reallyAnywhere` in `src/lib/normalise/location.ts`.
 - **Workplace:** `workplaceType`, else `isRemote`, else a "remote" match in the location, else null.
 - **Seniority:** rules on the title (intern, junior, mid, senior, staff, principal, lead, manager,
   director, vp/head). The idea is ported from fafo's sweep, the code is rewritten in TypeScript.
@@ -332,7 +337,9 @@ query ─┬─ Haiku: filters + keywords ──┐
   jobs with no country and no region tag: "Remote", but also a city the rules don't know ("Remote -
   Boise"). Alone it narrows nothing.
 - Country/region: passes when any country or region tag matches. `Worldwide` matches every region,
-  and a job tagged `Worldwide` passes every location filter. **A country filter also matches the
+  and a job tagged `Worldwide` passes every location filter, so the tag is given only to a location
+  that says anywhere (§5.4; rows stored before PR 2d keep the old tag until they are crawled with
+  `--refetch`, §5.3). **A country filter also matches the
   region tags that contain it** (CTO, 2026-12-12, PR 5 review): a job tagged `EU`, `Europe` or `EMEA`
   passes a filter for PT; `Americas` passes US; `UK`, `Europe` and `EMEA` pass GB; CH passes `Europe`
   but not `EU`. Both directions read one table, `src/lib/normalise/regions.ts`.
@@ -394,7 +401,7 @@ query ─┬─ Haiku: filters + keywords ──┐
 3. **Retrieve.** Embed the three queries (Voyage, `query`), run §7 for each inside the visitor's
    chips and the place, fuse with RRF, group by job, at most 2 jobs per company → **top 8 jobs**. With
    a place in force, remote ads with no place tag are kept (`includeUnknownLocation`, §7), and a job
-   tagged Worldwide only because its location says "Anywhere in France" is dropped when every place it
+   tagged Worldwide (before PR 2d, §5.4) only because its location says "Anywhere in France" is dropped when every place it
    names is known and none includes the person's. Any other Worldwide tag the location text doesn't bear
    out settles nothing: the facts sentence says so and the model judges. With `place`, each
    ad's residence passage (§14) is read too, for at most 1.5 s.

@@ -24,6 +24,15 @@ describe("locationLine: the card's location, and what passed the location filter
     expect(locationLine(card, germany)).toBe("Canada · also Worldwide");
   });
 
+  // PR 2d (#117): the new app reads rows tagged by the old normaliser until they are crawled again.
+  it("'Anywhere in France' never reads 'also Worldwide', with the old tags or the new ones", () => {
+    const filter = (countries: string[]) => ({ countries, regions: [] });
+    const old = { location: "Anywhere in France", countries: ["FR"], regions: ["Worldwide"] };
+    const now = { ...old, regions: [] };
+    for (const card of [old, now]) for (const c of ["FR", "PT"]) expect(locationLine(card, filter([c]))).toBe("Anywhere in France");
+    expect(locationLine({ ...now, countries: ["FR", "PT"] }, filter(["PT"]))).toBe("Anywhere in France · also Portugal");
+  });
+
   it("the text alone when it already shows why the job passed", () => {
     expect(locationLine({ location: "Berlin, Germany", countries: ["DE"], regions: [] }, germany)).toBe("Berlin, Germany");
     expect(locationLine({ location: "Remote - EU", countries: [], regions: ["EU"] }, germany)).toBe("Remote - EU");
