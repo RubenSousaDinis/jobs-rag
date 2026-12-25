@@ -75,8 +75,9 @@ before that second look, so a run that had ended now shows its ending.
 By then the other run may have finished well. The question belongs before each try.
 
 **Who marked it dead must not matter.** The next holder of the lock marks dead rows as `failed`. That
-can be the embedding script, not a crawl, and it must not cancel the catch-up. So a row marked "interrupted" counts the same. A restart
-does not run again a crawl that failed on its own: it would probably fail again.
+can be the embedding script, not a crawl, and it must not cancel the catch-up. So a row marked
+"interrupted" counts the same. A restart does not run again a crawl that failed on its own: it would
+probably fail again.
 
 **A limit for the failure you had in mind.** Our first version limited only killed crawls. When the
 database drops its connections, the crawl can still write a plain `failed`, and that path had no limit.
