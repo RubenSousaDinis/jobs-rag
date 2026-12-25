@@ -22,3 +22,9 @@ export const READING_WORDS = {
   readingStage: "Reading your sentence",
   readingThen: "then searching the jobs",
 } as const;
+
+/** While the page asks once more for a search the service didn't answer (PR 7j). */
+export const RETRY_WORDS = {
+  stage: "Still trying",
+  then: "the search service did not answer, so this page is asking once more",
+} as const;

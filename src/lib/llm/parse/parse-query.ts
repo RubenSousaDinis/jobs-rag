@@ -71,6 +71,8 @@ export type ParseQueryResult =
       model: string;
       /** The llm_usage row and its cost; null on a cache hit, which costs nothing. */
       call: { usageId: number; costUsd: string } | null;
+      /** In the cache now, so the same sentence can be read again without a call. */
+      cached: boolean;
     })
   | (ParseFields & { ok: false; failure: ParseFailure; message: string });
 
@@ -213,7 +215,7 @@ export async function parseQuery(deps: ParseDeps, rawQuery: string, opts: ParseQ
   if (!opts.noCache) {
     try {
       const hit = await readCache(deps, key);
-      if (hit) return { ok: true, source: "cache", model: PARSE_MODEL, call: null, ...success(query, hit.output, hit.dropped) };
+      if (hit) return { ok: true, source: "cache", model: PARSE_MODEL, call: null, cached: true, ...success(query, hit.output, hit.dropped) };
     } catch (error) {
       // A broken cache read is not a reason to skip the parse; the ledger decides whether to call.
       report(error);
@@ -261,12 +263,14 @@ export async function parseQuery(deps: ParseDeps, rawQuery: string, opts: ParseQ
   }
 
   // Only a valid parse is cached: every failure above returned before this line.
+  let cached = false;
   if (!opts.noCache) {
     try {
       await writeCache(deps, key, query, { output: read.output, dropped: read.dropped });
+      cached = true;
     } catch (error) {
       report(error);
     }
   }
-  return { ok: true, source: "model", model: result.value.model, call: { usageId: result.usageId, costUsd: result.costUsd }, ...fields };
+  return { ok: true, source: "model", model: result.value.model, call: { usageId: result.usageId, costUsd: result.costUsd }, cached, ...fields };
 }

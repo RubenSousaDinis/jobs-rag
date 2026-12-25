@@ -160,7 +160,7 @@ The full description is **not** stored on `jobs`; its text lives once, in `chunk
 - `term_stats(word PK, ndoc)` + a one-row chunk count. Rebuilt after each crawl (§7).
 - `query_cache(hash PK, model, text, embedding halfvec(512), parsed jsonb, created_at)`.
 - `llm_usage(id, at, kind, model, input_tokens, output_tokens, cache_read, cache_write, cost_usd, ms, outcome, ip_hash)`.
-- `rate_limits(key, window_start, count)`, PK `(key, window_start)`.
+- `rate_limits(key, window_start, count)`, PK `(key, window_start)`. Also holds the search page's one free retry (PR 7j): a `search_retry:` key, an HMAC of the visitor's daily hash and the search, usable once, for one to two minutes (§11).
 - `page_loads(day, path, referrer, loads)`, PK `(day, path, referrer)`: page loads a UTC day (§11). `referrer` is a site's hostname, an Android app's package name, or one of `(none)`, `(own)`, `(unreadable)`, `(other)`. At most 200 outside sites and apps a day, a few more when loads arrive together; the rest are `(other)` (PR 13e). App database only.
 - `crawl_runs(id, started_at, finished_at, status, tenants, ok, not_modified, failed, jobs_added, jobs_updated, jobs_deleted, chunks_embedded, embed_tokens, error, kind, ceiling_reached)`. `kind` is `crawl` or `embed` (null on rows from before PR 11a: `tenants = 0` reads as `embed`); `embed_tokens` is written as each Voyage call returns, and its sum is what `VOYAGE_TOKEN_CEILING` caps (PR 11a).
 - Schema `eval`: frozen copies `eval.jobs`, `eval.chunks` (§10).
@@ -461,6 +461,10 @@ The answer model is an env var; `llm_usage` records which model actually answere
 | CV match | 3 / day | 30 / day | "Today's matches are used up" |
 | Any page | Vercel's DDoS mitigation + up to 3 WAF rules on Hobby **(D)** | | |
 
+A search the search service didn't answer may be repeated once without a slot (PR 7j). The server
+grants it, and only to a search that paid one, so while the service is failing a script can get two
+searches per slot at most: 240 an hour per address, 40,000 a day in all.
+
 A CV match takes its slot before the first model call. The address gets the slot back when the match
 fails on our side: the profile call times out, errors (any status) or can't be reached; the budget or
 the ledger refuses that call; or search is down. A CV the model refuses, an unusable profile, filters
@@ -490,7 +494,8 @@ the search rejects and "no jobs" still count (issues #179 and #43).
 | CV-derived profile and CV embeddings | **No** | Same. The query cache is bypassed for CV-derived queries. |
 | The match result | **No** | Returned to the browser only. |
 | Search queries | Yes, text only | In `query_cache`, with no IP, session or timestamp finer than a day. Used for caching and for growing the gold set. |
-| IP address | No | Only a salted HMAC, in two places: the rate-limit counters and each usage row. The salt rotates daily, so hashes can't be joined across days. |
+| A failed search's free retry | Yes, as a hash | In `rate_limits`, only when the search service didn't answer (PR 7j): an HMAC, with the site's secret, of the day's visitor hash and the search (words and filters), the time to the minute, and whether it was used. Usable for one to two minutes. Each new one deletes up to 100 run-out ones; the first search, reading or match of a new UTC day deletes all from earlier days. With no later traffic a row stays until there is some. |
+| IP address | No | Only a salted HMAC, in two places: the rate-limit counters and each usage row. It is also an input of the free retry's hash (above). The salt rotates daily, so hashes can't be joined across days. |
 | Usage counters | Yes | Per model call: its time (to the millisecond as built; PR 13 decides whether it needs to be that fine), its kind (reading a search or matching a CV), tokens, cost, latency, model, outcome, and that day's HMAC of the IP. Never the text. |
 | Page loads | Yes, as counts | In `page_loads`: about how many loads per UTC day, path and referring site or app (its hostname or package name) (PR 13e, #10). Counted only while `PAGE_LOADS=on` (§14). No IP or hash of it, no cookie, no user agent, no query string, nothing finer than a day. The user agent is read to leave crawlers out, and not stored or logged. |
 
@@ -639,8 +644,10 @@ browser ─ Vercel: pages, rate limits, both LLM steps
   (plain JSON, validated by zod on both sides) travel over HTTPS.
 - **Crawl and embedding** run on a schedule next to the corpus database (§5.3).
 - **When the service is down or slow** (5 s timeout): a typed `unavailable` result, and the page
-  says search is temporarily down. The search's limit slot already taken is not given back; a CV
-  match's is (§11).
+  says search is temporarily down. With JavaScript the page then asks once more by itself, without a
+  second limit slot, when the service was slow or unreachable (PR 7j); after a full page load the
+  failure shows for a moment first. The search's limit slot already taken is not given back; a CV match's
+  is (§11).
 - **Client IP for the limits:** read from the header Vercel sets itself. PR 1b proves a visitor
   can't forge it.
 - **To measure in PR 1b:** what the hop Vercel → tunnel → service adds to a search (E: 30–100 ms),

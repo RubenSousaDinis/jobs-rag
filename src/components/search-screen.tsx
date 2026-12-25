@@ -59,7 +59,7 @@ function Skeleton() {
 /** "Try again": the same address, loaded again. A link, so it works without JavaScript too. */
 function TryAgain({ href, className }: { href: string; className: string }) {
   return (
-    <a className={className} href={href}>
+    <a className={className} href={href} data-try-again="">
       Try again
     </a>
   );
@@ -211,7 +211,7 @@ export function SearchScreen({
   const checked = result ? checkedLine(checkedAt, now) : null;
   const sortable = result !== null && emptyState(result) === null;
   return (
-    <SearchStateProvider q={address.q} filters={result ? result.filters : address.filters} reads={reading.reads} reading={view} sort={address.sort}>
+    <SearchStateProvider q={address.q} filters={result ? result.filters : address.filters} reads={reading.reads} reading={view} sort={address.sort} retry={run.kind === "unavailable" ? (run.retry ?? null) : null}>
       <PendingMain>
         <h1 className="vh">{address.q ? `Search results for ${address.q}` : "Search"}</h1>
         <div className="split">
