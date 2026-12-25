@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
  * config at build time without running the file (see api/match/route.ts). Hobby allows up to 300 s
  * with Fluid compute (PR 10l body cites the page). route.test.ts checks the sum.
  */
-export const maxDuration = 100;
+export const maxDuration = 102;
 
 export async function GET(request: Request): Promise<Response> {
   const env = process.env;

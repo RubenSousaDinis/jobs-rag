@@ -165,6 +165,15 @@ export class SearchInputError extends Error {
   }
 }
 
+/** A country code of the closed list, upper-cased, or null. The match checks the CV's country with it too (PR 10q). */
+export function knownCountry(value: string): string | null {
+  const code = value.trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(code) && Object.hasOwn(COUNTRY_NAMES, code) ? code : null;
+}
+
+/** A region of the closed list, or null. */
+export const knownRegion = (value: string): Region | null => (inList(REGIONS)(value) ? value : null);
+
 // C0 and C1 control characters (Unicode category Cc), tab and newlines included. Postgres text can't
 // hold NUL at all (`invalid byte sequence for encoding "UTF8": 0x00`), and none of them means
 // anything in a search. Replaced with a space, not rejected: a query pasted from a PDF or derived
@@ -194,7 +203,7 @@ export function parseSearchRequest(input: unknown): ParsedRequest {
   const countries = keep(
     "countries",
     f.countries.map((c) => c.trim().toUpperCase()),
-    (v): v is string => /^[A-Z]{2}$/.test(v) && v in COUNTRY_NAMES,
+    (v): v is string => knownCountry(v) !== null,
     dropped,
   );
   const filters: Filters = {
@@ -218,7 +227,7 @@ export function parseSearchRequest(input: unknown): ParsedRequest {
 }
 
 /** True when no filter narrows anything (the toggles alone narrow nothing). */
-export function hasFilters(f: Filters): boolean {
+export function hasFilters(f: Pick<Filters, "salaryMinEur" | "postedWithinDays"> & Record<"workplace" | "countries" | "regions" | "functions" | "seniority" | "employmentTypes" | "companies", readonly string[]>): boolean {
   return (
     f.workplace.length > 0 ||
     f.countries.length > 0 ||

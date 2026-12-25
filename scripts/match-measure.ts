@@ -378,6 +378,7 @@ const readPlaceAnswers = (v: PlaceVersion): PlaceAnswer[] => (existsSync(placeFi
 
 /** Stands in for the search: every derived query finds the invented place ads, in the same order. */
 const placeSearch = (set: PlaceSet) => ({
+  residence: async () => ({ ok: true as const, passages: [] }),
   async search(): Promise<SearchOutcome> {
     const jobs = placeCards(set);
     // Only what retrieve.ts reads of a result.

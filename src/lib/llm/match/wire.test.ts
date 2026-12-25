@@ -23,7 +23,7 @@ const spend: MatchSpend = {
   ],
   totalUsd: "0.078600",
 };
-const profile = { titles: ["Synthetic Engineer"], seniority: "senior" as const, skills: ["Go"], domains: ["payments"], years: 8, languages: ["English"], searchQueries: ["a", "b", "c"] };
+const profile = { titles: ["Synthetic Engineer"], seniority: "senior" as const, skills: ["Go"], domains: ["payments"], years: 8, languages: ["English"], country: "PT", searchQueries: ["a", "b", "c"] };
 const resetsAt = new Date("2026-12-14T00:00:00.000Z");
 
 // A labelled reason (PR 10h): the whole line in spans, the pair beside it, and a mark on the sentence.

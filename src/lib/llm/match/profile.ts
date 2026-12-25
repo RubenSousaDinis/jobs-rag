@@ -3,9 +3,10 @@
 // Haiku 5.5 reads the redacted CV and returns a small profile, bound to a JSON schema and checked
 // again here, as query → filters is (PR 9a, parse/). The profile has no field for a name or a
 // contact detail, so the schema itself gives the model nowhere to put one. Its one job downstream
-// is `search_queries`: three ways to search the corpus for this person, which become the only
-// thing derived from the CV that leaves for the search service (spec §11). The other fields go
-// back to the visitor's browser and nowhere else.
+// is `search_queries`: three ways to search the corpus for this person. They leave for the search
+// service, and since PR 10q so does `country`, as a filter, when the visitor asks for jobs open to
+// where they live: one code of the closed list, checked here (spec §11). The other fields go back
+// to the visitor's browser and nowhere else.
 //
 // Request shape as in parse/request.ts, from the same claude-api reference: output_config.format
 // with a JSON schema, effort low, no `thinking`, no sampling parameters, no `fallbacks` (Haiku 5.5
@@ -13,6 +14,7 @@
 
 import { z } from "zod";
 import { SENIORITIES, type Seniority } from "../../normalise/enums";
+import { knownCountry } from "../../rag/filters";
 import type { LlmParams } from "../budget";
 import type { MatchResponse } from "./response";
 import { PROFILE_MODEL } from "./constants";
@@ -33,7 +35,7 @@ const stringArray = (description: string) => ({ type: "array", items: { type: "s
 export const PROFILE_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["titles", "seniority", "skills", "domains", "years", "languages", "search_queries"],
+  required: ["titles", "seniority", "skills", "domains", "years", "languages", "country", "search_queries"],
   properties: {
     titles: stringArray("Job titles the person has held or is aiming for, most recent first."),
     seniority: { anyOf: [{ type: "string", enum: [...SENIORITIES] }, { type: "null" }] },
@@ -41,6 +43,7 @@ export const PROFILE_JSON_SCHEMA = {
     domains: stringArray("Industries or problem areas the person has worked in."),
     years: { anyOf: [{ type: "number" }, { type: "null" }], description: "Years of professional experience." },
     languages: stringArray("Human languages the CV says the person speaks."),
+    country: { anyOf: [{ type: "string" }, { type: "null" }], description: "ISO 3166-1 alpha-2 code of the country the person lives in now, or null." },
     search_queries: stringArray("Exactly three job-search queries for this person, each from a different angle."),
   },
 } as const;
@@ -60,6 +63,8 @@ export const profileOutputSchema = z.object({
   domains: shortList(15, 80),
   years: z.number().min(0).max(70).nullable(),
   languages: shortList(15, 40),
+  // Any wrong shape is "no country", never a reason to throw a paid profile away.
+  country: z.string().nullable().catch(null),
   search_queries: z.array(z.string().trim().min(1).max(MAX_SEARCH_QUERY_CHARS)).length(SEARCH_QUERY_COUNT),
 });
 
@@ -70,6 +75,8 @@ export interface Profile {
   domains: string[];
   years: number | null;
   languages: string[];
+  /** Where the person lives now: a code of the closed list the filters use, or null (PR 10q). */
+  country: string | null;
   /** Exactly SEARCH_QUERY_COUNT, contact details removed again (match.ts). */
   searchQueries: string[];
 }
@@ -98,6 +105,7 @@ Answer with the JSON object of the schema:
 - domains: industries or problem areas the person has worked in.
 - years: years of professional experience, from the dates in the CV; null if the CV has no dates.
 - languages: human languages the CV says the person speaks.
+- country: the country the person lives in now, as its ISO 3166-1 alpha-2 code (GB for the United Kingdom); null unless the CV says it. The CV says it when it states where the person lives or is based: an address line, a town at the top, "based in". A town counts when it can only be in one country in this context. It does not follow from where an employer, a client or a school is, from a phone prefix, a language or a nationality, or from a place the person wants to move to or work in. If the CV gives two or more countries as home, or leaves it unclear, write null.
 - search_queries: exactly three job-search queries, in English, each a phrase of 5 to 25 words that a job ad for this person would match. Make them different: one from the person's main role and skills, one from their domain, one from what they could do next.
 
 Rules:
@@ -158,6 +166,8 @@ export function readProfileResponse(response: MatchResponse): ReadProfile {
     if ((SENIORITIES as readonly string[]).includes(p.seniority)) seniority = p.seniority as Seniority;
     else dropped.push(`seniority: ${JSON.stringify(p.seniority)}`);
   }
+  const country = p.country === null ? null : knownCountry(p.country);
+  if (p.country !== null && country === null) dropped.push(`country: ${JSON.stringify(p.country.slice(0, 40))}`);
   return {
     ok: true,
     profile: {
@@ -167,6 +177,7 @@ export function readProfileResponse(response: MatchResponse): ReadProfile {
       domains: p.domains,
       years: p.years,
       languages: p.languages,
+      country,
       searchQueries: p.search_queries,
     },
     dropped,

@@ -14,6 +14,7 @@ import {
   answerFor,
   captureConsole,
   fakeMatchClient,
+  searchOnly,
   inProcessSearch,
   isAnswer,
   MARKED_CV,
@@ -146,7 +147,7 @@ describe("a match that works", () => {
     const seen: SearchRequestInput[] = [];
     const recording = () => {
       const real = inProcessSearch(tdb.sql);
-      return { search: (i: SearchRequestInput) => (seen.push(structuredClone(i)), real.search(i)) };
+      return searchOnly((i: SearchRequestInput) => (seen.push(structuredClone(i)), real.search(i)));
     };
     const { client } = fakeMatchClient();
     await linesOf(await handleMatchPost(post({ cv: TEST_CV, filters: { countries: ["PT"], workplace: ["remote"] } }), deps(client, { search: recording })));

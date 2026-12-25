@@ -16,7 +16,7 @@ import { sentBlocks, type AnswerRequest } from "./answer-request";
 import type { MatchClient, MatchRequest } from "./match";
 import { PROFILE_MODEL } from "./profile";
 import type { MatchContentBlock, MatchResponse, SearchResultCitation } from "./response";
-import type { MatchJob } from "./retrieve";
+import type { MatchJob, MatchSearch } from "./retrieve";
 
 let seq = 0;
 
@@ -102,6 +102,7 @@ export function matchJob(n: number, over: Partial<JobCard> = {}): MatchJob {
     queryRanks: [n, null, null],
     score: 1 / (60 + n),
     facts: factsText({ company: c.company.name, title: c.title, location: c.location, workplace: "remote", employmentType: "FullTime" }),
+    places: [],
     passages: (c.matchedChunks ?? []).map((m) => ({ chunkId: m.id, section: m.section, text: m.text })),
   };
 }
@@ -154,6 +155,7 @@ export const PROFILE_OUTPUT = {
   domains: ["payments"],
   years: 8,
   languages: ["Portuguese", "English"],
+  country: null as string | null,
   search_queries: ["senior backend engineer building payment APIs in Go", "payments infrastructure engineer PostgreSQL Kafka", "staff engineer distributed systems fintech"],
 };
 
@@ -171,6 +173,9 @@ export const standInEmbedder: QueryEmbedder = async (text) => ({ embedding: stan
 export function inProcessSearch(sql: Sql, embedder: QueryEmbedder | null = standInEmbedder, onError: (e: unknown) => void = () => {}): SearchClient {
   return createSearchClient({}, { deps: () => ({ sql, embedder, now: () => new Date(CORPUS_DATE) }), onError });
 }
+
+/** A search with this `search` and no residence passages: what a service older than PR 5ag gives. */
+export const searchOnly = (search: SearchClient["search"]): MatchSearch => ({ search, residence: async () => ({ ok: true, passages: [] }) });
 
 /** Queries that find jobs in the synthetic corpus by their words. */
 export const QUERIES = ["Flutter developer building mobile apps in Dart", "Kotlin or Swift platform channel mobile", "OCaml compiler engineer"];

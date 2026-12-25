@@ -15,7 +15,7 @@
 // Privacy (spec §11), and what keeps it:
 //   - The CV lives in this function's memory for one request. It is passed to Anthropic (profile,
 //     answer) after redaction, and to nothing else. The search service gets only the three derived
-//     queries, redacted again, and the visitor's filters (retrieve.ts). No SQL statement in this
+//     queries, redacted again, and the filters (retrieve.ts). No SQL statement in this
 //     path holds it: the ledger rows (llm_usage) and the limit rows (rate_limits) are kind, model,
 //     tokens, cost, a daily-rotating IP hash and counters.
 //   - Errors are logged by kind, never by message: a client error can carry the request body, and
@@ -23,6 +23,9 @@
 //     handed to the ledger and the limiter are wrapped the same way.
 //   - The outcome holds the profile and the answer: it goes back to the visitor's own browser and
 //     is not stored. The page renders it as escaped text (spec §20.5).
+//   - Since PR 10q the country the CV says the person lives in can also reach the search service, as a
+//     filter, when the request asks for it (`place`). It is one code of the closed list, checked in
+//     profile.ts, and no other field of the profile goes with it.
 //
 // When is the day's match counted? At the start, after the CV passes the guard and before the first
 // model call. Whether a match that fails later keeps it depends on whose fault the failure is.
@@ -39,8 +42,12 @@
 //   Kept, because the visitor's own input can cause it at will, after a paid call: the model refuses
 //   the CV, its profile is unusable, the search calls the filters `invalid_input`. Given back, those
 //   would let one address try without limit and use up the site's day.
-//   Kept too: a failure at the answer step, because the visitor still gets the jobs; no jobs found,
-//   which is a result; and an internal fault after the slot was taken (a bug), unless the slot had
+//   Given back too, for a result (PR 10q): no jobs, when the place alone is why. That means a place in
+//   force, no filter set by hand, and the same searches finding jobs without the place. A visitor can
+//   cause it at will by picking a country, after the paid profile call, so an address gets it back
+//   at most EMPTY_GIVE_BACKS_PER_DAY times a day; after that, or if that count can't be read, it counts.
+//   Kept too: a failure at the answer step, because the visitor still gets the jobs; no jobs found
+//   for any other reason, which is a result; and an internal fault after the slot was taken (a bug), unless the slot had
 //   already gone back.
 //
 // Only the address's slot goes back. The site's slot stays for every match that took one. The ledger
@@ -49,11 +56,10 @@
 
 import type { Sql } from "postgres";
 import { describeRefusal } from "../../limits/messages";
-import { giveBackAddressSlot, limitRequest } from "../../limits/rate-limit";
+import { giveBackAddressSlot, limitRequest, takeEmptyGiveBack } from "../../limits/rate-limit";
 import type { Refusal } from "../../limits/refusal";
 import { LIMITS } from "../../limits/rules";
-import type { SearchClient } from "../../search/client";
-import { ANSWER_TIMEOUT_MS, PROFILE_TIMEOUT_MS } from "./constants";
+import { ANSWER_TIMEOUT_MS, PROFILE_TIMEOUT_MS, RESIDENCE_TIMEOUT_MS } from "./constants";
 import { CV_EMPTY, cvTooLong, HEADINGS } from "./words";
 import { errorKind } from "../../search/error-kind";
 import { budgetAllows, callClaude, planCall, type BudgetDeps, type LlmClient, type LlmKind } from "../budget";
@@ -64,7 +70,8 @@ import { parseAnswer, type JobAssessment, type ParsedAnswer } from "./parse-answ
 import { buildProfileRequest, readProfileResponse, type Profile, type ProfileInvalidDetail, type ProfileRequest } from "./profile";
 import { guardCv, redactContacts, type CvRefusal, type Redaction } from "./redact";
 import type { MatchResponse } from "./response";
-import { retrieve, type MatchJob, type MatchPassage, type MatchSearchMode, type SearchCounts, type VisitorFilters } from "./retrieve";
+import { decidePlace, filtersFor, limitsOf, narrowsByHand, type PlaceRequest, type WorkPlace } from "./place";
+import { retrieve, withResidence, type MatchJob, type MatchPassage, type MatchSearch, type MatchSearchMode, type SearchCounts, type VisitorFilters } from "./retrieve";
 
 // The timeouts live in constants.ts (the match page prints them); re-exported for the code and tests
 // that import them from here.
@@ -115,13 +122,13 @@ export interface MatchDeps {
   clock: { now(): number };
   /** The Anthropic client's `messages.create`, or a fake with that shape (PR 10b adds the real one). */
   client: MatchClient;
-  search: Pick<SearchClient, "search">;
+  search: MatchSearch;
   /** Default: one console.error line with the step and the kind. */
   onError?: (event: MatchErrorEvent) => void;
   /** Each step's start and end, for a streamed progress line. A listener that throws is ignored. */
   onStep?: (event: MatchStepEvent) => void;
   /** Tests only. */
-  timeouts?: { profileMs?: number; answerMs?: number };
+  timeouts?: { profileMs?: number; residenceMs?: number; answerMs?: number };
   /**
    * Scripts only (scripts/match-measure.ts, PR 10b): the caps of a measurement's own ledger. The
    * route can't set it (MatchRouteDeps has no such field), so the app always runs on BUDGET_CAPS.
@@ -140,6 +147,8 @@ export interface MatchInput {
   cv: string;
   /** The visitor's chips: the same filters a search takes. */
   filters?: VisitorFilters;
+  /** Where the person can work from (PR 10q). Absent: no place is decided, searched by or reported. */
+  place?: PlaceRequest;
   /** The visitor's address, as the request handler read it; hashed by the limiter, never stored. */
   ip: string | null;
 }
@@ -158,6 +167,17 @@ export interface MatchSpend {
   calls: MatchCall[];
   /** Sum of the calls' costs, in dollars, six decimals. A call that failed is in the ledger, not here. */
   totalUsd: string;
+}
+
+/**
+ * The place a match used (place.ts), with what the search confirmed: `unplacedIncluded` is true only
+ * when the service said it also searched the remote ads with no place tag.
+ */
+export type UsedPlace = Exclude<WorkPlace, { from: "anywhere" | "no_country" }> & { unplacedIncluded: boolean } | Extract<WorkPlace, { from: "anywhere" | "no_country" }>;
+
+function usedPlace(place: WorkPlace | null, unplacedIncluded: boolean): { place?: UsedPlace } {
+  if (!place) return {};
+  return { place: place.from === "anywhere" || place.from === "no_country" ? place : { ...place, unplacedIncluded } };
 }
 
 /** What the guard removed, for the line "We removed 1 e-mail address and 1 link before sending". */
@@ -184,7 +204,7 @@ export interface MatchedJob {
   rank: number;
   /** Rank of the job in each derived query's results, null where absent (the panel). */
   queryRanks: (number | null)[];
-  /** The ad's passages sent to the model; the excerpts shown when the answer failed. */
+  /** The ad's passages sent to the model, the residence passage last when it was added; the excerpts shown when the answer failed. */
   excerpts: MatchPassage[];
   /** This site's facts sentence for the job, as sent. Never shown as the ad's words. */
   facts: string;
@@ -243,6 +263,7 @@ export type MatchOutcome =
       removed: RemovedCounts;
       profile: Profile;
       searches: SearchCounts;
+      place?: UsedPlace;
       spend: MatchSpend;
       limit: MatchLimit;
       timings: MatchTimings;
@@ -253,10 +274,13 @@ export type MatchOutcome =
   | {
       status: "no_jobs";
       message: string;
+      /** False when the address got its slot back because the place alone left no jobs (header, PR 10q). */
+      counted: boolean;
       removed: RemovedCounts;
       profile: Profile;
       searchMode: MatchSearchMode;
       searches: SearchCounts;
+      place?: UsedPlace;
       spend: MatchSpend;
       limit: MatchLimit;
       timings: MatchTimings;
@@ -284,6 +308,7 @@ export type MatchOutcome =
       searchMode: MatchSearchMode;
       /** Fewer answered than asked: the jobs come from the searches that did (issue #179). */
       searches: SearchCounts;
+      place?: UsedPlace;
       spend: MatchSpend;
       limit: MatchLimit;
       timings: MatchTimings;
@@ -518,23 +543,38 @@ async function run(
   const profile: Profile = { ...read.profile, searchQueries: read.profile.searchQueries.map((q) => redactContacts(q).text) };
 
   // 6. Retrieve. CV-derived searches don't count against the search limit: the match has its own.
+  // The place is decided here, once; the search, the model and the outcome all read this value.
+  const place = input.place ? decidePlace(input.place, input.filters, profile.country) : null;
+  const filters = place ? filtersFor(place, input.filters) : input.filters;
   const endSearch = begin("search");
-  const found = await retrieve(deps.search, profile.searchQueries, input.filters);
+  const found = await retrieve(deps.search, profile.searchQueries, filters, place);
   if (!found.ok) {
     endSearch("failed");
     log({ step: "search", kind: found.reason });
     // Search being down is a failure on our side: the address gets its slot back. Not for
     // `invalid_input`, which the visitor's filters can cause at will after a paid profile call.
     if (found.reason === "unavailable") await giveBack();
-    return { status: "failed", step: "search", failure: { reason: found.reason }, message: MESSAGES.searchFailed, counted: state.counted, removed, profile, searches: found.searches, spend, limit, timings: timed() };
+    return { status: "failed", step: "search", failure: { reason: found.reason }, message: MESSAGES.searchFailed, counted: state.counted, removed, profile, searches: found.searches, ...usedPlace(place, false), spend, limit, timings: timed() };
   }
-  endSearch("done");
+  const used = usedPlace(place, found.unplacedIncluded);
   if (found.jobs.length === 0) {
-    return { status: "no_jobs", message: MESSAGES.noJobs, removed, profile, searchMode: found.mode, searches: found.searches, spend, limit, timings: timed() };
+    if (place && limitsOf(place) && !narrowsByHand(input.filters) && ipHash !== null) {
+      // Is the place the reason? The same searches without it say. Then the day's cap (header).
+      const without = await retrieve(deps.search, profile.searchQueries, input.filters);
+      if (without.ok && without.jobs.length > 0) {
+        if (await takeEmptyGiveBack({ sql: deps.sql, clock: deps.clock, onError: (e) => log({ step: "limit", kind: errorKind(e) }) }, ipHash)) await giveBack();
+      }
+    }
+    endSearch("done");
+    return { status: "no_jobs", message: MESSAGES.noJobs, counted: state.counted, removed, profile, searchMode: found.mode, searches: found.searches, ...used, spend, limit, timings: timed() };
   }
 
+  // Only a request with a place reads the residence passages: without one, a match sends what it always did.
+  const jobs = place ? await withResidence(deps.search, found.jobs, deps.timeouts?.residenceMs ?? RESIDENCE_TIMEOUT_MS) : found.jobs;
+  endSearch("done");
+
   const jobsWithout = (assessments: (JobAssessment | null)[] | null): MatchedJob[] =>
-    found.jobs.map((j, i) => ({
+    jobs.map((j, i) => ({
       job: j.card,
       rank: j.rank,
       queryRanks: j.queryRanks,
@@ -542,14 +582,14 @@ async function run(
       facts: j.facts,
       assessment: assessments?.[i] ?? null,
     }));
-  const base = { removed, profile, profileDropped: read.dropped, searchMode: found.mode, searches: found.searches, limit };
+  const base = { removed, profile, profileDropped: read.dropped, searchMode: found.mode, searches: found.searches, ...used, limit };
 
   // 7. Answer.
   const endAnswer = begin("answer");
   const answered = await budgetedCall(
     budget,
     "cv_answer",
-    buildAnswerRequest(found.jobs, cv, answerModel),
+    buildAnswerRequest(jobs, cv, answerModel, place),
     ipHash,
     deps.timeouts?.answerMs ?? ANSWER_TIMEOUT_MS,
     log,
@@ -559,7 +599,7 @@ async function run(
     return { status: "matched", jobs: jobsWithout(null), answer: { ok: false, failure: answered.failure, message: MESSAGES.answerFailed }, ...base, spend, timings: timed() };
   }
   spend = addCall(spend, answered.call);
-  const parsed = parseAnswer(answered.response, found.jobs);
+  const parsed = parseAnswer(answered.response, jobs);
   if (!parsed.ok) {
     endAnswer("failed");
     log({ step: "answer", kind: parsed.reason === "model_refused" ? "model_refused" : `invalid_output_${parsed.detail}` });

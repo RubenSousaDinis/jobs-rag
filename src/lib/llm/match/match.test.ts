@@ -36,6 +36,7 @@ import {
   PROFILE,
   profileResponse,
   QUERIES,
+  searchOnly,
   standInEmbedder as embedder,
   tableHits as hitsIn,
   TEST_CV as CV,
@@ -263,7 +264,7 @@ describe("the search service receives the three derived queries and the filters,
   it("the exact payload of every search, with the visitor's filters", async () => {
     const seen: SearchRequestInput[] = [];
     const real = inProcessSearch();
-    const recording: Pick<SearchClient, "search"> = { search: async (input) => (seen.push(structuredClone(input)), real.search(input)) };
+    const recording = searchOnly(async (input) => (seen.push(structuredClone(input)), real.search(input)));
     const filters = { workplace: ["remote", "hybrid"], countries: ["PT"] };
     const { client } = fake();
     matched(await matchCv(deps(client, { search: recording }), { cv: CV, ip: IP, filters }));
@@ -277,7 +278,7 @@ describe("the search service receives the three derived queries and the filters,
     const { client } = fake((p) =>
       isAnswer(p) ? answerFor(p) : profileResponse({ ...PROFILE, search_queries: ["Flutter dev, mail ana@example.org", "Kotlin via github.com/ana", "OCaml +351 912 345 678"] }),
     );
-    await matchCv(deps(client, { search: { search: async (i) => (seen.push(i), inProcessSearch().search(i)) } }), { cv: CV, ip: IP });
+    await matchCv(deps(client, { search: searchOnly(async (i) => (seen.push(i), inProcessSearch().search(i))) }), { cv: CV, ip: IP });
     expect(seen.map((s) => s.query)).toEqual([`Flutter dev, mail ${PLACEHOLDERS.email}`, `Kotlin via ${PLACEHOLDERS.link}`, `OCaml ${PLACEHOLDERS.phone}`]);
   });
 });
@@ -397,7 +398,7 @@ describe("limits: 3 per address per day, 30 for the site, through PR 8's limiter
 
   it.each<[string, Answer | undefined, Partial<MatchDeps>, "profile" | "search"]>([
     ["profile", apiError(529), {}, "profile"],
-    ["search", undefined, { search: { search: async () => ({ ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" }) } }, "search"],
+    ["search", undefined, { search: searchOnly(async () => ({ ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" })) }, "search"],
   ])("#43: something throws after the %s step gave the slot back: the internal failure says it did not count, and the slot goes back once", async (_name, answer, over, failing) => {
     // One earlier match today, so a second give-back would show as 0.
     await matchCv(deps(fake().client), { cv: CV, ip: IP });
@@ -420,7 +421,7 @@ describe("limits: 3 per address per day, 30 for the site, through PR 8's limiter
   it("#179: a match the search service couldn't serve gives the address its slot back; the site's slot and the Haiku spend stay", async () => {
     const down: SearchOutcome = { ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" };
     const { client } = fake();
-    const o = await matchCv(deps(client, { search: { search: async () => down } }), { cv: CV, ip: IP });
+    const o = await matchCv(deps(client, { search: searchOnly(async () => down) }), { cv: CV, ip: IP });
     expect(o).toMatchObject({ status: "failed", step: "search", counted: false, limit: { max: 3, used: 0 } });
     expect(countedOf(o)).toBe(false);
     expect((await usageRows()).map((r) => r.kind)).toEqual(["cv_profile"]);
@@ -436,7 +437,7 @@ describe("limits: 3 per address per day, 30 for the site, through PR 8's limiter
     nowMs = Date.UTC(2026, 11, 13, 23, 59, 59, 900);
     const down: SearchOutcome = { ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" };
     const { client } = fake();
-    const search = { search: async () => ((nowMs = Date.UTC(2026, 11, 14, 0, 0, 5)), down) };
+    const search = searchOnly(async () => ((nowMs = Date.UTC(2026, 11, 14, 0, 0, 5)), down));
     expect(await matchCv(deps(client, { search }), { cv: CV, ip: IP })).toMatchObject({ counted: false, limit: { used: 0 } });
     const ipRows = await tdb.sql<{ start: string; count: number }[]>`
       select window_start::date::text as start, count from rate_limits where key like 'cv_match:%:ip:%'`;
@@ -446,7 +447,7 @@ describe("limits: 3 per address per day, 30 for the site, through PR 8's limiter
   it("a search refused as invalid_input still counts (the visitor's filters can cause it at will)", async () => {
     const refused: SearchOutcome = { ok: false, reason: "invalid_input", issues: [{ path: ["filters"], message: "bad" }] };
     const { client } = fake();
-    const o = await matchCv(deps(client, { search: { search: async () => refused } }), { cv: CV, ip: IP });
+    const o = await matchCv(deps(client, { search: searchOnly(async () => refused) }), { cv: CV, ip: IP });
     expect(o).toMatchObject({ status: "failed", step: "search", counted: true, limit: { used: 1 } });
     expect(countedOf(o)).toBe(true);
   });
@@ -694,7 +695,7 @@ describe("every failure is a typed outcome; no model call is retried, a failed s
     const { client, calls } = fake((p) => {
       throw httpError(529, p);
     });
-    const o = await matchCv(deps(client, { search: { search: async (i) => (searched.push(i.query), inProcessSearch().search(i)) } }), { cv: CV, ip: IP });
+    const o = await matchCv(deps(client, { search: searchOnly(async (i) => (searched.push(i.query), inProcessSearch().search(i))) }), { cv: CV, ip: IP });
     expect(o).toMatchObject({ status: "failed", step: "profile", failure: { reason: "api_error", status: 529 }, message: MESSAGES.profileFailed });
     expect(calls).toHaveLength(1);
     expect(searched).toEqual([]);
@@ -724,7 +725,7 @@ describe("every failure is a typed outcome; no model call is retried, a failed s
   it("the search is unavailable: failed at search, no answer call", async () => {
     const down: SearchOutcome = { ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" };
     const { client, answerCalls } = fake();
-    const o = await matchCv(deps(client, { search: { search: async () => down } }), { cv: CV, ip: IP });
+    const o = await matchCv(deps(client, { search: searchOnly(async () => down) }), { cv: CV, ip: IP });
     expect(o).toMatchObject({ status: "failed", step: "search", failure: { reason: "unavailable" }, message: MESSAGES.searchFailed });
     expect(answerCalls()).toHaveLength(0);
   });
@@ -786,7 +787,7 @@ describe("every failure is a typed outcome; no model call is retried, a failed s
     const { client } = fake();
     let n = 0;
     const refused: SearchOutcome = { ok: false, reason: "invalid_input", issues: [{ path: ["filters"], message: "bad" }] };
-    const o = await matchCv(deps(client, { search: { search: async () => (n++, refused) } }), { cv: CV, ip: IP });
+    const o = await matchCv(deps(client, { search: searchOnly(async () => (n++, refused)) }), { cv: CV, ip: IP });
     expect(o).toMatchObject({ status: "failed", step: "search", failure: { reason: "invalid_input" }, searches: { answered: 0, retried: 0 } });
     expect(n).toBe(3);
   });
@@ -879,7 +880,7 @@ describe("every failure is a typed outcome; no model call is retried, a failed s
 
   it("a search client that throws (a bug) is an internal failure, not a throw", async () => {
     const { client } = fake();
-    const o = await matchCv(deps(client, { search: { search: async () => { throw new RangeError("bug"); } } }), { cv: CV, ip: IP });
+    const o = await matchCv(deps(client, { search: searchOnly(async () => { throw new RangeError("bug"); }) }), { cv: CV, ip: IP });
     // The search runs after the slot: the attempt counted, and the outcome says so.
     expect(o).toEqual({ status: "failed", step: "internal", message: MESSAGES.internal, counted: true, limit: { max: 3, used: 1, resetsAt: new Date("2026-12-14T00:00:00.000Z") } });
     expect(events).toEqual([{ step: "internal", kind: "RangeError" }]);
@@ -1006,7 +1007,7 @@ describe("privacy: the marker is in no table and in no log line, on every path",
     {
       name: "the search is down",
       answer: marked,
-      over: { search: { search: async () => ({ ok: false, reason: "unavailable", cause: "search_service", detail: "server_error" }) } },
+      over: { search: searchOnly(async () => ({ ok: false, reason: "unavailable", cause: "search_service", detail: "server_error" })) },
       expected: { calls: 1, ending: "failed search unavailable", events: [{ step: "search", kind: "unavailable" }] },
     },
     {
