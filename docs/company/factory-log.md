@@ -2181,3 +2181,27 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **Spend:** Anthropic $0; Voyage 0 by the factory.
 - **Brief lesson:** when a fake stands in for a program's error output, ask for that output to be recorded from the real program first. It cost one command here.
 - **Now:** nothing is buildable. #96 stays open, blocked by #57.
+
+## 2026-12-25 (build run, 10:28–11:40 UTC): PRs 6e (#105), 5ag (#106) and 7j (#107) merged
+
+- **Frontier:** #101 (an interrupted run's branch), #56 (CEO said yes), #104; #83 done by the CTO in this docs PR. No directives.
+- **PR 6e a blind labelling page (#105, ai-engineer): merged after 1 rejection.** 13 + 8 min.
+  - 27 cards, not 28: the issue's count had some cards twice, and the ranking has changed since.
+  - Rejected for: counts per size in the PR, the lesson and the command's output, which would have told the grader where the cards came from; `--check` passed a third of an export.
+  - CTO: 468 eval tests; a real round on the pilot; invented exports (part, full, one grade lost) exit 1, 0, 1.
+- **PR 5ag place reads (#106, backend-engineer): merged after 1 rejection.** 16 + 15 min, from the saved wip.
+  - Rejected for: the rules scored "You don't need to be based in Berlin" as the strongest kind of restriction, missed "Must be UK-based" and most exclusions, and hostile text could hold the CPU for 15.7 s past the deadline. Three guards had no test.
+  - Its first hand check (20 of 20 right) was on the ads the rules were tuned on. A reviewer with 145 invented sentences found the rest.
+  - CTO: 28 new sentences, 27 right; five break-its fail as they should; a real run of the service on the pilot (200, 401, 400; 150 jobs for Portugal, 181 with the flag).
+- **PR 7j the search page retries once (#107, frontend-engineer): merged after 1 rejection.** 22 + 18 min.
+  - The abuse boundary held from the start. Rejected for: a new stored row that `/about` and the spec didn't mention; retrying a "busy" refusal at once; a second paid reading when the cache write failed; an offer lost after Back.
+  - CTO: 3,898 tests; eight of nine break-its fail (the ninth isn't blocking); a real run of the built app: three searches, two slots, one free retry.
+  - Merged with 5ag it failed the typecheck, though both were green alone. The CTO fixed one test line on the branch.
+- **#83:** lesson 06d's brackets were wrong (averages per question shown as card counts); fixed, with the plain shares recomputed.
+- **Server:** the CTO chat deployed 821e428 during this run and closed #57. Crawl 18 ok (03:17–04:58 UTC, 268k Voyage tokens): three ok days, so #28 is closed.
+- **Not verified:** 5ag on the server; how often the retry saves a real search; the labelling page in Safari or Firefox.
+- **Subagent tokens:** engineers ~303k (5ag), ~182k (6e), ~232k (7j), last totals reported; six review subagents ~601k.
+- **Spend:** Anthropic $0; Voyage 0 by the factory.
+- **What went wrong:** the CTO's 6e brief asked for blindness on the page only, not in the PR and the lesson. The 5ag brief asked for a hand check but not on ads kept out of the tuning.
+- **Brief lesson:** for rules that classify text, ask for a held-out sample and for negations from the start.
+- **Filed:** #108 (CEO: grades), #109 (6f), #110 (deploy wait), #111 (crawl wait), #112 (CEO: watchdog as root).
