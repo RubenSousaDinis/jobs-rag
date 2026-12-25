@@ -101,6 +101,7 @@ of the repair.
   started it 4 to 7.5 hours late (`gh run list --workflow crawl-alarm.yml`). On 12-24 Docker restarted
   at 11:06 and our containers stopped. The alarm failed at 15:06.
 - **A killed crawl can't say it died.** Its row says `running` until the next crawl marks it `failed`.
+  Lesson [11h](11h-is-it-still-running.md) fixes this.
 - **Test at full size, on the real disks, before going live.**
 
 ## Try it

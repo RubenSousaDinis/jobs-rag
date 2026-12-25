@@ -264,9 +264,11 @@ docker compose run --rm service pnpm embed --dry-run    # prints "tokens recorde
 
 The `crawler` service runs `pnpm crawl` every day at 03:17 UTC, next to the database
 (`scripts/crawl-daily.ts`). If the last crawl started more than 24 h ago when it starts, or was
-interrupted (the machine or the container stopped mid-crawl), it crawls at once. An interrupted crawl
-is not run again once 3 crawls have started in the last 24 h, so one that dies every time can't loop:
-with the day's own crawl, at most 4 in 24 h, each under `CRAWL_DAILY_MAX_TOKENS`. If another crawl or
+interrupted (the machine or the container stopped mid-crawl), it crawls at once. The day's crawl may
+always start once; any other start needs fewer than 3 crawls in the last 24 h, so one that dies every
+time can't loop: at most 4 in any 24 h, each under `CRAWL_DAILY_MAX_TOKENS`. Crawls by hand count
+towards the 3 but aren't stopped. A crawl by hand of under half of the boards (`--boards`, `--limit`)
+doesn't count as the day's crawl, nor as an `ok` one for the alarm. If another crawl or
 a `pnpm embed` holds the lock, it tries again every 15 minutes for up to 6 hours, then skips the day
 and says so in one log line. It is off until you turn it on.
 
