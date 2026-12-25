@@ -326,6 +326,8 @@ export interface TextOptions {
    * The jobs' share stands in for it. Absent: 1, as with no filters.
    */
   passFraction?: number;
+  /** The same share without the location filter: how many of a tier's rows a location is checked on. Absent: 1. */
+  passWithoutLocation?: number;
 }
 
 /** Text side: the chunks holding any of the terms, ranked by IDF-weighted matches (textQuery), top SEARCH_DEPTH. */
@@ -399,6 +401,8 @@ export async function tierSize(t: Sql, tier: string): Promise<number | null> {
 export interface TierPlan {
   tsquery: string;
   slice: number;
+  /** Chunks in the whole tier (tierSize); absent when it couldn't be read. */
+  size?: number;
 }
 
 /**
@@ -425,11 +429,11 @@ export function planTiers(tiers: readonly string[], sizes: readonly number[], ca
     const expected = sizes[i]! * passFraction;
     if (expected === 0) continue;
     if (used + expected <= cap) {
-      plan.push({ tsquery: tiers[i]!, slice: 1 });
+      plan.push({ tsquery: tiers[i]!, slice: 1, size: sizes[i]! });
       used += expected;
       continue;
     }
-    plan.push({ tsquery: tiers[i]!, slice: Math.max(0, ((cap - used) * SLICE_HEADROOM) / expected) });
+    plan.push({ tsquery: tiers[i]!, slice: Math.max(0, ((cap - used) * SLICE_HEADROOM) / expected), size: sizes[i]! });
     break;
   }
   return plan;
@@ -465,11 +469,16 @@ export function jobIdBelow(slice: number): string {
  * stand-in, a 13-word CV query read 147k chunks (76k heap pages) to keep 640, 8 s against 0.3 s.
  * A query's SQL text depends only on its tier count, so a pooled service connection gets there by
  * itself; EXPLAIN plans with the values and never shows it. Planning each statement costs ~2 ms.
+ *
+ * No JIT (PR 5ah): the location filter reads `jobs` with a sequential scan, which `enable_seqscan =
+ * off` prices at 10^10 without forbidding it. That passes the cost that switches JIT on, and compiling
+ * took ~250 ms a search on a laptop.
  */
 async function textSettings(t: Sql): Promise<void> {
   await t`select set_config('enable_seqscan', 'off', true), set_config('enable_indexscan', 'off', true),
                  set_config('max_parallel_workers_per_gather', '0', true),
-                 set_config('plan_cache_mode', 'force_custom_plan', true)`;
+                 set_config('plan_cache_mode', 'force_custom_plan', true),
+                 set_config('jit', 'off', true)`;
 }
 
 /** `EXPLAIN (ANALYZE, BUFFERS)` of the text side's statement for these terms, as text lines. */
@@ -603,6 +612,41 @@ export function appendNew<T extends ChunkHit>(first: readonly T[], second: reado
   return [...first, ...second.filter((h) => !seen.has(h.id))].slice(0, SEARCH_DEPTH);
 }
 
+/**
+ * The most rows of a tier whose location is checked by job instead of on the chunk (PR 5ah).
+ *
+ * On the chunk, a location filter costs nothing when the planner reads it from the countries and
+ * regions indexes, and a TOAST read per out-of-line row (22% have their countries there) when it
+ * filters the tier's rows instead: up to 2,300 blocks a search on the 504k stand-in. The planner
+ * doesn't know which columns are out of line, so its costs can't avoid it (raising cpu_tuple_cost
+ * 200-fold changed no plan that mattered). By job, the filter runs once on `jobs`, whose rows are short
+ * enough to keep their arrays inline, and each tier row probes a hash of the passing ids. No TOAST,
+ * but no index either: every row of the tier's slice is read from the heap.
+ *
+ * So by job while that is few rows; above it the planner has always combined the location indexes
+ * with the words' (0 TOAST reads in all 35 bench queries with a location). 15,000: at 40,000, warm times rose
+ * by up to 130 ms (30-odd thousand heap rows) and no more TOAST was saved.
+ */
+export const LOCATION_BY_JOB_MAX_ROWS = 15_000;
+
+/** Whether a tier checks the location by job (LOCATION_BY_JOB_MAX_ROWS). A tier of unknown size doesn't. */
+function locationByJob(tier: TierPlan, filters: Filters, opts: TextOptions): boolean {
+  if (!hasLocation(filters) || tier.size === undefined) return false;
+  return tier.size * tier.slice * (opts.passWithoutLocation ?? 1) <= LOCATION_BY_JOB_MAX_ROWS;
+}
+
+const hasLocation = (f: Filters) => f.countries.length > 0 || f.regions.length > 0;
+
+/** The filters as two sets that together are all of them: the location, and everything else. */
+function splitLocation(f: Filters): { location: Filters; others: Filters } {
+  const { countries, regions, includeUnknownLocation } = f;
+  return {
+    location: { ...NO_FILTERS, countries, regions, includeUnknownLocation },
+    others: { ...f, countries: [], regions: [], includeUnknownLocation: false },
+  };
+}
+const NO_FILTERS: Filters = parseSearchRequest({ query: "x" }).request.filters;
+
 function textQuery(sql: Sql, terms: readonly TextTerm[], plan: readonly TierPlan[], filters: Filters, now: Date, opts: TextOptions = {}) {
   const { requireAll = false, candidates = TEXT_CANDIDATES } = opts;
   const words = terms.map((t) => t.word);
@@ -642,19 +686,29 @@ function textQuery(sql: Sql, terms: readonly TextTerm[], plan: readonly TierPlan
   // rows once it has enough, and a tier it never reaches never runs. Inside the last tier read, the
   // rows come in heap order: see TEXT_CANDIDATES for what that costs the 5f guarantee.
   //
-  // Each chunk once (`distinct on`, PR 5w, #27). The tiers are disjoint, but the index can put one
+  // Each chunk once (`distinct on` its id, PR 5w, #27). The tiers are disjoint, but the index can put one
   // chunk in two of them for a moment: new rows wait in the GIN pending list, and a vacuum moves them
   // to the main index word by word, so a scan meanwhile finds a chunk whole in the list and with some
   // of its words in the index. RRF adds a score per appearance, so those chunks jumped the queue. The
-  // distinct keys are the sort keys, which end in the unique (job_id, hash): no second sort.
+  // distinct used to be over the sort keys, which end in the hash, to save a sort: it compared the hash
+  // of every ranked row, and the toaster stores 26% of hashes out of line (PR 5ah, #55). On the server
+  // each is a random disk read, up to ~200 a search. The final sort reads a hash only to break a tie
+  // between two chunks of one job at one position.
   // Not covered: this runs after the cap. When the words match more than `candidates` chunks, a
   // duplicate still takes a slot, and tierSize counts it, so the set read can change until the
   // vacuum ends, as it does with dead rows.
   // No tier at all (every word in no chunk): one tier that matches nothing keeps the SQL valid.
-  const tiers = (plan.length > 0 ? plan : [{ tsquery: candidateTiers(terms)[0]!, slice: 1 }]).map(
-    (tier) => sql`(
+  const chosen: readonly TierPlan[] = plan.length > 0 ? plan : [{ tsquery: candidateTiers(terms)[0]!, slice: 1 }];
+  const byJob = chosen.map((tier) => locationByJob(tier, filters, opts));
+  const { location, others } = splitLocation(filters);
+  const located = byJob.includes(true)
+    ? sql`located as materialized (select j.id from jobs j where true ${andFilters(sql, location, "j", "jobs", now)}),`
+    : sql``;
+  const tiers = chosen.map(
+    (tier, i) => sql`(
       select c.id, c.job_id, c.position, c.hash, c.tsv from chunks c
-      where c.tsv @@ to_tsquery('simple', ${tier.tsquery}) ${andFilters(sql, filters, "c", "chunks", now)}
+      where c.tsv @@ to_tsquery('simple', ${tier.tsquery}) ${andFilters(sql, byJob[i] ? others : filters, "c", "chunks", now)}
+      ${byJob[i] ? sql`and (c.job_id in (select id from located)) is true` : sql``}
       ${tier.slice < 1 ? sql`and c.job_id < ${jobIdBelow(tier.slice)}::uuid` : sql``}
       ${requireAll ? sql`and c.job_id in (${allTermsJobs(sql)})` : sql``})`,
   );
@@ -664,7 +718,7 @@ function textQuery(sql: Sql, terms: readonly TextTerm[], plan: readonly TierPlan
       from unnest(${words}::text[], ${weights}::float8[], ${rare}::bool[]) as x(w, wt, rare)
     ), q as (
       select to_tsquery('simple', string_agg(quote_literal(w), ' | ')) as query from t
-    ), cand as (
+    ), ${located} cand as (
       select distinct on (u.id) u.* from (
         select * from (${tiers.reduce((a, b) => sql`${a} union all ${b}`)}) a
         limit ${candidates}
@@ -696,43 +750,53 @@ function allTermsJobs(sql: Sql) {
 /**
  * How many chunks with a vector pass the filters, counted only up to the exact-scan threshold:
  * `count(*)` over a `limit`ed subquery stops reading as soon as it has enough, so a filter matching
- * half the corpus costs the same as one matching 5,000. Postgres answers it from the filter
- * columns' indexes (GIN on countries/regions, btree on function, seniority, salary, date) plus a
- * heap check for `embedding is not null`.
+ * half the corpus costs the same as one matching 5,000.
+ *
+ * The filters are read from `jobs`, then the passing jobs' chunks by index (PR 5ah). Filtering
+ * `chunks` gave a sequential scan whenever the planner expected 5,000 passing rows early, and each row
+ * scanned had its countries and regions read, which the toaster had moved out of 22% of rows: on the
+ * 504k stand-in, up to 97k heap pages and 2,600 TOAST reads for one count. This reads about 5,000
+ * chunks whatever the filter. Same number: the crawl writes a job and its chunks' filter columns in
+ * one transaction (crawl/store.ts, writeBoard), and the count is one statement, so one snapshot.
+ *
+ * JIT off: for a narrow filter the estimated cost passes the threshold that turns it on, and
+ * compiling takes longer than counting.
  */
 export async function countCandidates(sql: Sql, filters: Filters, now: Date): Promise<number> {
-  if (!hasLocation(filters)) {
-    const [row] = await sql<{ n: number }[]>`${countCandidatesQuery(sql, filters, now)}`;
-    return row?.n ?? 0;
-  }
   return sql.begin(async (tx) => {
     const t = tx as unknown as Sql;
-    await locationCountSettings(t);
+    await t`select set_config('jit', 'off', true)`;
     const [row] = await t<{ n: number }[]>`${countCandidatesQuery(sql, filters, now)}`;
     return row?.n ?? 0;
   });
 }
 
-const hasLocation = (f: Filters) => f.countries.length > 0 || f.regions.length > 0;
-
-async function locationCountSettings(t: Sql): Promise<void> {
-  await t`select set_config('enable_seqscan', 'off', true), set_config('enable_indexscan', 'off', true),
-                 set_config('plan_cache_mode', 'force_custom_plan', true)`;
-}
-
 /** `EXPLAIN (ANALYZE, BUFFERS)` of countCandidates' statement, as text lines (PR 5t, #184). */
 export async function explainCountCandidates(sql: Sql, filters: Filters, now: Date): Promise<string[]> {
-  const rows = await sql<{ "QUERY PLAN": string }[]>`explain (analyze, buffers) ${countCandidatesQuery(sql, filters, now)}`;
+  const rows = await sql.begin(async (tx) => {
+    const t = tx as unknown as Sql;
+    await t`select set_config('jit', 'off', true)`;
+    return t<{ "QUERY PLAN": string }[]>`explain (analyze, buffers) ${countCandidatesQuery(sql, filters, now)}`;
+  });
   return rows.map((r) => r["QUERY PLAN"]);
 }
 
 function countCandidatesQuery(sql: Sql, filters: Filters, now: Date) {
+  // `offset 0` keeps the lateral a nested loop, chunks looked up job by job: flattened, the planner
+  // may hash the whole chunk table for a filter it guesses to be broad.
   return sql`
     select count(*)::int as n from (
-      select 1 from chunks c
-      where c.embedding is not null ${andFilters(sql, filters, "c", "chunks", now)}
+      select 1 from jobs j
+      cross join lateral (select 1 from chunks c where c.job_id = j.id and c.embedding is not null offset 0) c
+      where true ${andFilters(sql, filters, "j", "jobs", now)}
       limit ${EXACT_SCAN_MAX_CANDIDATES}
     ) s`;
+}
+
+/** What the count stage tells the text side about the filters. No count, or an empty corpus: the defaults. */
+export function textOptionsOf(c: JobCounts | null): TextOptions {
+  if (!c || c.total === 0) return {};
+  return { passFraction: c.passing / c.total, ...(c.passingWithoutLocation === null ? {} : { passWithoutLocation: c.passingWithoutLocation / c.total }) };
 }
 
 export interface JobCounts {
@@ -742,6 +806,8 @@ export interface JobCounts {
   passing: number;
   /** Jobs passing every filter but the salary floor, with no published salary; null unless asked (see below). */
   noSalary: number | null;
+  /** Jobs passing every filter but the location; null without a location filter. Sizes the text side's reads (PR 5ah). */
+  passingWithoutLocation: number | null;
 }
 
 /**
@@ -761,8 +827,8 @@ export interface JobCounts {
  */
 export async function countJobs(sql: Sql, f: Filters, now: Date): Promise<JobCounts> {
   const askNoSalary = f.salaryMinEur !== null && !f.includeNoSalary;
-  const [row] = await sql<{ total: number; passing: number; no_salary: number | null }[]>`${countJobsQuery(sql, f, now)}`;
-  return { total: row?.total ?? 0, passing: row?.passing ?? 0, noSalary: askNoSalary ? (row?.no_salary ?? 0) : null };
+  const [row] = await sql<{ total: number; passing: number; no_salary: number | null; no_location: number | null }[]>`${countJobsQuery(sql, f, now)}`;
+  return { total: row?.total ?? 0, passing: row?.passing ?? 0, noSalary: askNoSalary ? (row?.no_salary ?? 0) : null, passingWithoutLocation: row?.no_location ?? null };
 }
 
 /** `EXPLAIN (ANALYZE, BUFFERS)` of the count stage's statement, as text lines (PR 5l, issue #130). */
@@ -777,10 +843,12 @@ function countJobsQuery(sql: Sql, f: Filters, now: Date) {
   const askNoSalary = f.salaryMinEur !== null && !f.includeNoSalary;
   const passing = filterConditions(sql, f, "j", "jobs", now);
   const others = filterConditions(sql, { ...f, salaryMinEur: null }, "j", "jobs", now);
+  const anywhere = filterConditions(sql, splitLocation(f).others, "j", "jobs", now);
   return sql`
     select count(*)::int as total,
            count(*) filter (where ${all(passing)})::int as passing,
-           ${askNoSalary ? sql`count(*) filter (where ${all(others)} and j.salary_max_eur is null)::int` : sql`null::int`} as no_salary
+           ${askNoSalary ? sql`count(*) filter (where ${all(others)} and j.salary_max_eur is null)::int` : sql`null::int`} as no_salary,
+           ${hasLocation(f) ? sql`count(*) filter (where ${all(anywhere)})::int` : sql`null::int`} as no_location
     from jobs j`;
 }
 
@@ -987,7 +1055,7 @@ export async function search(deps: SearchDeps, input: unknown): Promise<SearchRe
           // With filters, the share of jobs they pass sizes the candidate slice (planTiers). The
           // count runs alongside the terms, so this rarely waits; unfiltered searches don't.
           const counted = hasFilters(f) ? await countPromise : null;
-          const opts: TextOptions = counted && counted.total > 0 ? { passFraction: counted.passing / counted.total } : {};
+          const opts = textOptionsOf(counted);
           const first =
             textVariant === "all-then-any"
               ? await textSideAllThenAny(sql, [...terms.kept, ...terms.dropped], terms.kept, f, now, opts)
