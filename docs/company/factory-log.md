@@ -2205,3 +2205,25 @@ diffs, logs and test output. The engineers ran on Opus and were not the cost.
 - **What went wrong:** the CTO's 6e brief asked for blindness on the page only, not in the PR and the lesson. The 5ag brief asked for a hand check but not on ads kept out of the tuning.
 - **Brief lesson:** for rules that classify text, ask for a held-out sample and for negations from the start.
 - **Filed:** #108 (CEO: grades), #109 (6f), #110 (deploy wait), #111 (crawl wait), #112 (CEO: watchdog as root).
+
+## 2026-12-25 (build run, 11:25–15:00 UTC): PRs 11g (#114), 10q (#115), 10r (#120) and 5ah (#116) merged
+
+- **Frontier:** #55, #102, #41; #103 opened when 10q merged and its engineer was free. No directives; no answers on #108 or #112.
+- **PR 11g lesson 12 finished (#114, frontend-engineer): merged after 1 rejection.** 11 + 6 min.
+  - Rejected for: it blamed 12-22's silence on alarm secrets missing after the repository moved, but the move came four hours after the outage ended.
+  - Two merges had changed the lesson, so its tag needed an entry in `tags.json`: a second PR (#119) and ~15 min in which no other PR's CI could pass.
+- **PR 10q the match knows where you live (#115, ai-engineer): merged after 1 rejection.** 43 + 37 min.
+  - Rejected for: its guard against "Anywhere in France" deleted jobs people could take ("Anywhere in Iberia" for Portugal, "in Africa" for Nigeria); our own facts sentence told the model such jobs were open; one address could get 30 paid profile calls while a search failed; real skill gaps left the Gaps list.
+  - CTO: 32 location cases of my own, all as expected; 42 of 42 break-its; 950 tests.
+- **PR 10r the page's control (#120, frontend-engineer): merged after 1 rejection.** 24 + 30 min.
+  - Rejected for: "Portugal" typed in full, then Enter, sent **Afghanistan**; Enter on an offer after a result started a second match; a tap on "Anywhere" past the open list did nothing. All 4,078 tests, 9 break-its and 196 browser runs were green. A reviewer driving the real page and reading the request body found it.
+  - CTO: built it, ran the committed browser script in Chromium (no failure), four break-its.
+- **PR 5ah slow searches (#116, backend-engineer): merged after 1 rejection.** 66 + 108 min.
+  - The issue's cause (long `tsv` values in TOAST), written by the CTO chat, was wrong. The small columns are what moves out: 26% of chunk hashes, 22% of `countries`.
+  - Rejected for: a scan of all `jobs` per location search (6 → 102 ms warm in one case), a row limit per step instead of per search, and claims about the server that only the stand-in supports.
+  - CTO: 7,500 random comparisons of the final code against the old one, 0 differ; three break-its fail as they should.
+- **Not verified:** anything on the live server (5ah and 5ag need the deploy, #110); a real match through the new control; a real phone, Safari, a screen reader.
+- **Subagent tokens:** engineers ~340k (5ah), ~239k (10q), ~318k (10r), ~202k (11g), last totals reported; seven review subagents ~1,042k.
+- **Spend:** Anthropic $2.06 (10q; cap raised from $2 to $3). Voyage ~550 tokens (45 counted, the rest estimated).
+- **Brief lessons:** for a form, ask for the request body of every way to fill it in, typed in full included. For a guard that removes things, ask for the list of what it must keep. Doubting the issue's cause in the 5ah brief paid off: say which evidence contradicts it.
+- **Filed:** #117 (wrong "Worldwide" tags on plain search), #118 (a crawl killed halfway), #121 (tied cards swap order; waits for #109).
