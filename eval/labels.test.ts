@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RealGoldQuery } from "./gold-real";
-import { answersFromLabels, encodeLabels, parseLabels, type LabelsFile } from "./labels";
+import { answersFromLabels, encodeLabels, labelsChange, parseLabels, type LabelsFile } from "./labels";
 
 const gold: RealGoldQuery[] = [
   { id: "M01", group: "meaning", query: "a", intent: "x" },
@@ -48,5 +48,21 @@ describe("labels", () => {
     expect(loose.ok && loose.noRelevant).toEqual([]);
     expect(strict.ok && strict.answers.get("M01")).toEqual([J(1)]);
     expect(strict.ok && strict.noRelevant).toEqual(["E01"]);
+  });
+
+  it("compare an export with the committed file: what was kept, added, lost or changed", () => {
+    const old = [{ q: "M01", job: J(1), grade: 2 }, { q: "M01", job: J(2), grade: 1 }, { q: "E01", job: J(1), grade: 0 }] as const;
+    const added = { q: "E01", job: J(5), grade: 1 } as const;
+    expect(labelsChange(file([...old]), file([added, ...old]))).toEqual({ kept: 3, added: [added], lost: [], changed: [] });
+    expect(labelsChange(file([...old]), file([{ ...old[0], grade: 0 }, old[1]]))).toEqual({
+      kept: 1,
+      added: [],
+      lost: [old[2]],
+      changed: [{ q: "M01", job: J(1), grade: 0 }],
+    });
+  });
+
+  it("refuse to compare files made for different gold versions", () => {
+    expect(() => labelsChange(file([], "v1"), file([], "v2"))).toThrow(/v2.*v1/);
   });
 });
