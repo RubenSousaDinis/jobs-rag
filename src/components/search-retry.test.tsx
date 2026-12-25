@@ -18,7 +18,6 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const STILL = "Still trying";
 const DOWN = "Search is unavailable right now.";
 const DONE: SearchRun = { kind: "result", result: makeResult(), refusal: null };
-const address = parseAddress({ q: "backend engineer" });
 let n = 0;
 /** A failed search with a retry on offer: a new id each time, as the server gives. */
 const offer = (): SearchRun => ({ kind: "unavailable", retry: `offer-${++n}` });
@@ -28,12 +27,17 @@ const server: { settle(run: SearchRun): void } = { settle: () => {} };
 const answer = (run: SearchRun) => act(async () => server.settle(run));
 
 /** The page as the router drives it: a refresh keeps the old screen until the server's answer lands. */
-function Page({ first }: { first: SearchRun }) {
+function Page({ first, q = "backend engineer" }: { first: SearchRun; q?: string }) {
+  const address = parseAddress({ q });
   const [next, setNext] = useState<Promise<SearchRun> | null>(null);
   router.refresh.mockImplementation(() => {
     setNext(new Promise((resolve) => Object.assign(server, { settle: resolve })));
   });
   return <SearchScreen address={address} run={next ? use(next) : first} href={searchHref(address.q, address.filters)} now={NOW} />;
+}
+function SearchPageFor({ q, run }: { q: string; run: SearchRun }) {
+  const address = parseAddress({ q });
+  return <SearchScreen address={address} run={run} href={searchHref(q, address.filters)} now={NOW} />;
 }
 const show = async (first: SearchRun) => act(async () => render(<Page first={first} />));
 const text = () => document.body.textContent ?? "";
@@ -91,6 +95,27 @@ describe("a failed search the server offers to retry", () => {
     await show(first);
     expect(router.refresh).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("alert").textContent).toContain(DOWN);
+  });
+
+  it("Back to another search, which the server runs again and offers to retry: that one gets its own", async () => {
+    // Back is the router's, not the page's: the same mounted page, another search's answer.
+    const view = await act(async () => render(<SearchPageFor q="search a" run={offer()} />));
+    await act(async () => view.rerender(<SearchPageFor q="search a" run={{ kind: "unavailable" }} />));
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    await act(async () => view.rerender(<SearchPageFor q="search b" run={offer()} />));
+    expect(router.refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("a keyboard user already on Try again keeps a place: main while it retries, the link again after", async () => {
+    const html = renderToString(<Page first={{ kind: "unavailable", retry: "focus-1" }} />);
+    const container = document.createElement("div");
+    document.body.append(container);
+    container.innerHTML = html;
+    container.querySelector<HTMLElement>("a.btn-line")!.focus();
+    await act(async () => render(<Page first={{ kind: "unavailable", retry: "focus-1" }} />, { container, hydrate: true }));
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+    await answer({ kind: "unavailable" });
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: "Try again" }));
   });
 
   it("a new sentence sent while it retries is a search like any other", async () => {

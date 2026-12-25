@@ -1,5 +1,9 @@
 // The page's side of the one free retry (limits/search-retry.ts): the app database, a time limit,
 // and errors that never fail a search. PR 7j, issue #104.
+//
+// Each question waits LIMIT_TIMEOUT_MS at most. `take` runs before every search by meaning and
+// `grant` after one that failed, so a database that is slow but alive can add up to 3 s to a failed
+// search, with or without JavaScript. One that doesn't answer `take` is asked nothing else.
 
 import "server-only";
 import { randomUUID } from "node:crypto";
@@ -9,7 +13,7 @@ import { LIMIT_TIMEOUT_MS } from "../../limits/timeout";
 import type { SearchUnavailable } from "../../search/client";
 import { appSql } from "./search-limit";
 
-export interface SearchRetry {
+interface SearchRetry {
   /** Whether this search is the retry of one that paid. Null: the app database didn't answer. */
   take(ip: string | null, search: unknown): Promise<boolean | null>;
   /** Offers a retry. An id for the page, new each time, or null when there is none to offer. */
@@ -17,13 +21,22 @@ export interface SearchRetry {
 }
 
 /**
- * Whether asking again can help: no answer in time, no connection, or a 5xx. The 5xx counts because
- * the service stops a search at 4 s and says 503, before this app's own 5 s runs out: that is what a
- * slow search looks like from here. A refused secret, a 4xx or an answer that isn't a search result
+ * A 5xx after this long is a search that ran out of time; sooner, it is the service saying no. The
+ * service stops a search at 4 s and answers 503 (src/service/server.ts), before this app's own 5 s
+ * runs out, so 4 s is what a slow search looks like from here. Its "busy" 503 comes at once, and
+ * asking again at once would only add to what it is busy with. 3 s sits below the deadline with a
+ * second to spare, and far above the hop.
+ */
+export const SLOW_ERROR_MS = 3_000;
+
+/**
+ * Whether asking again can help: no answer in time, no connection, or a slow 5xx. `ms` is how long
+ * the search took. A refused secret, a 4xx or an answer that isn't a search result
  * would be the same a second time.
  */
-export function worthRetrying(outcome: SearchUnavailable): boolean {
-  return outcome.cause === "search_service" && (outcome.detail === "timeout" || outcome.detail === "network" || outcome.detail === "server_error");
+export function worthRetrying(outcome: SearchUnavailable, ms: number): boolean {
+  if (outcome.cause !== "search_service") return false;
+  return outcome.detail === "timeout" || outcome.detail === "network" || (outcome.detail === "server_error" && ms >= SLOW_ERROR_MS);
 }
 
 export function searchRetry(env: Readonly<Record<string, string | undefined>>): SearchRetry {

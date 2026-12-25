@@ -26,6 +26,9 @@ const world = vi.hoisted(() => ({
   modelCalls: 0,
   outcomes: [] as unknown[],
   modes: [] as (string | undefined)[],
+  /** Milliseconds each search seems to take, on the stopwatch the page reads. */
+  took: 0,
+  skew: 0,
 }));
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-real-ip": world.ip }) }));
@@ -45,6 +48,7 @@ vi.mock("@/lib/ui/server/client", () => ({
     mode: "remote",
     search: async (input) => {
       world.modes.push(input.mode);
+      world.skew += world.took;
       return (world.outcomes.shift() ?? OK) as SearchOutcome;
     },
     corpus: async () => ({ ok: false, reason: "unavailable", cause: "database" }),
@@ -101,7 +105,9 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await tdb.sql`truncate rate_limits, llm_usage, query_cache restart identity`;
-  Object.assign(world, { ip: IP, model: reads, modelCalls: 0, outcomes: [], modes: [] });
+  Object.assign(world, { ip: IP, model: reads, modelCalls: 0, outcomes: [], modes: [], took: 4_000, skew: 0 });
+  const real = performance.now.bind(performance);
+  vi.spyOn(performance, "now").mockImplementation(() => real() + world.skew);
   log = vi.spyOn(console, "log").mockImplementation(() => {});
 });
 
@@ -132,7 +138,7 @@ describe("a search the service didn't answer, then the page's retry", () => {
     expect(retryLines()[0]).toMatch(/^search retry: failed again \d+ ms$/);
   });
 
-  it("a load after that is a new search: a slot of its own, and no retry within the minute, so nothing can loop", async () => {
+  it("a load after that is a new search: a slot of its own, and no retry within the window, so nothing can loop", async () => {
     world.outcomes = [TIMEOUT, TIMEOUT, TIMEOUT, TIMEOUT];
     await load();
     await load();
@@ -147,7 +153,7 @@ describe("a search the service didn't answer, then the page's retry", () => {
     world.outcomes = [TIMEOUT, TIMEOUT, TIMEOUT];
     await load();
     await load();
-    await tdb.sql`update rate_limits set window_start = window_start - interval '61 seconds' where key like 'search_retry:%'`;
+    await tdb.sql`update rate_limits set window_start = window_start - interval '2 minutes' where key like 'search_retry:%'`;
     expect(offered((await load()).run)).toBe(true);
   });
 
@@ -175,11 +181,12 @@ describe("a search the service didn't answer, then the page's retry", () => {
     expect(await slots()).toEqual([2, 2]);
   });
 
-  it("the database holds no query and no address for it", async () => {
+  it("the database holds no query, no address and no time finer than the minute for it", async () => {
     world.outcomes = [TIMEOUT];
     await load();
-    const [row] = await tdb.sql<{ key: string }[]>`select key from rate_limits where key like 'search_retry:%'`;
+    const [row] = await tdb.sql<{ key: string; ms: number }[]>`select key, (extract(epoch from window_start) * 1000)::float8 as ms from rate_limits where key like 'search_retry:%'`;
     expect(row!.key).toMatch(/^search_retry:[0-9a-f]{64}$/);
+    expect(row!.ms % 60_000).toBe(0);
   });
 });
 
@@ -187,6 +194,24 @@ describe("who gets a retry", () => {
   it.each(["timeout", "network", "server_error"])("%s: the service didn't answer the search, so yes", async (detail) => {
     world.outcomes = [down(detail)];
     expect(offered((await load()).run)).toBe(true);
+  });
+
+  it("a server error that came at once: no, the service is busy and said so", async () => {
+    world.took = 50;
+    world.outcomes = [down("server_error")];
+    expect((await load()).run).toEqual({ kind: "unavailable" });
+  });
+
+  it("no connection, however fast: yes", async () => {
+    world.took = 5;
+    world.outcomes = [down("network")];
+    expect(offered((await load()).run)).toBe(true);
+  });
+
+  it("the service's own deadline counts as slow", async () => {
+    const { SLOW_ERROR_MS } = await import("@/lib/ui/server/search-retry");
+    const { DEFAULT_LIMITS } = await import("@/service/server");
+    expect(DEFAULT_LIMITS.requestTimeoutMs).toBeGreaterThan(SLOW_ERROR_MS);
   });
 
   it.each(["unauthorized", "unexpected_status", "bad_response"])("%s: asking again can't change it, so no", async (detail) => {
@@ -216,6 +241,20 @@ describe("who gets a retry", () => {
     expect(first.reading?.result.ok).toBe(false);
     expect(first.run).toEqual({ kind: "unavailable" });
     expect(world.modelCalls).toBe(1);
+  });
+
+  it("a reading the cache didn't keep: no, a retry would pay for a second one", async () => {
+    await tdb.sql`alter table query_cache add constraint no_writes check (false) not valid`;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      world.outcomes = [TIMEOUT];
+      const first = await load();
+      expect(first.reading?.result.ok).toBe(true);
+      expect(first.run).toEqual({ kind: "unavailable" });
+    } finally {
+      error.mockRestore();
+      await tdb.sql`alter table query_cache drop constraint no_writes`;
+    }
   });
 
   it("filters set by hand, so no sentence to read: yes", async () => {

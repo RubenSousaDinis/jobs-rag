@@ -191,14 +191,14 @@ describe("what happens to what you type: the seven rows, word for word", () => {
     [
       "What you type in the search box",
       "Kept, as text",
-      "The text is stored with no network address, no session and no time finer than the day. It is used to answer repeated searches faster, and to grow the list of questions the search is measured with. The usage counters below record that a search was read, and when, but not its text.",
-      "table query_cache: the text and a date · no IP, no session, no timestamp finer than a day",
+      "The text is stored with no network address, no session and no time finer than the day. It is used to answer repeated searches faster, and to grow the list of questions the search is measured with. The usage counters below record that a search was read, and when, but not its text. If the search server does not answer, the site may also store a scramble, made with a secret key, of the search together with that day’s scramble of your network address, and the time to the minute. It lets the page try again without counting twice against your limit. It works for one to two minutes. Storing a new one deletes up to 100 that have run out, and the first search of a new day (UTC) deletes those of earlier days.",
+      "table query_cache: the text and a date · no IP, no session, no timestamp finer than a day · table rate_limits, search_retry keys: an HMAC of the search and the daily hash, the minute",
     ],
     [
       "Your network (IP) address",
       "Not kept",
-      "The address itself is never stored. What is stored is a scramble of it that changes daily, in two places: with the counts for the rate limits, and with the usage counters below, next to each call to a model. Because it changes every day, one day’s scramble cannot be matched with another’s.",
-      "a salted HMAC of the address, in rate_limits and in llm_usage.ip_hash · the salt rotates daily, so hashes cannot be joined across days",
+      "The address itself is never stored. What is stored is a scramble of it that changes daily, in two places: with the counts for the rate limits, and with the usage counters below, next to each call to a model. It is also one of the two things scrambled together when the search server does not answer, as described above. Because it changes every day, one day’s scramble cannot be matched with another’s.",
+      "a salted HMAC of the address, in rate_limits and in llm_usage.ip_hash, and an input of the search_retry keys in rate_limits · the salt rotates daily, so hashes cannot be joined across days",
     ],
     [
       "Usage counters",

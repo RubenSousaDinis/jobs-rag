@@ -17,7 +17,7 @@ import type { Sql } from "postgres";
 // replaces postgres.js's Date serialiser, as in crawl/store.ts.
 import { hashIp, readIpHashSecret } from "./ip-hash";
 import type { Refusal } from "./refusal";
-import { LIMITS, PRUNE_AFTER_MS, slotsFor, type Action, type WindowRule, type WindowSlot } from "./rules";
+import { LIMITS, PRUNE_AFTER_MS, slotsFor, type Action, type WindowRule, windowStartMs, type WindowSlot } from "./rules";
 
 export interface RateLimitDeps {
   sql: Sql;
@@ -157,9 +157,14 @@ function report(deps: Pick<RateLimitDeps, "onError">, error: unknown): void {
   (deps.onError ?? ((e: unknown) => console.error("rate limit:", e)))(error);
 }
 
-/** Deletes windows that no rule can still be counting into. Returns how many rows went. */
+/**
+ * Deletes windows that no rule can still be counting into, and every search retry (search-retry.ts)
+ * of an earlier UTC day: its key holds that day's visitor hash, so nothing can find it any more.
+ * Returns how many rows went.
+ */
 export async function pruneRateLimits(sql: Sql, nowMs: number): Promise<number> {
-  const rows = await sql`delete from rate_limits where window_start < ${new Date(nowMs - PRUNE_AFTER_MS).toISOString()}::timestamptz`;
+  const rows = await sql`delete from rate_limits where window_start < ${new Date(nowMs - PRUNE_AFTER_MS).toISOString()}::timestamptz
+    or (key like 'search\\_retry:%' and window_start < ${new Date(windowStartMs(nowMs, 86_400)).toISOString()}::timestamptz)`;
   return rows.count;
 }
 

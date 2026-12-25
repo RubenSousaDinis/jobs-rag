@@ -11,6 +11,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { SearchScreen } from "@/components/search-screen";
+import { parseClientFromEnv } from "@/lib/llm/parse/client-from-env";
 import { hasFilterParam, parseAddress, searchHref } from "@/lib/ui/address";
 import { homeCorpus } from "@/lib/ui/server/corpus";
 import { readSentence, readsSentences, searchFiltersFor, searchQueryFor } from "@/lib/ui/server/read-sentence";
@@ -45,7 +46,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   // client (no key and not replay, PR 9b) nothing is read and the page is PR 7's.
   const reading = await readSentence(address, byHand, { env: process.env, ip, now, testState });
   const searchedAs = searchQueryFor(address.q, reading);
-  const run = await runSearch({ q: searchedAs, filters: searchFiltersFor(address, reading) }, { env: process.env, ip, now, testState, readingFailed: reading?.result.ok === false });
+  // Whether a second render would read this sentence for free. No reading is fine when none was due;
+  // with a model and no `f` it means the reading broke.
+  const kept = reading ? reading.result.ok && reading.result.cached : byHand || parseClientFromEnv(process.env) === null;
+  const run = await runSearch({ q: searchedAs, filters: searchFiltersFor(address, reading) }, { env: process.env, ip, now, testState, readingNotKept: !kept });
   const checkedAt = (await corpus)?.lastCrawlAt ?? null;
   const reads = readsSentences(process.env);
   // "Try again" and the current address: `f=` stays when it was there (by hand); a reading has none.

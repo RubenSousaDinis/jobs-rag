@@ -59,7 +59,7 @@ function Skeleton() {
 /** "Try again": the same address, loaded again. A link, so it works without JavaScript too. */
 function TryAgain({ href, className }: { href: string; className: string }) {
   return (
-    <a className={className} href={href}>
+    <a className={className} href={href} data-try-again="">
       Try again
     </a>
   );

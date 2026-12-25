@@ -23,7 +23,7 @@
 // exactly as PR 7 built it.
 
 import { useRouter } from "next/navigation";
-import { createContext, use, useEffect, useLayoutEffect, useOptimistic, useState, useTransition, type ReactNode } from "react";
+import { createContext, use, useEffect, useLayoutEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import { EMPTY_FILTERS, readingHref, searchHref, type AddressFilters } from "@/lib/ui/address";
 import { hasChip, withChip, withoutAllChips, withoutChip, chipsOf, type Chip } from "@/lib/ui/chips";
 import type { SortOrder } from "@/lib/ui/order";
@@ -144,28 +144,46 @@ export function SearchStateProvider({
 
   // True only while the retry is on its way: React drops it when the answer is on the screen.
   const [retrying, setRetrying] = useOptimistic(false);
-  // Whether what is on the screen came after an automatic retry. Set back in the visitor's own next
-  // search, inside its transition, so it changes together with the screen.
-  const [retried, setRetried] = useState(false);
+  // The search whose answer on the screen came after an automatic retry, or null. Forgotten in the
+  // visitor's own next search, inside its transition, and when another search's answer is shown
+  // (Back and Forward, which don't pass through `navigate`).
+  const search = searchHref(q, filters, { sort });
+  const [retriedFor, setRetriedFor] = useState<string | null>(null);
+  if (retriedFor !== null && retriedFor !== search) setRetriedFor(null);
+  const retried = retriedFor === search;
+  // A retry takes Try again off the screen. If it had the focus (a full load, before this script
+  // ran), `main` holds it meanwhile and the link gets it back if the retry fails.
+  const holdsFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (retrying || !holdsFocus.current) return;
+    holdsFocus.current = false;
+    if (document.activeElement?.id === "main") document.querySelector<HTMLElement>("[data-try-again]")?.focus({ preventScroll: true });
+  }, [retrying]);
   // A layout effect, so the failure is never painted when the page arrives by a client navigation.
   // On a full load the HTML holds the failure screen, which is right if this script never runs.
   useLayoutEffect(() => {
     if (retry === null || seenRetries.has(retry)) return;
     seenRetries.add(retry);
     if (retried) return;
+    const main = document.getElementById("main");
+    if (main && document.activeElement?.matches("[data-try-again]")) {
+      holdsFocus.current = true;
+      main.tabIndex = -1;
+      main.focus({ preventScroll: true });
+    }
     startTransition(() => {
       setRetrying(true);
-      setRetried(true);
+      setRetriedFor(search);
       router.refresh();
     });
-  }, [retry, retried, router, setRetrying]);
+  }, [retry, retried, search, router, setRetrying]);
 
   const navigate = (href: string, nextFilters: AddressFilters, replace: boolean, nextSort: SortOrder = shownSort, onlySort = false) => {
     setReadingNav(reads && !replace);
     setSortNav(onlySort);
     startTransition(() => {
       setRetrying(false);
-      setRetried(false);
+      setRetriedFor(null);
       setShown(nextFilters);
       setShownSort(nextSort);
       if (replace) router.replace(href, { scroll: false });

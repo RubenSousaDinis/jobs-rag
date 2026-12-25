@@ -18,7 +18,7 @@ import { requestFilters, type Address } from "../address";
 import type { InvalidCase } from "../copy";
 import { sharedSearchClient } from "./client";
 import { checkSearchLimit } from "./search-limit";
-import { searchRetry, worthRetrying, type SearchRetry } from "./search-retry";
+import { searchRetry, worthRetrying } from "./search-retry";
 import { asDegraded, asLegacy, testRefusal, type TestState } from "./test-states";
 
 export type SearchRun =
@@ -37,12 +37,11 @@ export interface RunDeps {
   testState: TestState | null;
   client?: () => SearchClient;
   limit?: (ip: string | null) => Promise<Refusal | null>;
-  retry?: SearchRetry;
   /**
-   * The sentence was not read (a limit, the budget, a failed call). Only a good reading is cached,
-   * so a retry would ask the model again: such a search is never offered one.
+   * A retry would read the sentence again: it was not read (a limit, the budget, a failed call), or
+   * it was and the cache didn't keep it. Such a search is never offered a retry.
    */
-  readingFailed?: boolean;
+  readingNotKept?: boolean;
 }
 
 // The sort is not the search's: the page reorders the cards after (PR 7f).
@@ -56,7 +55,7 @@ export async function runSearch(address: Pick<Address, "q" | "filters">, deps: R
 
   // The limiter is asked only when the search would embed: a forced state skips it.
   let refusal: Refusal | null = null;
-  const retry = deps.retry ?? searchRetry(deps.env);
+  const retry = searchRetry(deps.env);
   const same = [address.q, address.filters];
   let retrying = false;
   let paid = false;
@@ -86,10 +85,11 @@ export async function runSearch(address: Pick<Address, "q" | "filters">, deps: R
   const start = performance.now();
   const outcome: SearchOutcome = await client.search({ query: address.q, mode: words ? "text" : "hybrid", filters: requestFilters(address.filters) });
   // One line per retry, for counting in the logs how often it saves a search. No query, no address.
-  if (retrying) console.log(`search retry: ${outcome.ok ? "saved" : "failed again"} ${Math.round(performance.now() - start)} ms`);
+  const took = performance.now() - start;
+  if (retrying) console.log(`search retry: ${outcome.ok ? "saved" : "failed again"} ${Math.round(took)} ms`);
   if (!outcome.ok) {
     if (outcome.reason === "invalid_input") return { kind: "invalid", reason: "rejected" };
-    const id = paid && !deps.readingFailed && worthRetrying(outcome) ? await retry.grant(deps.ip, same) : null;
+    const id = paid && !deps.readingNotKept && worthRetrying(outcome, took) ? await retry.grant(deps.ip, same) : null;
     return id === null ? { kind: "unavailable" } : { kind: "unavailable", retry: id };
   }
 

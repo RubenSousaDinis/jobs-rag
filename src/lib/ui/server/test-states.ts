@@ -170,6 +170,7 @@ export function testParse(state: ParseState, query: string, now: Date): { result
     source,
     model: PARSE_MODEL,
     call: source === "cache" ? null : { usageId: 0, costUsd: "0.000150" },
+    cached: true,
     ...fields,
     ...over,
   });
