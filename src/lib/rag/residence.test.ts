@@ -92,6 +92,8 @@ describe("residenceStrength", () => {
     "We serve US citizens only.",
     "We are the only provider in France.",
     "Remote sensing in Africa.",
+    "This is a Python-heavy role.",
+    "You will work from our design system.",
     "Permission to work for Google.",
     "You must be available in US business hours.",
   ])("a duty, a customer, an agency: %s", (s) => expect(residenceStrength(s)).toBe(0));
@@ -120,6 +122,9 @@ describe("residenceStrength", () => {
     "It can be done remotely anywhere within the province where you reside, in Canada.",
     "US-based; mornings preferred.",
     "Located on the Atlantic coast, or close to it.",
+    "You'll work from our Porto office twice a week.",
+    "This is a Braga-based role.",
+    "We offer a full-time Cape Town-based position.",
   ])("says where one may work from: %s", (s) => expect(residenceStrength(s)).toBe(2));
 
   it.each(["Work from anywhere in the world.", "Location: Porto, Portugal", "We hire people regardless of location.", "New hires must verify their eligibility to work in the United States."])("a weaker sign: %s", (s) =>

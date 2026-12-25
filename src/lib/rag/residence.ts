@@ -150,6 +150,8 @@ const RULES: readonly Rule[] = [
   rule(2, `\\band (?:currently )?based in\\b`, namedAfter),
   rule(2, `\\b(?:hire|hiring|employ)(?: (?:remotely|globally|remote|${PEOPLE})){0,3} (?:in|from|within|across)\\b`, namedAfter, { company: true }),
   rule(2, `\\bwork (?:remotely )?from\\b(?! anywhere)`, namedAfter, { perk: true }),
+  rule(2, `\\bwork (?:in person |full-time )?from our\\b(?=[^.;,]{2,30} (?:office|studio|hub|lab)\\b)`, placeAfter),
+  rule(2, `\\b(?:a|an|this)(?: [a-z-]+){0,3} (?=[^\\s]+(?: [^\\s]+)?-based(?: [a-z-]+){0,2} ${JOB}\\b)`, (t) => /^\p{Lu}/u.test(t)),
 
   // Weaker signs.
   rule(1, `\\bhire (?:[a-z]+ )?regardless of (?:location|where)\\b`, always, { company: true }),
