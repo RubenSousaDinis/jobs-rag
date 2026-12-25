@@ -1,0 +1,25 @@
+Backend engineer, 6 years. Lisbon, Portugal. Remote or hybrid.
+
+Summary
+I build APIs and data pipelines for payment and booking products. Mostly Go and TypeScript on
+PostgreSQL, with Kafka between services. I like systems that explain themselves when they fail.
+
+Experience
+Senior backend engineer, a booking platform for small hotels (2022 to now)
+- Split the payments module out of a monolith into three Go services; refunds that took a person
+  ten minutes now run by themselves.
+- Designed the PostgreSQL schema for multi-currency payouts, with idempotent writes and an audit trail.
+- Set up tracing and alerts; the on-call rota went from daily pages to about one a week.
+
+Backend engineer, a card-processing start-up in Berlin (2020 to 2022)
+- Built webhooks and a retry queue for 40 merchants, in TypeScript.
+- Wrote the reconciliation job that compares the ledger with the bank's files each night.
+
+Skills
+Go, TypeScript, Node.js, PostgreSQL, Kafka, Redis, Docker, Kubernetes, Terraform, AWS.
+
+Education
+BSc Informatics, 2020.
+
+Languages
+Portuguese (native), English (fluent).

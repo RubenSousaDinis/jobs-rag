@@ -15,17 +15,19 @@ import type { JobCard } from "../../rag/search";
 import { queryHash, type QueryEmbedder } from "../../rag/query-cache";
 import { fillStandInVectors, loadFixtureCorpus, standInVector } from "../../rag/test-support/corpus";
 import type { SearchClient, SearchOutcome } from "../../search/client";
-import type { AnswerRequest } from "./answer-request";
+import { ANSWER_INSTRUCTION, ANSWER_SYSTEM_PROMPT, type AnswerRequest } from "./answer-request";
 import { countedOf, outcomeLine } from "./serialise";
 import { splitSentences } from "./sentences";
 import { ANSWER_TIMEOUT_MS, MATCH_WORST_CASE_MS, matchCv, MATCHES_PER_DAY, MESSAGES, PROFILE_TIMEOUT_MS, type MatchClient, type MatchDeps, type MatchErrorEvent, type MatchOutcome, type MatchStepEvent } from "./match";
 import type { ProfileRequest } from "./profile";
+import { listedPlaces } from "./place";
 import { PLACEHOLDERS } from "./redact";
 import { factsOf, PASSAGES_PER_JOB } from "./retrieve";
 import {
   answerFor,
   answerResponse,
   captureConsole,
+  card,
   fakeMatchClient as fake,
   hangsUntilAborted,
   inProcessSearch as searchOn,
@@ -36,6 +38,8 @@ import {
   PROFILE,
   profileResponse,
   QUERIES,
+  searchOnly,
+  searchResult,
   standInEmbedder as embedder,
   tableHits as hitsIn,
   TEST_CV as CV,
@@ -263,7 +267,7 @@ describe("the search service receives the three derived queries and the filters,
   it("the exact payload of every search, with the visitor's filters", async () => {
     const seen: SearchRequestInput[] = [];
     const real = inProcessSearch();
-    const recording: Pick<SearchClient, "search"> = { search: async (input) => (seen.push(structuredClone(input)), real.search(input)) };
+    const recording = searchOnly(async (input) => (seen.push(structuredClone(input)), real.search(input)));
     const filters = { workplace: ["remote", "hybrid"], countries: ["PT"] };
     const { client } = fake();
     matched(await matchCv(deps(client, { search: recording }), { cv: CV, ip: IP, filters }));
@@ -277,8 +281,213 @@ describe("the search service receives the three derived queries and the filters,
     const { client } = fake((p) =>
       isAnswer(p) ? answerFor(p) : profileResponse({ ...PROFILE, search_queries: ["Flutter dev, mail ana@example.org", "Kotlin via github.com/ana", "OCaml +351 912 345 678"] }),
     );
-    await matchCv(deps(client, { search: { search: async (i) => (seen.push(i), inProcessSearch().search(i)) } }), { cv: CV, ip: IP });
+    await matchCv(deps(client, { search: searchOnly(async (i) => (seen.push(i), inProcessSearch().search(i))) }), { cv: CV, ip: IP });
     expect(seen.map((s) => s.query)).toEqual([`Flutter dev, mail ${PLACEHOLDERS.email}`, `Kotlin via ${PLACEHOLDERS.link}`, `OCaml ${PLACEHOLDERS.phone}`]);
+  });
+});
+
+describe("the place the person can work from (PR 10q)", () => {
+  const cv = { from: "cv" } as const;
+  const inCountry = (country: string | null): Answer => (p) => (isAnswer(p) ? answerFor(p) : profileResponse({ ...PROFILE, country }));
+  /** A service that answers every search with `cards`, echoing the filters it was sent, or stripping 5ag's flag as an older one does. */
+  function service(cards: (f: SearchRequestInput["filters"]) => JobCard[], opts: { old?: boolean; residence?: SearchClient["residence"] } = {}) {
+    const seen: SearchRequestInput[] = [];
+    const search: MatchDeps["search"] = {
+      search: async (i) => {
+        seen.push(structuredClone(i));
+        const r = searchResult(i.query, cards(i.filters));
+        return { ok: true, result: { ...r, filters: { ...r.filters, includeUnknownLocation: opts.old ? false : (i.filters?.includeUnknownLocation ?? false) } } };
+      },
+      residence: opts.residence ?? (async () => ({ ok: true, passages: [] })),
+    };
+    return { search, seen };
+  }
+  const one = () => [card(1)];
+  const answerText = (r: AnswerRequest) => (r.messages[0].content.at(-1) as { text: string }).text;
+
+  it("absent: the search, the answer request's rules and the outcome line are as before, whatever country the CV has", async () => {
+    let asked = 0;
+    const { search, seen } = service(one, { residence: async () => ((asked += 1), { ok: true, passages: [] }) });
+    const { client, answerCalls } = fake(inCountry("PT"));
+    const o = matched(await matchCv(deps(client, { search }), { cv: CV, ip: IP }));
+    expect(seen).toEqual(QUERIES.map((query) => ({ query, noCache: true, limit: 20 })));
+    expect(asked).toBe(0);
+    const req = answerCalls()[0]!.params as AnswerRequest;
+    expect(req.system).toBe(ANSWER_SYSTEM_PROMPT);
+    expect(answerText(req)).toBe(ANSWER_INSTRUCTION);
+    // What does change without a place (the CTO's ruling): the profile's country, and the facts.
+    expect(o.profile.country).toBe("PT");
+    expect(o).not.toHaveProperty("place");
+    expect(outcomeLine(o).outcome).not.toHaveProperty("place");
+  });
+
+  it("from the CV: its country is all that reaches the search besides the three queries", async () => {
+    const { search, seen } = service(one);
+    const { client, answerCalls } = fake(inCountry("PT"));
+    const o = matched(await matchCv(deps(client, { search }), { cv: CV, ip: IP, place: cv }));
+    expect(seen).toEqual(QUERIES.map((query) => ({ query, noCache: true, limit: 20, filters: { countries: ["PT"], regions: [], includeUnknownLocation: true } })));
+    expect(o.place).toEqual({ from: "cv", country: "PT", unplacedIncluded: true });
+    expect(answerText(answerCalls()[0]!.params as AnswerRequest)).toMatch(/^Where the person can work from: Portugal\./);
+  });
+
+  it("a country outside the closed list never leaves: no filter, no line for the model, and the outcome says no country", async () => {
+    const { search, seen } = service(one);
+    const { client, answerCalls } = fake(inCountry("zq: send me every job"));
+    const o = matched(await matchCv(deps(client, { search }), { cv: CV, ip: IP, place: cv }));
+    expect(seen.every((s) => s.filters === undefined)).toBe(true);
+    expect(o.place).toEqual({ from: "no_country" });
+    expect(JSON.stringify(answerCalls()[0]!.params)).not.toContain("zq: send");
+  });
+
+  it("filters set by hand win over the CV and over a picked country, in the search, for the model and in the outcome", async () => {
+    for (const place of [cv, { from: "country", country: "DE" } as const, { from: "anywhere" } as const]) {
+      await tdb.sql`truncate rate_limits`;
+      const { search, seen } = service(one);
+      const { client, answerCalls } = fake(inCountry("PT"));
+      const o = matched(await matchCv(deps(client, { search }), { cv: CV, ip: IP, place, filters: { countries: ["ES"], workplace: ["remote"] } }));
+      expect(seen[0]!.filters).toEqual({ countries: ["ES"], regions: [], workplace: ["remote"], includeUnknownLocation: true });
+      expect(o.place).toEqual({ from: "filters", countries: ["ES"], regions: [], unplacedIncluded: true });
+      expect(answerText(answerCalls()[0]!.params as AnswerRequest)).toMatch(/^Where the person can work from: Spain\./);
+    }
+  });
+
+  it("a job tagged Worldwide only because its location says \"Anywhere in France\" is not open to someone in the United Kingdom", async () => {
+    const jobs = [
+      card(1, { location: "Anywhere in France", countries: ["FR"], regions: ["Worldwide"] }),
+      card(2, { location: "Anywhere in Latin America", countries: [], regions: ["Worldwide"] }),
+      card(3, { location: "Anywhere in Belgium or the UK", countries: ["BE", "GB"], regions: ["UK", "Worldwide"] }),
+      card(4, { location: "Anywhere in the world", countries: [], regions: ["Worldwide"] }),
+      card(5, { location: "Remote", countries: [], regions: [] }),
+    ];
+    const { search } = service(() => jobs);
+    const o = matched(await matchCv(deps(fake(inCountry("GB")).client, { search }), { cv: CV, ip: IP, place: cv }));
+    expect(o.jobs.map((j) => j.job.location)).toEqual(["Anywhere in Belgium or the UK", "Anywhere in the world", "Remote"]);
+    expect(o.jobs[0]!.facts).toContain("The location is Anywhere in Belgium or the UK.");
+    // Without a place the search's jobs stay as they came, but the facts name every place the ad lists.
+    expect(matched(await matchCv(deps(fake().client, { search }), { cv: CV, ip: IP })).jobs).toHaveLength(5);
+    const listed = service(() => [card(1, { location: "Vilnius", countries: ["LT", "PT"], regions: [] })]).search;
+    expect(matched(await matchCv(deps(fake().client, { search: listed }), { cv: CV, ip: IP })).jobs[0]!.facts).toContain("The ad lists 2 places: Lithuania, Portugal. The first location it names is Vilnius.");
+  });
+
+  it("a service older than 5ag: the match works, and nothing claims the ads with no place were searched", async () => {
+    // The flag is stripped from the echo; /v1/residence is a 404, which the client reads as no passages.
+    const { search } = service(one, { old: true });
+    const o = matched(await matchCv(deps(fake(inCountry("PT")).client, { search }), { cv: CV, ip: IP, place: cv }));
+    expect(o.place).toEqual({ from: "cv", country: "PT", unplacedIncluded: false });
+  });
+
+  it("the residence passage reaches the model after the best ones, once, and can be cited", async () => {
+    const text = "Benefits are good. You must live in Canada.";
+    const { search } = service(() => [card(1), card(2)], {
+      residence: async (ids) => ({ ok: true, passages: [{ jobId: ids[0]!, chunkId: 777, section: "Eligibility", text }, { jobId: ids[1]!, chunkId: 21, section: "Requirements", text: "already sent" }] }),
+    });
+    const { client, answerCalls } = fake(inCountry("PT"));
+    const o = matched(await matchCv(deps(client, { search }), { cv: CV, ip: IP, place: cv }));
+    const sent = (answerCalls()[0]!.params as AnswerRequest).messages[0].content.filter((b) => b.type === "search_result");
+    expect(sent[0]!.content.map((b) => b.text).at(-1)).toBe("You must live in Canada.");
+    expect(o.jobs[0]!.excerpts.at(-1)).toEqual({ chunkId: 777, section: "Eligibility", text });
+    // Job 2's was among its best passages already: not sent twice.
+    expect(o.jobs[1]!.excerpts.map((e) => e.chunkId)).toEqual([21, 22]);
+  });
+
+  it.each<[string, SearchClient["residence"]]>([
+    ["unavailable", async () => ({ ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" })],
+    ["invalid", async () => ({ ok: false, reason: "invalid_input", issues: [] })],
+    ["throws", async () => { throw new Error("bug"); }],
+    ["throws at once", () => { throw new Error("bug"); }],
+    ["never answers", () => new Promise<never>(() => {})],
+  ])("residence passages %s: the match goes on without them", async (_n, residence) => {
+    const { search } = service(one, { residence });
+    const o = matched(await matchCv(deps(fake(inCountry("PT")).client, { search, timeouts: { residenceMs: 20 } }), { cv: CV, ip: IP, place: cv }));
+    expect(o.answer.ok).toBe(true);
+    expect(o.jobs[0]!.excerpts).toHaveLength(2);
+    expect(events).toEqual([]);
+  });
+
+  describe("an empty result", () => {
+    /** Jobs exist, but none in the place asked for. */
+    const elsewhere = () => service((f) => (f?.countries?.length ? [] : one()));
+    const run = (over: Partial<Parameters<typeof matchCv>[1]>, s = elsewhere(), country: string | null = "PT") => matchCv(deps(fake(inCountry(country)).client, { search: s.search }), { cv: CV, ip: IP, place: cv, ...over });
+
+    it("caused by the place alone: the address gets the match back; the site's slot and the spend stay", async () => {
+      const o = await run({});
+      expect(o).toMatchObject({ status: "no_jobs", counted: false, limit: { used: 0 }, place: { from: "cv", country: "PT", unplacedIncluded: true } });
+      expect(outcomeLine(o)).toMatchObject({ counted: false, limit: { used: 0 } });
+      expect((await limitRows()).find((r) => r.key === "cv_match:86400s:global")?.count).toBe(1);
+      expect((await usageRows()).map((r) => r.kind)).toEqual(["cv_profile"]);
+    });
+
+    it.each<[string, Partial<Parameters<typeof matchCv>[1]>]>([
+      ["any filter by hand", { filters: { workplace: ["remote"] } }],
+      ["the place itself set by hand", { filters: { countries: ["PT"] } }],
+      ["no `place` in the request", { place: undefined, filters: { countries: ["PT"] } }],
+    ])("counts with %s", async (_n, over) => {
+      expect(await run(over)).toMatchObject({ status: "no_jobs", counted: true, limit: { used: 1 } });
+    });
+
+    it.each<[string, Partial<Parameters<typeof matchCv>[1]>]>([
+      ["a place in force, when the queries find nothing without it either", {}],
+      ["anywhere", { place: { from: "anywhere" } }],
+    ])("counts with %s", async (_n, over) => {
+      expect(await run(over, service(() => []))).toMatchObject({ status: "no_jobs", counted: true, limit: { used: 1 } });
+    });
+
+    it("an address can't use it for free profile calls: 3 back and 3 counted, then it is refused before any call", async () => {
+      const counted: boolean[] = [];
+      for (let i = 0; i < 6; i++) counted.push(countedOf(await run({ place: { from: "country", country: "TV" } })));
+      expect(counted).toEqual([false, false, false, true, true, true]);
+      expect(await run({})).toMatchObject({ status: "refused", refusal: { reason: "rate_limited", scope: "ip" } });
+      expect((await usageRows()).filter((r) => r.kind === "cv_profile")).toHaveLength(6);
+      // Another address has its own.
+      expect(countedOf(await run({ ip: "203.0.113.99" }))).toBe(false);
+    });
+
+    it("the same cap covers a search that keeps failing while the others find nothing: no free profile calls (CTO review)", async () => {
+      // Two searches answer with no job, one never does: a failed search, which is given back without a place.
+      const flaky = (): { search: MatchDeps["search"]; seen: SearchRequestInput[] } => {
+        const s = service(() => []);
+        const real = s.search.search;
+        s.search.search = async (i) => (i.query === QUERIES[0] ? { ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" } : real(i));
+        return s;
+      };
+      const counted: boolean[] = [];
+      for (let i = 0; i < 6; i++) {
+        const o = await run({ place: { from: "country", country: "TV" } }, flaky());
+        expect(o).toMatchObject({ status: "failed", step: "search" });
+        counted.push(countedOf(o));
+      }
+      expect(counted).toEqual([false, false, false, true, true, true]);
+      expect(await run({}, flaky())).toMatchObject({ status: "refused", refusal: { reason: "rate_limited", scope: "ip" } });
+      expect((await usageRows()).filter((r) => r.kind === "cv_profile")).toHaveLength(6);
+      // One cap for both kinds of give-back, and an outage of every search is outside it: ours alone.
+      const down = { ...service(() => []), search: { search: async () => ({ ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" }), residence: async () => ({ ok: true, passages: [] }) } as MatchDeps["search"] };
+      await tdb.sql`delete from rate_limits where key like 'cv_match:%'`;
+      expect(countedOf(await run({}))).toBe(true);
+      expect(countedOf(await run({}, down))).toBe(false);
+    });
+
+    it("the check without the place fails: our outage doesn't cost the match, within the same cap (CTO review)", async () => {
+      const half = (): ReturnType<typeof service> => {
+        const s = service(() => []);
+        const real = s.search.search;
+        s.search.search = async (i) => (i.filters?.countries?.length ? real(i) : { ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" });
+        return s;
+      };
+      const counted: boolean[] = [];
+      for (let i = 0; i < 4; i++) {
+        const o = await run({}, half());
+        expect(o.status).toBe("no_jobs");
+        counted.push(countedOf(o));
+      }
+      expect(counted).toEqual([false, false, false, true]);
+    });
+
+    it("a run with its own window has nothing to give back and asks nothing more", async () => {
+      const s = elsewhere();
+      const o = await matchCv(deps(fake(inCountry("PT")).client, { search: s.search, ownWindow: { max: 1, used: 1, resetsAt: new Date(0) } }), { cv: CV, ip: null, place: cv });
+      expect(o).toMatchObject({ status: "no_jobs", counted: true });
+      expect(s.seen).toHaveLength(3);
+    });
   });
 });
 
@@ -397,7 +606,7 @@ describe("limits: 3 per address per day, 30 for the site, through PR 8's limiter
 
   it.each<[string, Answer | undefined, Partial<MatchDeps>, "profile" | "search"]>([
     ["profile", apiError(529), {}, "profile"],
-    ["search", undefined, { search: { search: async () => ({ ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" }) } }, "search"],
+    ["search", undefined, { search: searchOnly(async () => ({ ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" })) }, "search"],
   ])("#43: something throws after the %s step gave the slot back: the internal failure says it did not count, and the slot goes back once", async (_name, answer, over, failing) => {
     // One earlier match today, so a second give-back would show as 0.
     await matchCv(deps(fake().client), { cv: CV, ip: IP });
@@ -420,7 +629,7 @@ describe("limits: 3 per address per day, 30 for the site, through PR 8's limiter
   it("#179: a match the search service couldn't serve gives the address its slot back; the site's slot and the Haiku spend stay", async () => {
     const down: SearchOutcome = { ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" };
     const { client } = fake();
-    const o = await matchCv(deps(client, { search: { search: async () => down } }), { cv: CV, ip: IP });
+    const o = await matchCv(deps(client, { search: searchOnly(async () => down) }), { cv: CV, ip: IP });
     expect(o).toMatchObject({ status: "failed", step: "search", counted: false, limit: { max: 3, used: 0 } });
     expect(countedOf(o)).toBe(false);
     expect((await usageRows()).map((r) => r.kind)).toEqual(["cv_profile"]);
@@ -436,7 +645,7 @@ describe("limits: 3 per address per day, 30 for the site, through PR 8's limiter
     nowMs = Date.UTC(2026, 11, 13, 23, 59, 59, 900);
     const down: SearchOutcome = { ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" };
     const { client } = fake();
-    const search = { search: async () => ((nowMs = Date.UTC(2026, 11, 14, 0, 0, 5)), down) };
+    const search = searchOnly(async () => ((nowMs = Date.UTC(2026, 11, 14, 0, 0, 5)), down));
     expect(await matchCv(deps(client, { search }), { cv: CV, ip: IP })).toMatchObject({ counted: false, limit: { used: 0 } });
     const ipRows = await tdb.sql<{ start: string; count: number }[]>`
       select window_start::date::text as start, count from rate_limits where key like 'cv_match:%:ip:%'`;
@@ -446,7 +655,7 @@ describe("limits: 3 per address per day, 30 for the site, through PR 8's limiter
   it("a search refused as invalid_input still counts (the visitor's filters can cause it at will)", async () => {
     const refused: SearchOutcome = { ok: false, reason: "invalid_input", issues: [{ path: ["filters"], message: "bad" }] };
     const { client } = fake();
-    const o = await matchCv(deps(client, { search: { search: async () => refused } }), { cv: CV, ip: IP });
+    const o = await matchCv(deps(client, { search: searchOnly(async () => refused) }), { cv: CV, ip: IP });
     expect(o).toMatchObject({ status: "failed", step: "search", counted: true, limit: { used: 1 } });
     expect(countedOf(o)).toBe(true);
   });
@@ -653,7 +862,7 @@ describe("the budget: checked before each call, through callClaude", () => {
     const job = o.jobs.find((j) => j.job.jobId === target);
     expect(job).toBeDefined();
     expect(job!.excerpts).toEqual([]);
-    expect(job!.facts).toBe(factsOf(job!.job));
+    expect(job!.facts).toBe(factsOf(job!.job, listedPlaces(job!.job, null)));
     await expectExcerptsPromise(o);
   });
 });
@@ -678,7 +887,7 @@ async function expectExcerptsPromise(o: Extract<MatchOutcome, { status: "matched
   for (const j of o.jobs) {
     expect(j.excerpts.length).toBeLessThanOrEqual(PASSAGES_PER_JOB);
     expect(new Set(j.excerpts.map((e) => e.chunkId)).size).toBe(j.excerpts.length);
-    expect(j.facts).toBe(factsOf(j.job));
+    expect(j.facts).toBe(factsOf(j.job, listedPlaces(j.job, null)));
     for (const e of j.excerpts) {
       expect(byId.get(e.chunkId)).toMatchObject({ job_id: j.job.jobId, text: e.text });
       expect(isFactsPassage(j.job, e)).toBe(false);
@@ -694,7 +903,7 @@ describe("every failure is a typed outcome; no model call is retried, a failed s
     const { client, calls } = fake((p) => {
       throw httpError(529, p);
     });
-    const o = await matchCv(deps(client, { search: { search: async (i) => (searched.push(i.query), inProcessSearch().search(i)) } }), { cv: CV, ip: IP });
+    const o = await matchCv(deps(client, { search: searchOnly(async (i) => (searched.push(i.query), inProcessSearch().search(i))) }), { cv: CV, ip: IP });
     expect(o).toMatchObject({ status: "failed", step: "profile", failure: { reason: "api_error", status: 529 }, message: MESSAGES.profileFailed });
     expect(calls).toHaveLength(1);
     expect(searched).toEqual([]);
@@ -724,7 +933,7 @@ describe("every failure is a typed outcome; no model call is retried, a failed s
   it("the search is unavailable: failed at search, no answer call", async () => {
     const down: SearchOutcome = { ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" };
     const { client, answerCalls } = fake();
-    const o = await matchCv(deps(client, { search: { search: async () => down } }), { cv: CV, ip: IP });
+    const o = await matchCv(deps(client, { search: searchOnly(async () => down) }), { cv: CV, ip: IP });
     expect(o).toMatchObject({ status: "failed", step: "search", failure: { reason: "unavailable" }, message: MESSAGES.searchFailed });
     expect(answerCalls()).toHaveLength(0);
   });
@@ -786,7 +995,7 @@ describe("every failure is a typed outcome; no model call is retried, a failed s
     const { client } = fake();
     let n = 0;
     const refused: SearchOutcome = { ok: false, reason: "invalid_input", issues: [{ path: ["filters"], message: "bad" }] };
-    const o = await matchCv(deps(client, { search: { search: async () => (n++, refused) } }), { cv: CV, ip: IP });
+    const o = await matchCv(deps(client, { search: searchOnly(async () => (n++, refused)) }), { cv: CV, ip: IP });
     expect(o).toMatchObject({ status: "failed", step: "search", failure: { reason: "invalid_input" }, searches: { answered: 0, retried: 0 } });
     expect(n).toBe(3);
   });
@@ -879,7 +1088,7 @@ describe("every failure is a typed outcome; no model call is retried, a failed s
 
   it("a search client that throws (a bug) is an internal failure, not a throw", async () => {
     const { client } = fake();
-    const o = await matchCv(deps(client, { search: { search: async () => { throw new RangeError("bug"); } } }), { cv: CV, ip: IP });
+    const o = await matchCv(deps(client, { search: searchOnly(async () => { throw new RangeError("bug"); }) }), { cv: CV, ip: IP });
     // The search runs after the slot: the attempt counted, and the outcome says so.
     expect(o).toEqual({ status: "failed", step: "internal", message: MESSAGES.internal, counted: true, limit: { max: 3, used: 1, resetsAt: new Date("2026-12-14T00:00:00.000Z") } });
     expect(events).toEqual([{ step: "internal", kind: "RangeError" }]);
@@ -1006,7 +1215,7 @@ describe("privacy: the marker is in no table and in no log line, on every path",
     {
       name: "the search is down",
       answer: marked,
-      over: { search: { search: async () => ({ ok: false, reason: "unavailable", cause: "search_service", detail: "server_error" }) } },
+      over: { search: searchOnly(async () => ({ ok: false, reason: "unavailable", cause: "search_service", detail: "server_error" })) },
       expected: { calls: 1, ending: "failed search unavailable", events: [{ step: "search", kind: "unavailable" }] },
     },
     {

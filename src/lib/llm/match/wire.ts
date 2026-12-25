@@ -18,11 +18,46 @@
 // own excerpts; `chunksTotal` stays, for "3 of 11 passages"), and the `ok: false` of a refusal.
 
 import { z } from "zod";
-import { WORKPLACES } from "../../normalise/enums";
+import { REGIONS, WORKPLACES } from "../../normalise/enums";
 
 const int = z.number().int();
 const count = int.min(0);
 const iso = z.iso.datetime();
+
+const countryCode = z.string().regex(/^[A-Z]{2}$/);
+
+/**
+ * The request's optional `place` (PR 10q): where the person can work from. Absent, the match is not
+ * limited to a place and its outcome has no `place`. The route also checks the country against the
+ * closed list and answers 400 for one that isn't in it. A country or region in `filters` wins over it.
+ */
+export const placeRequestSchema = z.discriminatedUnion("from", [
+  /** Read it from the CV. */
+  z.strictObject({ from: z.literal("cv") }),
+  z.strictObject({ from: z.literal("country"), country: countryCode }),
+  /** The person would relocate: no location filter. */
+  z.strictObject({ from: z.literal("anywhere") }),
+]);
+export type PlaceRequest = z.infer<typeof placeRequestSchema>;
+
+/**
+ * The place a match used and where it came from (PR 10q), on `matched`, `no_jobs` and a failed search.
+ * Absent when the request had none, and in example rows stored before it.
+ *
+ * `unplacedIncluded`: remote ads with no place tag were searched too. False when the search service
+ * did not confirm it (it is older than PR 5ag, or no search answered), so never say they were. True
+ * says "no place tag", not "the ad names no place": a town the site doesn't know has no tag either.
+ */
+const place = z
+  .discriminatedUnion("from", [
+    z.strictObject({ from: z.literal("filters"), countries: z.array(countryCode), regions: z.array(z.enum(REGIONS)), unplacedIncluded: z.boolean() }),
+    z.strictObject({ from: z.literal("choice"), country: countryCode, unplacedIncluded: z.boolean() }),
+    z.strictObject({ from: z.literal("cv"), country: countryCode, unplacedIncluded: z.boolean() }),
+    z.strictObject({ from: z.literal("anywhere") }),
+    /** The CV was asked and gives no one country the person lives in: nothing was filtered by place. */
+    z.strictObject({ from: z.literal("no_country") }),
+  ])
+  .optional();
 
 export const stepEventSchema = z.strictObject({
   type: z.literal("step"),
@@ -197,10 +232,11 @@ export const wireOutcomeSchema = z.union([
     failure: z.strictObject({ reason: z.enum(["unavailable", "invalid_input"]) }),
     message,
     removed,
+    place,
     spend,
   }),
   z.strictObject({ status: z.literal("failed"), step: z.literal("internal"), message }),
-  z.strictObject({ status: z.literal("no_jobs"), message, removed, searchMode, spend }),
+  z.strictObject({ status: z.literal("no_jobs"), message, removed, searchMode, place, spend }),
   z.strictObject({
     status: z.literal("matched"),
     jobs: z.array(job),
@@ -218,6 +254,7 @@ export const wireOutcomeSchema = z.union([
     removed,
     searchMode,
     searches,
+    place,
     spend,
   }),
 ]);
@@ -227,7 +264,7 @@ export const outcomeLineSchema = z.strictObject({
   outcome: wireOutcomeSchema,
   /**
    * Did this attempt use one of the day's matches? True once the slot is taken, unless it was given
-   * back: for a failure on our side (the profile call timing out or erroring, the budget
+   * back: when the place alone left no jobs (PR 10q), or for a failure on our side (the profile call timing out or erroring, the budget
    * refusing it, search being down; match.ts header, issues #179 and #43). The page's "this did /
    * did not count".
    */

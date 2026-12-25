@@ -69,6 +69,35 @@ export const REGION_SUBREGIONS: Readonly<Record<Region, readonly Region[]>> = {
   Worldwide: [],
 };
 
+/**
+ * Territories and the country each belongs to. The regions above leave them out ("Overseas territories
+ * are not expanded"), so the table can't say one is outside the EU or the US: Réunion is in the EU and
+ * Puerto Rico is in the United States for a job ad's purposes. PR 10q.
+ */
+const TERRITORIES: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries({
+    US: "PR GU VI AS MP UM",
+    FR: "RE GP MQ GF YT MF BL PM WF PF NC TF",
+    NL: "AW CW SX BQ",
+    DK: "GL FO",
+    GB: "GI GG JE IM BM KY VG TC AI MS FK SH IO PN GS",
+    FI: "AX",
+    NO: "SJ BV",
+    AU: "CX CC NF HM",
+    NZ: "CK NU TK",
+    CN: "HK MO",
+  }).flatMap(([country, codes]) => codes.split(" ").map((c) => [c, country])),
+);
+
+/** The country a territory belongs to, or null for a country. */
+export const territoryOf = (iso2: string): string | null => (Object.hasOwn(TERRITORIES, iso2) ? TERRITORIES[iso2]! : null);
+
+/**
+ * Whether "`iso2` is not in region R" can be read from the table. Not for a territory, not for Turkey
+ * and Russia (both span two continents; see the edges above), and not for a country in no region.
+ */
+export const regionsAreComplete = (iso2: string): boolean => territoryOf(iso2) === null && iso2 !== "TR" && iso2 !== "RU" && regionsContaining(iso2).length > 0;
+
 const EU_SET = new Set(EU_MEMBERS);
 
 /** True for a country in the EU. */

@@ -1,0 +1,23 @@
+Backend engineer, 6 years. Open to remote work.
+
+Summary
+I build APIs and data pipelines for payment and logistics products. Mostly Python and Go on
+PostgreSQL. I care about small releases and tests that say what broke.
+
+Experience
+Senior backend engineer, a parcel-tracking company with offices in Rotterdam and Chicago (2022 to now)
+- Rebuilt the tracking API in Go; the slowest requests went from two seconds to under 200 ms.
+- Moved nightly file imports to events on Kafka.
+
+Backend engineer, a payments start-up in Singapore (2020 to 2022)
+- Django services for merchant onboarding and card refunds.
+- Introduced contract tests between the web app and the API.
+
+Skills
+Python, Django, Go, PostgreSQL, Kafka, Docker, Kubernetes, AWS.
+
+Education
+BSc Computer Science, 2020.
+
+Languages
+English (fluent), Dutch (basic).

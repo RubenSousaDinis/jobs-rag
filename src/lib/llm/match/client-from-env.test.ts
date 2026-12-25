@@ -16,6 +16,7 @@ import { inspect } from "node:util";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../../db/test-support/db";
 import { loadFixtureCorpus } from "../../rag/test-support/corpus";
+import { expandLocationFilter, passesLocation } from "../../normalise/regions";
 import { ReplayMissError } from "../replay";
 import { ANSWER_MAX_TOKENS, buildAnswerRequest, DEFAULT_ANSWER_MODEL, FALLBACK_BETA, type AnswerRequest } from "./answer-request";
 import { matchClientFromEnv } from "./client-from-env";
@@ -269,13 +270,17 @@ describe("matchCv with the page's client", () => {
 
   it("replay: the recorded match (fixtures/cv/backend-payments.txt) answers on this fresh build of the fixture corpus, with no network", async () => {
     // Recorded by scripts/match-measure.ts after PR 5f's tie order, words-only search at the corpus
-    // date, as here; re-recorded by PR 10o for its prompt and PR 5q's rank-down of old ads. A
+    // date, as here; re-recorded by PR 10q for the place (before: PR 10o). A
     // request that differs by one byte from the recorded one would miss.
     const cv = readFileSync(path.join(process.cwd(), "fixtures", "cv", "backend-payments.txt"), "utf8");
     const client = matchClientFromEnv({ LLM_MODE: "replay" })!;
-    const o = await matchCv({ ...depsWith(client), onError: () => {} }, { cv, ip: TEST_IP });
+    const o = await matchCv({ ...depsWith(client), onError: () => {} }, { cv, ip: TEST_IP, place: { from: "cv" } });
     if (o.status !== "matched") throw new Error(`expected matched, got ${o.status}`);
     expect(o.answer.ok).toBe(true);
+    // PR 10q: the CV says London, so every job is open to the United Kingdom, by its tags.
+    expect(o.place).toEqual({ from: "cv", country: "GB", unplacedIncluded: true });
+    const open = expandLocationFilter(["GB"], []);
+    expect(o.jobs.filter((j) => (j.job.countries?.length || j.job.regions?.length) && !passesLocation({ countries: j.job.countries ?? [], regions: j.job.regions ?? [] }, open))).toEqual([]);
     expect(o.jobs).toHaveLength(8);
     expect(o.jobs.every((j) => j.assessment?.parsed)).toBe(true);
     expect(pageFetch.calls).toHaveLength(0);

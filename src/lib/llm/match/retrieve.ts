@@ -6,8 +6,10 @@
 //
 // The searches go through the app's one search path (src/lib/search/client.ts), so in production
 // they travel to the search service, which embeds them and runs §7. What it receives is exactly
-// `searchInput`: one derived query, the visitor's filters, `noCache: true` and the page size.
-// Never the CV, the profile or an address (spec §11), and a test checks the exact payload.
+// `searchInput`: one derived query, the filters, `noCache: true` and the page size. The filters are
+// the visitor's, and since PR 10q the place they can work from (place.ts), which may be the country
+// read from the CV: one code of the closed list. Never the CV, the rest of the profile or an address
+// (spec §11), and a test checks the exact payload.
 //
 // `noCache: true` bypasses the query cache in both directions (query-cache.ts): nothing derived
 // from a CV is stored, and no stored entry is read for it.
@@ -23,6 +25,7 @@ import type { SearchRequestInput } from "../../rag/filters";
 import type { JobCard, SearchResult } from "../../rag/search-schema";
 import type { SearchClient, SearchOutcome } from "../../search/client";
 import { MATCH_JOBS } from "./constants";
+import { listedPlaces, MAX_PLACES_NAMED, stillOpen, worldwideUnclear, type WorkPlace } from "./place";
 
 export { MATCH_JOBS } from "./constants";
 export const MAX_JOBS_PER_COMPANY = 2;
@@ -35,6 +38,9 @@ export const PASSAGES_PER_JOB = 3;
 export const CARDS_PER_SEARCH = 20;
 
 export type VisitorFilters = NonNullable<SearchRequestInput["filters"]>;
+
+/** What the match needs of the search client. */
+export type MatchSearch = Pick<SearchClient, "search" | "residence">;
 
 /** The whole request one derived query makes. Nothing else from the match reaches the search. */
 export function searchInput(query: string, filters: VisitorFilters | undefined): SearchRequestInput {
@@ -59,7 +65,12 @@ export interface MatchJob {
   score: number;
   /** The facts sentence this site writes for the job (facts.ts): sent first, never shown as the ad. */
   facts: string;
-  /** The job's best passages of the ad itself, the facts passage left out. 0 to PASSAGES_PER_JOB. */
+  /** Every place the ad lists, as `facts` says them, when its location text doesn't (place.ts). */
+  places: string[];
+  /**
+   * The job's best passages of the ad itself, the facts passage left out. 0 to PASSAGES_PER_JOB, and
+   * one more when the ad's residence passage is none of them (`withResidence`).
+   */
   passages: MatchPassage[];
 }
 
@@ -67,15 +78,19 @@ const WORKPLACES: readonly Workplace[] = ["remote", "hybrid", "onsite"];
 
 /**
  * The facts passage, rebuilt from the card's fields with the chunker's own function, so the text is
- * the one the corpus holds for the job without a second request to the search service. If a card
+ * the one the corpus holds for the job without a second request to the search service, plus every
+ * place the ad lists, which the corpus's sentence leaves out (PR 10q). If a card
  * field ever differs from the column the chunker read, the sentence is still this site's own words
  * about the job, which is all the answer needs from it.
  */
-export function factsOf(card: JobCard): string {
+export function factsOf(card: JobCard, places: readonly string[] = []): string {
   return factsText({
     company: card.company.name,
     title: card.title,
     location: card.location,
+    places,
+    maxPlaces: MAX_PLACES_NAMED,
+    anywhereUnclear: worldwideUnclear(card),
     workplace: card.workplace && WORKPLACES.includes(card.workplace) ? card.workplace : null,
     salaryMinEur: card.salary.minEur,
     salaryMaxEur: card.salary.maxEur,
@@ -97,8 +112,8 @@ export function adPassages(card: JobCard): MatchPassage[] {
 }
 
 /** RRF over the three lists of cards, one entry per job, the company cap, the top MATCH_JOBS. */
-export function fuseJobs(lists: readonly (readonly JobCard[])[]): MatchJob[] {
-  const fused = rrf(lists.map((cards) => cards.map((card) => ({ id: card.jobId, card }))));
+export function fuseJobs(lists: readonly (readonly JobCard[])[], place: WorkPlace | null = null): MatchJob[] {
+  const fused = rrf(lists.map((cards) => cards.filter((card) => stillOpen(card, place)).map((card) => ({ id: card.jobId, card }))));
   const perCompany = new Map<string, number>();
   const out: MatchJob[] = [];
   for (const f of fused) {
@@ -107,12 +122,14 @@ export function fuseJobs(lists: readonly (readonly JobCard[])[]): MatchJob[] {
     const n = perCompany.get(company) ?? 0;
     if (n >= MAX_JOBS_PER_COMPANY) continue;
     perCompany.set(company, n + 1);
+    const places = listedPlaces(f.item.card, place);
     out.push({
       card: f.item.card,
       rank: out.length + 1,
       queryRanks: f.ranks,
       score: f.score,
-      facts: factsOf(f.item.card),
+      facts: factsOf(f.item.card, places),
+      places,
       passages: adPassages(f.item.card),
     });
   }
@@ -132,7 +149,7 @@ export interface SearchCounts {
 }
 
 export type RetrieveResult =
-  | { ok: true; jobs: MatchJob[]; mode: MatchSearchMode; jobsPassingFilters: number; searches: SearchCounts }
+  | { ok: true; jobs: MatchJob[]; mode: MatchSearchMode; jobsPassingFilters: number; unplacedIncluded: boolean; searches: SearchCounts }
   | { ok: false; reason: "unavailable" | "invalid_input"; searches: SearchCounts };
 
 /**
@@ -150,6 +167,7 @@ export async function retrieve(
   search: Pick<SearchClient, "search">,
   queries: readonly string[],
   filters: VisitorFilters | undefined,
+  place: WorkPlace | null = null,
 ): Promise<RetrieveResult> {
   const run = (q: string) => search.search(searchInput(q, filters));
   const outcomes: SearchOutcome[] = await Promise.all(queries.map(run));
@@ -163,7 +181,7 @@ export async function retrieve(
   if (answered === 0) return { ok: false, reason: "unavailable", searches };
 
   const results = outcomes.flatMap((o) => (o.ok ? [o.result] : []));
-  const jobs = fuseJobs(outcomes.map((o) => (o.ok ? o.result.jobs : [])));
+  const jobs = fuseJobs(outcomes.map((o) => (o.ok ? o.result.jobs : [])), place);
   if (jobs.length === 0 && answered < queries.length) return { ok: false, reason: "unavailable", searches };
   const degraded = results.find((r) => r.mode.degraded !== null)?.mode.degraded;
   return {
@@ -171,6 +189,31 @@ export async function retrieve(
     jobs,
     mode: degraded ? { used: "words_only", reason: degraded.reason } : { used: "hybrid" },
     jobsPassingFilters: Math.max(0, ...results.map((r) => r.counts.jobsPassingFilters)),
+    // Every search that answered echoed the flag. A service older than PR 5ag strips it, and its
+    // schema default reads as false: what wasn't confirmed isn't claimed.
+    unplacedIncluded: results.every((r) => r.filters.includeUnknownLocation),
     searches,
   };
+}
+
+/**
+ * The jobs with each ad's residence passage (PR 5ag) after its best ones, when it isn't one of them:
+ * "you must live in Canada" is close to nothing in a CV, so no ranking sends it. About 7 in 10
+ * remote ads have none. It is extra, so nothing here fails or holds up a match: an outage, an older
+ * service, a client that throws and a slow answer all leave the jobs as they are.
+ */
+export async function withResidence(search: Pick<SearchClient, "residence">, jobs: readonly MatchJob[], timeoutMs: number): Promise<MatchJob[]> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), timeoutMs)));
+  const asked = Promise.resolve()
+    .then(() => search.residence(jobs.map((j) => j.card.jobId)))
+    .catch(() => null);
+  const read = await Promise.race([asked, late]);
+  clearTimeout(timer);
+  const passages = new Map((read?.ok ? read.passages : []).map((p) => [p.jobId, p]));
+  return jobs.map((j) => {
+    const p = passages.get(j.card.jobId);
+    if (!p || !p.text.trim() || j.passages.some((x) => x.chunkId === p.chunkId)) return j;
+    return { ...j, passages: [...j.passages, { chunkId: p.chunkId, section: p.section, text: p.text }] };
+  });
 }

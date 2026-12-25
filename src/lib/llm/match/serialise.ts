@@ -6,21 +6,21 @@
 
 import type { JobCard } from "../../rag/search-schema";
 import type { Refusal } from "../../limits/refusal";
-import type { AnswerFailure, MatchedJob, MatchOutcome, MatchStepEvent, ProfileFailure } from "./match";
+import type { AnswerFailure, MatchedJob, MatchOutcome, MatchStepEvent, ProfileFailure, UsedPlace } from "./match";
 import type { CvRefusal } from "./redact";
 import type { WireOutcome, WireOutcomeLine, WireStepEvent } from "./wire";
 
 /**
- * Did the attempt use one of the visitor's daily matches? One that ended with a result did, "no jobs"
- * included. A refusal and a failure say so themselves: they can end before the slot is taken, and
- * some failures on our side give it back (match.ts header, issues #179 and #43).
+ * Did the attempt use one of the visitor's daily matches? One that ended with jobs did. The others say
+ * so themselves: a refusal or a failure can end before the slot is taken, some failures on our side
+ * give it back (match.ts header, issues #179 and #43), and so does a place that alone left no jobs (PR 10q).
  */
 export function countedOf(o: MatchOutcome): boolean {
   switch (o.status) {
     case "refused":
     case "failed":
-      return o.counted;
     case "no_jobs":
+      return o.counted;
     case "matched":
       return true;
   }
@@ -30,6 +30,7 @@ type WireRefusal = Extract<WireOutcome, { status: "refused" }>["refusal"];
 type WireLimiterRefusal = Exclude<WireRefusal, { reason: "cv_empty" | "cv_too_long" }>;
 type WireProfileFailure = Extract<WireOutcome, { step: "profile" }>["failure"];
 type WireAnswerFailure = Extract<Extract<WireOutcome, { status: "matched" }>["answer"], { ok: false }>["failure"];
+type WirePlace = NonNullable<Extract<WireOutcome, { status: "matched" }>["place"]>;
 type WireCallFailure = Exclude<WireAnswerFailure, { reason: "invalid_output" }>;
 
 function limiterRefusal(r: Refusal): WireLimiterRefusal {
@@ -98,6 +99,21 @@ function job(j: MatchedJob) {
   return { job: card(j.job), rank: j.rank, queryRanks: j.queryRanks, excerpts: j.excerpts, facts: j.facts, assessment: j.assessment };
 }
 
+/** Nothing at all for a request without `place`: its outcome line is the one it always was. */
+function place(p: UsedPlace | undefined): { place?: WirePlace } {
+  if (!p) return {};
+  switch (p.from) {
+    case "filters":
+      return { place: { from: p.from, countries: p.countries, regions: p.regions, unplacedIncluded: p.unplacedIncluded } };
+    case "choice":
+    case "cv":
+      return { place: { from: p.from, country: p.country, unplacedIncluded: p.unplacedIncluded } };
+    case "anywhere":
+    case "no_country":
+      return { place: { from: p.from } };
+  }
+}
+
 function outcome(o: MatchOutcome): WireOutcome {
   switch (o.status) {
     case "refused":
@@ -107,13 +123,13 @@ function outcome(o: MatchOutcome): WireOutcome {
         case "profile":
           return { status: o.status, step: o.step, failure: profileFailure(o.failure), message: o.message, removed: o.removed, spend: o.spend };
         case "search":
-          return { status: o.status, step: o.step, failure: { reason: o.failure.reason }, message: o.message, removed: o.removed, spend: o.spend };
+          return { status: o.status, step: o.step, failure: { reason: o.failure.reason }, message: o.message, removed: o.removed, ...place(o.place), spend: o.spend };
         case "internal":
           return { status: o.status, step: o.step, message: o.message };
       }
       break;
     case "no_jobs":
-      return { status: o.status, message: o.message, removed: o.removed, searchMode: o.searchMode, spend: o.spend };
+      return { status: o.status, message: o.message, removed: o.removed, searchMode: o.searchMode, ...place(o.place), spend: o.spend };
     case "matched":
       return {
         status: o.status,
@@ -131,6 +147,7 @@ function outcome(o: MatchOutcome): WireOutcome {
         removed: o.removed,
         searchMode: o.searchMode,
         searches: o.searches,
+        ...place(o.place),
         spend: o.spend,
       };
   }
