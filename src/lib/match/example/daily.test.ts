@@ -102,6 +102,9 @@ describe("a run that works", () => {
     expect(res.status).toBe(201);
     expect(await res.json()).toMatchObject({ status: "stored", day: "2026-12-15" });
 
+    // Only jobs the person in the CV could take (PR 10q): the row says the place was read from the CV.
+    expect((parseExample(await readNewestExample(tdb.sql))!.outcome as { place?: unknown }).place).toEqual({ from: "no_country" });
+
     // The CV sent is the fallback's (fixtures/cv/backend-payments.txt), after the guard.
     expect(profileCalls()).toHaveLength(1);
     expect(answerCalls()).toHaveLength(1);
