@@ -8,7 +8,7 @@
 
 import { COUNTRY_NAMES } from "../../normalise/countries";
 import type { Region } from "../../normalise/enums";
-import { countriesInText, normaliseText, regionsInText } from "../../normalise/location";
+import { countriesInText, namesNoPlace, PLACE_SEPARATOR, regionsInText, saysAnywhere } from "../../normalise/location";
 import { expandLocationFilter } from "../../normalise/regions";
 import type { WireOutcome } from "./wire";
 
@@ -85,18 +85,11 @@ export interface Tagged {
 // France" beside a second location that really is "Worldwide" looks the same as without it, and is
 // dropped. Telling them apart needs each location's text from the search service.
 
-/** Several places in one text: "London, UK | Anywhere". As the normaliser splits them. */
-const PLACES_APART = /[|;/\n•]| or /;
-/** Words that name no place. A place made only of them, one of them a world word, is anywhere. */
-const NO_PLACE = new Set("anywhere worldwide global globally world globe the in within across around whole entire remote remotely fully 100 hybrid work working from home based only first and any location flexible".split(" "));
-export const namesNoPlace = (text: string) => normaliseText(text).split(" ").every((w) => w === "" || NO_PLACE.has(w));
-export const saysAnywhere = (text: string) => /\b(?:anywhere|worldwide|global|globally|world|globe)\b/.test(normaliseText(text));
-
 /** True when the card has a Worldwide tag that no location it shows bears out. */
 export function worldwideUnclear(card: Tagged): boolean {
   const regions = card.regions ?? [];
   if (!regions.includes("Worldwide")) return false;
-  if (saysAnywhere(card.location)) return !card.location.split(PLACES_APART).some((p) => saysAnywhere(p) && namesNoPlace(p));
+  if (saysAnywhere(card.location)) return !card.location.split(PLACE_SEPARATOR).some((p) => saysAnywhere(p) && namesNoPlace(p));
   // The tag comes from a location the card has no text for. With no other tag to narrow it, take it.
   return !(namesNoPlace(card.location) && regions.length === 1 && !card.countries?.length);
 }

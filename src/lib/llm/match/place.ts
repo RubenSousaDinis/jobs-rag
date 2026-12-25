@@ -15,10 +15,10 @@
 // reaches the search service and the prompt is one of ~250 codes, never words from the CV.
 
 import { REGIONS } from "../../normalise/enums";
-import { countryCode, normaliseText, regionByName } from "../../normalise/location";
+import { everyPlaceKnown } from "../../normalise/location";
 import { expandLocationFilter, passesLocation, REGION_COUNTRIES, regionsAreComplete, regionsContaining, territoryOf } from "../../normalise/regions";
 import { hasFilters, knownCountry, knownRegion } from "../../rag/filters";
-import { countryWords, limitsOf, namesNoPlace, REGION_WORDS, regionsOf, saysAnywhere, worldwideUnclear, type PlaceLimits, type Tagged, type WorkPlace } from "./ad-places";
+import { countryWords, limitsOf, REGION_WORDS, regionsOf, worldwideUnclear, type PlaceLimits, type Tagged, type WorkPlace } from "./ad-places";
 import type { VisitorFilters } from "./retrieve";
 import type { PlaceRequest } from "./wire";
 
@@ -68,34 +68,8 @@ export function narrowsByHand(filters: VisitorFilters | undefined): boolean {
 
 const ANYWHERE_IN = /\banywhere\s+(?:in|within|inside|across|throughout)\b/gi;
 
-/** The countries and regions of one phrase that is nothing but a place this repo knows, or null. */
-function knownPlace(phrase: string): PlaceLimits | null {
-  const name = normaliseText(phrase).replace(/^the /, "");
-  const country = countryCode(name);
-  // Georgia is also a US state, and Jersey also what people call New Jersey.
-  if (country) return { countries: country === "GE" || country === "JE" ? [country, "US"] : [country], regions: [] };
-  // "Asia" is tagged APAC, which leaves out the Gulf: too narrow to say who it excludes.
-  const region = name === "asia" ? null : regionByName(name);
-  return region && region !== "Worldwide" ? { countries: [], regions: [region] } : null;
-}
-
 /** Every place "Anywhere in X, Y or Z" is limited to, or null when it isn't that or one is unknown. */
-function anywhereIn(location: string): PlaceLimits | null {
-  if (location.search(ANYWHERE_IN) < 0) return null;
-  const out: PlaceLimits = { countries: [], regions: [] };
-  for (const part of location.replace(ANYWHERE_IN, ",").split(/[,()[\]|;/\n•]| or /)) {
-    // Whole first, so "Bosnia and Herzegovina" and "Guinea-Bissau" are one place.
-    const whole = knownPlace(part);
-    for (const phrase of whole ? [part] : part.split(/ and |&|\p{Dash}/u)) {
-      if (namesNoPlace(phrase) && !saysAnywhere(phrase)) continue;
-      const known = knownPlace(phrase);
-      if (!known) return null;
-      out.countries.push(...known.countries);
-      out.regions.push(...known.regions);
-    }
-  }
-  return out.countries.length || out.regions.length ? out : null;
-}
+const anywhereIn = (location: string): PlaceLimits | null => (location.search(ANYWHERE_IN) < 0 ? null : everyPlaceKnown(location.replace(ANYWHERE_IN, ",")));
 
 /** True when no place in `x` includes, or is in, where the person can work from, as far as the table can tell. */
 function shutsOut(x: PlaceLimits, person: PlaceLimits): boolean {

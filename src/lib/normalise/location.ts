@@ -151,7 +151,7 @@ interface Part {
 
 // Several places in one string: "London, UK | New York, NY". Lowercase " or " only, so the
 // Oregon code in "Portland, OR" is never taken for a separator.
-const PLACE_SEPARATOR = /\s*[|;/\n•]\s*| or /;
+export const PLACE_SEPARATOR = /\s*[|;/\n•]\s*| or /;
 const PART_SEPARATOR = /\s*([,()[\]])\s*/g;
 
 /** One place's comma- and bracket-separated parts, each with the separator in front of it. */
@@ -314,7 +314,10 @@ const REGION_PHRASES: readonly (readonly [string, Region])[] = [
 // Longest first, blanking matches, for the same reason as countries.
 const REGION_PHRASES_LONGEST_FIRST = [...REGION_PHRASES].sort((a, b) => b[0].length - a[0].length);
 
-/** Region tags a free-text string names. "European Union" is EU only, not also Europe. */
+/**
+ * Region tags a free-text string names. "European Union" is EU only, not also Europe. Word by word:
+ * "Anywhere in France" gives Worldwide here, and `normaliseLocation` decides whether a job gets it.
+ */
 export function regionsInText(text: string): Region[] {
   let haystack = ` ${normaliseText(text)} `;
   const found = new Set<Region>();
@@ -343,6 +346,118 @@ export interface LocationTags {
   regions: Region[];
 }
 
+// ---- "anywhere" ----
+
+const WORLD_WORD = /\b(?:anywhere|worldwide|global|globally|world|globe)\b/;
+/** True when the text has a word for the whole world, whatever stands beside it. */
+export const saysAnywhere = (text: string): boolean => WORLD_WORD.test(normaliseText(text));
+
+/** Words that name no place. A place made only of them, one of them a world word, is anywhere. */
+const NO_PLACE = new Set("anywhere worldwide global globally world globe the in within across around whole entire remote remotely fully 100 hybrid work working from home based only first and any location flexible".split(" "));
+export const namesNoPlace = (text: string): boolean => normaliseText(text).split(" ").every((w) => w === "" || NO_PLACE.has(w));
+
+/** The countries and regions of one phrase that is nothing but a place this repo knows, or null. */
+function knownPlace(phrase: string): LocationTags | null {
+  const name = normaliseText(phrase).replace(/^the /, "");
+  const country = countryCode(name);
+  // Georgia is also a US state, and Jersey also what people call New Jersey.
+  if (country) return { countries: country === "GE" || country === "JE" ? [country, "US"] : [country], regions: [] };
+  // "Asia" is tagged APAC, which leaves out the Gulf: too narrow to say who it excludes.
+  const region = name === "asia" ? null : regionByName(name);
+  return region && region !== "Worldwide" ? { countries: [], regions: [region] } : null;
+}
+
+/**
+ * Every place in a list ("X, Y or Z"), or null when one of them is unknown, is a world word, or there
+ * is none. The match reads "Anywhere in X, Y or Z" with it too (llm/match/place.ts).
+ */
+export function everyPlaceKnown(list: string): LocationTags | null {
+  const out: LocationTags = { countries: [], regions: [] };
+  for (const part of list.split(/[,()[\]|;/\n•]| or /)) {
+    // Whole first, so "Bosnia and Herzegovina" and "Guinea-Bissau" are one place.
+    const whole = knownPlace(part);
+    for (const phrase of whole ? [part] : part.split(/ and |&|\p{Dash}/u)) {
+      if (namesNoPlace(phrase) && !saysAnywhere(phrase)) continue;
+      const known = knownPlace(phrase);
+      if (!known) return null;
+      out.countries.push(...known.countries);
+      out.regions.push(...known.regions);
+    }
+  }
+  return out.countries.length || out.regions.length ? out : null;
+}
+
+/** "Global HQ", "Worldwide headquarters": the world word describes an office, not where the job is open. */
+const WORLD_OFFICE = /\b(?:global|worldwide|world)\s+(?:hq|headquarters?|head\s+office|offices?)\b/gi;
+/** A state or province code that is no country's code: NY, TX, ON; not CA, IL or IN. */
+const CLEAR_POSTAL_CODE = /([,(]\s*)([A-Z]{2})(?=\s*(?:[,)]|$))/g;
+/** Characters that may stand between "anywhere" and the place that limits it. Not "+" or "&". */
+const LINK = /^[\s.:,()[\]\p{Dash}]*$/u;
+
+/** True when each "anywhere" (written @, filler words already gone) is joined to a place that limits it. */
+function anywhereIsLimited(piece: string): boolean {
+  return [...piece.matchAll(/@/g)].every(({ index }) => {
+    const [, before = "", gapBefore = ""] = /^(.*?)([^\p{L}\p{N}]*)$/su.exec(piece.slice(0, index))!;
+    const [, gapAfter = "", after = ""] = /^([^\p{L}\p{N}]*)(.*)$/su.exec(piece.slice(index + 1))!;
+    if (after && LINK.test(gapAfter) && !/^and\b/i.test(after)) {
+      // "Anywhere, Canada" reads as town and country; "US, Anywhere, UK" and "Anywhere, US, UK" are lists.
+      if (!gapAfter.includes(",") || (!before && !after.includes(","))) return true;
+    }
+    // The separator next to the place decides: "US - Anywhere", "US (Remote, Anywhere)", not "US, Anywhere".
+    return before !== "" && LINK.test(gapBefore) && !/\band$/i.test(before) && !/^[.\s]*,/.test(gapBefore);
+  });
+}
+
+/**
+ * Does this location really say anywhere? Only then does a job get the Worldwide tag, which passes
+ * every location filter (PR 2d, #117, lesson 2d).
+ *
+ * The rule, in words. Each place of the location (split on "|", ";", a new line) is read alone, and
+ * one that says anywhere is enough. A place with a world word says anywhere unless ALL of this holds:
+ *   1. The word is one a place can limit. That is "anywhere", or "global"/"worldwide" in front of
+ *      "HQ", "headquarters" or "office". On its own "worldwide" or "global" names the world, so what
+ *      stands beside it is something else: "Worldwide (HQ in Germany)", "US, Canada, Worldwide".
+ *   2. "Anywhere" is joined to a place, not listed beside it. Joined: "anywhere in X", "Anywhere (X)",
+ *      "X - Anywhere", "Anywhere X", "Anywhere, X". Listed: "X or anywhere", "X/Anywhere",
+ *      "X and anywhere", "X, Anywhere", "Anywhere, X, Y". After a place, "work from anywhere" is a
+ *      promise of its own: "Germany - work from anywhere".
+ *   3. Every other word is a known place or a word that names none (NO_PLACE). So a place the tables
+ *      don't have ("Iberia", "Lisbon", "the EEA", "the Nordics") and every "except", "outside",
+ *      "hours" or "preferably" keeps the tag, without a list of such words.
+ *   4. The job already carries the tags of all those places. "Anywhere in Georgia" is tagged GE and may
+ *      mean the US state: unless the address says US, it stays Worldwide.
+ * In doubt the tag stays: a wrong tag shows a job to one person too many, a missing one hides it from
+ * everyone who filters.
+ */
+function reallyAnywhere(location: string, tags: { countries: ReadonlySet<string>; regions: ReadonlySet<Region> }): boolean {
+  return location.split(/[|;\n•]/).some((place) => {
+    if (!saysAnywhere(place)) return false;
+    const pieces = place.split(PLACE_SEPARATOR);
+    if (pieces.some((p) => saysAnywhere(p) && namesNoPlace(p))) return true;
+    // Without a word this repo tags, "World Trade Center" and "globally distributed" say nothing.
+    if (!regionsInText(place).includes("Worldwide")) return false;
+
+    const marked = pieces.map((p) =>
+      p
+        .replace(WORLD_OFFICE, ",")
+        .replace(CLEAR_POSTAL_CODE, (all, sep: string, code: string) =>
+          COUNTRY_NAMES[code] ? all : US_STATE_CODES.has(code) ? `${sep}United States` : CANADA_PROVINCE_CODES.has(code) ? `${sep}Canada` : all,
+        )
+        // Rule 2: the slash is no LINK, so only a place after "work from anywhere" can limit it.
+        .replace(/\bfrom\s+anywhere\b/gi, "/@")
+        .replace(/\banywhere\b/gi, "@")
+        // "IN" in capitals is Indiana or India, not the word: no known place.
+        .replace(/\bIN\b/g, "unclear")
+        .replace(/[\p{L}\p{N}]+/gu, (w) => (NO_PLACE.has(w.toLowerCase()) && !saysAnywhere(w) ? "" : w)),
+    );
+    if (marked.some(saysAnywhere)) return true; // rule 1
+    if (!marked.every(anywhereIsLimited)) return true; // rule 2
+    const limits = everyPlaceKnown(marked.join(" / ").replace(/\/?@/g, " "));
+    if (!limits) return true; // rule 3
+    return !(limits.countries.every((c) => tags.countries.has(c)) && limits.regions.every((r) => tags.regions.has(r))); // rule 4
+  });
+}
+
 /** Countries and regions for one job, sorted so equal inputs give equal arrays (and hashes). */
 export function normaliseLocation(input: LocationInput): LocationTags {
   const places = [
@@ -353,11 +468,14 @@ export function normaliseLocation(input: LocationInput): LocationTags {
   const countries = new Set<string>();
   const regions = new Set<Region>();
   for (const place of places) {
+    const texts = [place.location, place.addressCountry ?? ""];
+    const own = { countries: new Set(countriesInText(place.location)), regions: new Set(texts.flatMap(regionsInText)) };
     const fromAddress = countryCode(place.addressCountry);
-    if (fromAddress) countries.add(fromAddress);
-    for (const code of countriesInText(place.location)) countries.add(code);
-    for (const region of regionsInText(place.location)) regions.add(region);
-    if (place.addressCountry) for (const region of regionsInText(place.addressCountry)) regions.add(region);
+    if (fromAddress) own.countries.add(fromAddress);
+    own.regions.delete("Worldwide");
+    if (texts.some((t) => reallyAnywhere(t, own))) own.regions.add("Worldwide");
+    for (const code of own.countries) countries.add(code);
+    for (const region of own.regions) regions.add(region);
   }
 
   return { countries: [...countries].sort(), regions: [...regions].sort() };
