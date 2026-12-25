@@ -623,15 +623,15 @@ export function appendNew<T extends ChunkHit>(first: readonly T[], second: reado
  * On the chunk, a location filter costs nothing when the planner reads it from the countries and
  * regions indexes, and a TOAST read per out-of-line row (22% have their countries there) when it
  * filters the tier's rows instead: up to 2,300 blocks a search on the 504k stand-in. The planner
- * doesn't know which columns are out of line, so its costs can't avoid it (raising cpu_tuple_cost
- * 200-fold changed no plan that mattered). By job, the filter runs once on `jobs`, whose rows are short
- * enough to keep their arrays inline, and each tier row probes a hash of the passing ids. No TOAST,
+ * doesn't know which columns are out of line, so its costs can't avoid it (with cpu_tuple_cost raised
+ * 20,000-fold the worst search still read 2,300). By job, the filter runs once on `jobs`, whose rows
+ * are short enough to keep their arrays inline, and each tier row probes a hash of the passing ids. No TOAST,
  * but no index either: every row of the tier's slice is read from the heap.
  *
  * So by job while that is few rows; above it the planner combines the location indexes with the words'
- * by itself (0 TOAST reads in all 26 location queries measured). Not at any size: always by job read
- * up to 41,000 heap pages. 10,000 is the smallest of 3,000, 6,000, 10,000 and 15,000 that read no
- * TOAST for any of them, at the same warm time (PR 5ah).
+ * by itself. Not at any size: always by job read up to 41,000 heap pages. 10,000 is the smallest of
+ * 3,000, 6,000 and 10,000 that read no TOAST in any of the 26 location searches measured, at about
+ * the same warm time (PR 5ah).
  */
 export const LOCATION_BY_JOB_MAX_ROWS = 10_000;
 
