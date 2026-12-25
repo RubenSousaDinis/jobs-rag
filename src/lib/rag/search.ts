@@ -665,10 +665,13 @@ function textQuery(sql: Sql, terms: readonly TextTerm[], plan: readonly TierPlan
     ), q as (
       select to_tsquery('simple', string_agg(quote_literal(w), ' | ')) as query from t
     ), cand as (
-      select * from (${tiers.reduce((a, b) => sql`${a} union all ${b}`)}) u
-      limit ${candidates}
+      select distinct on (u.id) u.* from (
+        select * from (${tiers.reduce((a, b) => sql`${a} union all ${b}`)}) a
+        limit ${candidates}
+      ) u
+      order by u.id
     )
-    select distinct on (s.score, r.cover, c.position, c.job_id, c.hash) c.id, c.job_id, s.rare
+    select c.id, c.job_id, s.rare
     from cand c, q,
          lateral (select sum(t.wt * (1 + ln(ts_rank_cd('{0.1, 0.2, 1, 1}', c.tsv, t.term)))) as score,
                          coalesce(bool_or(t.rare), false) as rare
@@ -698,8 +701,23 @@ function allTermsJobs(sql: Sql) {
  * heap check for `embedding is not null`.
  */
 export async function countCandidates(sql: Sql, filters: Filters, now: Date): Promise<number> {
-  const [row] = await sql<{ n: number }[]>`${countCandidatesQuery(sql, filters, now)}`;
-  return row?.n ?? 0;
+  if (!hasLocation(filters)) {
+    const [row] = await sql<{ n: number }[]>`${countCandidatesQuery(sql, filters, now)}`;
+    return row?.n ?? 0;
+  }
+  return sql.begin(async (tx) => {
+    const t = tx as unknown as Sql;
+    await locationCountSettings(t);
+    const [row] = await t<{ n: number }[]>`${countCandidatesQuery(sql, filters, now)}`;
+    return row?.n ?? 0;
+  });
+}
+
+const hasLocation = (f: Filters) => f.countries.length > 0 || f.regions.length > 0;
+
+async function locationCountSettings(t: Sql): Promise<void> {
+  await t`select set_config('enable_seqscan', 'off', true), set_config('enable_indexscan', 'off', true),
+                 set_config('plan_cache_mode', 'force_custom_plan', true)`;
 }
 
 /** `EXPLAIN (ANALYZE, BUFFERS)` of countCandidates' statement, as text lines (PR 5t, #184). */
