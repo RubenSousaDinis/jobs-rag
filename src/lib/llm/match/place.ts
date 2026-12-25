@@ -15,7 +15,7 @@
 import { COUNTRY_NAMES } from "../../normalise/countries";
 import { REGIONS, type Region } from "../../normalise/enums";
 import { countriesInText, regionsInText } from "../../normalise/location";
-import { expandLocationFilter, regionsContaining } from "../../normalise/regions";
+import { expandLocationFilter, passesLocation, regionsContaining } from "../../normalise/regions";
 import { hasFilters, knownCountry, knownRegion } from "../../rag/filters";
 import type { VisitorFilters } from "./retrieve";
 import type { PlaceRequest } from "./wire";
@@ -108,6 +108,28 @@ const regionWords = (region: string): string | null => {
   return known ? REGION_WORDS[known] : null;
 };
 
+interface Tagged {
+  location: string;
+  countries?: readonly string[];
+  regions?: readonly string[];
+}
+
+/**
+ * "Anywhere in France" is not anywhere: the normaliser reads the first word and tags the job
+ * Worldwide, which passes every location filter. 69 of the pilot's 89 Worldwide jobs are this. The
+ * stored tags can only change on the search server, so the match drops the misread tag here.
+ */
+const ANYWHERE_IN_A_PLACE = /\banywhere\s+(?:in|within|across)\s+(?!the\s+world\b)/i;
+const regionsOf = (card: Tagged): readonly string[] => (ANYWHERE_IN_A_PLACE.test(card.location) ? (card.regions ?? []).filter((r) => r !== "Worldwide") : (card.regions ?? []));
+
+/** False for a card that passed the location filter only by that misread tag. */
+export function stillOpen(card: Tagged, place: WorkPlace | null): boolean {
+  const limits = place && limitsOf(place);
+  const regions = regionsOf(card);
+  if (!limits || regions.length === (card.regions ?? []).length) return true;
+  return passesLocation({ countries: card.countries ?? [], regions }, expandLocationFilter(limits.countries, limits.regions));
+}
+
 /** Places named in the facts sentence before the rest is only counted. */
 export const MAX_PLACES_NAMED = 10;
 
@@ -117,13 +139,13 @@ export const MAX_PLACES_NAMED = 10;
  * person's own country comes first, then the places that contain it, so cutting the list never
  * drops them.
  */
-export function listedPlaces(card: { location: string; countries?: readonly string[]; regions?: readonly string[] }, place: WorkPlace | null): string[] {
+export function listedPlaces(card: Tagged, place: WorkPlace | null): string[] {
   const named = new Set([...countriesInText(card.location).map(countryWords), ...regionsInText(card.location).map(regionWords)]);
   const limits = place && limitsOf(place);
   const open = limits && expandLocationFilter(limits.countries, limits.regions);
   const tags = [
     ...(card.countries ?? []).map((c) => ({ words: countryWords(c), rank: limits?.countries.includes(c) ? 0 : open?.countries.includes(c) ? 1 : 2 })),
-    ...(card.regions ?? []).map((r) => ({ words: regionWords(r), rank: open?.regions.includes(r) ? 1 : 2 })),
+    ...regionsOf(card).map((r) => ({ words: regionWords(r), rank: open?.regions.includes(r) ? 1 : 2 })),
   ];
   // Stable: inside a rank the ad's own order stays.
   const words = unique(tags.sort((a, b) => a.rank - b.rank).flatMap((t) => t.words ?? []));

@@ -39,7 +39,7 @@ import { isWhereSet, whereCards, WHERE_SETS, type WhereSetName } from "./match/w
 
 /** The CTO's cap for PR 10q is $2.00, the recordings (match-measure.ts, same ledger) included. */
 const RUN_BUDGET_USD = 1.95;
-const MATCH_MAX_USD = 0.13;
+const MATCH_MAX_USD = 0.14;
 /** Reservations are worst cases (~$0.65 an answer), so the ledger's caps are the budget plus one. */
 const RUN_CAPS = { dayMicros: 2_650_000, monthMicros: 2_650_000 };
 const IP_SECRET = "match-place-ip-hash-secret-0123456789abcdef";

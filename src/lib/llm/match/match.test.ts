@@ -349,6 +349,22 @@ describe("the place the person can work from (PR 10q)", () => {
     }
   });
 
+  it("a job tagged Worldwide only because its location says \"Anywhere in France\" is not open to someone in the United Kingdom", async () => {
+    const jobs = [
+      card(1, { location: "Anywhere in France", countries: ["FR"], regions: ["Worldwide"] }),
+      card(2, { location: "Anywhere in Latin America", countries: [], regions: ["Worldwide"] }),
+      card(3, { location: "Anywhere in Belgium or the UK", countries: ["BE", "GB"], regions: ["UK", "Worldwide"] }),
+      card(4, { location: "Anywhere in the world", countries: [], regions: ["Worldwide"] }),
+      card(5, { location: "Remote", countries: [], regions: [] }),
+    ];
+    const { search } = service(() => jobs);
+    const o = matched(await matchCv(deps(fake(inCountry("GB")).client, { search }), { cv: CV, ip: IP, place: cv }));
+    expect(o.jobs.map((j) => j.job.location)).toEqual(["Anywhere in Belgium or the UK", "Anywhere in the world", "Remote"]);
+    expect(o.jobs[0]!.facts).toContain("The location is Anywhere in Belgium or the UK.");
+    // Without a place the search's jobs stay as they came.
+    expect(matched(await matchCv(deps(fake().client, { search }), { cv: CV, ip: IP })).jobs).toHaveLength(5);
+  });
+
   it("a service older than 5ag: the match works, and nothing claims the ads with no place were searched", async () => {
     // The flag is stripped from the echo; /v1/residence is a 404, which the client reads as no passages.
     const { search } = service(one, { old: true });

@@ -25,7 +25,7 @@ import type { SearchRequestInput } from "../../rag/filters";
 import type { JobCard, SearchResult } from "../../rag/search-schema";
 import type { SearchClient, SearchOutcome } from "../../search/client";
 import { MATCH_JOBS } from "./constants";
-import { listedPlaces, MAX_PLACES_NAMED, type WorkPlace } from "./place";
+import { listedPlaces, MAX_PLACES_NAMED, stillOpen, type WorkPlace } from "./place";
 
 export { MATCH_JOBS } from "./constants";
 export const MAX_JOBS_PER_COMPANY = 2;
@@ -112,7 +112,7 @@ export function adPassages(card: JobCard): MatchPassage[] {
 
 /** RRF over the three lists of cards, one entry per job, the company cap, the top MATCH_JOBS. */
 export function fuseJobs(lists: readonly (readonly JobCard[])[], place: WorkPlace | null = null): MatchJob[] {
-  const fused = rrf(lists.map((cards) => cards.map((card) => ({ id: card.jobId, card }))));
+  const fused = rrf(lists.map((cards) => cards.filter((card) => stillOpen(card, place)).map((card) => ({ id: card.jobId, card }))));
   const perCompany = new Map<string, number>();
   const out: MatchJob[] = [];
   for (const f of fused) {
