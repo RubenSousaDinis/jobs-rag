@@ -73,8 +73,9 @@ the storage decision and the CTO's that followed). References to "§0" elsewhere
 
 ### 3.2 CV match
 
-1. **Form** (`/match`). Textarea (≤ 15,000 characters), or a PDF read into it in the browser, the same filter chips (optional), a
-   three-line privacy note (§11), a submit button showing the per-day limit.
+1. **Form** (`/match`). Textarea (≤ 15,000 characters), or a PDF read into it in the browser, the control
+   "Where you can work from" (read from the CV, a country, or anywhere; PRD 009, #100), the same filter
+   chips (optional; a country or region chip wins over the control), a short privacy note (§11), a submit button showing the per-day limit.
 2. **Progress.** "Reading your CV → searching N jobs → writing the reasons" (8–20 s **(E)**).
 3. **Result.** Up to 8 jobs. Each shows: a verdict (strong / possible / stretch), 2–4 reasons
    pairing a CV fact with a requirement **quoted from the ad** (numbered citation → hover or

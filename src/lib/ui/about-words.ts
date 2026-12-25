@@ -79,11 +79,11 @@ export const KEPT_ROWS: readonly KeptRow[] = [
  *  of PR 12, decision 2: the search sentence goes to both providers). Agrees with the match page's
  *  "Where it goes." (words.ts). The retention slot of each provider is rendered after its `gets`. */
 export const RECEIVERS = [
-  { name: "Anthropic", gets: "Your CV, when you ask for a match: its models read it twice. Your search sentence, when a model reads it into filters." },
+  { name: "Anthropic", gets: "Your CV, when you ask for a match: its models read it twice. With it goes the place the match uses: the country read from your CV, the one you picked, your country and region filters, or that you would work anywhere. Your search sentence, when a model reads it into filters." },
   { name: "Voyage AI", gets: "The three search phrases drafted from your CV, and your search sentence, to search by meaning." },
   {
     name: "This site’s own search server",
-    gets: "Your search sentence, and the three search phrases drafted from a CV. When a match looks only for jobs open to one place, also that country: the one read from your CV, or the one you picked. When a match uses a place, also the ids of the jobs it found, to ask what each ad says about where you must live. It never receives the CV, the rest of the profile or a network address, and it does not log what requests contain.",
+    gets: "Your search sentence, and the three search phrases drafted from a CV. With a match go also the filters you set, their countries and regions included. With no country or region filter, the country the match looks in goes instead: the one read from your CV, or the one you picked. When a match uses a place, also the ids of the jobs it found, to ask what each ad says about where you must live. It never receives the CV, the rest of the profile or a network address, and it does not log what requests contain.",
   },
 ] as const;
 

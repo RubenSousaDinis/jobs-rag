@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { WireOutcomeLine } from "../llm/match/wire";
 import { matchTestLines, type MatchTestState } from "./server/match-test-states";
-import { answeredParts, captionOf, droppedLine, givenLine, jobView, layout, resultAsText, resultHeading, resultLead, resultNote, spendLine, validMarks, type Matched } from "./match-view";
+import { answeredParts, captionOf, droppedLine, givenLine, jobView, layout, placesView, resultAsText, resultHeading, resultLead, resultNote, spendLine, validMarks, type Matched } from "./match-view";
 
 const NOW = new Date("2026-12-13T14:48:00.000Z");
 const matched = (s: MatchTestState) => {
@@ -30,6 +30,12 @@ describe("layout and the heading (3.10)", () => {
     expect(resultNote({ ...m, searches: { asked: 3, answered: 2, retried: 1 } }, l, 199)[0]).toBe("3 search phrases drafted from your CV · 2 answered, 1 did not after a retry");
     expect(resultNote({ ...m, searches: { asked: 3, answered: 3, retried: 2 } }, l, 199)[0]).toBe("3 search phrases drafted from your CV");
     expect(resultNote({ ...m, searches: undefined }, l, 199)[0]).toBe("3 search phrases drafted from your CV");
+  });
+
+  it("PR 10r: a place that limited the search is in the lead, and a short list is not filled up", () => {
+    expect(resultLead(8, false, "your CV", true)).toBe("A model read the 8 open jobs closest to your CV inside the place filter.");
+    expect(resultLead(8, true, "your CV", true)).toBe("A model read the 8 open jobs closest to your CV inside your filters and the place filter.");
+    expect(resultLead(3, false, "your CV", true)).toBe("The search found 3 open jobs close to your CV inside the place filter, and a model read each. No job that failed the filter was added.");
   });
 
   it("15 · fewer than 8, 16 · one, inside filters", () => {
@@ -137,5 +143,61 @@ describe("PRD 005: pairs and the cited sentence (#match-pairs, #match-sentences)
 
   it("the text copy keeps the caption's words about the mark", () => {
     expect(resultAsText(matched("pairs"), "h")).toContain("[1] From the ad, under “You’ll need”. The model cited the marked part.");
+  });
+});
+
+describe("PR 10r: every place an ad lists, on its card", () => {
+  const PT = { from: "cv", country: "PT", unplacedIncluded: true } as const;
+  const base = matched("result").jobs[0]!.job;
+  const at = (location: string, countries: string[] | undefined, regions: string[] | undefined, copies: string[] = []) => ({ ...base, location, countries, regions, copies: [location, ...copies].map((l, i) => ({ ...base.copies[0]!, jobId: `c${i}`, location: l })) });
+
+  it("the visitor's country first, wherever the ad has it, then a count, with every place kept", () => {
+    const v = placesView(at("Vilnius, Lithuania", ["LT", "DE", "ES", "PL", "IT", "PT"], []), PT)!;
+    expect(v.shown).toEqual(["Portugal", "Lithuania", "Germany"]);
+    expect(v.more).toBe(3);
+    expect(v.all).toEqual(["Portugal", "Lithuania", "Germany", "Spain", "Poland", "Italy"]);
+    expect(v.main).toBe("Vilnius, Lithuania");
+  });
+  it("a region that includes the visitor's country comes before the others", () => {
+    expect(placesView(at("Berlin, Germany", ["DE", "US"], ["EU"]), PT)!.shown).toEqual(["The European Union", "Germany", "United States"]);
+  });
+  it("four places fit without a button; the city of a local job stays", () => {
+    expect(placesView(at("Porto, Portugal", ["PT", "ES", "FR", "IT"], []), PT)).toEqual({ shown: ["Portugal", "Spain", "France", "Italy"], more: 0, all: ["Portugal", "Spain", "France", "Italy"], main: "Porto, Portugal", unplaced: false });
+    expect(placesView(at("Lisbon, Portugal", ["PT"], []), PT)).toMatchObject({ shown: ["Lisbon, Portugal"], more: 0, main: null });
+    expect(placesView(at("Lisbon", ["PT"], []), PT)).toMatchObject({ shown: ["Portugal"], main: "Lisbon" });
+  });
+  it("“Anywhere in France” is not anywhere in the world, whatever its tag says", () => {
+    expect(placesView(at("Anywhere in France", ["FR"], ["Worldwide"]), PT)!.all).toEqual(["Anywhere in France"]);
+  });
+  it("only an ad whose location names nowhere is unplaced: a town this site doesn't know is a place", () => {
+    expect(placesView(at("Remote", [], []), PT)!.unplaced).toBe(true);
+    expect(placesView(at("Tilisoara", [], []), PT)!.unplaced).toBe(false);
+    expect(placesView(at("Remote", undefined, undefined), PT)!.unplaced).toBe(false);
+  });
+  it("one ad posted for several locations: its own first, then the others", () => {
+    expect(placesView(at("Lisbon, Portugal", ["PT"], [], ["Madrid, Spain", "Lisbon, Portugal"]), PT)!.all).toEqual(["Lisbon, Portugal", "Madrid, Spain"]);
+  });
+  it("a copy in the visitor's country is never behind “more”", () => {
+    const v = placesView(at("Warsaw, Poland", ["PL"], [], ["Berlin, Germany", "Paris, France", "Rome, Italy", "Remote - Europe", "Lisbon, Portugal"]), PT)!;
+    expect(v.shown).toEqual(["Lisbon, Portugal", "Remote - Europe", "Warsaw, Poland"]);
+    expect(v.all).toHaveLength(6);
+  });
+  it("“Anywhere in France” posted as a copy ranks as France, not as anywhere", () => {
+    expect(placesView(at("Warsaw, Poland", ["PL"], [], ["Anywhere in France", "Worldwide"]), PT)!.all).toEqual(["Worldwide", "Warsaw, Poland", "Anywhere in France"]);
+  });
+  it("a main location this site can't place isn't given a secondary location's country", () => {
+    expect(placesView(at("Schaan", ["PT"], []), PT)).toMatchObject({ shown: ["Portugal"], main: "Schaan" });
+    expect(placesView(at("Remote", ["PT"], []), PT)).toMatchObject({ shown: ["Portugal"], main: null });
+  });
+  it("“Remote” with a copy that names a town isn't unplaced; with only “Remote” copies it is", () => {
+    expect(placesView(at("Remote", [], [], ["Lisbon"]), PT)!.unplaced).toBe(false);
+    expect(placesView(at("Remote", [], [], ["Fully remote"]), PT)!.unplaced).toBe(true);
+  });
+  it("an ad 10q keeps with a word like “anywhere”: its own words, never “anywhere in the world”", () => {
+    expect(placesView(at("US - Anywhere", ["US"], ["Worldwide", "US"]), PT)!.all).toEqual(["US - Anywhere"]);
+    expect(placesView(at("Anywhere in Iberia", [], ["Worldwide"]), PT)!.all).toEqual(["Anywhere in Iberia"]);
+  });
+  it("an outcome without a place: null, the card as it was", () => {
+    expect(placesView(at("Vilnius, Lithuania", ["LT", "PT"], []), undefined)).toBeNull();
   });
 });

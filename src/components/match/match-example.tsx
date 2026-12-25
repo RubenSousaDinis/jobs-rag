@@ -5,6 +5,7 @@
 // the data arrives as props from the static page, so nothing here fetches.
 
 import { useRef, useState } from "react";
+import { placeSentence } from "@/lib/llm/match/place-words";
 import { cutOffNotice } from "@/lib/llm/match/words";
 import type { ExampleFile, ExampleOutcome } from "@/lib/match/example/example";
 import { cvSummary, EXAMPLE_CV, EXAMPLE_FOOTER, exampleNotice } from "@/lib/match/example/words";
@@ -15,9 +16,11 @@ export function MatchExample({ example, outcome }: { example: Omit<ExampleFile, 
   const h1 = useRef<HTMLHeadingElement>(null);
   const [live, setLive] = useState("");
   const l = layout(outcome);
+  // A row stored before PR 10q has no place, and shows none.
+  const place = outcome.place ? { used: outcome.place, sentence: placeSentence(outcome.place, EXAMPLE_CV), change: null } : null;
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(resultAsText(outcome, resultHeading(outcome.jobs.length, l, EXAMPLE_CV)));
+      await navigator.clipboard.writeText(resultAsText(outcome, resultHeading(outcome.jobs.length, l, EXAMPLE_CV), place?.sentence));
       setLive("Copied.");
     } catch {
       setLive("The result could not be copied.");
@@ -30,6 +33,7 @@ export function MatchExample({ example, outcome }: { example: Omit<ExampleFile, 
       </p>
       <MatchResult
         m={outcome}
+        place={place}
         answerMs={undefined}
         notices={{
           notSaved: exampleNotice(example),

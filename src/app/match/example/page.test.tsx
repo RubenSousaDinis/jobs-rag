@@ -183,6 +183,22 @@ describe("what the page shows with a fresh daily example stored (PR 10l)", async
     expect(doc.querySelector(".notice")!.textContent).toContain(`made ${d.getUTCDate()} `);
   });
 
+  it("PR 10r: says which place was used, in the example's words, with no control to change it", () => {
+    expect(doc.querySelector(".place-used")!.textContent).toContain("The United Kingdom was read from the invented CV.");
+    expect(doc.querySelector(".place-used button")).toBeNull();
+  });
+
+  it("PR 10r: a row stored before a match had a place renders without the line, its cards as they were", async () => {
+    if (outcome.status !== "matched") throw new Error("not matched");
+    const { place, ...before } = outcome;
+    expect(place).toBeDefined();
+    stored.today = { ...base, kind: "today", jobsAreReal: true, madeAt, outcome: before };
+    const old = new DOMParser().parseFromString(renderToStaticMarkup(await MatchExamplePage()), "text/html");
+    stored.today = null;
+    expect(old.querySelectorAll("li.card").length).toBeGreaterThan(0);
+    expect(old.querySelector(".place-used, .places")).toBeNull();
+  });
+
   it("has View ad and Apply links to the jobs' own addresses", () => {
     const links = [...doc.querySelectorAll("a")];
     expect(links.filter((a) => /View ad/.test(a.textContent ?? "")).length).toBeGreaterThan(0);
