@@ -52,6 +52,7 @@ vi.mock("@/lib/ui/server/client", () => ({
       return (world.outcomes.shift() ?? OK) as SearchOutcome;
     },
     corpus: async () => ({ ok: false, reason: "unavailable", cause: "database" }),
+    residence: async () => ({ ok: true, passages: [] }),
   }),
 }));
 
