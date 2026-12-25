@@ -4,6 +4,7 @@
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../lib/db/test-support/db";
+import { finishRun, startRun, tryLock } from "../lib/crawl/store";
 import { readCorpus } from "../lib/rag/corpus";
 import { startService } from "./main";
 import { createSearchService, readLastCrawl, type LastCrawl } from "./server";
@@ -68,7 +69,7 @@ describe("the two answers", () => {
     try {
       const res = await health(port, `Bearer ${healthSecret}`);
       expect(res.status).toBe(200);
-      expect(JSON.parse(res.body)).toEqual({ database: "ok", lastCrawl: { status: "ok", ageHours: 2, ceilingReached: true } });
+      expect(JSON.parse(res.body)).toEqual({ database: "ok", lastCrawl: { status: "ok", ageHours: 2, ceilingReached: true, sinceOkHours: 2 } });
     } finally {
       await service.close(1_000);
     }
@@ -150,7 +151,7 @@ describe("readLastCrawl: crawl rows only", () => {
     await run({ kind: "crawl", status: "ok", hoursAgo: 5 });
     await run({ kind: "embed", status: "aborted", hoursAgo: 1 });
     await run({ kind: "embed", status: "running", hoursAgo: 0.5, finished: false });
-    expect(await readLastCrawl(db.sql)).toEqual({ status: "ok", ageHours: 5, ceilingReached: false });
+    expect(await readLastCrawl(db.sql)).toEqual({ status: "ok", ageHours: 5, ceilingReached: false, sinceOkHours: 5 });
   });
 
   it("reads rows from before PR 11a by the old rule: tenants = 0 is an embed run", async () => {
@@ -159,9 +160,87 @@ describe("readLastCrawl: crawl rows only", () => {
     expect(await readLastCrawl(db.sql)).toMatchObject({ status: "failed", ageHours: 4 });
   });
 
-  it("a crawl still running is aged from its start", async () => {
-    await run({ kind: "crawl", status: "running", hoursAgo: 40, finished: false });
-    expect(await readLastCrawl(db.sql)).toMatchObject({ status: "running", ageHours: 40 });
+  it("a crawl still running, its process holding the lock, is aged from its start", async () => {
+    const unlock = await tryLock(db.sql);
+    try {
+      await run({ kind: "crawl", status: "running", hoursAgo: 40, finished: false });
+      expect(await readLastCrawl(db.sql)).toMatchObject({ status: "running", ageHours: 40 });
+    } finally {
+      await unlock?.();
+    }
+  });
+
+  it("a `running` crawl whose process is gone is `failed`, however young; the row is not changed (PR 11h)", async () => {
+    await run({ kind: "crawl", status: "running", hoursAgo: 0.5, finished: false });
+    expect(await readLastCrawl(db.sql)).toMatchObject({ status: "failed", ageHours: 0.5 });
+    expect(await db.sql`select status from crawl_runs`).toEqual([{ status: "running" }]);
+  });
+
+  it("another advisory lock is not the crawl's", async () => {
+    const conn = await db.sql.reserve();
+    try {
+      await conn`select pg_advisory_lock(1), pg_advisory_lock(0, 1785684595)`; // the second: the crawl's number as a two-part key
+      await run({ kind: "crawl", status: "running", hoursAgo: 0.5, finished: false });
+      expect(await readLastCrawl(db.sql)).toMatchObject({ status: "failed" });
+    } finally {
+      await conn`select pg_advisory_unlock_all()`;
+      conn.release();
+    }
+  });
+
+  const counters = { tenants: 3, ok: 3, notModified: 0, failed: 0, jobsAdded: 0, jobsUpdated: 0, jobsDeleted: 0, chunksEmbedded: 0, embedTokens: 0 };
+  /** `db.sql`, with `between` run once, right after the first query has answered. */
+  const interleaved = (between: () => Promise<void>) => {
+    let queries = 0;
+    const sql = new Proxy(db.sql, {
+      apply: (target, _self, args: unknown[]) => {
+        const query = Reflect.apply(target as unknown as (...a: unknown[]) => unknown, undefined, args);
+        // sql(...) as a helper is not a query; only tagged templates are.
+        if (!Array.isArray(args[0]) || !("raw" in (args[0] as object))) return query;
+        return queries++ === 0 ? (query as Promise<unknown>).then(async (rows) => (await between(), rows)) : query;
+      },
+    });
+    return { sql, count: () => queries };
+  };
+
+  it("a run that ended while its lock was being looked up is reported as it ended, not `failed`", async () => {
+    // The first look saw `running` (its snapshot) and no lock (read a moment later): what a run
+    // finishing in between shows. Here the row really is without a lock for that look.
+    const id = await startRun(db.sql, "crawl");
+    const f = interleaved(() => finishRun(db.sql, id, "ok", counters, null));
+    expect(await readLastCrawl(f.sql)).toMatchObject({ status: "ok" });
+    expect(f.count()).toBe(2);
+  });
+
+  it("a crawl that starts right after a dead one was seen is `running`, not `failed`", async () => {
+    await startRun(db.sql, "crawl");
+    let unlock: Awaited<ReturnType<typeof tryLock>> = null;
+    const f = interleaved(async () => {
+      unlock = await tryLock(db.sql);
+      await startRun(db.sql, "crawl");
+    });
+    try {
+      expect(await readLastCrawl(f.sql)).toMatchObject({ status: "running" });
+    } finally {
+      await (unlock as (() => Promise<void>) | null)?.();
+    }
+  });
+
+  it("asks once unless the row looks dead", async () => {
+    await run({ kind: "crawl", status: "ok", hoursAgo: 5 });
+    const f = interleaved(async () => {});
+    await readLastCrawl(f.sql);
+    expect(f.count()).toBe(1);
+  });
+
+  it("sinceOkHours: since a crawl last ended ok, under any later rows; since the first one started if none did (PR 11h)", async () => {
+    await run({ kind: "crawl", status: "failed", hoursAgo: 90 });
+    await run({ kind: "crawl", status: "running", hoursAgo: 70, finished: false });
+    expect(await readLastCrawl(db.sql)).toMatchObject({ sinceOkHours: 90 });
+    await run({ kind: "crawl", status: "ok", hoursAgo: 50 });
+    await run({ kind: "embed", status: "ok", hoursAgo: 10 });
+    await run({ kind: "crawl", status: "aborted", hoursAgo: 1 });
+    expect(await readLastCrawl(db.sql)).toMatchObject({ status: "aborted", ageHours: 1, sinceOkHours: 50 });
   });
 });
 

@@ -31,6 +31,29 @@ describe("judgeHealth", () => {
     expect(judgeHealth(200, crawl("aborted", 50, true), 36).reasons).toHaveLength(3);
   });
 
+  const since = (status: string, ageHours: number, sinceOkHours: unknown) => ({ database: "ok", lastCrawl: { status, ageHours, ceilingReached: false, sinceOkHours } });
+
+  it("a new running row doesn't hide that no crawl has ended ok for too long (PR 11h)", () => {
+    expect(judgeHealth(200, since("running", 1, 49), 36)).toEqual({ ok: false, reasons: ["no crawl has ended ok for 49 h (limit 36 h)"] });
+    expect(judgeHealth(200, since("failed", 1, 49), 36).reasons).toEqual(["the last crawl ended failed", "no crawl has ended ok for 49 h (limit 36 h)"]);
+    expect(judgeHealth(200, since("ok", 40, 40), 36).reasons).toEqual(["the last crawl is 40 h old (limit 36 h)"]);
+    expect(judgeHealth(200, since("running", 1, 49), 0).reasons).toEqual(["forced check (MAX_AGE_HOURS=0)"]);
+  });
+
+  it("a normal day passes at any hour, even when the crawl waited 6 h for the lock and took 2 h", () => {
+    // Yesterday's crawl ended at 03:20; today's started at 09:17 and is about to end: 32 h.
+    expect(judgeHealth(200, since("running", 2, 32), 36)).toEqual({ ok: true, reasons: [] });
+    expect(judgeHealth(200, since("running", 2, 36), 36).ok).toBe(true);
+    expect(judgeHealth(200, since("ok", 3, 3), 36).ok).toBe(true);
+  });
+
+  it("takes the answer of a service from before PR 11h, and refuses a field it can't read", () => {
+    expect(judgeHealth(200, crawl("running", 1), 36).ok).toBe(true);
+    for (const bad of ["49", null, Number.NaN]) {
+      expect(judgeHealth(200, since("running", 1, bad), 36).reasons).toEqual(["health gave crawl details the alarm doesn't recognise"]);
+    }
+  });
+
   it("a limit of 0 hours always fails with its own reason, whatever the rounded age (the forced run)", () => {
     for (const age of [0, -0, -0.1, 0.1, 0.2, 40]) {
       expect(judgeHealth(200, crawl("ok", age), 0), `ageHours ${age}`).toEqual({ ok: false, reasons: ["forced check (MAX_AGE_HOURS=0)"] });
@@ -283,6 +306,13 @@ describe("crawl-alarm.mjs, spawned with bare Node against the service", () => {
     expect(r.out.trim()).toBe("ALARM: the last crawl is 40 h old (limit 36 h)");
     expect(r.summary).toContain("- the last crawl is 40 h old (limit 36 h)");
     expectClean(r, healthSecret);
+  }, 30_000);
+
+  it("a crawl killed an hour ago: exit 1 (PR 11h)", async () => {
+    await db.sql`insert into crawl_runs (kind, started_at) values ('crawl', now() - interval '1 hour')`;
+    const r = await entry({ CRAWL_ALARM_URL: base(), CRAWL_ALARM_SECRET: healthSecret });
+    expect(r.code, r.out).toBe(1);
+    expect(r.out.trim()).toBe("ALARM: the last crawl ended failed");
   }, 30_000);
 
   it("a crawl that just finished, MAX_AGE_HOURS=0: exit 1, forced (health reports its age as 0)", async () => {

@@ -99,6 +99,40 @@ describe("--once", () => {
   }, 40_000);
 });
 
+describe("the schedule, after a crawl was killed (PR 11h)", () => {
+  it("SIGKILL mid-crawl, then a new start: it crawls again at once, and the first row is marked interrupted", async () => {
+    const env = { DATABASE_URL: db.url, CRAWL_DAILY_MAX_TOKENS: "1000000" };
+    // Held inside its first embed call: mid-crawl, lock held, row `running`.
+    const first = start(HANG, ["--fixtures", FIXTURES], { ...env, VOYAGE_TOKEN_CEILING: "1000000", VOYAGE_API_KEY: "not-a-real-key" });
+    try {
+      await waitFor("the first crawl to be mid-way", async () =>
+        first.out().includes("FENCE") && (await db.sql`select 1 from crawl_runs where status = 'running'`).length === 1 ? true : null,
+      );
+    } finally {
+      await first.cleanUp(); // SIGKILL
+    }
+    await waitFor("Postgres to end the dead session", async () => {
+      const unlock = await tryLock(db.sql);
+      await unlock?.();
+      return unlock;
+    });
+
+    const second = start(FENCE, ["--fixtures", FIXTURES], env);
+    try {
+      await waitFor("the schedule to wait for 03:17", async () => (second.out().includes("next crawl at") ? true : null));
+      expect(second.out()).toContain("the last crawl (started 0.0 h ago) was interrupted: crawling now");
+      expect(second.out()).not.toContain("FENCE");
+      const rows = await db.sql`select status, error from crawl_runs order by id`;
+      expect(rows).toEqual([
+        { status: "failed", error: "interrupted: the process ended before the run finished" },
+        { status: "ok", error: null },
+      ]);
+    } finally {
+      await second.cleanUp();
+    }
+  }, 60_000);
+});
+
 describe("stopping the crawl", () => {
   it("SIGTERM to the container's command while the crawl is busy: it says it is stopping, exits 143, and the lock is free", async () => {
     // A key, so the crawl embeds; the held fetch keeps it inside its first embed call, lock held.
