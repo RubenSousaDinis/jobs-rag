@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import heldOut from "./anywhere-heldout.json";
+import heldOut2 from "./anywhere-heldout-2.json";
 import { stillOpen, worldwideUnclear } from "../llm/match/place";
 import { normaliseLocation, regionsInText } from "./location";
 import { expandLocationFilter, passesLocation } from "./regions";
@@ -18,6 +19,7 @@ describe("the whole location is one of the listed shapes: no Worldwide tag, and 
     ["Anywhere in Latin America", [], ["Americas"]],
     ["Anywhere in the US or Canada", ["CA", "US"], ["US"]],
     ["Anywhere in Germany / Austria", ["AT", "DE"], []],
+    ["Anywhere in the UK & Ireland", ["GB", "IE"], ["UK"]],
     ["Anywhere in Bosnia and Herzegovina", ["BA"], []],
     ["Anywhere across Guinea-Bissau", ["GW"], []],
     ["Remote - Anywhere US", ["US"], ["US"]],
@@ -37,6 +39,7 @@ describe("the whole location is one of the listed shapes: no Worldwide tag, and 
     // an office
     ["Global HQ, New York, NY", ["US"], []],
     ["Global HQ in the UK", ["GB"], ["UK"]],
+    ["Global HQ Ireland", ["IE"], []],
     ["Worldwide Headquarters - Ireland", ["IE"], []],
     // one town and the state or country it is in
     ["Global HQ, Austin, TX", ["US"], []],
@@ -45,6 +48,7 @@ describe("the whole location is one of the listed shapes: no Worldwide tag, and 
     ["Global Office [Dublin, Ireland]", ["IE"], []],
     ["Global HQ (Jersey City, NJ)", ["US"], []],
     ["Anywhere in Austin, TX", ["US"], []],
+    ["Anywhere in Lebanon, NH", ["US"], []],
     ["Anywhere in Toronto, ON", ["CA"], []],
     ["Anywhere in Iberia, Spain", ["ES"], []],
   ])("%j → %j %j", (location, countries, regions) => {
@@ -78,6 +82,9 @@ describe("every other text with a world word keeps the tag", () => {
     "US - Anywhere, remote",
     "Anywhere in France, Worldwide",
     "Anywhere in France or remote",
+    "Anywhere in the US & remote",
+    "Anywhere in the US/ remote",
+    "Global Office Manager, US",
     "Remote anywhere, UK",
     "Remote (Anywhere), Germany",
     "US and/or Anywhere",
@@ -130,6 +137,7 @@ describe("every other text with a world word keeps the tag", () => {
     "Anywhere in Georgia, Germany",
     "Anywhere in Remote, US",
     "Anywhere in Lisbon, Porto, Portugal",
+    "Anywhere in Lisbon, Portugal, Iberia",
     "Anywhere (Austin, TX)",
     // Exclusions.
     "Anywhere except the US",
@@ -204,21 +212,24 @@ it("regionsInText still reports the words themselves: residence.ts and the match
   expect(regionsInText("across the globe")).toEqual([]);
 });
 
-// 110 strings with labels (true: the tag stays), written before the rule by another agent, which saw
-// the policy and not the code. The file is as it was written: a label we disagree with is named here.
-describe("held-out strings", () => {
-  const answers = (heldOut as [string, boolean][]).map(([location, keeps]) => ({ location, keeps, kept: tags(location).regions.includes("Worldwide") }));
+// Strings with labels (true: the tag stays), written by agents that saw the policy and not the code: 110
+// before the first version of the rule, 60 after it was rewritten. The files are as they were written.
+describe.each([
+  // About the team, not the job: it had no tag before this rule either.
+  ["anywhere-heldout.json", heldOut, ["Globally distributed"]],
+  ["anywhere-heldout-2.json", heldOut2, []],
+])("held-out strings: %s", (file, strings, untagged) => {
+  const answers = (strings as [string, boolean][]).map(([location, keeps]) => ({ location, keeps, kept: tags(location).regions.includes("Worldwide") }));
 
-  it("hides no job: every string that should keep the tag has it, but one that never had it", () => {
-    expect(answers.filter((a) => a.keeps && !a.kept).map((a) => a.location)).toEqual([
-      "Globally distributed", // about the team; it had no tag before this rule either
-    ]);
+  // The expensive mistake. Add your own strings to a file and this is the test to read.
+  it("no string that should keep the tag loses it", () => {
+    expect(answers.filter((a) => a.keeps && !a.kept).map((a) => a.location)).toEqual(untagged);
   });
 
-  it("prints how many limited ones keep it, the cheap mistake", () => {
+  it("prints the score, and how many limited ones keep the tag: the cheap mistake", () => {
     const limited = answers.filter((a) => !a.keeps);
-    const kept = limited.filter((a) => a.kept);
-    console.info(`held-out: ${answers.filter((a) => a.keeps === a.kept).length} of ${answers.length} match; ${kept.length} of ${limited.length} limited ones keep the tag`);
-    expect(kept.length).toBeLessThan(limited.length);
+    const right = answers.filter((a) => a.keeps === a.kept).length;
+    console.info(`${file}: ${right} of ${answers.length} match; ${limited.filter((a) => a.kept).length} of ${limited.length} limited ones keep the tag`);
+    expect(limited.some((a) => !a.kept)).toBe(true);
   });
 });

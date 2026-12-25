@@ -29,7 +29,7 @@
 // Browser-safe: the match page loads it.
 
 import type { Region } from "./enums";
-import { countriesInText, countryCode, clearPostalCode, normaliseText, regionByName, regionsInText, type LocationTags } from "./location";
+import { countryCode, clearPostalCode, normaliseText, regionByName, regionsInText, type LocationTags } from "./location";
 
 const WORLD_WORD = /\b(?:anywhere|worldwide|global|globally|world|globe)\b/;
 /** True when the text has a word for the whole world, whatever stands beside it. */
@@ -74,12 +74,12 @@ export function everyPlaceKnown(list: string): LocationTags | null {
   return out.countries.length || out.regions.length ? out : null;
 }
 
-/** Letters and the few marks a list of names needs. */
-const NAME_MARKS = /^\p{L}[\p{L}\p{M}'’., &/-]*$/u;
+/** Letters and the few marks a list of names needs. It ends with a name: "US & remote" is not "US". */
+const NAME_MARKS = /^\p{L}(?:[\p{L}\p{M}'’., &/-]*[\p{L}\p{M}.])?$/u;
 /** A hyphen that isn't inside a name: "UK -US". */
 const LOOSE_HYPHEN = /[^\p{L}]-|-(?!\p{L})/u;
 const looksLikeNames = (text: string) => NAME_MARKS.test(text) && !LOOSE_HYPHEN.test(text);
-const FILLER = /\b(?:the|and)\b/gi;
+const FILLER = /\b(?:the|and)\b|&/gi;
 
 const namesOnly = (text: string) => !normaliseText(text).split(" ").some((w) => NO_PLACE.has(w));
 
@@ -100,8 +100,8 @@ function townIn(text: string): LocationTags | null {
   const code = clearPostalCode(within);
   const place = code ? { countries: [code], regions: [] } : onePlace(within);
   if (!place || place.countries.length === 0) return null;
-  // "Asia, Japan" and "Georgia, Germany" are two places. "Jersey City, NJ" is one.
-  return regionsInText(town).length === 0 && countriesInText(town).every((c) => place.countries.includes(c)) ? place : null;
+  // "Asia, Japan" is two places.
+  return regionsInText(town).length === 0 ? place : null;
 }
 
 const placesOrTown = (text: string) => placesOnly(text) ?? townIn(text);
@@ -109,6 +109,7 @@ const placesOrTown = (text: string) => placesOnly(text) ?? townIn(text);
 const REMOTE = "(?:(?:100% |fully )?remote)";
 const BEFORE = `(?:${REMOTE}(?: ?[-–—,:] ?| ))?`;
 const AFTER = `(?:(?: ?[-–—,] ?| )${REMOTE}| \\(${REMOTE}\\))?`;
+const OFFICE = "(?:global|worldwide) (?:hq|headquarters|office)";
 const shape = (pattern: string) => new RegExp(`^${pattern}$`, "iu");
 
 /** The shapes, each with how to read the text where its places stand. */
@@ -121,8 +122,11 @@ const SHAPES: readonly (readonly [RegExp, (places: string) => LocationTags | nul
   [shape(`${BEFORE}(.+?) ?[-–—] ?anywhere`), onePlace],
   [shape(`${BEFORE}(.+?) ?\\(anywhere\\)`), onePlace],
   [shape("anywhere, ?([^,]+)"), onePlace],
-  [shape("(?:global|worldwide) (?:hq|headquarters|office)(?: ?[-–—:,] ?| in | )([^()[\\]]+)"), placesOrTown],
-  [shape("(?:global|worldwide) (?:hq|headquarters|office) ?(?:\\((?=.*\\)$)|\\[(?=.*\\]$))([^()[\\]]+)[)\\]]"), placesOrTown],
+  [shape(`${OFFICE}(?: ?[-–—:,] ?| in )([^()[\\]]+)`), placesOrTown],
+  // Not a town: "Global Office Manager, US" is a job title.
+  [shape(`${OFFICE} ([^()[\\]]+)`), placesOnly],
+  [shape(`${OFFICE} ?\\(([^()]+)\\)`), placesOrTown],
+  [shape(`${OFFICE} ?\\[([^[\\]]+)\\]`), placesOrTown],
 ];
 
 /** Longer than any real location. Past it nothing is read, and the tag stays. */
