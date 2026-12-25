@@ -52,6 +52,7 @@ describe("really anywhere, or not clear: the tag stays", () => {
     "US, Canada, Anywhere",
     "Anywhere, US, UK",
     "US and anywhere",
+    "Anywhere and US",
     "US + Anywhere",
     "Anywhere & US",
     "Germany - work from anywhere",

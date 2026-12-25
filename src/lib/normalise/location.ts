@@ -430,7 +430,7 @@ function anywhereIsLimited(piece: string): boolean {
  * everyone who filters.
  */
 function reallyAnywhere(location: string, tags: { countries: ReadonlySet<string>; regions: ReadonlySet<Region> }): boolean {
-  return location.replace(/\band\/or\b/gi, "or").split(/[|;\n•]/).some((place) => {
+  return location.split(/[|;\n•]/).some((place) => {
     if (!saysAnywhere(place)) return false;
     const pieces = place.split(PLACE_SEPARATOR);
     if (pieces.some((p) => saysAnywhere(p) && namesNoPlace(p))) return true;
@@ -451,10 +451,9 @@ function reallyAnywhere(location: string, tags: { countries: ReadonlySet<string>
         // "and" stays: it joins two places, and rule 2 reads it.
         .replace(/[\p{L}\p{N}]+/gu, (w) => (!/^and$/i.test(w) && NO_PLACE.has(w.toLowerCase()) && !saysAnywhere(w) ? "" : w)),
     );
-    if (marked.some(saysAnywhere)) return true; // rule 1
     if (!marked.every(anywhereIsLimited)) return true; // rule 2
     const limits = everyPlaceKnown(marked.join(" / ").replace(/\/?@/g, " "));
-    if (!limits) return true; // rule 3
+    if (!limits) return true; // rules 1 and 3: a "worldwide" still there is no known place
     return !(limits.countries.every((c) => tags.countries.has(c)) && limits.regions.every((r) => tags.regions.has(r))); // rule 4
   });
 }
