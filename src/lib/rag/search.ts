@@ -631,6 +631,8 @@ export function appendNew<T extends ChunkHit>(first: readonly T[], second: reado
  * searches ended within about 30 ms of the old warm time (at 40,000, 30 of them were more than 30 ms
  * slower, and the largest heap read went from 11,700 pages to 34,000). TOAST blocks at the 90th
  * percentile fell from 538 to 0, and with `includeUnknownLocation` from 971 to 108; 5,000 left 256 there.
+ * A CV match with a place (long queries, that flag on) still reads ~450 to 560 at the median for a small
+ * country, from ~1,400; 20,000 saved no more, and 40,000 read none but six times the heap in twice the time.
  */
 export const LOCATION_ROW_BY_ROW_MAX = 10_000;
 

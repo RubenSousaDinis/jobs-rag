@@ -52,6 +52,8 @@ to 34 ms. That is a good trade only while the heap stays in memory.
 
 It is also not zero everywhere. Three of the 90 searches still read 275 to 384 blocks. They are broad
 and also ask for remote ads that name no place. Of 299 random location searches, 20 still read some.
+A CV match asks for exactly that, with long queries: over 15 CV-style queries from Portugal the median
+went from 1,384 blocks to 450, not to 0. From the US it did reach 0, from 2,108.
 
 With TOAST evicted and the disk limited to 100 reads a second (a limit we set, not the server's), one
 run each. Location and function filters are our guess at what these failed live searches used:
