@@ -9,18 +9,20 @@
 //                               same localStorage origin and the grades already given show
 //   pnpm eval:pool --ungraded   the cards nobody has graded in hybrid's top 5 at 256 and at 512 dims
 //                               (PR 6e, #56), SLIM_IDS only. Its own files and its own localStorage
-//                               key; the page doesn't say which size showed a card, and neither does
-//                               this output, per query: the person who grades may read it
-//   pnpm eval:pool --check F    an exported file against the committed labels, no database: exits 1
-//                               unless every committed grade is in F unchanged
+//                               key. Prints the total only: the person who grades may read it, and
+//                               must not learn anything about where the cards came from
+//   pnpm eval:pool --check F    an exported file of that round, no database: exits 1 unless every
+//                               committed grade is in F unchanged and every card of the round is graded
+//   pnpm eval:pool --split      how many of the round's cards each size showed, no database: refuses
+//                               until the committed labels grade them all
 //
 // Writes only under fixtures/real/ (git-ignored: the pool holds real ad text). No keys, no network.
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolveDatabaseUrl } from "../src/lib/db/config";
 import { GOLD_REAL } from "../eval/gold-real";
 import { labelPageHtml } from "../eval/label-page";
-import { CARRY_OVER_GOLD_VERSIONS, goldRealVersion, labelsChange, LABELS_FILE, readLabels } from "../eval/labels";
+import { CARRY_OVER_GOLD_VERSIONS, goldRealVersion, labelKey, labelsChange, LABELS_FILE, readLabels } from "../eval/labels";
 import {
   buildPool,
   LABEL_PAGE,
@@ -28,6 +30,8 @@ import {
   POOL_JSON,
   poolPlan,
   poolSize,
+  roundProgress,
+  shownBy,
   UNGRADED_PAGE,
   UNGRADED_POOL_JSON,
   UNGRADED_STORE,
@@ -39,20 +43,41 @@ import {
 import { cacheOnlyEmbedder, chunkVectorDimensions, CUT_256_INDEX, hasCut256Index, missingQueryVectors, snapshotNow, vectorVariantFor } from "../eval/real";
 import { assertSnapshotReady, readManifest, snapshotConnection } from "../eval/snapshot";
 
-const USAGE = "usage: pnpm eval:pool [--text-only | --slim | --ungraded | --check <exported labels file>]";
+const USAGE = "usage: pnpm eval:pool [--text-only | --slim | --ungraded | --check <exported labels file> | --split]";
 const SCOPES: Readonly<Record<string, PoolScope>> = { "--text-only": "text-only", "--slim": "slim", "--ungraded": "ungraded" };
+
+/** The ungraded round as `--ungraded` wrote it: the list of cards an export has to cover. */
+async function readRound(): Promise<Pool> {
+  const text = await readFile(UNGRADED_POOL_JSON, "utf8").catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT") throw new Error(`no ${UNGRADED_POOL_JSON}, the round's list of cards: run this where pnpm eval:pool --ungraded wrote the page`);
+    throw err;
+  });
+  const round = JSON.parse(text) as Pool;
+  if (round.goldVersion !== goldRealVersion()) throw new Error(`${UNGRADED_POOL_JSON} is for gold version ${round.goldVersion}, not ${goldRealVersion()}: run pnpm eval:pool --ungraded again`);
+  return round;
+}
 
 /** `--check`: says what the exported file would do to the committed grades. Ids only, no ad text. */
 async function check(file: string) {
-  const change = labelsChange(await readLabels(GOLD_REAL), await readLabels(GOLD_REAL, file));
+  const exported = await readLabels(GOLD_REAL, file);
+  const change = labelsChange(await readLabels(GOLD_REAL), exported);
+  const progress = roundProgress(await readRound(), exported.labels);
   console.log(`${file}: ${change.kept} committed grades unchanged, ${change.added.length} new, ${change.lost.length} lost, ${change.changed.length} changed`);
-  for (const l of change.lost) console.log(`  lost     ${l.q} ${l.job}`);
-  for (const l of change.changed) console.log(`  changed  ${l.q} ${l.job}`);
+  for (const l of change.lost) console.log(`  lost     ${labelKey(l.q, l.job)}`);
+  for (const l of change.changed) console.log(`  changed  ${labelKey(l.q, l.job)}`);
+  console.log(`this round: ${progress.graded} of ${progress.cards} cards graded, ${progress.missing} missing`);
   if (change.lost.length || change.changed.length) throw new Error(`not safe to put in place of ${LABELS_FILE}`);
+  // The total only: a list by question would tell the grader about the cards.
+  if (progress.missing) throw new Error(`not finished: open ${UNGRADED_PAGE} again in the same browser (it starts at the first card without a grade), grade the ${progress.missing} left and export again`);
 }
 
-/** Per run, how many of the pool's cards it showed; a card both showed counts in both. */
-const shownBy = (pool: Pool) => pool.runs.map((r) => `${r.name} ${pool.queries.reduce((n, q) => n + q.candidates.filter((c) => c.foundBy.includes(r.name)).length, 0)}`).join(" · ");
+/** `--split`: which size showed the round's cards, once knowing it can't sway a grade. */
+async function split() {
+  const round = await readRound();
+  const { cards, missing } = roundProgress(round, (await readLabels(GOLD_REAL)).labels);
+  if (missing) throw new Error(`${missing} of the round's ${cards} cards have no grade in ${LABELS_FILE} yet: the split stays hidden until they do`);
+  console.log(`${cards} cards, shown by: ${Object.entries(shownBy(round)).map(([r, n]) => `${r} ${n}`).join(" · ")} (a card both showed counts in both)`);
+}
 
 async function main() {
   const args = process.argv.slice(2);
@@ -60,6 +85,7 @@ async function main() {
     if (args.length !== 2) throw new Error(USAGE);
     return check(args[1]!);
   }
+  if (args.length === 1 && args[0] === "--split") return split();
   if (args.length > 1) throw new Error(`one option at a time\n${USAGE}`);
   const scope = args.length === 0 ? "all" : SCOPES[args[0]!];
   if (!scope) throw new Error(`unknown argument ${args[0]}\n${USAGE}`);
@@ -106,15 +132,15 @@ async function main() {
     await writeFile(jsonFile, json);
     await writeFile(pageFile, html);
 
-    const labelled = new Set(existing.goldVersion === goldVersion ? existing.labels.map((l) => `${l.q} ${l.job}`) : []);
+    const labelled = new Set(existing.goldVersion === goldVersion ? existing.labels.map((l) => labelKey(l.q, l.job)) : []);
     const size = poolSize(pool, labelled);
     console.log(`snapshot: ${snap.jobs} jobs, ${snap.chunks} chunks · gold ${goldVersion} · ${gold.length} of ${GOLD_REAL.length} queries · runs (pooled depth): ${runs.map((r) => `${r.name} ${r.depth}`).join(", ")}`);
     console.log(`pooled in ${((Date.now() - started) / 1000).toFixed(1)} s`);
-    for (const q of pool.queries) console.log(`  ${q.id.padEnd(4)} ${String(q.candidates.length).padStart(3)} candidates  ${q.query.length > 60 ? `${q.query.slice(0, 57)}...` : q.query}`);
+    if (!ungraded) for (const q of pool.queries) console.log(`  ${q.id.padEnd(4)} ${String(q.candidates.length).padStart(3)} candidates  ${q.query.length > 60 ? `${q.query.slice(0, 57)}...` : q.query}`);
     const per = pool.queries.map((q) => q.candidates.length).sort((a, b) => a - b);
-    console.log(`judgements: ${size.judgements} (${size.done} already labelled), per query min ${per[0]} · median ${per[Math.floor(per.length / 2)]} · max ${per.at(-1)}`);
-    if (ungraded) console.log(`ungraded cards shown by: ${shownBy(pool)}`);
-    console.log(`found by one run only: ${Object.entries(size.perRun).map(([r, n]) => `${r} ${n}`).join(" · ") || "none"}`);
+    if (ungraded) console.log(`cards to grade: ${size.judgements}`);
+    else console.log(`judgements: ${size.judgements} (${size.done} already labelled), per query min ${per[0]} · median ${per[Math.floor(per.length / 2)]} · max ${per.at(-1)}`);
+    if (!ungraded) console.log(`found by one run only: ${Object.entries(size.perRun).map(([r, n]) => `${r} ${n}`).join(" · ") || "none"}`);
     const left = size.judgements - size.done;
     console.log(`at 15-20 s a judgement: ${Math.round((left * 15) / 60)}-${Math.round((left * 20) / 60)} min of labelling`);
     console.log(`wrote ${jsonFile} (${(Buffer.byteLength(json) / 1024).toFixed(0)} KB) and ${pageFile} (${(Buffer.byteLength(html) / 1024).toFixed(0)} KB): open the page in a browser`);

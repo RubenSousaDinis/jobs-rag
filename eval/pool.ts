@@ -25,7 +25,7 @@ import type { Sql } from "postgres";
 import type { QueryEmbedder } from "../src/lib/rag/query-cache";
 import { search, type JobCard, type SearchVariant } from "../src/lib/rag/search";
 import { GOLD_REAL, slimGold, SLIM_IDS, type RealGoldQuery } from "./gold-real";
-import type { Label } from "./labels";
+import { labelKey, type Label } from "./labels";
 import { K, type Mode } from "./score";
 
 export const POOL_DIR = path.join("fixtures", "real");
@@ -82,8 +82,8 @@ export const SLIM_RUNS: readonly PoolRun[] = [{ name: "hybrid", mode: "hybrid", 
 
 /**
  * The ungraded round's runs (PR 6e, #56): the slim run as the search ranks today, at both vector
- * sizes. The slim grades are 512's top 5 only, so 256 was scored on cards nobody had judged; pooling
- * both sides and asking for what is missing gives each the same chance. The pilot's eval.chunks
+ * sizes. The slim grades came from one search only; pooling both sides and asking for what is missing
+ * gives each the same chance. The pilot's eval.chunks
  * holds 512 values, so 256 is the cut at query time (eval/real.ts, vectorVariantFor).
  */
 export const UNGRADED_RUNS: readonly PoolRun[] = [
@@ -231,9 +231,9 @@ export async function buildPool(sql: Sql, gold: readonly RealGoldQuery[], o: Poo
 
 /** The pool without the cards a label already covers, through any copy, and without emptied queries. Pure. */
 export function ungradedOnly(pool: Pool, labels: readonly Label[]): Pool {
-  const graded = new Set(labels.map((l) => `${l.q} ${l.job}`));
+  const graded = new Set(labels.map((l) => labelKey(l.q, l.job)));
   const queries = pool.queries
-    .map((q) => ({ ...q, candidates: q.candidates.filter((c) => !c.copies.some((id) => graded.has(`${q.id} ${id}`))) }))
+    .map((q) => ({ ...q, candidates: q.candidates.filter((c) => !c.copies.some((id) => graded.has(labelKey(q.id, id)))) }))
     .filter((q) => q.candidates.length > 0);
   return { ...pool, queries };
 }
@@ -244,6 +244,17 @@ export function ungradedRound(pool: Pool): string {
   return `Ungraded round: ${cards} cards nobody has graded yet, ${pool.queries.length} questions`;
 }
 
+/** How many of a round's cards `labels` grade, through any copy: whether an export is finished. Pure. */
+export function roundProgress(round: Pool, labels: readonly Label[]): { cards: number; graded: number; missing: number } {
+  const { judgements, done } = poolSize(round, new Set(labels.map((l) => labelKey(l.q, l.job))));
+  return { cards: judgements, graded: done, missing: judgements - done };
+}
+
+/** Per run, how many of the pool's cards it showed; a card two runs showed counts in both. Pure. */
+export function shownBy(pool: Pool): Record<string, number> {
+  return Object.fromEntries(pool.runs.map((r) => [r.name, pool.queries.reduce((n, q) => n + q.candidates.filter((c) => c.foundBy.includes(r.name)).length, 0)]));
+}
+
 /** Judgements the pool asks for, and how many of them existing labels already cover. */
 export function poolSize(pool: Pool, labelled: ReadonlySet<string> = new Set()): { judgements: number; done: number; perRun: Record<string, number> } {
   let judgements = 0;
@@ -252,7 +263,7 @@ export function poolSize(pool: Pool, labelled: ReadonlySet<string> = new Set()):
   for (const q of pool.queries) {
     for (const c of q.candidates) {
       judgements++;
-      if (c.copies.some((id) => labelled.has(`${q.id} ${id}`))) done++;
+      if (c.copies.some((id) => labelled.has(labelKey(q.id, id)))) done++;
       // Candidates only this run found: what adding the run cost in judgements.
       if (c.foundBy.length === 1) perRun[c.foundBy[0]!] = (perRun[c.foundBy[0]!] ?? 0) + 1;
     }

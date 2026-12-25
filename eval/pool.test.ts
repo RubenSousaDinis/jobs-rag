@@ -6,7 +6,7 @@ import type { JobCard } from "../src/lib/rag/search";
 import { labelPageHtml, pageData, scriptJson } from "./label-page";
 import { GOLD_REAL } from "./gold-real";
 import { parseLabels } from "./labels";
-import { addCards, BASE_DEPTH, PASSAGES_MAX, POOL_RUNS, VARIANT_DEPTH, poolPlan, poolSize, shuffled, ungradedOnly, ungradedRound, type Candidate, type Pool } from "./pool";
+import { addCards, BASE_DEPTH, PASSAGES_MAX, POOL_RUNS, VARIANT_DEPTH, poolPlan, poolSize, roundProgress, shownBy, shuffled, ungradedOnly, ungradedRound, type Candidate, type Pool } from "./pool";
 
 const J = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 function card(n: number, copies: number[] = [], passages: string[] = [`passage ${n}`], title = `Role ${n}`): JobCard {
@@ -101,6 +101,18 @@ describe("the ungraded round (PR 6e)", () => {
     ]);
     expect(left.queries.map((q) => [q.id, q.candidates.map((c) => c.job)])).toEqual([["M01", [J(1), J(4), J(5)]]]);
     expect(pool.queries).toHaveLength(2);
+  });
+
+  it("counts how much of the round an export has graded, through any copy", () => {
+    expect(roundProgress(pool, [])).toEqual({ cards: 5, graded: 0, missing: 5 });
+    // Two of the round's cards (one by its copy), and a grade for a card that isn't in the round.
+    const some = [{ q: "M01", job: J(3), grade: 0 as const }, { q: "M02", job: J(1), grade: 2 as const }, { q: "M02", job: J(4), grade: 2 as const }];
+    expect(roundProgress(pool, some)).toEqual({ cards: 5, graded: 2, missing: 3 });
+  });
+
+  it("counts the cards each run showed, a card both showed in both", () => {
+    const named = { ...pool, runs: [{ name: "a", depth: 5 }, { name: "b", depth: 5 }] };
+    expect(shownBy(named)).toEqual({ a: 4, b: 2 });
   });
 
   it("names the round and its size, and not the two sizes being compared", () => {
