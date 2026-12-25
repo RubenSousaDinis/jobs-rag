@@ -322,7 +322,8 @@ query ─┬─ Haiku: filters + keywords ──┐
 - Salary floor: passes when `salary_max_eur ≥ floor`. Jobs with no published salary (57% **(M)**)
   are excluded when a floor is set, with a chip toggle "include jobs with no salary".
 - `includeUnknownLocation` (PR 5ag, off by default): with a country or region filter, also keep remote
-  jobs that name no place (no country and no region tag). Alone it narrows nothing.
+  jobs with no country and no region tag: "Remote", but also a city the rules don't know ("Remote -
+  Boise"). Alone it narrows nothing.
 - Country/region: passes when any country or region tag matches. `Worldwide` matches every region,
   and a job tagged `Worldwide` passes every location filter. **A country filter also matches the
   region tags that contain it** (CTO, 2026-12-12, PR 5 review): a job tagged `EU`, `Europe` or `EMEA`

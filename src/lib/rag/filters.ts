@@ -12,7 +12,8 @@
 //   - workplace: `remote` does not match a null workplace; `includeUnknownWorkplace` adds them.
 //   - location: a region also matches its member countries and its sub-regions; a job tagged
 //     Worldwide passes every location filter (regions.ts). `includeUnknownLocation` (PR 5ag) adds the
-//     remote jobs that name no place at all (no region and no country tag): "Remote" and nothing else.
+//     remote jobs with no region and no country tag: "Remote" and nothing else, but also a city the
+//     normaliser doesn't know ("Remote - Boise").
 //   - salary floor (EUR a year): passes when `salary_max_eur >= floor`; jobs with no published
 //     salary are out unless `includeNoSalary`.
 //   - posted within N days: `published_at >= now - N days`; a job with no date is out.
@@ -103,7 +104,11 @@ export interface Filters {
   includeUnknownWorkplace: boolean;
   countries: string[];
   regions: Region[];
-  /** With a location filter, also pass remote jobs with no region and no country tag. Alone, nothing. */
+  /**
+   * With a location filter, also pass remote jobs with no region and no country tag. Alone, nothing.
+   * "No tag" is wider than "names no place": there is no city list, so "Remote - Boise" has no tag
+   * and passes a filter for Portugal. A caller must not tell the visitor the ad names no place.
+   */
   includeUnknownLocation: boolean;
   functions: JobFunction[];
   seniority: Seniority[];

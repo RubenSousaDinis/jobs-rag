@@ -74,7 +74,9 @@ export interface SearchClient {
   corpus(): Promise<CorpusOutcome>;
   /**
    * For 1 to 8 jobs, the passage of each ad that says where the person must live or may work from.
-   * A search service older than PR 5ag has none to give: `ok` with an empty list.
+   * A search service older than PR 5ag has none to give (its 404): `ok` with an empty list. A 404 that
+   * isn't the service's JSON (a tunnel's page) is `unavailable`. A caller for whom the passages are
+   * extra, as the match is, treats every outcome but a list with passages in it as "none".
    */
   residence(jobIds: readonly string[]): Promise<ResidenceOutcome>;
 }
