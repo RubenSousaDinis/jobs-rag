@@ -16,7 +16,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_CV_CHARS } from "@/lib/llm/match/redact";
-import { hasPlaceFilters, noJobsInPlaceNotice, placeSentence, PLACE_WORDS, type UsedPlace } from "@/lib/llm/match/place-words";
+import { isCountryPlace, type UsedPlace } from "@/lib/llm/match/ad-places";
+import { hasPlaceFilters, noJobsInPlaceNotice, placeSentence, PLACE_WORDS } from "@/lib/llm/match/place-words";
 import type { WireOutcome, WireOutcomeLine } from "@/lib/llm/match/wire";
 import {
   answerFailedNotice,
@@ -265,7 +266,9 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
       setFocus("banner");
       return;
     }
-    const where = placeRequest(place);
+    // With a country or region filter on, the server ignores `place` (`decidePlace`): a country not
+    // picked yet must not stop the match under a line that says the filter wins.
+    const where = placeRequest(place) ?? (hasPlaceFilters(filters) ? placeRequest(DEFAULT_PLACE) : null);
     if (where === null) {
       setPlaceError(true);
       setView((v) => (v.kind === "form" ? v : { kind: "form", notice: null }));
@@ -400,8 +403,8 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
             notice={view.notice ? formNotice(view.notice, left, now) : null}
             noticeRole={view.notice?.type === "cancelled" ? "status" : "alert"}
             switchOff={view.notice?.type === "outcome" && view.notice.outcome.status === "no_jobs" && view.notice.filtered ? chipsOf(filters) : []}
-            place={{ value: place, onChange: changePlace, overridden: hasPlaceFilters(filters), error: placeError, say: setLive }}
-            noJobsPlace={view.notice?.type === "outcome" && view.notice.outcome.status === "no_jobs" && (view.notice.outcome.place?.from === "cv" || view.notice.outcome.place?.from === "choice") ? { onAnywhere: lookAnywhere, onCountry: pickCountry } : null}
+            place={{ value: place, onChange: changePlace, overridden: hasPlaceFilters(filters), error: placeError && !hasPlaceFilters(filters), say: setLive }}
+            noJobsPlace={view.notice?.type === "outcome" && view.notice.outcome.status === "no_jobs" && isCountryPlace(view.notice.outcome.place) ? { onAnywhere: lookAnywhere, onCountry: pickCountry } : null}
             exampleKind={exampleKind}
             exampleInNotice={usedUp(view.notice)}
             h1={h1}

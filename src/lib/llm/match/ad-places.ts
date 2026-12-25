@@ -1,6 +1,8 @@
 // The places an ad lists, in words, and the place a match used: what the server and the match page
-// share. Split out of place.ts in PR 10r (#103), unchanged, because that file reaches the search
-// filters and through them `node:crypto` and the embedding client.
+// share. Split out of place.ts in PR 10r (#103), because that file reaches the search filters and
+// through them `node:crypto` and the embedding client. Two things changed in the move: a region is
+// checked against `REGION_WORDS` here, not with the filters' `knownRegion` (the same closed list), and
+// `listedPlaces` got its ranking from `rankedPlaces`, which the page also uses for a copy's location.
 //
 // Browser-safe: pure modules only (ad-places.test.ts walks the imports).
 
@@ -8,6 +10,7 @@ import { COUNTRY_NAMES } from "../../normalise/countries";
 import type { Region } from "../../normalise/enums";
 import { countriesInText, normaliseText, regionsInText } from "../../normalise/location";
 import { expandLocationFilter } from "../../normalise/regions";
+import type { WireOutcome } from "./wire";
 
 const unique = <T>(xs: T[]): T[] => [...new Set(xs)];
 
@@ -18,6 +21,13 @@ export type WorkPlace =
   | { from: "anywhere" }
   /** The CV was asked and names no one country the person lives in. */
   | { from: "no_country" };
+
+/** The same value as the browser gets it, on an outcome (wire.ts). */
+export type UsedPlace = NonNullable<Extract<WireOutcome, { status: "matched" }>["place"]>;
+export type CountryPlace = Extract<UsedPlace, { country: string }>;
+
+/** One country, from the CV or the control, limited the search: not a filter, and not "anywhere". */
+export const isCountryPlace = (p: UsedPlace | null | undefined): p is CountryPlace => p?.from === "cv" || p?.from === "choice";
 
 export interface PlaceLimits {
   countries: string[];
@@ -69,8 +79,8 @@ export interface Tagged {
 // location filter and can only be corrected on the search server, so the match reads the text again:
 //   - the tag settles nothing unless a location really says anywhere (`worldwideUnclear`), and
 //   - a job is dropped only when its text says "anywhere in X", every place in X is one this repo
-//     knows, and none of them includes the person (`stillOpen`, place.ts). X unknown ("Iberia", "Lisbon", "your
-//     own time zone"): the job stays, and the model judges.
+//     knows, and none of them includes the person (`stillOpen`, place.ts). X unknown ("Iberia",
+//     "Lisbon", "your own time zone"): the job stays, and the model judges.
 // What a card can't show: only its first location comes as text, the others as tags. So "Anywhere in
 // France" beside a second location that really is "Worldwide" looks the same as without it, and is
 // dropped. Telling them apart needs each location's text from the search service.
@@ -96,6 +106,26 @@ export const regionsOf = (card: Tagged): readonly string[] => (worldwideUnclear(
 /** Places named in the facts sentence before the rest is only counted. */
 export const MAX_PLACES_NAMED = 10;
 
+/** 0: the person's own country. 1: a place inside or around it. 2: any other. */
+type Rank = 0 | 1 | 2;
+
+/** The places of a card's tags, as words, the person's first; inside a rank the ad's own order stays. */
+function rankedPlaces(card: Tagged, place: WorkPlace | null): { words: string; rank: Rank }[] {
+  const limits = place && limitsOf(place);
+  const open = limits && expandLocationFilter(limits.countries, limits.regions);
+  const tags: { words: string | null; rank: Rank }[] = [
+    ...(card.countries ?? []).map((c) => ({ words: countryWords(c), rank: limits?.countries.includes(c) ? 0 : open?.countries.includes(c) ? 1 : 2 }) as const),
+    ...regionsOf(card).map((r) => ({ words: regionWords(r), rank: open?.regions.includes(r) ? 1 : 2 }) as const),
+  ];
+  return tags.sort((a, b) => a.rank - b.rank).flatMap((t) => (t.words === null ? [] : [{ words: t.words, rank: t.rank }]));
+}
+
+/** How close to the person a card's nearest place is. */
+export const nearestRank = (card: Tagged, place: WorkPlace | null): Rank => rankedPlaces(card, place)[0]?.rank ?? 2;
+
+/** The same for a location that comes as text alone, a copy's. A town without its country is a 2. */
+export const textRank = (location: string, place: WorkPlace | null): Rank => nearestRank({ location, countries: countriesInText(location), regions: regionsInText(location) }, place);
+
 /**
  * Every place the ad lists, as words, or [] when its location text already names them all. Secondary
  * locations are stored as countries and regions only, so this is all there is to say about them. The
@@ -104,13 +134,6 @@ export const MAX_PLACES_NAMED = 10;
  */
 export function listedPlaces(card: Tagged, place: WorkPlace | null): string[] {
   const named = new Set([...countriesInText(card.location).map(countryWords), ...regionsInText(card.location).map(regionWords)]);
-  const limits = place && limitsOf(place);
-  const open = limits && expandLocationFilter(limits.countries, limits.regions);
-  const tags = [
-    ...(card.countries ?? []).map((c) => ({ words: countryWords(c), rank: limits?.countries.includes(c) ? 0 : open?.countries.includes(c) ? 1 : 2 })),
-    ...regionsOf(card).map((r) => ({ words: regionWords(r), rank: open?.regions.includes(r) ? 1 : 2 })),
-  ];
-  // Stable: inside a rank the ad's own order stays.
-  const words = unique(tags.sort((a, b) => a.rank - b.rank).flatMap((t) => t.words ?? []));
+  const words = unique(rankedPlaces(card, place).map((t) => t.words));
   return words.every((w) => named.has(w)) ? [] : words;
 }

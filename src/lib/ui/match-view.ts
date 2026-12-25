@@ -7,7 +7,7 @@
 // Browser-safe: no server import.
 
 import { MATCH_JOBS } from "../llm/match/constants";
-import { listedPlaces, namesNoPlace } from "../llm/match/ad-places";
+import { listedPlaces, namesNoPlace, nearestRank, textRank, type UsedPlace } from "../llm/match/ad-places";
 import type { WireOutcome } from "../llm/match/wire";
 
 export type Matched = Extract<WireOutcome, { status: "matched" }>;
@@ -88,15 +88,13 @@ export function resultHeading(n: number, l: Layout, cv = "your CV"): string {
 export function resultLead(n: number, filtered: boolean, cv = "your CV", placed = false): string {
   const by = [filtered ? "your filters" : null, placed ? "the place filter" : null].filter((x) => x !== null);
   const inside = by.length ? ` inside ${by.join(" and ")}` : "";
-  const short = placed ? " The list is not filled up with jobs from other places." : "";
+  const short = placed ? " No job that failed the filter was added." : "";
   if (n === MATCH_JOBS) return `A model read the ${n} open jobs closest to ${cv}${inside}.`;
   if (n === 1) return `The search found one open job close to ${cv}${inside}, and a model read it.${short}`;
   return `The search found ${n} open jobs close to ${cv}${inside}, and a model read each.${short}`;
 }
 
 // ---- where a job is, on its card (PR 10r, #103) ----
-
-export type UsedPlace = NonNullable<Matched["place"]>;
 
 /** Places shown before the rest is counted: enough to recognise a list, one line or two at 360 px. */
 const PLACES_SHOWN = 3;
@@ -120,16 +118,21 @@ export function placesView(job: MatchedJob["job"], place: UsedPlace | undefined)
   if (!place) return null;
   // The model's facts sentence reads the same function, so the card and the reasons can't disagree.
   const tags = listedPlaces(job, place).map(capital);
-  // One tag only says which country the text is in: "Lisbon (Portugal)".
-  const own = tags.length === 0 ? [job.location] : tags.length === 1 ? [`${job.location} (${tags[0]})`] : tags;
-  const all = [...new Set([...own, ...job.copies.map((c) => c.location).filter((l) => l !== job.location)])];
+  const copies = job.copies.map((c) => c.location).filter((l) => l !== job.location);
+  const places = [
+    // Tags come nearest first, and only the first needs its rank: the sort below is stable.
+    ...(tags.length ? tags.map((words, i) => ({ words, rank: i === 0 ? nearestRank(job, place) : 2 })) : [{ words: job.location, rank: nearestRank(job, place) }]),
+    ...copies.map((words) => ({ words, rank: textRank(words, place) })),
+  ];
+  const all = [...new Set(places.sort((a, b) => a.rank - b.rank).map((p) => p.words))];
   const cut = all.length > PLACES_SHOWN + 1;
   return {
     shown: cut ? all.slice(0, PLACES_SHOWN) : all,
     more: cut ? all.length - PLACES_SHOWN : 0,
     all,
-    main: tags.length > 1 && !namesNoPlace(job.location) ? job.location : null,
-    unplaced: job.countries?.length === 0 && job.regions?.length === 0 && namesNoPlace(job.location),
+    // Beside the tags, never joined to one: which location a tag came from isn't known.
+    main: tags.length > 0 && !namesNoPlace(job.location) ? job.location : null,
+    unplaced: job.countries?.length === 0 && job.regions?.length === 0 && [job.location, ...copies].every(namesNoPlace),
   };
 }
 

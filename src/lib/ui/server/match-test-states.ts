@@ -70,6 +70,7 @@ export const MATCH_STATES = [
   "place-no-jobs",
   "place-no-jobs-counted",
   "place-no-jobs-filters",
+  "place-no-jobs-no-country",
   "place-failed",
   "search-down-counted",
   // the wait over 20 s (state 23), and a line that does not parse (state 30 without an outcome)
@@ -413,7 +414,8 @@ function placedJobs(now: Date, unplaced: boolean): Job[] {
     { location: "Porto, Portugal", countries: ["PT"], regions: [], copies: ["Lisbon, Portugal", "Braga, Portugal"] },
     { location: "Remote - EMEA", countries: [], regions: ["EMEA"] },
     { location: "Madrid, Spain", countries: ["ES"], regions: ["Europe"] },
-    { location: "Remote - Europe", countries: [], regions: ["Europe"] },
+    // Kept on purpose (place.ts, `stillOpen`): the model reads what the ad means by it.
+    { location: "US - Anywhere", countries: ["US"], regions: ["Worldwide", "US"], workplace: "remote" },
   ];
   return ordinaryJobs(now).map((j, i) => {
     const { copies = [], ...t } = tags[i]!;
@@ -576,7 +578,7 @@ export function matchTestLines(state: MatchTestState, now: Date): TimedLine[] {
     case "place-no-country":
       return placed({ from: "no_country" });
     case "place-few":
-      return placed({ from: "cv", country: "PT", unplacedIncluded: true }, placedJobs(now, true).slice(0, 3));
+      return placed({ from: "cv", country: "PT", unplacedIncluded: true }, placedJobs(now, true).filter((_, i) => i < 2 || i === 7));
     case "place-no-jobs":
       // The place alone is why, so the slot was given back.
       return noJobsAt({ from: "cv", country: "PT", unplacedIncluded: true }, givenBack);
@@ -585,6 +587,8 @@ export function matchTestLines(state: MatchTestState, now: Date): TimedLine[] {
       return noJobsAt({ from: "choice", country: "PT", unplacedIncluded: true }, counted);
     case "place-no-jobs-filters":
       return noJobsAt({ from: "filters", countries: ["PT"], regions: [], unplacedIncluded: true }, counted);
+    case "place-no-jobs-no-country":
+      return noJobsAt({ from: "no_country" }, counted);
     case "place-failed": {
       const [last, ...rest] = answerFails({ reason: "timeout" }, 3_000).reverse() as [TimedLine, ...TimedLine[]];
       if (last.line.type !== "outcome" || last.line.outcome.status !== "matched") throw new Error("not matched");

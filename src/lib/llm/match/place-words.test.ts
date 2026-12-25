@@ -8,9 +8,9 @@ const ctx = (counted: boolean) => ({ counted, left: 2, now: null });
 
 describe("the line above the results", () => {
   it("each origin says which place was used and where it came from", () => {
-    expect(placeSentence({ from: "cv", country: "PT", unplacedIncluded: false })).toBe("Jobs whose ads list Portugal, a region that includes it, or anywhere in the world. Portugal was read from your CV.");
-    expect(placeSentence({ from: "choice", country: "GB", unplacedIncluded: false })).toBe("Jobs whose ads list the United Kingdom, a region that includes it, or anywhere in the world. The United Kingdom is the country you picked.");
-    expect(placeSentence({ from: "filters", countries: ["PT"], regions: ["EU"], unplacedIncluded: false })).toBe("Jobs inside the country and region filters set by hand: Portugal, the European Union. Those filters win over “Where you can work from”.");
+    expect(placeSentence({ from: "cv", country: "PT", unplacedIncluded: false })).toBe("Jobs whose ads list Portugal, a region that includes it, or a word like “anywhere”, which an ad may limit to other places. Portugal was read from your CV.");
+    expect(placeSentence({ from: "choice", country: "GB", unplacedIncluded: false })).toBe("Jobs whose ads list the United Kingdom, a region that includes it, or a word like “anywhere”, which an ad may limit to other places. The United Kingdom is the country you picked.");
+    expect(placeSentence({ from: "filters", countries: ["PT"], regions: ["EU"], unplacedIncluded: false })).toBe("Jobs that passed the country and region filters set by hand: Portugal, the European Union. Those filters win over “Where you can work from”.");
     expect(placeSentence({ from: "anywhere" })).toBe("Jobs in any country, because you chose “Anywhere, I’d relocate”.");
     expect(placeSentence({ from: "no_country" })).toBe("Your CV doesn’t say clearly where you live, so these jobs can be anywhere. Pick a country to narrow them.");
   });
@@ -45,6 +45,12 @@ describe("no jobs in the place", () => {
 
   it("with other filters on, either can be why", () => {
     expect(noJobsInPlaceNotice({ from: "choice", country: "PT", unplacedIncluded: true }, true, false, NONE, ctx(true))!.heading).toBe("No open job close to your CV lists Portugal and passes your filters.");
+  });
+
+  it("no country in the CV: said, with the ordinary heading", () => {
+    const r = noJobsInPlaceNotice({ from: "no_country" }, false, false, NONE, ctx(true))!;
+    expect(r.heading).toBe("No open job matched your CV.");
+    expect(r.sentence).toContain("so this attempt counted as one of today’s 3. Your CV doesn’t say clearly where you live, so no country limited the search.");
   });
 
   it("nothing of its own to say when the control didn't limit the search", () => {

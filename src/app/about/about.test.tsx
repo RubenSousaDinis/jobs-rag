@@ -253,11 +253,11 @@ describe("who else receives it: each receiver's sentence, whole (CTO review, PR 
   // Where a visitor's words go besides this site. Typed from handoff 6.3; the first two are the
   // sentences the spec itself had wrong until PR 12's review (decision 2).
   const SENT = [
-    ["Anthropic", "Your CV, when you ask for a match: its models read it twice. With it goes the place the match uses: the country read from your CV, the one you picked, or your country and region filters. Your search sentence, when a model reads it into filters."],
+    ["Anthropic", "Your CV, when you ask for a match: its models read it twice. With it goes the place the match uses: the country read from your CV, the one you picked, your country and region filters, or that you would work anywhere. Your search sentence, when a model reads it into filters."],
     ["Voyage AI", "The three search phrases drafted from your CV, and your search sentence, to search by meaning."],
     [
       "This site’s own search server",
-      "Your search sentence, and the three search phrases drafted from a CV. When a match looks only for jobs open to one place, also that country: the one read from your CV, or the one you picked. When a match uses a place, also the ids of the jobs it found, to ask what each ad says about where you must live. It never receives the CV, the rest of the profile or a network address, and it does not log what requests contain.",
+      "Your search sentence, and the three search phrases drafted from a CV. With a match go also the filters you set, their countries and regions included. With no country or region filter, the country the match looks in goes instead: the one read from your CV, or the one you picked. When a match uses a place, also the ids of the jobs it found, to ask what each ad says about where you must live. It never receives the CV, the rest of the profile or a network address, and it does not log what requests contain.",
     ],
   ];
   const rows = (facts: SiteFacts) =>

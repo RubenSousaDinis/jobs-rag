@@ -9,6 +9,7 @@
 
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { MatchNotice, Removed } from "@/lib/llm/match/words";
+import { isCountryPlace, type UsedPlace } from "@/lib/llm/match/ad-places";
 import { PLACE_WORDS } from "@/lib/llm/match/place-words";
 import { removedLong } from "@/lib/llm/match/words";
 import { excerpt } from "@/lib/ui/excerpt";
@@ -34,7 +35,6 @@ import {
   type PlacesView,
   type Source,
   type SpanView,
-  type UsedPlace,
 } from "@/lib/ui/match-view";
 import { ArrowOut } from "../icons";
 import { Marked } from "./marked";
@@ -553,7 +553,7 @@ export function MatchResult({ m, place, answerMs, notices, example, matchedInsid
             {heading}
           </h1>
           <p className="lead">
-            {resultLead(n, matchedInside !== null, example?.cv, place?.used.from === "cv" || place?.used.from === "choice")} Each reason carries a number: open it to read the passage it rests on. A line marked <span className="tag tag-none">uncited</span> has no passage behind it.
+            {resultLead(n, matchedInside !== null, example?.cv, isCountryPlace(place?.used))} Each reason carries a number: open it to read the passage it rests on. A line marked <span className="tag tag-none">uncited</span> has no passage behind it.
           </p>
           <PlaceLine place={place} />
           {matchedInside ? <p className="unfiltered">{matchedInside}</p> : null}
