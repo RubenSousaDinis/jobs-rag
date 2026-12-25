@@ -76,7 +76,7 @@ What lost:
 |---|---|
 | Forbid sequential scans for the count | "US, sales, last 30 days" went from 0 to 1,703 TOAST reads |
 | Raise the planner's row cost 20,000-fold | The worst search still read 2,300: the planner doesn't know what is out of line |
-| Scan `jobs` once for the location, then probe a hash | 0 TOAST, but "cargo knot" in EMEA went from 57 to 127 ms: a full scan to check 91 rows. The first version of this PR did this; review caught it |
+| Scan `jobs` once for the location, then probe a hash | 0 TOAST, but "cargo knot" in EMEA went from 57 to 127 ms: a full scan for a few dozen rows. Now it takes 6 ms. The first version of this PR did this; review caught it |
 | No row limit, or 40,000 | At 40,000, 30 of 299 searches got over 30 ms slower, one by over a second |
 
 ## Pitfalls

@@ -501,8 +501,8 @@ export async function explainTextTerms(sql: Sql, terms: readonly TextTerm[], fil
  * chunk holding any kept word: ~50k chunks for "backend engineer payments" at full size (487k
  * chunks), 92.7 s on the server with "engineer" kept and ~10 s without, against the service's 4 s
  * deadline. Now it scores at most this many, chosen by candidateTiers, so a search costs about the
- * same whatever the corpus size. (It can read more rows than it scores: those a filter then rejects.) A query whose words match fewer chunks than this in total is ranked
- * exactly as before.
+ * same whatever the corpus size. (It can read more rows than it scores: those a filter then rejects.)
+ * A query whose words match fewer chunks than this in total is ranked exactly as before.
  *
  * Measured on a 504k-chunk stand-in (`pnpm scale:standin`, `pnpm text:bench`, local SSD): the
  * ranked read takes 150–310 ms cold and 24–73 ms warm, against 3.8–25 s and 0.8–5.3 s before for common words. Not
@@ -636,7 +636,7 @@ export const LOCATION_ROW_BY_ROW_MAX = 10_000;
 
 /**
  * Which tiers check the location row by row: from the best tier down, while their rows together stay
- * within LOCATION_ROW_BY_ROW_MAX. A tier of unknown size doesn't.
+ * within LOCATION_ROW_BY_ROW_MAX. A tier that doesn't fit, or of unknown size, doesn't.
  */
 function locationRowByRow(tiers: readonly TierPlan[], filters: Filters, opts: TextOptions): boolean[] {
   if (!hasLocation(filters)) return tiers.map(() => false);
@@ -722,8 +722,8 @@ function textQuery(sql: Sql, terms: readonly TextTerm[], plan: readonly TierPlan
   // of its words in the index. RRF adds a score per appearance, so those chunks jumped the queue. The
   // distinct used to be over the sort keys, which end in the hash, to save a sort: it compared the hash
   // of every ranked row, and the toaster stores 26% of hashes out of line (PR 5ah, #55). Each is a
-  // TOAST read, and a random disk read when that block isn't in memory. The final sort reads a hash only to break a tie
-  // between two chunks of one job at one position.
+  // TOAST read, and a random disk read when that block isn't in memory. The final sort reads a
+  // hash only to break a tie between two chunks of one job at one position.
   // Not covered: this runs after the cap. When the words match more than `candidates` chunks, a
   // duplicate still takes a slot, and tierSize counts it, so the set read can change until the
   // vacuum ends, as it does with dead rows.
