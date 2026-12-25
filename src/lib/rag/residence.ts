@@ -142,13 +142,13 @@ const RULES: readonly Rule[] = [
   rule(2, `\\b(?:for|from|to|welcome|accepting) ${APPLICANTS} (?:from |in |within |across ){1,2}`, namedAfter),
   rule(2, `\\b${AUTHORISED} (?:in|within|from)\\b`, placeAfter),
   rule(2, `\\b${AUTHORISED} for\\b`, namedNext),
-  rule(2, `\\b(?:remote(?:ly)?|home[- ]based|home[- ]office|work(?:ing)? from home)\\b(?:[\\s,:()–—-]+(?:work|working|friendly|${JOB}|but|and|is|fully|only|anywhere|based|located|open|to|within|in|from|across|throughout|the)\\b){0,5}[\\s,:()/|·•–—-]+(?=\\S)`, namedNext, { perk: true }),
+  rule(2, `\\b(?:remote(?:ly)?|home[- ]based|home[- ]office|work(?:ing)? from home)\\b(?:[\\s,:()–—-]+(?:work|working|friendly|flexibility|${JOB}|but|and|is|fully|only|anywhere|based|located|open|to|within|in|from|across|throughout|the)\\b){0,5}[\\s,:()/|·•–—-]+(?=\\S)`, namedNext, { perk: true }),
   rule(2, `\\b(?:work|working|live|living|located|based|be|hire|hiring|remote|remotely)(?: (?:from|remotely|home|and|or|work|working|people|you|your)){0,4} anywhere (?:in|within|across|outside)(?: of)?\\b(?! the world)`, placeAfter, { perk: true }),
-  rule(2, `\\b${JOB}(?:[ ,]+(?:is|will|would|can|may|must|could|be|fully|completely|currently|open|remote|remotely|hybrid|onsite|on-site|in-person|flexible|and|or|also|either|primarily|a|an|the|this|that|full-time|part-time|permanent|temporary|done|performed|worked|based|located|available|offered|filled|hired|${JOB}|work|working|from)\\b){0,8} (?:based|located|open|performed|done|available|offered|hired|filled|remote|remotely|hybrid|opportunity|onsite|on-site)(?: anywhere)? (?:in|within|from|across)\\b`, placeAfter),
+  rule(2, `\\b${JOB}(?:[ ,]+(?:is|will|would|can|may|must|could|be|fully|completely|currently|open|only|remote|remotely|hybrid|onsite|on-site|in-person|flexible|and|or|also|either|primarily|a|an|the|this|that|full-time|part-time|permanent|temporary|done|performed|worked|based|located|available|offered|filled|hired|${JOB}|work|working|from)\\b){0,8} (?:based|located|open|performed|done|available|offered|hired|filled|remote|remotely|hybrid|opportunity|onsite|on-site)(?: anywhere)? (?:in|within|from|across)\\b`, placeAfter),
   rule(2, `^(?:currently |already |ideally )?${LIVE}`, placeAfter),
   rule(2, `\\byou(?:'re| are|'ll be| will be| will| can| can be)?(?: currently| already| ideally)? ${LIVE}`, placeAfter),
   rule(2, `\\band (?:currently )?based in\\b`, namedAfter),
-  rule(2, `\\b(?:hire|hiring|employ)(?: (?:remotely|${PEOPLE}|globally|remote|people)){0,3} (?:in|from|within|across)\\b`, namedAfter, { company: true }),
+  rule(2, `\\b(?:hire|hiring|employ)(?: (?:remotely|globally|remote|${PEOPLE})){0,3} (?:in|from|within|across)\\b`, namedAfter, { company: true }),
   rule(2, `\\bwork (?:remotely )?from\\b(?! anywhere)`, namedAfter, { perk: true }),
 
   // Weaker signs.
@@ -173,13 +173,15 @@ const DENIED =
   /\b(?:(?:not|n't|never) (?:need|have|required|necessary|limited|restricted|feel|expected|matter|only|just|worry|exclusive)|needn't|need not|no (?:need|requirement|obligation|longer (?:need|have|required))|without (?:needing|having)|(?:do|does|is|are)n't (?:need|have|required|limited|restricted|only|expected|matter|worry))\b/i;
 /** Someone else is in the place, or the sentence is about what the person will do there. */
 const OTHERS =
-  /\b(?:data|servers?|customers?|clients?|users?|patients?|tenants|merchants|vendors?|suppliers?|partners?|agenc(?:y|ies)|equipment|warehouses?|products?|apps?|platform|offices?|headquarter(?:s|ed)|hq|teams?|company|companies|startup|business|bank|colleagues|manager|portfolio|investors|founded)\b/i;
+  /\b(?:data|servers?|customers?|clients?|users?|patients?|tenants|merchants|vendors?|suppliers?|partners?|agenc(?:y|ies)|equipment|warehouses?|(?:our|the) products?|apps?|platform|offices?|headquarter(?:s|ed)|hq|teams?|company|companies|startup|business|bank|colleagues|manager|portfolio|investors|founded)\b/i;
 const DUTY =
   /\b(?:experience|responsib\w+|help(?:ing)?|manag(?:e|ing|ed)|lead(?:ing|s)?|support(?:ing)?|sourc(?:e|ing)|sell(?:ing)?|serv(?:e|es|ing)|operat(?:e|es|ing)|travel|interview(?:ing)?|report(?:s|ing)? to|familiar\w*|understand\w*|knowledge|you(?:'ll| will)(?: be)? (?:hire|hiring|recruit\w*|own|build|run|drive))\b/i;
 /** "You will be hiring in X": the job, not where the company hires. */
 const YOU_HIRE = /\b(?:you|able to)\b/i;
 const WE_ARE = /\b(?:we|company|studio|agency)(?: are|'re| is)(?: a| an)?[^.;,]{0,20}$/i;
-const PAY = /\b(?:salary|salaries|compensation|pay|paid|ote|insurance|bonus|stipend|benefits)\b/i;
+/** Matches a company can be the subject of: "we are based in", not "we are seeking candidates in". */
+const ITSELF = /^(?:and )?(?:currently )?(?:based|located|remote|living|working)\b/i;
+const PAY = /\b(?:salary|salaries|compensation|pay|ote|insurance|bonus|stipend|benefits)\b/i;
 /** The pay for people there, after the match: "X only: the salary is", "candidates in X can expect". */
 const PAY_AFTER = /^(?:[^.;:]{0,40}:|[^.;]{0,40}\b(?:can expect|earn|receive|will be paid)\b)[^.;]{0,60}\b(?:salary|compensation|pay|paid|ote)\b/i;
 const CONDITION = /\b(?:if|when|whether) (?:you|candidates|applicants)\b|^for (?:all |any )?(?:candidates|applicants|jobs|roles|positions|those|residents|employees)\b/i;
@@ -228,7 +230,7 @@ export function residenceStrength(sentence: string): ResidenceStrength {
       const clause = clauseBefore(before);
       if (DENIED.test(clause + match) || DUTY.test(clause) || PAY.test(before) || PAY_AFTER.test(tail)) continue;
       if (r.company && r.strength < 3 && YOU_HIRE.test(clause)) continue;
-      if (!r.company && (OTHERS.test(clause) || OTHERS.test(match.replace(/home[- ]office/i, "")) || WE_ARE.test(before))) continue;
+      if (!r.company && (OTHERS.test(clause) || OTHERS.test(match.replace(/home[- ]office/i, "")) || (ITSELF.test(match) && WE_ARE.test(before)))) continue;
       if (!r.firm && !r.company && COMPANY_AFTER.test(tail)) continue;
       if (!r.after(tail)) continue;
       best = r.strength;
@@ -241,7 +243,7 @@ export function residenceStrength(sentence: string): ResidenceStrength {
       // "US only", "EU residents only", "UK-based candidates only": the noun is not the place.
       const place = before
         .replace(/[\s(–-]+$/, "")
-        .replace(/[\s-]+(?:based|remote|residents?|citizens?|persons?|candidates?|applicants?|roles?)$/i, "")
+        .replace(/[\s-]+(?:based|remote|residents?|citizens?|persons?|candidates?|applicants?|roles?|people|talent|professionals|experts|specialists|employees|hires)$/i, "")
         .replace(/[\s-]+based$/i, "");
       const clause = clauseBefore(before);
       if (DENIED.test(clause) || DUTY.test(clause) || OTHERS.test(clause) || PAY.test(before) || PAY_AFTER.test(tail)) continue;

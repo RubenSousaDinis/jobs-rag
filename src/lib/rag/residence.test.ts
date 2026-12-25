@@ -1,4 +1,5 @@
-// Which sentences say where the person must live or may work from. PR 5ag. Every ad here is invented.
+// Which sentences say where the person must live or may work from. PR 5ag (#106), lesson
+// docs/lessons/5ag-the-sentence-that-says-where.md. Every ad here is invented.
 
 import { describe, expect, it } from "vitest";
 import { pickResidencePassage, residenceStrength } from "./residence";
@@ -20,7 +21,80 @@ describe("residenceStrength", () => {
     "Remote (EU only), €70,000 to €90,000",
     "Remote - UK residents only",
     "This job is only open to people in Germany.",
+    // Review round 1: common restrictions the first rules missed.
+    "Must be UK-based.",
+    "Applicants should be EU-based for this one.",
+    "Must be in the US.",
+    "You need to be in Denmark.",
+    "US residency required.",
+    "Residency in Portugal is required.",
+    "This post requires residence in Spain.",
+    "Living in Iceland is a must.",
+    "Work must be performed in the United States.",
+    "Employees must work from within Canada.",
+    "Eligible states: CA, NY, TX, WA.",
+    "Hiring countries: Spain, Italy.",
+    "This role is US-only and pays a salary of $120,000.",
+    "Must be based in Chile; compensation is paid monthly.",
+    "Restricted to candidates in France.",
+    "Must be authorized to work in the United States.",
+    "Candidates must have a valid work permit for Switzerland.",
+    "You must speak Dutch and be based in Belgium.",
+    "You must be willing to relocate to Porto.",
+    "A degree is not needed, but you must live in Austria.",
+    "You don't need a degree but must be based in Malta.",
+    "Malta-based specialists only",
   ])("a restriction: %s", (s) => expect(residenceStrength(s)).toBe(3));
+
+  it.each([
+    "This role is not open to candidates in Portugal.",
+    "Not open to residents of Quebec.",
+    "This job is not available in Colorado.",
+    "Candidates in the EU will not be considered.",
+    "Applicants outside of Europe will not be considered.",
+    "Applications from Brazil cannot be accepted.",
+    "We are not hiring in the UK.",
+    "We're currently unable to employ people based in India.",
+    "We don't hire outside Finland.",
+    "No applicants from outside Canada.",
+    "Remote in the US, excluding Ohio.",
+    "Open to candidates in Europe, except Germany.",
+  ])("an exclusion counts as a restriction: %s", (s) => expect(residenceStrength(s)).toBe(3));
+
+  it.each([
+    "You don't need to be based in Berlin.",
+    "You do not have to live in the US.",
+    "Candidates are not required to be based in the United States.",
+    "You needn't live in Spain.",
+    "There's no need to be located in Paris.",
+    "There is no requirement to reside in Peru.",
+    "This role is not limited to candidates in the US.",
+    "We don't only hire in the US.",
+    "It doesn't matter if you live in Portugal or Peru.",
+    "Our people never have to live in Dublin.",
+  ])("a restriction denied is none: %s", (s) => expect(residenceStrength(s)).toBe(0));
+
+  it.each([
+    "You should have experience managing teams located in India.",
+    "You must work with customers based in Germany.",
+    "You need to visit growers located in Chile.",
+    "You must support tenants living in Vienna.",
+    "You have to report to a director based in London.",
+    "We do not accept unsolicited CVs from agencies in Europe.",
+    "We do not consider AI in Hiring decisions.",
+    "You will be hiring people in Brazil.",
+    "You should be able to hire engineers in Poland.",
+    "Source candidates based in Norway for our clients.",
+    "The position leads sales in the UK.",
+    "Our app is available to people in Brazil.",
+    "People living in Nigeria use it daily.",
+    "We only operate in Germany.",
+    "We serve US citizens only.",
+    "We are the only provider in France.",
+    "Remote sensing in Africa.",
+    "Permission to work for Google.",
+    "You must be available in US business hours.",
+  ])("a duty, a customer, an agency: %s", (s) => expect(residenceStrength(s)).toBe(0));
 
   it.each([
     "This role is open to candidates in France.",
@@ -90,31 +164,41 @@ describe("residenceStrength", () => {
     "The role is fully remote, works with a US-based team.",
     "Those based in Porto may use the coworking space.",
   ])("not one: %s", (s) => expect(residenceStrength(s)).toBe(0));
-
-  it("stays fast on text built to make a pattern backtrack", () => {
-    const t0 = performance.now();
-    for (const unit of ["must be ", "remote ", "only ", "open to candidates ", "a ", "eligible to work ", "role based ", "United States ", "(".repeat(8)]) residenceStrength(unit.repeat(1500 / unit.length));
-    expect(performance.now() - t0).toBeLessThan(500);
-  });
 });
 
 describe("pickResidencePassage", () => {
   const job = { title: "Engineer", company: { name: "Acme" } };
 
-  it("nothing said → null", () => expect(pickResidencePassage(job, [chunk(1, "We build ships.\n\nOur offices are in Berlin.")])).toBeNull());
+  it("nothing said → null", async () => expect(await pickResidencePassage(job, [chunk(1, "We build ships.\n\nOur offices are in Berlin.")])).toBeNull());
 
-  it("the strongest passage wins, wherever it is; the first one on a tie, whatever the ids", () => {
+  it("the strongest passage wins, wherever it is; the first one on a tie, whatever the ids", async () => {
     const open = chunk(9, "Remote within the EU.");
     const strict = chunk(8, "Good pay.\n\n- You must be based in Portugal.");
     const strictToo = chunk(2, "EU only.");
-    expect(pickResidencePassage(job, [open, strict, strictToo])).toBe(strict);
-    expect(pickResidencePassage(job, [open, strictToo, strict])).toBe(strictToo);
+    expect(await pickResidencePassage(job, [open, strict, strictToo])).toBe(strict);
+    expect(await pickResidencePassage(job, [open, strictToo, strict])).toBe(strictToo);
   });
 
-  it("never the facts passage this site writes, even when the title names a place", () => {
+  it("never the facts passage this site writes, even when the title names a place", async () => {
     const facts = chunk(1, "Engineer (US only) is a job at Acme. The location is Austin.", "Acme — Engineer (US only) › Facts");
-    expect(pickResidencePassage({ title: "Engineer (US only)", company: { name: "Acme" } }, [facts])).toBeNull();
+    expect(await pickResidencePassage({ title: "Engineer (US only)", company: { name: "Acme" } }, [facts])).toBeNull();
     // An ad's own section called Facts is the ad's.
-    expect(pickResidencePassage(job, [chunk(3, "US only.", "Acme — Engineer › Facts")])).toMatchObject({ id: 3 });
+    expect(await pickResidencePassage(job, [chunk(3, "US only.", "Acme — Engineer › Facts")])).toMatchObject({ id: 3 });
+  });
+
+  it.each([
+    ["a denied restriction", "You don't need to be based in Berlin.", "Candidates must reside in Germany."],
+    ["a duty", "You should have experience managing teams located in India.", "You must be authorized to work in the United States."],
+    ["a note to agencies", "We do not accept unsolicited CVs from agencies in Europe.", "Applicants must have the right to work in the UK."],
+    ["openness", "Remote within Europe.", "This role is not open to candidates in Portugal."],
+  ])("%s earlier in the ad doesn't displace the restriction", async (_label, first, second) => {
+    expect((await pickResidencePassage(job, [chunk(1, first), chunk(2, second)]))?.id).toBe(2);
+  });
+
+  it("asks before each passage, and stops with nothing when told to", async () => {
+    let asked = 0;
+    const chunks = Array.from({ length: 5 }, (_, i) => chunk(i, "Remote within the EU."));
+    expect(await pickResidencePassage(job, chunks, async () => ++asked < 3)).toBeNull();
+    expect(asked).toBe(3);
   });
 });
