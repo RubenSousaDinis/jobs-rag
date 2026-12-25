@@ -10,7 +10,7 @@
 
 import { COUNTRY_NAMES } from "../normalise/countries";
 import type { Region } from "../normalise/enums";
-import { normaliseLocation } from "../normalise/location";
+import { normaliseLocation, regionsInText } from "../normalise/location";
 import { expandLocationFilter, passesLocation } from "../normalise/regions";
 
 /** Matched tags named on the line; the rest are counted. */
@@ -27,7 +27,12 @@ export function locationLine(card: LocationCard, filters: { countries: readonly 
   const expanded = expandLocationFilter(filters.countries, filters.regions);
   if (!expanded || card.countries === undefined || card.regions === undefined) return card.location;
   // The text's own tags, read the way the crawl read it (without the address, which the card lacks).
-  if (passesLocation(normaliseLocation({ location: card.location }), expanded)) return card.location;
+  const text = normaliseLocation({ location: card.location });
+  if (passesLocation(text, expanded)) return card.location;
+  // Before PR 2d "Anywhere in France" itself gave the Worldwide tag, and rows keep it until they are
+  // crawled again. The card can't show whether the tag came from there or from a second location, so
+  // the line doesn't add "also Worldwide" to a text that has the word.
+  if (card.regions.includes("Worldwide") && regionsInText(card.location).includes("Worldwide")) return card.location;
 
   // Worldwide first: it alone explains the pass. Then regions, then countries by name.
   const regions = card.regions.filter((r) => expanded.regions.includes(r)).sort((a, b) => Number(b === "Worldwide") - Number(a === "Worldwide"));

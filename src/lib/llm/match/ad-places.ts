@@ -73,10 +73,11 @@ export interface Tagged {
   regions?: readonly string[];
 }
 
-// The normaliser tags a location Worldwide for one word, "anywhere", "global" or "worldwide", whatever
+// Until PR 2d the normaliser tagged a location Worldwide for one word, "anywhere", "global" or "worldwide", whatever
 // stands beside it: "Anywhere in France", "US - Anywhere", "Global HQ, New York, NY" (69 of the
 // pilot's 89 Worldwide jobs are the first kind; lesson 10q has the query). The tag passes every
-// location filter and can only be corrected on the search server, so the match reads the text again:
+// location filter, and a stored row keeps it until it is crawled again (spec §5.3), so the match reads the
+// text again. This can go once every row has today's tags:
 //   - the tag settles nothing unless a location really says anywhere (`worldwideUnclear`), and
 //   - a job is dropped only when its text says "anywhere in X", every place in X is one this repo
 //     knows, and none of them includes the person (`stillOpen`, place.ts). X unknown ("Iberia",
