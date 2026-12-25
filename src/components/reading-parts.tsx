@@ -9,7 +9,7 @@
 // inside the ReadingView's plain strings and is rendered as a text node (handoff section 1).
 
 import { Fragment } from "react";
-import { READING_WORDS } from "@/lib/ui/reading-words";
+import { READING_WORDS, RETRY_WORDS } from "@/lib/ui/reading-words";
 import { useSearchState } from "./search-state";
 
 /** Column 1's first section: "How your sentence was read". Nothing when no sentence was read. */
@@ -75,9 +75,20 @@ export function FiltersColumn({ heading, filtersJson, filtersNote, filtersOn }: 
 /**
  * The words while a search is on its way (handoff 3.13; design 10 handoff 3.7): "Reading your
  * sentence" when the sentence will be read first, PR 7's words otherwise (the address carries `f`).
+ * During the page's own retry (PR 7j) they say so; its announcement is RetryStatus's, so this line
+ * is not a live region then.
  */
 export function Stages() {
-  const reading = useSearchState()?.pendingReading ?? false;
+  const state = useSearchState();
+  if (state?.retrying) {
+    return (
+      <p className="stages">
+        <b>{RETRY_WORDS.stage}</b>
+        <span>{RETRY_WORDS.then}</span>
+      </p>
+    );
+  }
+  const reading = state?.pendingReading ?? false;
   return (
     <p className="stages" role="status">
       <b>{reading ? READING_WORDS.readingStage : "Searching the jobs"}</b>

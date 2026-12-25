@@ -15,15 +15,20 @@
 //     reads nothing, and the page still says which chips the model set and what it could not filter;
 //   - which chips the model set (the square, handoff 3.3). A reload of an `f` address forgets both:
 //     the address says what was searched, not who chose it.
+// From PR 7j, a search the service didn't answer is asked for once more, here, in the browser: the
+// server's answer carries `retry` when it allows that. One id is used once. A new search by the
+// visitor may be retried again; whatever the retry itself brings back may not.
+//
 // When the server reads no sentence (no model client: no key and not replay, PR 9b) everything here behaves
 // exactly as PR 7 built it.
 
 import { useRouter } from "next/navigation";
-import { createContext, use, useOptimistic, useState, useTransition, type ReactNode } from "react";
+import { createContext, use, useEffect, useLayoutEffect, useOptimistic, useState, useTransition, type ReactNode } from "react";
 import { EMPTY_FILTERS, readingHref, searchHref, type AddressFilters } from "@/lib/ui/address";
 import { hasChip, withChip, withoutAllChips, withoutChip, chipsOf, type Chip } from "@/lib/ui/chips";
 import type { SortOrder } from "@/lib/ui/order";
 import type { ReadingView } from "@/lib/ui/reading";
+import { RETRY_WORDS } from "@/lib/ui/reading-words";
 
 export interface SearchState {
   q: string;
@@ -38,6 +43,8 @@ export interface SearchState {
   pendingSearch: boolean;
   /** A search is on its way and its sentence will be read first (handoff 3.7). */
   pendingReading: boolean;
+  /** The page is asking once more, by itself, for a search the service didn't answer (PR 7j). */
+  retrying: boolean;
   /** The server reads sentences: PR 9's address rule applies. */
   reads: boolean;
   /** This sentence's reading: this render's, or the one kept after a change by hand. */
@@ -67,6 +74,12 @@ export function useSearchState(): SearchState | null {
   return use(Context);
 }
 
+/**
+ * The retries this document has seen, so going Back to a failed search doesn't start its retry
+ * again: the router shows the answer it kept, id included.
+ */
+const seenRetries = new Set<string>();
+
 const NO_IDS: ReadonlySet<string> = new Set();
 
 /**
@@ -86,6 +99,7 @@ export function SearchStateProvider({
   reads = false,
   reading = null,
   sort = "relevant",
+  retry = null,
   children,
 }: {
   q: string;
@@ -94,6 +108,8 @@ export function SearchStateProvider({
   sort?: SortOrder;
   /** This render's reading, or null when the server read nothing. */
   reading?: ReadingView | null;
+  /** The server's offer to ask once more (run-search.ts), or null. */
+  retry?: string | null;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -126,10 +142,30 @@ export function SearchStateProvider({
     }
   }
 
+  // True only while the retry is on its way: React drops it when the answer is on the screen.
+  const [retrying, setRetrying] = useOptimistic(false);
+  // Whether what is on the screen came after an automatic retry. Set back in the visitor's own next
+  // search, inside its transition, so it changes together with the screen.
+  const [retried, setRetried] = useState(false);
+  // A layout effect, so the failure is never painted when the page arrives by a client navigation.
+  // On a full load the HTML holds the failure screen, which is right if this script never runs.
+  useLayoutEffect(() => {
+    if (retry === null || seenRetries.has(retry)) return;
+    seenRetries.add(retry);
+    if (retried) return;
+    startTransition(() => {
+      setRetrying(true);
+      setRetried(true);
+      router.refresh();
+    });
+  }, [retry, retried, router, setRetrying]);
+
   const navigate = (href: string, nextFilters: AddressFilters, replace: boolean, nextSort: SortOrder = shownSort, onlySort = false) => {
     setReadingNav(reads && !replace);
     setSortNav(onlySort);
     startTransition(() => {
+      setRetrying(false);
+      setRetried(false);
       setShown(nextFilters);
       setShownSort(nextSort);
       if (replace) router.replace(href, { scroll: false });
@@ -149,8 +185,9 @@ export function SearchStateProvider({
     filters: shown,
     offChips,
     pending,
-    pendingSearch: pending && !sortNav,
+    pendingSearch: pending && (retrying || !sortNav),
     pendingReading: pending && readingNav,
+    retrying: pending && retrying,
     reads,
     reading: reading_,
     edited: reading === null && kept !== null,
@@ -173,7 +210,37 @@ export function SearchStateProvider({
     },
     clearChips: () => setFilters(withoutAllChips(shown), { off: chipsOf(shown) }),
   };
-  return <Context value={state}>{children}</Context>;
+  return (
+    <Context value={state}>
+      {children}
+      <RetryStatus retrying={state.retrying} />
+    </Context>
+  );
+}
+
+/** Long enough for a screen reader to know the empty region before its words arrive. */
+const ANNOUNCE_AFTER_MS = 200;
+
+/**
+ * Says the retry to a screen reader. Apart from the visible line, because a live region is read out
+ * when its text changes, not when it appears already full, and because `main` is aria-busy during
+ * the retry, which lets a screen reader hold back what changes inside it.
+ */
+function RetryStatus({ retrying }: { retrying: boolean }) {
+  const [said, setSaid] = useState(false);
+  useEffect(() => {
+    if (!retrying) return;
+    const timer = setTimeout(() => setSaid(true), ANNOUNCE_AFTER_MS);
+    return () => {
+      clearTimeout(timer);
+      setSaid(false);
+    };
+  }, [retrying]);
+  return (
+    <p className="vh" role="status" data-retry-status="">
+      {retrying && said ? `${RETRY_WORDS.stage}: ${RETRY_WORDS.then}.` : ""}
+    </p>
+  );
 }
 
 /**
@@ -200,6 +267,7 @@ export function LocalFiltersProvider({
     pending: false,
     pendingSearch: false,
     pendingReading: false,
+    retrying: false,
     reads: false,
     reading: null,
     edited: false,
