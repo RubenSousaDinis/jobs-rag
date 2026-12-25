@@ -19,7 +19,7 @@ import type { Sql } from "postgres";
 import type { DbHandle } from "../src/lib/db/client";
 import { parseSearchRequest, type SearchRequestInput } from "../src/lib/rag/filters";
 import type { QueryEmbedder } from "../src/lib/rag/query-cache";
-import { countJobs, explainCountJobs, explainTextTerms, queryTerms, search, type SearchResult } from "../src/lib/rag/search";
+import { countJobs, explainCountJobs, explainTextTerms, queryTerms, search, textOptionsOf, type SearchResult } from "../src/lib/rag/search";
 import { formatStageLine, StageClock, type StageReading } from "../src/lib/rag/stage-clock";
 import { searchInput } from "../src/lib/llm/match/retrieve";
 import { connectLikeService } from "../src/service/main";
@@ -153,7 +153,7 @@ export async function runLiveBench(deps: { sql: Sql; embedder: QueryEmbedder | n
   const f = parseSearchRequest(slowest.q.input).request.filters;
   const counted = await countJobs(sql, f, now);
   const terms = await queryTerms(sql, slowest.result.query);
-  const opts = counted.total > 0 ? { passFraction: counted.passing / counted.total } : {};
+  const opts = textOptionsOf(counted);
   log("");
   log(`### EXPLAIN (ANALYZE, BUFFERS), text side, slowest geo query ${slowest.q.id} (${counted.passing} of ${counted.total} jobs pass)`);
   for (const line of await explainTextTerms(sql, terms.kept, f, now, opts)) log(line);

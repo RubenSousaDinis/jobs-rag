@@ -154,7 +154,7 @@ The full description is **not** stored on `jobs`; its text lives once, in `chunk
 | `model` | text | `voyage-4@512` |
 | `embedding` | halfvec(512) | |
 | `tsv` | tsvector, generated | heading weight A, text weight B, `english` |
-| `function`, `seniority`, `workplace`, `countries`, `regions`, `salary_max_eur`, `published_at` | | **denormalised from `jobs`** so a filtered vector scan needs no join |
+| `function`, `seniority`, `workplace`, `countries`, `regions`, `salary_max_eur`, `published_at` | | **denormalised from `jobs`** so a filtered vector scan needs no join. Always equal to the job's: the text side and the candidate count read some of them from `jobs` (PR 5ah), so a writer that changes one table alone changes results |
 
 **Supporting tables**
 
@@ -298,7 +298,7 @@ response per board instead of a `304`, about 3,600 requests at the daily crawl's
 query ─┬─ Haiku: filters + keywords ──┐
        └─ Voyage: query embedding ────┤   (in parallel)
                                       ▼
-        WHERE filters (on chunks' denormalised columns)
+        WHERE filters (on chunks' denormalised columns, or on jobs: the two must hold the same values)
         ├─ vector: HNSW cosine, top 200 chunks
         └─ text:   tsvector OR-query, top 200 chunks
                                       ▼

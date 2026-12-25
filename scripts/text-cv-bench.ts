@@ -44,6 +44,7 @@ import {
   queryTerms,
   textSide,
   tierSize,
+  textOptionsOf,
   type TextOptions,
 } from "../src/lib/rag/search";
 import { CV_BENCH_QUERIES } from "./search-bench-cv-queries";
@@ -149,7 +150,7 @@ async function main(): Promise<void> {
       const { request } = parseSearchRequest({ query: q.query, filters: q.filters });
       const f = request.filters;
       const counted = hasFilters(f) ? await countJobs(sql, f, now) : null;
-      const opts: TextOptions = counted && counted.total > 0 ? { passFraction: counted.passing / counted.total } : {};
+      const opts = textOptionsOf(counted);
       const terms = (await queryTerms(sql, request.query)).kept;
       if (idsPath) {
         for (let i = 0; i < 6; i++) ids[q.id] = (await textSide(sql, terms, f, now, opts)).map((h) => h.id);
