@@ -9,7 +9,7 @@
 import type { Sql, TransactionSql } from "postgres";
 import type { NormalisedJob } from "../normalise/job";
 import type { ExistingChunk, JobPlan } from "../rag/plan";
-import type { CrawlState, LastRun } from "../schedule/daily";
+import { CATCH_UP_AFTER_MS, type CrawlState, type LastRun } from "../schedule/daily";
 import type { CompanyState, CompanyStatus, CompanyWrite, StoredJob } from "./decide";
 
 type Tx = TransactionSql<Record<string, unknown>>;
@@ -425,6 +425,14 @@ export type RunKind = "crawl" | "embed";
  */
 export const RUN_KIND_SQL = `coalesce(kind, case when tenants = 0 then 'embed' else 'crawl' end)`;
 
+/**
+ * An `ok` crawl of fewer than half of the boards that aren't blocked (`pnpm crawl --boards`,
+ * `--limit`), in SQL. It says nothing about the rest, so it is neither the day's crawl nor a sign that
+ * crawls work: the schedule and health leave it out (PR 11h). Only `ok` rows: a run cut short, or
+ * failed early, never stored how many boards it asked.
+ */
+export const PARTIAL_OK_SQL = `(status = 'ok' and tenants * 2 < (select count(*) from companies where status <> 'blocked'))`;
+
 export async function startRun(sql: Sql, kind: RunKind): Promise<number> {
   const [row] = await sql<{ id: number }[]>`insert into crawl_runs (kind) values (${kind}) returning id::int as id`;
   if (!row) throw new Error("crawl_runs insert returned no row");
@@ -499,8 +507,8 @@ export const CRAWL_LOCK_HELD_SQL = `exists (
     and database = (select oid from pg_database where datname = current_database()))`;
 
 /**
- * The last crawl and how many started in the last 24 h (crawls only, not `pnpm embed`), for the
- * daily crawl's schedule. PR 11h. It takes the crawl lock for the moment it reads: with the lock in
+ * The last crawl, partial `ok` ones left out, and how many of any kind started in the schedule's
+ * window (crawls only, not `pnpm embed`), for the daily crawl's schedule. PR 11h. It takes the crawl lock for the moment it reads: with the lock in
  * hand no run is alive, so a `running` row is dead for certain, and none can end `ok` between the
  * lock's answer and the row's. If another session holds it, the rows are read anyway, `lockHeld`.
  */
@@ -508,25 +516,27 @@ export async function readCrawlState(sql: Sql): Promise<CrawlState> {
   const unlock = await tryLock(sql);
   try {
     // Epoch milliseconds, not timestamps: no parsing of Postgres' text format, whatever the client's serialisers.
-    const rows = await sql<{ status: LastRun["status"]; interrupted: boolean; started: number; finished: number | null; started24h: number }[]>`
+    const rows = await sql<{ status: LastRun["status"] | null; interrupted: boolean; started: number; finished: number | null; in_window: number }[]>`
       with crawls as (select * from crawl_runs where ${sql.unsafe(RUN_KIND_SQL)} = 'crawl')
       select status, (status = 'failed' and coalesce(starts_with(error, ${INTERRUPTED}), false)) as interrupted,
              (extract(epoch from started_at) * 1000)::float8 as started,
              (extract(epoch from finished_at) * 1000)::float8 as finished,
-             (select count(*) from crawls where started_at > now() - interval '24 hours')::int as started24h
-      from crawls order by id desc limit 1`;
-    const row = rows[0];
+             counted.in_window
+      from (select count(*)::int as in_window from crawls where started_at > now() - ${CATCH_UP_AFTER_MS / 1000} * interval '1 second') counted
+      left join lateral (select * from crawls where not ${sql.unsafe(PARTIAL_OK_SQL)} order by id desc limit 1) last on true`;
+    const counted = rows[0]!;
+    const row = counted.status === null ? null : counted;
     return {
       lockHeld: unlock === null,
       last: row
         ? {
-            status: row.status,
+            status: row.status as LastRun["status"],
             interrupted: row.interrupted,
             startedAt: new Date(row.started),
             finishedAt: row.finished === null ? null : new Date(row.finished),
           }
         : null,
-      startedLast24h: row?.started24h ?? 0,
+      startedInWindow: counted.in_window,
     };
   } finally {
     await unlock?.();

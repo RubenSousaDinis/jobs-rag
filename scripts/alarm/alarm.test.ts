@@ -315,6 +315,18 @@ describe("crawl-alarm.mjs, spawned with bare Node against the service", () => {
     expect(r.out.trim()).toBe("ALARM: the last crawl ended failed");
   }, 30_000);
 
+  it("a full crawl died, then one of a few boards by hand ended ok: still exit 1, with both reasons (PR 11h)", async () => {
+    await db.sql`insert into companies (slug, name, status, source) select 'board-' || i, 'Board', 'live', 'seed' from generate_series(1, 10) i`;
+    await db.sql`insert into crawl_runs (kind, status, started_at, finished_at, tenants) values
+      ('crawl', 'ok', now() - interval '50 hours', now() - interval '49 hours', 10),
+      ('crawl', 'failed', now() - interval '6 hours', now() - interval '1 hour', 0),
+      ('crawl', 'ok', now() - interval '1 hour', now() - interval '1 hour', 3)`;
+    const r = await entry({ CRAWL_ALARM_URL: base(), CRAWL_ALARM_SECRET: healthSecret });
+    expect(r.code, r.out).toBe(1);
+    expect(r.out).toContain("the last crawl ended failed");
+    expect(r.out).toContain("no crawl has ended ok for 49 h (limit 36 h)");
+  }, 30_000);
+
   it("a crawl that just finished, MAX_AGE_HOURS=0: exit 1, forced (health reports its age as 0)", async () => {
     await crawlRow("ok", 0);
     const r = await entry({ CRAWL_ALARM_URL: base(), CRAWL_ALARM_SECRET: healthSecret, MAX_AGE_HOURS: "0" });

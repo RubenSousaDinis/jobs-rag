@@ -43,7 +43,7 @@
 
 import http from "node:http";
 import type { Sql } from "postgres";
-import { CRAWL_LOCK_HELD_SQL, RUN_KIND_SQL } from "../lib/crawl/store";
+import { CRAWL_LOCK_HELD_SQL, PARTIAL_OK_SQL, RUN_KIND_SQL } from "../lib/crawl/store";
 import { readCorpus } from "../lib/rag/corpus";
 import { SearchInputError } from "../lib/rag/filters";
 import type { QueryEmbedder } from "../lib/rag/query-cache";
@@ -122,13 +122,17 @@ export interface LastCrawl {
   ceilingReached: boolean;
   /**
    * Hours since a crawl last ended `ok`, or since the first one started if none ever did (PR 11h).
+   * A crawl of only a few boards doesn't count (PARTIAL_OK_SQL).
    * Without it, each new `running` row hides that the ones before it never finished.
    */
   sinceOkHours: number;
 }
 
 /**
- * The last crawl's status, age and ceiling flag, or null when none has run: health's one query.
+ * The last crawl's status, age and ceiling flag, or null when none has run. One query, or two when
+ * the last crawl looks dead (below). An `ok` crawl of only a few boards, run by hand, is left out
+ * (PARTIAL_OK_SQL): it would cover up the full crawl that failed before it.
+ *
  * Crawl rows only (PR 11b): a `pnpm embed` run is not a crawl, and its `aborted` (stopped by its
  * budget) or a week-long `running` would otherwise read as the crawl's. Old rows through RUN_KIND_SQL.
  *
@@ -137,8 +141,7 @@ export interface LastCrawl {
  * because it sees the rows as they were when it started and the locks as they are: a run ending
  * in between looks dead. So a row that looks dead is read once more. The lock was seen free
  * before that second look, so a run that had ended shows its end, and only a dead one is still
- * `running`. (A new row there is a crawl that just started.) That second query is the exception to
- * "one query", made only for a row that looks dead, and it is behind the same cache.
+ * `running`. (A new row there is a crawl that just started.) Both are behind the same cache.
  */
 export async function readLastCrawl(sql: Sql): Promise<LastCrawl | null> {
   const first = await readLastCrawlRow(sql);
@@ -158,10 +161,10 @@ async function readLastCrawlRow(sql: Sql): Promise<{ id: string; crawl: LastCraw
     select id::text as id, status,
            round((extract(epoch from now() - coalesce(finished_at, started_at)) / 3600)::numeric, 1)::float8 as age_hours,
            ceiling_reached,
-           (select round((extract(epoch from now() - coalesce(max(finished_at) filter (where status = 'ok'), min(started_at))) / 3600)::numeric, 1)::float8
+           (select round((extract(epoch from now() - coalesce(max(finished_at) filter (where status = 'ok' and not ${sql.unsafe(PARTIAL_OK_SQL)}), min(started_at))) / 3600)::numeric, 1)::float8
               from crawls) as since_ok_hours,
            case when status = 'running' then ${sql.unsafe(CRAWL_LOCK_HELD_SQL)} else false end as lock_held
-    from crawls order by id desc limit 1`;
+    from crawls where not ${sql.unsafe(PARTIAL_OK_SQL)} order by id desc limit 1`;
   const row = rows[0];
   if (!row) return null;
   return {

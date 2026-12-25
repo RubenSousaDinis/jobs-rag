@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  crawlDue,
   DailyConfigError,
   nextRunAt,
   parseDailyCap,
@@ -58,9 +59,13 @@ const HELD = "another crawl or `pnpm embed` holds the lock";
  * else it marks dead rows, writes its own, and ends as `endings` says (default `ok`):
  *   "ok" | "failed" | "aborted"   it ran to its end
  *   "lost"                        the database went away mid-crawl: the row stays `running`, no lock
+ *   "failed, lost"                the database dropped its sessions: the row says `failed`, and it threw
+ *   "killed"                      the process died mid-crawl: `attempt` throws Killed, the row stays `running`
  *   "no start"                    it threw before writing a row
+ * A crawl takes a minute, or `minutes`. `overshoot` is how much longer than asked each sleep takes.
  */
-function world(start: string, rows: LastRun[] = [], endings: string[] = []) {
+class Killed extends Error {}
+function world(start: string, rows: LastRun[] = [], endings: string[] = [], { minutes = 1, overshoot = 0 } = {}) {
   let now = at(start).getTime();
   const crawls: string[] = [];
   const lines: string[] = [];
@@ -76,7 +81,7 @@ function world(start: string, rows: LastRun[] = [], endings: string[] = []) {
   const deps: DailyDeps = {
     now: () => new Date(now),
     sleep: async (ms) => {
-      now += ms;
+      now += ms + overshoot;
       settle();
     },
     attempt: async () => {
@@ -87,20 +92,22 @@ function world(start: string, rows: LastRun[] = [], endings: string[] = []) {
       crawls.push(new Date(now).toISOString().slice(0, 16));
       const row: LastRun = { status: "running", interrupted: false, startedAt: new Date(now), finishedAt: null };
       rows.push(row);
-      now += 60_000;
+      now += minutes * 60_000;
+      if (ending === "killed") throw new Killed();
       if (ending === "lost") return { kind: "retry", reason: "the crawl could not start: CONNECTION_CLOSED" };
-      Object.assign(row, { status: ending, finishedAt: new Date(now) });
-      return { kind: "done" };
+      Object.assign(row, { status: ending.replace(", lost", ""), finishedAt: new Date(now) });
+      return ending.endsWith(", lost") ? { kind: "retry", reason: "the crawl could not start: CONNECTION_CLOSED" } : { kind: "done" };
     },
     crawlState: async (): Promise<CrawlState> => ({
       lockHeld: other !== null,
       last: rows.length ? { ...rows.at(-1)! } : null,
-      startedLast24h: rows.filter((r) => now - r.startedAt.getTime() < 24 * 3_600_000).length,
+      startedInWindow: rows.filter((r) => now - r.startedAt.getTime() < 24 * 3_600_000).length,
     }),
     log: (line) => void lines.push(line),
   };
   return {
     deps,
+    time: () => now,
     crawls,
     lines,
     rows,
@@ -129,7 +136,7 @@ describe("runSchedule at start", () => {
     const w = world("2026-12-14T10:00:00Z", [row("2026-12-13T03:17:00Z", status)]);
     await runSchedule(w.deps, { days: 2 });
     expect(w.crawls).toEqual(["2026-12-14T10:00", "2026-12-15T03:17", "2026-12-16T03:17"]);
-    expect(w.lines[0]).toBe("last crawl started 30.7 h ago: crawling now");
+    expect(w.lines[0]).toBe(`the last crawl (started 30.7 h ago) ended ${status}: crawling now`);
   });
 
   it.each(["ok", "failed", "aborted"] as const)("the last crawl ended %s within 24 h: waits for 03:17", async (status) => {
@@ -176,7 +183,74 @@ describe("runSchedule at start", () => {
   });
 });
 
-describe("the cap on crawling again after an interrupted crawl", () => {
+describe("a crawl at start that fails around 03:17", () => {
+  const stale = () => [row("2026-12-12T03:17:00Z", "ok")];
+
+  it("the slot passed while it ran: it goes on at once as that day's crawl, not tomorrow", async () => {
+    const w = world("2026-12-14T02:30:00Z", stale(), ["lost"], { minutes: 90 });
+    await runSchedule(w.deps, { days: 1 });
+    expect(w.crawls).toEqual(["2026-12-14T02:30", "2026-12-14T04:00"]);
+  });
+
+  it("a wait that overshoots 03:17 by a few milliseconds doesn't lose the day", async () => {
+    // The lock is held at 03:01:59.995; 15 minutes on is 5 ms before the slot, but it wakes 5 ms after.
+    // The other run has aborted by then, so nothing but the day's own crawl is due.
+    const rows = [row("2026-12-14T02:40:00Z", "running")];
+    const w = world("2026-12-14T03:01:59.995Z", rows, [], { overshoot: 10 });
+    w.heldUntil("2026-12-14T03:16:00Z", () => Object.assign(rows[0]!, { status: "aborted", finishedAt: at("2026-12-14T03:16:00Z") }));
+    await runSchedule(w.deps, { days: 1 });
+    expect(w.crawls).toEqual(["2026-12-14T03:17"]);
+  });
+
+  it("it ran to its end across 03:17: that was the day's crawl", async () => {
+    const w = world("2026-12-14T02:30:00Z", stale(), ["aborted"], { minutes: 90 });
+    await runSchedule(w.deps, { days: 1 });
+    expect(w.crawls).toEqual(["2026-12-14T02:30", "2026-12-15T03:17"]);
+  });
+
+  it("far from 03:17, a try that left a plain `failed` row and threw is tried again, under the cap", async () => {
+    const w = world("2026-12-14T10:00:00Z", stale(), Array(30).fill("failed, lost"));
+    await runSchedule(w.deps, { days: 0 });
+    expect(w.crawls).toEqual(["2026-12-14T10:00", "2026-12-14T10:16", "2026-12-14T10:32"]);
+  });
+});
+
+describe("crawlDue", () => {
+  const now = at("2026-12-14T06:00:00Z");
+  const slot = at("2026-12-14T03:17:00Z");
+  const before = "2026-12-14T02:00:00Z";
+  const after = "2026-12-14T03:17:00Z";
+  const old = "2026-12-13T03:17:00Z";
+  // [what, last crawl, started in 24 h, lock held, owed since, verdict]
+  it.each<[string, LastRun | null, number, boolean, Date | null, "due" | "not due" | "capped"]>([
+    ["at start: no crawl ever", null, 0, false, null, "due"],
+    ["at start: no full crawl, 3 partial ones today", null, 3, false, null, "capped"],
+    ["at start: ok today", row(after, "ok"), 1, false, null, "not due"],
+    ["at start: failed today", row(after, "failed"), 1, false, null, "not due"],
+    ["at start: aborted today", row(after, "aborted"), 1, false, null, "not due"],
+    ["at start: ok over 24 h ago", row(old, "ok"), 0, false, null, "due"],
+    ["at start: ok over 24 h ago, 3 partial ones since", row(old, "ok"), 3, false, null, "capped"],
+    ["at start: dead, 2 started", row(after, "running"), 2, false, null, "due"],
+    ["at start: dead, 3 started", row(after, "running"), 3, false, null, "capped"],
+    ["at start: marked interrupted, 3 started", marked(after), 3, false, null, "capped"],
+    ["at start: maybe alive, 3 started", row(after, "running"), 3, true, null, "due"],
+    ["the day's: none ever", null, 0, false, slot, "due"],
+    ["the day's: yesterday's ok", row(old, "ok"), 1, false, slot, "due"],
+    ["the day's: not started yet, 3 dead before it", marked(before), 3, false, slot, "due"],
+    ["the day's: a run from before it ended ok after it", { ...row(before, "ok"), finishedAt: at("2026-12-14T04:00:00Z") }, 1, false, slot, "not due"],
+    ["the day's: a run from before it aborted after it", { ...row(before, "aborted"), finishedAt: at("2026-12-14T04:00:00Z") }, 1, false, slot, "due"],
+    ["the day's: started, ok", row(after, "ok"), 1, false, slot, "not due"],
+    ...(["failed", "aborted", "running"] as const).flatMap((s): [string, LastRun, number, boolean, Date, "due" | "capped"][] => [
+      [`the day's: started, ${s}, 2 started`, row(after, s), 2, false, slot, "due"],
+      [`the day's: started, ${s}, 3 started`, row(after, s), 3, false, slot, "capped"],
+    ]),
+  ])("%s", (_what, last, startedInWindow, lockHeld, owedSince, expected) => {
+    const verdict = crawlDue({ lockHeld, last, startedInWindow }, now, owedSince);
+    expect(verdict.due ? "due" : verdict.capped ? "capped" : "not due").toBe(expected);
+  });
+});
+
+describe("the cap on crawling again", () => {
   it("a crawl that dies every time runs 3 times in 24 h, however often the process restarts, then says why it waits", async () => {
     const rows: LastRun[] = [];
     // The scheduled crawl died at 03:17; Docker restarts the process every 10 minutes.
@@ -197,7 +271,7 @@ describe("the cap on crawling again after an interrupted crawl", () => {
     }
     expect(started).toEqual(["2026-12-14T03:27", "2026-12-14T03:37"]);
     expect(last.lines).toEqual([
-      "not crawling again: the last crawl was interrupted, and 3 crawls started in the last 24 h (limit 3); next try at the next 03:17 UTC",
+      "not crawling again: the last crawl (started 3.0 h ago) was interrupted, but 3 crawls started in the last 24 h (limit 3); next try at the next 03:17 UTC",
     ]);
   });
 
@@ -214,12 +288,40 @@ describe("the cap on crawling again after an interrupted crawl", () => {
     expect(w.crawls).toEqual(["2026-12-14T03:17"]);
   });
 
-  it("holds inside one process too: a crawl that keeps losing the database is tried 3 times, not every 15 min for 6 h", async () => {
-    const w = world("2026-12-14T03:00:00Z", [row("2026-12-13T03:17:00Z", "ok")], Array(30).fill("lost"));
+  it.each(["lost", "failed, lost"])("holds inside one process too (%s): 3 tries, not every 15 min for 6 h", async (ending) => {
+    const w = world("2026-12-14T03:00:00Z", [row("2026-12-13T03:17:00Z", "ok")], Array(30).fill(ending));
     await runSchedule(w.deps, { days: 1 });
     expect(w.crawls).toEqual(["2026-12-14T03:17", "2026-12-14T03:33", "2026-12-14T03:49"]);
     expect(w.lines.at(-1)).toMatch(/^not crawling again: /);
   });
+});
+
+describe("at most 4 crawls in any 24 h", () => {
+  it("over 2,000 five-day stories of random starts, crawl lengths and endings", async () => {
+    let seed = 7;
+    const random = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
+    const kinds = ["ok", "failed", "aborted", "lost", "failed, lost", "killed", "no start"];
+    const pick = () => kinds[Math.floor(random() * kinds.length)]!;
+    const hour = 3_600_000;
+    let most = 0;
+    for (let story = 0; story < 2_000; story++) {
+      const rows = [row("2026-12-12T03:17:00Z", "ok")];
+      let time = at("2026-12-14T00:00:00Z").getTime() + random() * 24 * hour;
+      const end = time + 5 * 24 * hour;
+      const usual = pick(); // most crawls of one story end the same way
+      while (time < end) {
+        const endings = Array.from({ length: 60 }, () => (random() < 0.7 ? usual : pick()));
+        const w = world(new Date(time).toISOString(), rows, endings, { minutes: 1 + random() * 150, overshoot: random() * 20 });
+        await runSchedule(w.deps, { days: Math.floor(random() * 3) }).catch((err: unknown) => {
+          if (!(err instanceof Killed)) throw err;
+        });
+        time = w.time() + random() * (random() < 0.5 ? 1 : 8) * hour;
+      }
+      const starts = rows.slice(1).map((r) => r.startedAt.getTime());
+      for (const from of starts) most = Math.max(most, starts.filter((t) => t >= from && t < from + 24 * hour).length);
+    }
+    expect(most).toBe(4);
+  }, 30_000);
 });
 
 describe("runSchedule: the day's crawl", () => {

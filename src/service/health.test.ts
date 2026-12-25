@@ -233,6 +233,16 @@ describe("readLastCrawl: crawl rows only", () => {
     expect(f.count()).toBe(1);
   });
 
+  it("an ok crawl of a few boards, by hand, neither covers a failed one nor resets sinceOkHours (PR 11h)", async () => {
+    await db.sql`insert into companies (slug, name, status, source) select 'board-' || i, 'Board', 'live', 'seed' from generate_series(1, 10) i`;
+    await run({ kind: "crawl", status: "ok", hoursAgo: 40, tenants: 10 });
+    await run({ kind: "crawl", status: "failed", hoursAgo: 6, tenants: 0 });
+    await run({ kind: "crawl", status: "ok", hoursAgo: 1, tenants: 4 });
+    expect(await readLastCrawl(db.sql)).toMatchObject({ status: "failed", ageHours: 6, sinceOkHours: 40 });
+    await run({ kind: "crawl", status: "ok", hoursAgo: 0.5, tenants: 5 });
+    expect(await readLastCrawl(db.sql)).toMatchObject({ status: "ok", ageHours: 0.5, sinceOkHours: 0.5 });
+  });
+
   it("sinceOkHours: since a crawl last ended ok, under any later rows; since the first one started if none did (PR 11h)", async () => {
     await run({ kind: "crawl", status: "failed", hoursAgo: 90 });
     await run({ kind: "crawl", status: "running", hoursAgo: 70, finished: false });

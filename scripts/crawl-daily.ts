@@ -1,6 +1,6 @@
 // The daily crawl: the `crawler` service of deploy/self-hosted/compose.yaml runs this. PR 11b;
-// spec §5.3. The schedule (03:17 UTC, catch-up, a crawl that was interrupted run again at the next
-// start, at most 4 crawls in 24 h, retries while the lock is held) is
+// spec §5.3. The schedule (03:17 UTC, catch-up, reruns and their limit, retries while the lock is
+// held) is
 // src/lib/schedule/daily.ts; this file wires it to a real crawl.
 //
 //   CRAWL_DAILY_MAX_TOKENS=800000 VOYAGE_TOKEN_CEILING=... tsx scripts/crawl-daily.ts
@@ -16,8 +16,9 @@
 // receives SIGTERM. In the container, `init: true` puts tini first, and tini forwards the signal to
 // this process; there is no `tsx` command in between, which could kill it before it reacts (PR 1i;
 // src/lib/schedule/crawl-daily.test.ts). On SIGTERM it exits at once: Postgres ends the
-// session and frees the lock. The next start sees its row still `running` with the lock free, crawls
-// again at once, and that crawl marks this one `failed` (interrupted). PR 11h.
+// session and frees the lock. The next crawl marks this one `failed` (interrupted). In schedule
+// mode the next start sees the row still `running` with the lock free and crawls again at once, unless
+// the schedule's limit is reached; `--once` never looks. PR 11h.
 
 import path from "node:path";
 import { systemClock } from "../src/lib/ashby/client";
@@ -59,7 +60,7 @@ async function main(): Promise<void> {
 
   for (const signal of ["SIGTERM", "SIGINT"] as const) {
     process.on(signal, () => {
-      log(`${signal}: stopping now; a crawl left unfinished is run again at the next start`);
+      log(`${signal}: stopping now; a crawl left unfinished is marked interrupted, and the schedule decides whether to run it again`);
       process.exit(143);
     });
   }
