@@ -10,11 +10,12 @@ import postgres, { type Sql } from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../lib/db/test-support/db";
 import { readCorpus } from "../lib/rag/corpus";
-import { corpusSchema, searchResultSchema, type Corpus } from "../lib/rag/search-schema";
+import { corpusSchema, residenceSchema, searchResultSchema, type Corpus } from "../lib/rag/search-schema";
 import { loadFixtureCorpus } from "../lib/rag/test-support/corpus";
+import { addResidenceAds, OPEN_TEXT, removeResidenceAds, RESIDENCE_JOBS as ADS, STRICT_TEXT } from "../lib/rag/test-support/residence-ads";
 import { APPLICATION_NAME, startService, type RunningService } from "./main";
 import { createSearchService, DEFAULT_LIMITS, readLastCrawl, type ServiceLimits } from "./server";
-import { postSearch, rawConnection, request, sleep, testSecret, within } from "./test-support/http";
+import { postResidence, postSearch, rawConnection, request, sleep, testSecret, within } from "./test-support/http";
 
 let db: TestDatabase;
 const secret = testSecret();
@@ -777,6 +778,111 @@ describe("GET /v1/corpus (PR 5e)", () => {
       await service.close(1_000);
       await dead.end({ timeout: 1 });
     }
+  });
+});
+
+describe("POST /v1/residence (PR 5ag)", () => {
+  let port: number;
+  let logs: string[];
+  beforeAll(async () => {
+    await addResidenceAds(db.sql);
+    ({ port, logs } = await start());
+  });
+  afterAll(async () => removeResidenceAds(db.sql));
+
+  const passages = async (jobIds: string[]) => {
+    const res = await postResidence(port, { jobIds }, secret);
+    expect(res.status).toBe(200);
+    return residenceSchema.strict().parse(JSON.parse(res.body)).passages;
+  };
+
+  it("each job's strongest passage, word for word, in the order asked; nothing for a silent or unknown job", async () => {
+    const found = await passages([ADS.open, ADS.silent, ADS.gone, ADS.strict]);
+    expect(found).toEqual([
+      { jobId: ADS.open, chunkId: expect.any(Number), section: "About", text: OPEN_TEXT },
+      { jobId: ADS.strict, chunkId: expect.any(Number), section: "Requirements › Must have", text: STRICT_TEXT },
+    ]);
+    const [row] = await db.sql<{ job_id: string; text: string }[]>`select job_id, text from chunks where id = ${found[1]!.chunkId}`;
+    expect(row).toEqual({ job_id: ADS.strict, text: STRICT_TEXT });
+  });
+
+  it("two equally strong passages: the first in the ad, whatever the ids", async () => {
+    expect((await passages([ADS.tie])).map((p) => p.section)).toEqual(["First"]);
+  });
+
+  it("only unknown jobs → an empty list; the same id twice → one passage", async () => {
+    expect(await passages([ADS.gone])).toEqual([]);
+    expect(await passages([ADS.open, ADS.open.toUpperCase()])).toHaveLength(1);
+  });
+
+  it.each([
+    ["no ids", { jobIds: [] }, ["jobIds"]],
+    ["nine ids", { jobIds: Array(9).fill(ADS.open) }, ["jobIds"]],
+    ["an id that isn't one", { jobIds: [ADS.open, "MARKER-id-1b"] }, ["jobIds", 1]],
+    ["no field", { MARKER: 1 }, ["jobIds"]],
+    ["not JSON", "{MARKER", []],
+  ])("%s → 400 with the issue's path, echoing nothing", async (_label, body, path) => {
+    const res = await postResidence(port, body, secret);
+    expect(res.status).toBe(400);
+    expect(res.body).not.toContain("MARKER");
+    expect(JSON.parse(res.body)).toEqual({ error: "invalid_request", issues: [{ path, message: expect.any(String) }] });
+  });
+
+  it("eight ids are accepted", async () => {
+    expect((await postResidence(port, { jobIds: Array(8).fill(ADS.open) }, secret)).status).toBe(200);
+  });
+
+  it("has search's bounds: the secret first, POST only, JSON only, 16 KB", async () => {
+    expect((await postResidence(port, { jobIds: [ADS.open] }, null)).status).toBe(401);
+    expect((await postResidence(port, "{nonsense", testSecret())).status).toBe(401);
+    const get = await request(port, { path: "/v1/residence", headers: { authorization: `Bearer ${secret}` } });
+    expect([get.status, get.headers.allow]).toEqual([405, "POST"]);
+    const text = await request(port, { method: "POST", path: "/v1/residence", headers: { authorization: `Bearer ${secret}`, "content-type": "text/plain" }, body: "{}" });
+    expect(text.status).toBe(415);
+    expect((await postResidence(port, " ".repeat(DEFAULT_LIMITS.maxBodyBytes + 1), secret)).status).toBe(413);
+  });
+
+  it("logs the route, the status and the time, and no id or text", async () => {
+    await sleep(50);
+    logs.length = 0;
+    await postResidence(port, { jobIds: [ADS.strict] }, secret);
+    await postResidence(port, { jobIds: ["MARKER-id-2c"] }, secret);
+    await sleep(50);
+    expect(logs.map((l) => l.replace(/\d+ms$/, "Nms"))).toEqual(["POST /v1/residence 200 Nms", "POST /v1/residence 400 Nms"]);
+  });
+
+  it("takes a search slot, answers 503 at the deadline, and a stop waits for it", async () => {
+    const small = await start({ maxInFlight: 1, requestTimeoutMs: 1_000 }, `${APPLICATION_NAME}-residence`);
+    const lock = lockJobs();
+    await lock.ready;
+    try {
+      const waiting = postResidence(small.port, { jobIds: [ADS.open] }, secret);
+      await until(async () => (await serviceQueries(`${APPLICATION_NAME}-residence`)).some((q) => q.wait === "Lock"), 3_000, "the read waiting");
+      expect(small.service.inFlight()).toBe(1);
+      const refused = await postSearch(small.port, { query: "OCaml", mode: "text" }, secret);
+      expect([refused.status, refused.headers["retry-after"]]).toEqual([503, "1"]);
+      const late = await within(waiting, 3_000, "the deadline's answer");
+      expect([late.status, late.body]).toEqual([503, '{"error":"unavailable"}']);
+      // statement_timeout ends the SQL too, with the lock still held.
+      await until(async () => small.service.inFlight() === 0, 3_000, "the slot freed");
+    } finally {
+      await lock.release();
+    }
+  });
+});
+
+describe("a filter this service doesn't know (PR 5ag)", () => {
+  it("is ignored, not refused: an app may send a field its service is too old for", async () => {
+    const { port } = await start();
+    const ask = async (filters: object) => {
+      const res = await postSearch(port, { query: "OCaml", mode: "text", filters }, secret);
+      expect(res.status).toBe(200);
+      return searchResultSchema.parse(JSON.parse(res.body));
+    };
+    const known = await ask({ countries: ["PT"] });
+    const unknown = await ask({ countries: ["PT"], aFieldFromTheFuture: true });
+    expect(unknown.jobs.map((j) => j.jobId)).toEqual(known.jobs.map((j) => j.jobId));
+    expect(unknown.filters).toEqual(known.filters);
   });
 });
 

@@ -245,6 +245,16 @@ export const corpusSchema = z.object({
   lastCrawlAt: z.iso.datetime().nullable(),
 });
 
+/**
+ * The search service's `POST /v1/residence` (PR 5ag): per job, the passage of its ad that says where
+ * the person must live or may work from. A job without one is absent. `text` is the stored chunk,
+ * character for character, so a sentence of it can be cited.
+ */
+export const residenceSchema = z.object({
+  passages: z.array(z.object({ jobId: z.guid(), chunkId: z.number().int(), section: z.string(), text: z.string() })),
+});
+
+export type ResidencePassage = z.infer<typeof residenceSchema>["passages"][number];
 export type Corpus = z.infer<typeof corpusSchema>;
 export type AppliedFilters = z.infer<typeof filtersSchema>;
 export type JobCard = z.infer<typeof jobCardSchema>;

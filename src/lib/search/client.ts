@@ -6,7 +6,10 @@
 // `corpus()` (PR 5e) is the home page's read, `GET /v1/corpus`, on the same terms: a `CorpusOutcome`
 // in which `unavailable` is a value, the same secret, timeout, size cap and failure kinds.
 //
-// Both return a `SearchOutcome`, so a page can't tell which mode ran. Failures are values, as PR 8's
+// `residence()` (PR 5ag) is the match's second read, `POST /v1/residence`, on the same terms. A service
+// older than the route answers 404, which here means "no passages": the match goes on without them.
+//
+// Both modes return a `SearchOutcome`, so a page can't tell which mode ran. Failures are values, as PR 8's
 // refusals are (limits/refusal.ts): a caller must handle `unavailable` (the page says search is
 // temporarily down) and `invalid_input` (the request itself was wrong) separately, and the compiler
 // checks it does. Nothing here throws once the client is built; building it throws for a bad
@@ -21,7 +24,8 @@ import { resolveDatabaseUrl } from "../db/config";
 import { SearchInputError, type SearchRequestInput } from "../rag/filters";
 import { search, type SearchDeps } from "../rag/search";
 import { readCorpus } from "../rag/corpus";
-import { corpusSchema, searchResultSchema, type Corpus, type SearchResult } from "../rag/search-schema";
+import { readResidencePassages } from "../rag/residence-passages";
+import { corpusSchema, residenceSchema, searchResultSchema, type Corpus, type ResidencePassage, type SearchResult } from "../rag/search-schema";
 import { z } from "zod";
 import { parseSearchServiceUrl, requireSearchServiceSecret } from "./config";
 import { queryEmbedderFromEnv } from "./embedder";
@@ -53,6 +57,12 @@ export type SearchOutcome =
 /** The home page's corpus line, or why not. There is no input, so no `invalid_input`. */
 export type CorpusOutcome = { ok: true; corpus: Corpus } | SearchUnavailable;
 
+/** At most one passage per job, in the order asked; a job with none is absent. */
+export type ResidenceOutcome =
+  | { ok: true; passages: ResidencePassage[] }
+  | { ok: false; reason: "invalid_input"; issues: InputIssue[] }
+  | SearchUnavailable;
+
 export interface SearchClient {
   mode: "in-process" | "remote";
   search(input: SearchRequestInput): Promise<SearchOutcome>;
@@ -62,6 +72,11 @@ export interface SearchClient {
    * calls it caches it.
    */
   corpus(): Promise<CorpusOutcome>;
+  /**
+   * For 1 to 8 jobs, the passage of each ad that says where the person must live or may work from.
+   * A search service older than PR 5ag has none to give: `ok` with an empty list.
+   */
+  residence(jobIds: readonly string[]): Promise<ResidenceOutcome>;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -114,6 +129,8 @@ export function createSearchClient(env: Env, options: SearchClientOptions = {}):
 
 type OnError = NonNullable<SearchClientOptions["onError"]>;
 
+const invalidInput = (err: SearchInputError) => ({ ok: false as const, reason: "invalid_input" as const, issues: err.issues.map((i) => ({ path: [...i.path], message: i.message })) });
+
 /** Calls the hook, which must never turn an outcome back into a throw. */
 function report(onError: OnError, error: unknown, mode: SearchClient["mode"]): void {
   try {
@@ -133,7 +150,7 @@ function inProcessClient(env: Env, depsFactory: (() => SearchDeps) | undefined, 
       try {
         return { ok: true, result: await search(getDeps(), input) };
       } catch (err) {
-        if (err instanceof SearchInputError) return { ok: false, reason: "invalid_input", issues: err.issues.map((i) => ({ path: [...i.path], message: i.message })) };
+        if (err instanceof SearchInputError) return invalidInput(err);
         report(onError, err, "in-process");
         return { ok: false, reason: "unavailable", cause: "database" };
       }
@@ -142,6 +159,15 @@ function inProcessClient(env: Env, depsFactory: (() => SearchDeps) | undefined, 
       try {
         return { ok: true, corpus: await readCorpus(getDeps().sql) };
       } catch (err) {
+        report(onError, err, "in-process");
+        return { ok: false, reason: "unavailable", cause: "database" };
+      }
+    },
+    async residence(jobIds) {
+      try {
+        return { ok: true, passages: await readResidencePassages(getDeps().sql, { jobIds }) };
+      } catch (err) {
+        if (err instanceof SearchInputError) return invalidInput(err);
         report(onError, err, "in-process");
         return { ok: false, reason: "unavailable", cause: "database" };
       }
@@ -175,6 +201,7 @@ function remoteClient(endpoint: URL, secret: string, fetchFn: typeof fetch, time
   const authorization = `Bearer ${secret}`;
   // A sibling of /v1/search under the same base, so a path prefix (a tunnel route) is kept.
   const corpusEndpoint = new URL("corpus", endpoint);
+  const residenceEndpoint = new URL("residence", endpoint);
 
   const unavailable = (detail: ServiceDetail, status: number | null): SearchUnavailable => {
     report(onError, new SearchServiceError(detail, status), "remote");
@@ -182,7 +209,7 @@ function remoteClient(endpoint: URL, secret: string, fetchFn: typeof fetch, time
   };
 
   /**
-   * One request, the same for both routes: the timeout, no redirect, the capped body, JSON. A
+   * One request, the same for every route: the timeout, no redirect, the capped body, JSON. A
    * status outside `expected` (and 401 and 5xx, which no route answers on success) is `unavailable`.
    * Never throws; each call keeps its own status, so concurrent calls share the client safely.
    */
@@ -218,15 +245,17 @@ function remoteClient(endpoint: URL, secret: string, fetchFn: typeof fetch, time
     }
   }
 
+  function inputError(res: { status: number; json: unknown }) {
+    const parsed = inputErrorSchema.safeParse(res.json);
+    return parsed.success ? { ok: false as const, reason: "invalid_input" as const, issues: parsed.data.issues } : unavailable("bad_response", res.status);
+  }
+
   return {
     mode: "remote",
     async search(input) {
       const res = await call(endpoint, { method: "POST", body: JSON.stringify(input) }, [200, 400]);
       if (!res.ok) return res.unavailable;
-      if (res.status === 400) {
-        const parsed = inputErrorSchema.safeParse(res.json);
-        return parsed.success ? { ok: false, reason: "invalid_input", issues: parsed.data.issues } : unavailable("bad_response", res.status);
-      }
+      if (res.status === 400) return inputError(res);
       const parsed = searchResultSchema.safeParse(res.json);
       return parsed.success ? { ok: true, result: parsed.data } : unavailable("bad_response", res.status);
     },
@@ -235,6 +264,14 @@ function remoteClient(endpoint: URL, secret: string, fetchFn: typeof fetch, time
       if (!res.ok) return res.unavailable;
       const parsed = corpusSchema.safeParse(res.json);
       return parsed.success ? { ok: true, corpus: parsed.data } : unavailable("bad_response", res.status);
+    },
+    async residence(jobIds) {
+      const res = await call(residenceEndpoint, { method: "POST", body: JSON.stringify({ jobIds }) }, [200, 400, 404]);
+      if (!res.ok) return res.unavailable;
+      if (res.status === 404) return { ok: true, passages: [] };
+      if (res.status === 400) return inputError(res);
+      const parsed = residenceSchema.safeParse(res.json);
+      return parsed.success ? { ok: true, passages: parsed.data.passages } : unavailable("bad_response", res.status);
     },
   };
 }

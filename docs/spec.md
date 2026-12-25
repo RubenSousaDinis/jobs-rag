@@ -621,7 +621,7 @@ browser ─ Vercel: pages, rate limits, both LLM steps
   stays in the corpus database; a parse row has its own key, so the two never share a row.
 - **Search service:** a small Node HTTP server from this repository, running next to the corpus
   database. It wraps `search()` (§7), so query embedding and the query cache happen there and it
-  holds the Voyage key. Routes: `POST /v1/search` (bearer secret), `GET /v1/corpus` (bearer
+  holds the Voyage key. Routes: `POST /v1/search` and `POST /v1/residence` (bearer secret), `GET /v1/corpus` (bearer
   secret; `{ jobs, companies, chunks, lastCrawlAt }` for the home page, cached in the service and
   refreshed at most once a minute, PR 5e) and `GET /v1/health` (cached, refreshed at most every 5 s;
   one query per interval whoever asks). With no secret it answers `{ database }` only. With

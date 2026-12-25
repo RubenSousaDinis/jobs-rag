@@ -13,10 +13,11 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../lib/db/test-support/db";
 import { loadFixtureCorpus } from "../lib/rag/test-support/corpus";
-import { postSearch, request, sleep, testSecret } from "./test-support/http";
+import { postResidence, postSearch, request, sleep, testSecret } from "./test-support/http";
 import { shippedCommand } from "./test-support/shipped-command";
 
 const MARKER = "MARKER-svc-log-7e2a";
+const JOB_ID = "5a6c0de0-1111-4222-8333-944455556666";
 
 let tdb: TestDatabase;
 let child: ChildProcess;
@@ -60,11 +61,14 @@ describe("the service process' output", () => {
       (await postSearch(port, { query: MARKER }, `${MARKER}${"x".repeat(40)}`)).status,
       (await request(port, { path: `/v1/corpus?q=${MARKER}`, headers: { authorization: `Bearer ${secret}` } })).status,
       (await request(port, { path: `/${MARKER}` })).status,
+      (await postResidence(port, { jobIds: [JOB_ID] }, secret)).status,
+      (await postResidence(port, { jobIds: [JOB_ID, MARKER] }, secret)).status,
     ];
     // The requests reached the routes they meant to, so the lines below are about real handling.
     expect(statuses[0]).toBe(200);
     expect(statuses.slice(2, 5)).toEqual([400, 400, 401]);
     expect(statuses[6]).toBe(404);
+    expect(statuses.slice(7)).toEqual([200, 400]);
 
     const exited = new Promise((r) => child.once("exit", r));
     child.kill("SIGTERM");
@@ -76,9 +80,10 @@ describe("the service process' output", () => {
     const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z /;
     expect(lines.filter((l) => !STAMP.test(l))).toEqual([]);
     // One line per request, plus start and stop: the test saw the real output, not an empty one.
-    expect(lines.map((l) => l.replace(STAMP, "")).filter((l) => /^(GET|POST) /.test(l))).toHaveLength(7);
+    expect(lines.map((l) => l.replace(STAMP, "")).filter((l) => /^(GET|POST) /.test(l))).toHaveLength(9);
     expect(output).not.toContain(MARKER);
     expect(output).not.toContain(secret);
     expect(output).not.toContain("data engineer");
+    expect(output).not.toContain(JOB_ID);
   }, 30_000);
 });
