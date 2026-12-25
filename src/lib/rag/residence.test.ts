@@ -145,7 +145,7 @@ describe("residenceStrength", () => {
     "We are an equal opportunity employer and hire regardless of race, religion, national origin or citizenship in the United States.",
     "Applicants are considered without regard to protected status in the US.",
     "Reasonable accommodation is open to applicants in the United States.",
-    "Portugal-based roles only: the annual salary is €50,000 to €60,000.",
+    "Portugal only: a salary of €50,000 to €60,000.",
     "For candidates based in Canada, the pay range is 90,000 to 110,000 CAD.",
     "If you are based in California, read our privacy notice.",
     "Come and work with us remotely in a small team.",

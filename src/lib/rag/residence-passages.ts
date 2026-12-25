@@ -1,6 +1,7 @@
 // For up to eight jobs, the passage of each ad that says where the person must live or may work
-// from. PR 5ag (#106), lesson docs/lessons/5ag-the-sentence-that-says-where.md. The match (PR 10q) sends it to the model and cites it like its other passages. The
-// search service serves it at `POST /v1/residence`; the in-process client calls it directly.
+// from. PR 5ag (#106), lesson
+// docs/lessons/5ag-the-sentence-that-says-where.md. The match (PR 10q) sends it to the model and cites
+// it like its other passages. The search service serves it at `POST /v1/residence`; the in-process client calls it directly.
 
 import { setImmediate as nextTurn } from "node:timers/promises";
 import type { Sql } from "postgres";
@@ -29,7 +30,7 @@ export type ResidenceRequest = z.input<typeof residenceRequestSchema>;
  * none. Throws a SearchInputError for a wrong shape, as search() does. One statement, by primary key
  * and `chunks_job_id_idx`. The rules are synchronous, so the event loop gets a turn before each passage:
  * health and other requests keep answering, and an aborted `signal` (the service's deadline) stops the
- * work at the next passage, with an empty answer nobody is waiting for.
+ * work at the next passage; the list is then incomplete, and nobody is waiting for it.
  */
 export async function readResidencePassages(sql: Sql, input: unknown, signal?: AbortSignal): Promise<ResidencePassage[]> {
   const parsed = residenceRequestSchema.safeParse(input);
@@ -67,7 +68,6 @@ export async function readResidencePassages(sql: Sql, input: unknown, signal?: A
       chunks.map((c) => ({ id: Number(c.id), heading: c.heading, text: c.text })),
       next,
     );
-    if (signal?.aborted) return [];
     if (found) out.push({ jobId, chunkId: found.id, section: sectionOf(found.heading), text: found.text });
   }
   return out;

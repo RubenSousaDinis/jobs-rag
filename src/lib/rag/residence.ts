@@ -10,7 +10,7 @@
 //   1  a weaker sign: "work from anywhere", "Location: X", the US eligibility-check boilerplate
 //   0  neither, including the lookalikes: a restriction denied ("you don't need to live in X"),
 //      duties, offices, customers, agencies, equal-opportunity text, pay notes per country
-//      ("X-based roles only: the salary is …"), a perk ("work from anywhere 4 weeks a year")
+//      ("X only: the salary is …"), a perk ("work from anywhere 4 weeks a year")
 // The passage holding the strongest sentence wins; on a tie, the first in the ad.
 //
 // A rule is a pattern that ends where a place should start, and a test of the words there. `named`
