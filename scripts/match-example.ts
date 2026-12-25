@@ -9,8 +9,9 @@
 // the corpus date, as client-from-env.test.ts replays it. A request that differs by one byte from
 // the recording misses and the script fails, so a change to the prompt means re-recording first.
 //
-// The committed fallback.json is PR 10q's recording: only jobs open to its London CV. Its lines were
-// read against the full ads before it was committed, because the page is public.
+// The committed fallback.json is PR 10q's second recording: a match for the place in its London CV.
+// Every line of its eight jobs was read against the CV and the full invented ad before it was
+// committed, because the page is public.
 //
 // The output is deterministic: madeAt is the corpus date (the day the invented jobs are dated
 // from, so their ages read as they would have), the run's timings are left out, and chunk ids are

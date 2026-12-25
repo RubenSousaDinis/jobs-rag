@@ -90,7 +90,7 @@ describe("layout and semantics (handoff 4)", () => {
   it("the Job line is the ad's cited sentence in curly quotes, and the CV side is the model's", async () => {
     const { container } = await renderHome();
     const dd = container.querySelectorAll(".ex .pair dd");
-    expect(dd[0]!.textContent).toBe("Django services for loan applications and repayments, 7 years as a backend engineer.");
+    expect(dd[0]!.textContent).toBe("7 years as a backend engineer, with Django services for loan applications and repayments.");
     expect(dd[1]!.textContent).toBe("“Three or more years building backend systems in Python, with Django in production”1");
     expect(container.querySelector(".ex-job")!.textContent).toBe("Strong fitBackend Engineer, Bank FeedsQuarrylane");
   });

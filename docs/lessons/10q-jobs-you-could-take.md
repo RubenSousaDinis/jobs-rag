@@ -41,41 +41,51 @@ All measured, with real models. The pilot is 4,190 real jobs.
 
 | What | Before | After | Command |
 |---|---|---|---|
-| Lisbon CV on the pilot: jobs open to Portugal by their location | 0 of 8 | 8 of 8 | `match-place.ts pilot backend-lisbon absent`, then `cv` |
-| London CV on the pilot: the same for the UK | not run | 8 of 8 | `… pilot backend-payments cv` |
+| Lisbon CV on the pilot: jobs open to Portugal by a location tag | 0 of 8 | 7 of 8, and 1 with no tag | `match-place.ts pilot backend-lisbon absent`, then `cv` |
+| London CV on the pilot: the same for the UK | not run | 7 of 8, and 1 with no tag | `… pilot backend-payments cv` |
 | The CV's country, 19 synthetic CVs, twice each | – | 38 of 38 | `… countries 2` |
-| "No fit" when, and only when, the ad's words shut the person out: 32 held-out ads, twice | – | 31, then 32 of 32 | `… ads-report` ($0) |
+| "No fit" when, and only when, the ad's words shut the person out: 32 held-out ads | – | 31, 32, then 31 of 32 | `… ads-report` ($0) |
+| 16 more held-out ads with "Anywhere in X" and its lookalikes | – | 16 of 16 | the same |
 | Cost of one match on the pilot | $0.106 | $0.096 to $0.133 | the ledger |
 
-The 32 ads were written and committed before the model saw any of them, and the prompt didn't change
-afterwards. They are full of near-misses: "you don't need to be based in Berlin", "residents of the EU
-or UK", "anywhere except the United Kingdom", "within the Schengen area".
+**Open by tag is not open.** Two of the seven Lisbon jobs are doubtful. They say "Anywhere in France,
+Belgium, Spain", an EU tag lets them through, and their text asks for the right to work in those three
+countries. The match shows them with a "Location:" line that says so.
 
-**The one it got wrong, the first time:** "Our legal entity lets us employ people in any EU member state", for someone in
-London. The model called the job strong and quoted the sentence on a "Location:" line. It read what the
-company can do, not what that leaves out. The second time it said "no fit". So this wording is a coin
-toss, not solved. We report it and don't tune on it: once you fix a prompt for a held-out example, it is
-no longer held out.
+Every held-out ad was written and committed before the model saw it. They are full of near-misses: "you
+don't need to be based in Berlin", "residents of the EU or UK", "anywhere except the United Kingdom". The
+third run came after a review changed the facts sentence and one clause of the rule.
+
+**The one it gets wrong:** "Our legal entity lets us employ people in any EU member state", for someone in
+London. Twice in three runs the model called the job strong and quoted the sentence on a "Location:" line.
+It read what the company can do, not what that leaves out. We report it and don't tune on it: once you fix
+a prompt for a held-out example, it is no longer held out.
 
 What lost:
 
 | Variant | Result |
 |---|---|
-| Trusting the "Worldwide" tag | 69 of the pilot's 89 come from texts like "Anywhere in France" |
+| Trusting the "Worldwide" tag | 69 of the pilot's 89 come from texts like "Anywhere in France" (query below) |
+| Dropping every "Anywhere in X" job without the person's country | It also dropped "Anywhere in Iberia" for Portugal and "Anywhere in Africa" for Nigeria |
 | Giving an empty result's match back every time | A visitor can cause one after a paid call, so it is capped |
 
 ## Pitfalls
 
 - **A filter is as good as its tags.** The first London run returned a job "Anywhere in France, Belgium,
   Spain" and called it strong. Our location code had read "anywhere" and tagged it Worldwide, and a
-  Worldwide job passes every filter. All the unit tests were green. The run on real data found it. The
-  match now drops those jobs. The tags themselves still need fixing where they are written.
+  Worldwide job passes every filter. All the unit tests were green. The run on real data found it.
+- **A guard can do more harm than the bug.** Our first fix dropped every such job unless another tag let
+  it in, and a review found a dozen that people could take. Now a job is dropped only when we know every
+  place it names and none includes the person. When we don't know a place, the job stays and the model
+  reads it. The tags themselves still need fixing where they are written.
 - **Our own summary misled the model.** We wrote "the job is open to people in: anywhere in the world",
-  and it believed us over the ad. A wrong fact in a prompt is worse than a missing one.
+  and it believed us over the ad. Now the summary says what the ad *lists*, and that a word like
+  "anywhere" may be limited. A wrong fact in a prompt is worse than a missing one.
 - **Say only what was confirmed.** The live search server is older than this code and ignores a filter it
   doesn't know. The outcome says remote ads with no place were included only when the answer says so.
 - **A free retry is a coupon.** Pick a country with no jobs, get your match back, repeat. An address gets
-  three back a day.
+  three back a day. Count every road to the refund: we capped one, and a search that kept failing was
+  another, with no cap.
 - **"Nothing found" has several causes.** To know that the place is why, run the same searches without it.
 
 ## Try it
@@ -89,3 +99,10 @@ pnpm exec vitest run src/lib/llm/match/place.test.ts
 
 Then run `pnpm exec tsx scripts/match-place.ts ads-report` and write three ads of your own that should
 fool the model. Decide the right answers first.
+
+To count the misread tags in your own corpus:
+
+```sql
+select count(*) filter (where location ~* 'anywhere in ') as misread, count(*) as worldwide
+from jobs where 'Worldwide' = any(regions);
+```

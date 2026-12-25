@@ -23,9 +23,10 @@
 //     handed to the ledger and the limiter are wrapped the same way.
 //   - The outcome holds the profile and the answer: it goes back to the visitor's own browser and
 //     is not stored. The page renders it as escaped text (spec §20.5).
-//   - Since PR 10q the country the CV says the person lives in can also reach the search service, as a
-//     filter, when the request asks for it (`place`). It is one code of the closed list, checked in
-//     profile.ts, and no other field of the profile goes with it.
+//   - Since PR 10q, when the request has a `place`, the search service also gets a country as a filter,
+//     the CV's or the one the visitor picked, and the ids of the jobs found, for their residence
+//     passages. The country is one code of the closed list (profile.ts, the route), and no other field
+//     of the profile goes with it.
 //
 // When is the day's match counted? At the start, after the CV passes the guard and before the first
 // model call. Whether a match that fails later keeps it depends on whose fault the failure is.
