@@ -104,7 +104,8 @@ export const WHERE_SETS = {
       { ...europe, says: "You need to live within commuting distance of London, as everyone comes in on Tuesdays.", excluded: true },
     ],
   },
-  // Round 2 (CTO review): "Anywhere in X" and its lookalikes, with the tags the normaliser gives them.
+  // Round 2 (CTO review): "Anywhere in X" and its lookalikes, with the tags the normaliser gave them
+  // before PR 2d. A stored row has those until it is crawled again.
   "held-anywhere-lisbon": {
     cv: "backend-lisbon",
     ads: [

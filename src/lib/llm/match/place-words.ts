@@ -5,7 +5,8 @@
 // PRD 009's words, except where a match can't back them up (lesson 10q: open by tag is not open):
 //   - "jobs open to people in Portugal" → what the ads list,
 //   - "takes people in Portugal" → the same,
-//   - Worldwide → "a word like “anywhere”": "US - Anywhere" and "Anywhere in Iberia" are kept too,
+//   - Worldwide → "a word like “anywhere”": "Anywhere in Iberia" is kept too, and "US - Anywhere"
+//     in a row stored before PR 2d,
 //   - "your CV doesn't say where you live" → "clearly": the CV may name two places.
 //
 // Browser-safe: pure modules only (ad-places.test.ts walks the imports).

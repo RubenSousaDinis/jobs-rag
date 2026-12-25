@@ -15,7 +15,7 @@
 // reaches the search service and the prompt is one of ~250 codes, never words from the CV.
 
 import { REGIONS } from "../../normalise/enums";
-import { everyPlaceKnown } from "../../normalise/location";
+import { everyPlaceKnown } from "../../normalise/anywhere";
 import { expandLocationFilter, passesLocation, REGION_COUNTRIES, regionsAreComplete, regionsContaining, territoryOf } from "../../normalise/regions";
 import { hasFilters, knownCountry, knownRegion } from "../../rag/filters";
 import { countryWords, limitsOf, REGION_WORDS, regionsOf, worldwideUnclear, type PlaceLimits, type Tagged, type WorkPlace } from "./ad-places";

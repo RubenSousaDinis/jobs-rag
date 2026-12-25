@@ -13,7 +13,7 @@ const PARSER = "src/lib/llm/match/parse-answer.ts";
 const PROMPT = "src/lib/llm/match/answer-request.ts";
 const PLACE = "src/lib/llm/match/place.ts";
 const AD_PLACES = "src/lib/llm/match/ad-places.ts";
-const LOCATION = "src/lib/normalise/location.ts";
+const ANYWHERE = "src/lib/normalise/anywhere.ts";
 const MATCH = "src/lib/llm/match/match.ts";
 const RETRIEVE = "src/lib/llm/match/retrieve.ts";
 const PROFILE = "src/lib/llm/match/profile.ts";
@@ -50,11 +50,11 @@ const CASES: [name: string, file: string, from: string, to: string][] = [
   ["our outage during the check costs the visitor the match", MATCH, "if (!without.ok || without.jobs.length > 0)", "if (without.ok && without.jobs.length > 0)"],
   ["a failing search gives every match back, with no cap", MATCH, "(inForce && found.searches.answered > 0 ? giveBackEmpty() : giveBack())", "giveBack()"],
   ["an outage of every search goes through the cap", MATCH, "inForce && found.searches.answered > 0 ?", "inForce ?"],
-  ["'Anywhere in Iberia' is dropped: an unknown place excludes", LOCATION, "if (!known) return null;", "if (!known) continue;"],
-  ["'Anywhere in France | Worldwide' is not anywhere", AD_PLACES, "!card.location.split(PLACE_SEPARATOR).some((p) => saysAnywhere(p) && namesNoPlace(p))", "true"],
+  ["'Anywhere in Iberia' is dropped: an unknown place excludes", ANYWHERE, "if (!known) return null;", "if (!known) continue;"],
+  ["'Anywhere in France | Worldwide' is not anywhere", AD_PLACES, "!card.location.split(PLACES_APART).some((p) => saysAnywhere(p) && namesNoPlace(p))", "true"],
   ["a Worldwide tag is always believed", AD_PLACES, 'if (!regions.includes("Worldwide")) return false;', "return false;"],
   ["a Worldwide tag from a second location is believed", AD_PLACES, "return !(namesNoPlace(card.location) && regions.length === 1 && !card.countries?.length);", "return false;"],
-  ["'Anywhere in Asia' shuts out the Gulf", LOCATION, 'name === "asia" ? null : ', ""],
+  ["'Anywhere in Asia' shuts out the Gulf", ANYWHERE, 'name === "asia" ? null : ', ""],
   ["a territory is not its country", PLACE, "flatMap((c) => [c, territoryOf(c) ?? c])", "map((c) => c)"],
   ["'Anywhere in Europe' shuts out Turkey", PLACE, "if (x.regions.length && person.countries.some((c) => !regionsAreComplete(c) && territoryOf(c) === null)) return false;", ""],
   ["the model is told what a territory is not in", PLACE, "if (!regionsAreComplete(c)) {", "if (false) {"],
