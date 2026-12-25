@@ -15,7 +15,7 @@ import { CORPUS_DATE } from "../../../scripts/corpus/generate";
 import { connect, type DbHandle } from "../db/client";
 import { createTestDatabase, type TestDatabase } from "../db/test-support/db";
 import { andFilters, parseSearchRequest, type Filters, type SearchRequestInput } from "./filters";
-import { countCandidates, countJobs, isRare, queryTerms, SEARCH_DEPTH, termWeight, textOptionsOf, textSide, type TextTerm } from "./search";
+import { countCandidates, countJobs, isRare, queryTerms, SEARCH_DEPTH, explainTextTerms, explainCountCandidates, termWeight, textOptionsOf, textSide, type TextTerm } from "./search";
 import { fillStandInVectors, loadFixtureCorpus } from "./test-support/corpus";
 
 let db: TestDatabase;
@@ -85,6 +85,32 @@ describe("choosing and ranking chunks reads nothing from TOAST (PR 5ah)", () => 
       const onChunk = await blocksFor(() => textSide(one.sql, kept, f, now, { ...opts, locationByJobMaxRows: 0 }));
       expect(onChunk.blocks).toBeGreaterThan(0);
       expect(onChunk.result).toEqual(result);
+    }
+  });
+});
+
+describe("the plan stays cheap (PR 5ah)", () => {
+  const terms: TextTerm[] = [{ word: "engin", df: 0.3 }];
+  const checkedByJob = async (opts: Parameters<typeof textSide>[4]) =>
+    (await explainTextTerms(one.sql, terms, filtersOf({ countries: ["PT"] }), now, opts)).some((l) => l.includes("CTE located"));
+
+  it("checks the location by job only up to a number of rows, after the filters an index narrows by", async () => {
+    // "engin" is in ~570 fixture chunks: more than 100 rows, but not once 1% of them are left.
+    expect(await checkedByJob({})).toBe(true);
+    expect(await checkedByJob({ locationByJobMaxRows: 100 })).toBe(false);
+    expect(await checkedByJob({ locationByJobMaxRows: 100, passIndexed: 0.01 })).toBe(true);
+  });
+
+  // Vacuous where Postgres was built without JIT (Homebrew's); the project's image and CI have it.
+  it("never compiles a statement (JIT)", async () => {
+    const f = filtersOf({ countries: ["PT"], functions: ["design"] });
+    // The smallest threshold, so any statement that may use JIT does.
+    await one.sql`set jit_above_cost = 0`;
+    try {
+      const plans = [...(await explainTextTerms(one.sql, terms, f, now)), ...(await explainCountCandidates(one.sql, f, now))];
+      expect(plans.filter((l) => l.startsWith("JIT"))).toEqual([]);
+    } finally {
+      await one.sql`reset jit_above_cost`;
     }
   });
 });

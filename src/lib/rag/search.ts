@@ -629,7 +629,7 @@ export function appendNew<T extends ChunkHit>(first: readonly T[], second: reado
  * but no index either: every row of the tier's slice is read from the heap.
  *
  * So by job while that is few rows; above it the planner combines the location indexes with the words'
- * by itself (0 TOAST reads in all 25 location queries measured). Not at any size: always by job read
+ * by itself (0 TOAST reads in all 26 location queries measured). Not at any size: always by job read
  * up to 41,000 heap pages. 10,000 is the smallest of 3,000, 6,000, 10,000 and 15,000 that read no
  * TOAST for any of them, at the same warm time (PR 5ah).
  */
