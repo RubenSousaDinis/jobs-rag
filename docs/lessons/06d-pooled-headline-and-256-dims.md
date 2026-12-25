@@ -52,8 +52,12 @@ was cached):
 
 | | right in the top 5 | hit@5 | MRR | recall@10 of the graded-right jobs | unjudged cards in the top 5 |
 |---|---|---|---|---|---|
-| 512 (as the pool was made) | 68.0% (47 of 71) | 93.3% | 0.817 | 100% | 6 of 71 |
-| **256 (deployed, saved)** | **49.3% (33 of 71)** | **80.0%** | **0.741** | 90% | 22 of 71 |
+| 512 (as the pool was made) | 68.0% | 93.3% | 0.817 | 100% | 6 of 71 |
+| **256 (deployed, saved)** | **49.3%** | **80.0%** | **0.741** | 90% | 22 of 71 |
+
+"Right in the top 5" is the average of the 15 questions' own shares, so it isn't the share of the 71
+cards: that is 66.2% (47 of 71) at 512 and 46.5% (33 of 71) at 256. A question with fewer than five
+cards counts as much as one with five.
 
 **256 loses on every number we can measure.** It pushed 5 of the 50 jobs graded right out of the top
 10, mostly on questions by meaning (M01's five right jobs went from ranks 1–5 to 9, 13, 19 and two

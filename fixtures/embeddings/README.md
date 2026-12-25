@@ -1,8 +1,8 @@
 # fixtures/embeddings
 
 Voyage vectors for the fixture corpus' chunks (`fixtures/corpus/`), so `pnpm dev:setup` gives
-vector search with no API key (spec §20.3, level 0). The real files land with PR 4c, once a key
-exists. Nothing here was ever filled with fake vectors.
+vector search with no API key (spec §20.3, level 0). **None are committed yet**, so a fresh clone
+searches by text only. Nothing here was ever filled with fake vectors.
 
 Two files per model label (`voyage-4@512` today), written by `pnpm embed --export-fixtures`:
 
@@ -14,7 +14,7 @@ Two files per model label (`voyage-4@512` today), written by `pnpm embed --expor
 The fixture eval (`pnpm eval --corpus fixture`, PR 6a) also needs the gold queries' vectors, in the
 same format next to these: `gold-fixture-queries.<model>.{f16,json}`, keyed by `queryHash(query)`
 instead of a chunk hash, written with `encodeQueryVectors` in `eval/run.ts` by whoever runs the
-embedding with a key (PR 4c or 6b). Until both pairs exist, the eval runs text mode only and says so.
+embedding with a key. Until both pairs exist, the eval runs text mode only and says so.
 
 A vector is keyed by chunk hash (sha256 of the exact embedded input) and model label, never by a
 row id, so it fits any database that crawled the same corpus. float16 is what the database stores
