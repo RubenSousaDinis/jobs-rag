@@ -266,19 +266,20 @@ function namesWhole(text: string, field: string): boolean {
 }
 
 /** A line under "Gaps:" that only says where the job is (header, PR 10o). */
-function isOnlyPlace(line: MatchLine, card: MatchJob["card"]): boolean {
-  const location = plain(card.location);
-  if (!location) return false;
+function isOnlyPlace(line: MatchLine, { card, places }: MatchJob): boolean {
+  const names = [card.location].map(plain).filter(Boolean);
   const text = plain(line.text);
-  if (text === location) return true;
+  // Or a place the facts sentence lists beside it (PR 10q), but only as the whole line: these are
+  // countries and regions, which skills name too ("United States employment law").
+  if ([...names, ...places.map(plain)].includes(text)) return true;
   const blocks = line.spans.flatMap((s) => s.citations.flatMap((c) => c.blocks));
   if (blocks.length === 0 || blocks.some((b) => b.kind !== "facts")) return false;
   // The title and the company can hold the location's name ("Remote Support Lead"): not the place.
   const rest = [card.title, card.company.name].map(plain).reduce((t, name) => (name ? t.replaceAll(name, " ") : t), text);
-  return namesWhole(rest, location);
+  return names.some((n) => namesWhole(rest, n));
 }
 
-function assess(lines: readonly RawSpan[][], card: MatchJob["card"]): { assessment: JobAssessment; movedGaps: number } {
+function assess(lines: readonly RawSpan[][], job: MatchJob): { assessment: JobAssessment; movedGaps: number } {
   let verdict: Verdict | null = null;
   let mode: "reasons" | "gaps" | null = null;
   const reasons: MatchLine[] = [];
@@ -301,8 +302,8 @@ function assess(lines: readonly RawSpan[][], card: MatchJob["card"]): { assessme
     }
     const bullet = BULLET.test(text);
     const listed = mode === "reasons" && bullet ? reasons : mode === "gaps" && bullet ? gaps : notes;
-    const finished = finishLine(line, card.jobId, bullet, listed === reasons);
-    const place = LOCATION.test(finished.text) || (listed === gaps && isOnlyPlace(finished, card));
+    const finished = finishLine(line, job.card.jobId, bullet, listed === reasons);
+    const place = LOCATION.test(finished.text) || (listed === gaps && isOnlyPlace(finished, job));
     if (place && listed === gaps) movedGaps += 1;
     (place ? notes : listed).push(finished);
   }
@@ -373,7 +374,7 @@ export function parseAnswer(response: MatchResponse, jobs: readonly MatchJob[]):
       droppedSections += 1;
       continue;
     }
-    const read = assess(s.lines, jobs[i]!.card);
+    const read = assess(s.lines, jobs[i]!);
     assessments[i] = read.assessment;
     movedGaps += read.movedGaps;
   }

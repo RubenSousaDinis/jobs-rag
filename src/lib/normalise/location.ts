@@ -327,6 +327,11 @@ export function regionsInText(text: string): Region[] {
   return [...found];
 }
 
+const REGION_LOOKUP: ReadonlyMap<string, Region> = new Map(REGION_PHRASES);
+
+/** The region tag of a phrase that is nothing but a region's name ("EU"), or null ("South-East Asia"). */
+export const regionByName = (name: string): Region | null => REGION_LOOKUP.get(normaliseText(name)) ?? null;
+
 export interface LocationInput {
   location: string;
   addressCountry?: string | null;

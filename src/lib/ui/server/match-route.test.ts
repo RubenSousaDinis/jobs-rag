@@ -14,6 +14,7 @@ import {
   answerFor,
   captureConsole,
   fakeMatchClient,
+  searchOnly,
   inProcessSearch,
   isAnswer,
   MARKED_CV,
@@ -142,11 +143,47 @@ describe("a match that works", () => {
     expect(pending).toHaveLength(1);
   });
 
+  it("`place` (PR 10q): from the CV, a country, or anywhere; the outcome line says which was used", async () => {
+    const seen: SearchRequestInput[] = [];
+    const real = inProcessSearch(tdb.sql);
+    const search = () => ({ ...real, search: (i: SearchRequestInput) => (seen.push(structuredClone(i)), real.search(i)) });
+    const run = async (place: unknown, country: string | null, filters?: unknown) => {
+      seen.length = 0;
+      await tdb.sql`truncate rate_limits`;
+      const { client } = fakeMatchClient((p) => (isAnswer(p) ? answerFor(p) : profileResponse({ ...PROFILE, country })));
+      const end = last(await linesOf(await handleMatchPost(post({ cv: TEST_CV, place, filters }), deps(client, { search }))));
+      return { place: "place" in end.outcome ? end.outcome.place : undefined, countries: seen[0]?.filters?.countries };
+    };
+    expect(await run({ from: "cv" }, "PT")).toEqual({ place: { from: "cv", country: "PT", unplacedIncluded: true }, countries: ["PT"] });
+    expect(await run({ from: "cv" }, null)).toEqual({ place: { from: "no_country" }, countries: undefined });
+    expect(await run({ from: "country", country: "DE" }, "PT")).toEqual({ place: { from: "choice", country: "DE", unplacedIncluded: true }, countries: ["DE"] });
+    expect(await run({ from: "anywhere" }, "PT")).toEqual({ place: { from: "anywhere" }, countries: undefined });
+    expect(await run({ from: "cv" }, "PT", { countries: ["ES"] })).toEqual({ place: { from: "filters", countries: ["ES"], regions: [], unplacedIncluded: true }, countries: ["ES"] });
+    expect(await run(undefined, "PT")).toEqual({ place: undefined, countries: undefined });
+  });
+
+  it.each([
+    ["an unknown kind", { from: "ip" }],
+    ["a country that isn't one", { from: "country", country: "XX" }],
+    ["a country's name", { from: "country", country: "Portugal" }],
+    ["a country missing", { from: "country" }],
+    ["a country with anywhere", { from: "anywhere", country: "PT" }],
+    ["a bare string", "cv"],
+    ["null", null],
+  ])("a bad `place` is a 400 before any call or slot: %s", async (_n, place) => {
+    const { client, calls } = fakeMatchClient();
+    const res = await handleMatchPost(post({ cv: TEST_CV, place }), deps(client));
+    expect(res.status).toBe(400);
+    expect(await res.text()).not.toContain("Portugal");
+    expect(calls).toHaveLength(0);
+    expect(await limitRows()).toEqual([]);
+  });
+
   it("the filters reach the search as sent; without filters the search gets none", async () => {
     const seen: SearchRequestInput[] = [];
     const recording = () => {
       const real = inProcessSearch(tdb.sql);
-      return { search: (i: SearchRequestInput) => (seen.push(structuredClone(i)), real.search(i)) };
+      return searchOnly((i: SearchRequestInput) => (seen.push(structuredClone(i)), real.search(i)));
     };
     const { client } = fakeMatchClient();
     await linesOf(await handleMatchPost(post({ cv: TEST_CV, filters: { countries: ["PT"], workplace: ["remote"] } }), deps(client, { search: recording })));

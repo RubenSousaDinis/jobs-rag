@@ -2,14 +2,15 @@
 // The home page's first screen (design 14 handoff, direction A; tests 3 to 7 of section 11). PR 7c.
 //
 // Rendered whole, with the example's one database read replaced by a fake store that serves "no
-// row" (the fallback) or a synthetic "today" file built from the committed fallback. No network.
+// row" (the fallback) or a synthetic "today" file built from
+// an example with the shape stored before PR 10q (fixtures/match/example-before-10q.json). No network.
 
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseExample, type ExampleFile } from "@/lib/match/example/example";
-import fallback from "@/lib/match/example/fallback.json";
+import storedBefore from "../../fixtures/match/example-before-10q.json";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -37,10 +38,10 @@ vi.mock("@/lib/match/example/store", () => ({
 const { default: Home } = await import("./page");
 const { resetHomeReasonCache } = await import("@/lib/match/example/home-reason");
 
-const committed = parseExample(fallback)!;
+const before = parseExample(storedBefore)!;
 type Outcome = Extract<ExampleFile["outcome"], { status: "matched" }>;
-const outcome = committed.outcome as Outcome;
-const todayFile = (): ExampleFile => ({ ...committed, kind: "today", jobsAreReal: true, madeAt: new Date().toISOString() });
+const outcome = before.outcome as Outcome;
+const todayFile = (): ExampleFile => ({ ...before, kind: "today", jobsAreReal: true, madeAt: new Date().toISOString() });
 
 let fetched = 0;
 beforeAll(() => {
@@ -89,9 +90,9 @@ describe("layout and semantics (handoff 4)", () => {
   it("the Job line is the ad's cited sentence in curly quotes, and the CV side is the model's", async () => {
     const { container } = await renderHome();
     const dd = container.querySelectorAll(".ex .pair dd");
-    expect(dd[0]!.textContent).toBe("7 years as a backend engineer, mostly Python with Django services at a lending start-up.");
-    expect(dd[1]!.textContent).toBe("“Six or more years of backend engineering, mostly in Python, with real production experience of Django”1");
-    expect(container.querySelector(".ex-job")!.textContent).toBe("Strong fitSenior Backend Engineer, LedgerQuarrylane");
+    expect(dd[0]!.textContent).toBe("7 years as a backend engineer, with Django services for loan applications and repayments.");
+    expect(dd[1]!.textContent).toBe("“Three or more years building backend systems in Python, with Django in production”1");
+    expect(container.querySelector(".ex-job")!.textContent).toBe("Strong fitBackend Engineer, Bank FeedsQuarrylane");
   });
 
   it("the passage starts closed; the source button opens it and keeps focus, with the sentence marked", async () => {
@@ -105,10 +106,10 @@ describe("layout and semantics (handoff 4)", () => {
     expect(button.getAttribute("aria-expanded")).toBe("true");
     expect(passage.hidden).toBe(false);
     expect(document.activeElement).toBe(button);
-    expect(passage.querySelector("mark")!.textContent).toBe("Six or more years of backend engineering, mostly in Python, with real production experience of Django");
+    expect(passage.querySelector("mark")!.textContent).toBe("Three or more years building backend systems in Python, with Django in production");
     expect(passage.querySelector("cite")!.textContent).toBe("From the ad, under “You'll need”");
     // Part of the passage, cut at a blank line, with the cut shown, and without the ad's "- " markers.
-    expect(passage.querySelector("p")!.textContent).toMatch(/^Six or more years[^]*what you changed …$/);
+    expect(passage.querySelector("p")!.textContent).toMatch(/^Three or more years[^]* …$/);
     expect(passage.querySelector("p")!.textContent).not.toMatch(/(^|\n)- /);
   });
 

@@ -37,7 +37,7 @@ export interface DailyExampleDeps {
   env: Env;
   /** The app database (ledger, match_examples). May throw on a bad configuration. */
   sql: () => Sql;
-  search: () => Pick<SearchClient, "search" | "corpus">;
+  search: () => Pick<SearchClient, "search" | "residence" | "corpus">;
   /** The model client, or null when the server has none (no ANTHROPIC_API_KEY). */
   client: () => MatchClient | null;
   clock?: { now(): number };
@@ -127,7 +127,7 @@ export async function handleDailyExample(request: Request, deps: DailyExampleDep
 
 async function run(sql: Sql, deps: DailyExampleDeps, clock: { now(): number }, now: Date, day: string, log: (l: string) => void): Promise<Response> {
   let client: MatchClient | null;
-  let search: Pick<SearchClient, "search" | "corpus">;
+  let search: Pick<SearchClient, "search" | "residence" | "corpus">;
   try {
     client = deps.client();
     search = deps.search();
@@ -144,7 +144,8 @@ async function run(sql: Sql, deps: DailyExampleDeps, clock: { now(): number }, n
   const resetsAt = new Date((Math.floor(now.getTime() / DAY_MS) + 1) * DAY_MS);
   const o = await matchCv(
     { sql, env: deps.env, clock, client, search, ownWindow: { max: 1, used: 1, resetsAt }, onError: (e) => log(`match example: ${e.step} ${e.kind}`) },
-    { cv: cv.text, ip: null },
+    // The person in the CV sees only jobs they could take, as a visitor does (PR 10q).
+    { cv: cv.text, ip: null, place: { from: "cv" } },
   );
 
   if (o.status === "refused") {

@@ -16,12 +16,18 @@ export const REMOTE_TIMEOUT_MS = 5_000;
 
 /** Not in the spec. Haiku answers a parse in about a second; a CV is ~4k tokens in (spec §9 table). */
 export const PROFILE_TIMEOUT_MS = 15_000;
+/**
+ * How long a match waits for the ads' residence passages (PR 10q), started after the search. They are
+ * extra: past this the match goes on without them. The read took 29 ms at p95 on the pilot (5ag).
+ */
+export const RESIDENCE_TIMEOUT_MS = 1_500;
+
 /** Spec §9.5. */
 export const ANSWER_TIMEOUT_MS = 60_000;
 /**
  * The longest a match can take with every step at its limit: the profile, the three searches (run
  * together, each bounded by REMOTE_TIMEOUT_MS) and their one retry round, and the answer, plus
- * slack for the limit and ledger queries. The route's maxDuration is checked against it (route.test.ts).
+ * 5 s for the limit and ledger queries and the residence passages (RESIDENCE_TIMEOUT_MS of it). The route's maxDuration is checked against it (route.test.ts).
  */
 export const MATCH_WORST_CASE_MS = PROFILE_TIMEOUT_MS + 2 * REMOTE_TIMEOUT_MS + ANSWER_TIMEOUT_MS + 5_000;
 

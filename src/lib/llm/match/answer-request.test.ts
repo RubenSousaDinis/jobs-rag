@@ -13,6 +13,7 @@ import {
   buildAnswerRequest,
   FALLBACK_BETA,
   sentBlocks,
+  systemPromptFor,
 } from "./answer-request";
 import { MAX_CV_CHARS } from "./redact";
 import { chunk, matchJob } from "./test-support";
@@ -187,5 +188,24 @@ describe("PR 10m (#124): gaps are optional, and a met requirement is never one",
 
   it("says how to write no gaps: leave the heading out, no placeholder line", () => {
     expect(ANSWER_SYSTEM_PROMPT).toContain('If the CV shows everything you would list, leave out the "Gaps:" line and write no gap lines; never write a placeholder such as "none".');
+  });
+});
+
+describe("PR 10q (#102): rule 6 follows the place the match decided", () => {
+  it("without a place, or with no country in the CV, the rules are 10o's", () => {
+    expect(systemPromptFor(null)).toBe(ANSWER_SYSTEM_PROMPT);
+    expect(systemPromptFor({ from: "no_country" })).toBe(ANSWER_SYSTEM_PROMPT);
+  });
+
+  it.each([{ from: "cv", country: "PT" }, { from: "choice", country: "PT" }, { from: "filters", countries: [], regions: ["EU"] }] as const)("a settled place ($from): the ad's own sentence decides, whatever its location says, and is cited", (place) => {
+    const prompt = systemPromptFor(place.from === "filters" ? { ...place, countries: [], regions: ["EU"] } : place);
+    expect(prompt).toContain('"Verdict: no fit", and its one line gives that reason and cites that sentence.');
+    expect(prompt).toContain("even when the summary or the job's location says remote, worldwide or a place that includes the person");
+    expect(prompt).toContain("Never say or suggest it is somewhere else, whatever other places it lists.");
+    expect(prompt).not.toContain("where the CV says the person lives");
+  });
+
+  it("anywhere: place never decides the verdict", () => {
+    expect(systemPromptFor({ from: "anywhere" })).toContain("place never decides the verdict");
   });
 });

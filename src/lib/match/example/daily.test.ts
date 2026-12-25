@@ -102,6 +102,10 @@ describe("a run that works", () => {
     expect(res.status).toBe(201);
     expect(await res.json()).toMatchObject({ status: "stored", day: "2026-12-15" });
 
+    // The run asks for the CV's place (PR 10q), and the row says what came of it. This fake profile has
+    // no country, so nothing was filtered by place.
+    expect((parseExample(await readNewestExample(tdb.sql))!.outcome as { place?: unknown }).place).toEqual({ from: "no_country" });
+
     // The CV sent is the fallback's (fixtures/cv/backend-payments.txt), after the guard.
     expect(profileCalls()).toHaveLength(1);
     expect(answerCalls()).toHaveLength(1);

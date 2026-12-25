@@ -17,7 +17,7 @@ import type { Sql } from "postgres";
 // replaces postgres.js's Date serialiser, as in crawl/store.ts.
 import { hashIp, readIpHashSecret } from "./ip-hash";
 import type { Refusal } from "./refusal";
-import { LIMITS, PRUNE_AFTER_MS, slotsFor, type Action, type WindowRule, windowStartMs, type WindowSlot } from "./rules";
+import { EMPTY_GIVE_BACKS_PER_DAY, LIMITS, PRUNE_AFTER_MS, slotsFor, type Action, type WindowRule, windowStartMs, type WindowSlot } from "./rules";
 
 export interface RateLimitDeps {
   sql: Sql;
@@ -150,6 +150,25 @@ export async function giveBackAddressSlot(
   } catch (error) {
     report(deps, error);
     return null;
+  }
+}
+
+/**
+ * Whether this address may still get a match back for a place that left no jobs, counting this one.
+ * Not an Action: no visitor is ever refused by it. False when it can't be counted.
+ */
+export async function takeEmptyGiveBack(deps: Pick<RateLimitDeps, "sql" | "clock" | "onError">, ipHash: string): Promise<boolean> {
+  const start = new Date(windowStartMs(deps.clock.now(), 86_400)).toISOString();
+  try {
+    const rows = await deps.sql`
+      insert into rate_limits (key, window_start, count) values (${`cv_match_empty:86400s:ip:${ipHash}`}, ${start}::timestamptz, 1)
+      on conflict (key, window_start) do update set count = rate_limits.count + 1
+        where rate_limits.count < ${EMPTY_GIVE_BACKS_PER_DAY}
+      returning count`;
+    return rows.length > 0;
+  } catch (error) {
+    report(deps, error);
+    return false;
   }
 }
 

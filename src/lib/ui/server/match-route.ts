@@ -34,9 +34,9 @@ import { describeRefusal } from "../../limits/messages";
 import { matchClientFromEnv } from "../../llm/match/client-from-env";
 import { matchCv, MESSAGES, type MatchClient, type MatchDeps, type MatchErrorEvent, type MatchOutcome } from "../../llm/match/match";
 import { countedOf, outcomeLine, stepLine } from "../../llm/match/serialise";
-import { MATCH_STREAM_TYPE, type MatchLine } from "../../llm/match/wire";
-import { searchFiltersSchema } from "../../rag/filters";
-import type { SearchClient } from "../../search/client";
+import { MATCH_STREAM_TYPE, placeRequestSchema, type MatchLine } from "../../llm/match/wire";
+import type { MatchSearch } from "../../llm/match/retrieve";
+import { knownCountry, searchFiltersSchema } from "../../rag/filters";
 import { errorKind } from "../../search/error-kind";
 import { sharedSearchClient } from "./client";
 import { matchSql } from "./match-db";
@@ -52,7 +52,7 @@ export interface MatchRouteDeps {
   env: Env;
   /** The app database (limits, ledger). Called once per match; may throw on a bad configuration. */
   sql: () => Sql;
-  search: () => Pick<SearchClient, "search">;
+  search: () => MatchSearch;
   /** The model client, or null when the server has none (no ANTHROPIC_API_KEY). */
   client: () => MatchClient | null;
   /** Keeps the match running after the response is sent or the visitor has left (Next's `after`). */
@@ -87,7 +87,12 @@ export function methodNotAllowed(): Response {
   return json(405, { error: "method_not_allowed" }, { allow: "POST" });
 }
 
-const bodySchema = z.strictObject({ cv: z.string(), filters: searchFiltersSchema.optional() });
+const bodySchema = z.strictObject({
+  cv: z.string(),
+  filters: searchFiltersSchema.optional(),
+  // A country the filters don't know is a client's mistake: a 400 here, before the slot and any call.
+  place: placeRequestSchema.refine((p) => p.from !== "country" || knownCountry(p.country) !== null, { path: ["country"] }).optional(),
+});
 
 type Body = { ok: true; bytes: Uint8Array } | { ok: false; response: Response };
 
@@ -193,7 +198,7 @@ export async function handleMatchPost(request: Request, deps: MatchRouteDeps): P
     const issues = parsed.error.issues.map((i) => ({ path: i.path.map(String).join("."), code: i.code }));
     return json(400, { error: "invalid_body", issues });
   }
-  const { cv } = parsed.data;
+  const { cv, place } = parsed.data;
   // Only filters the visitor sent: absent stays absent, so the search sees the same request it would
   // get from the page without chips.
   const filters = (raw as { filters?: unknown }).filters === undefined ? undefined : parsed.data.filters;
@@ -206,7 +211,7 @@ export async function handleMatchPost(request: Request, deps: MatchRouteDeps): P
   // No model client: refused before the guard, the budget and the slot. Nothing is counted.
   let client: MatchClient | null;
   let sql: Sql;
-  let search: Pick<SearchClient, "search">;
+  let search: MatchSearch;
   try {
     client = deps.client();
     if (!client) {
@@ -245,7 +250,7 @@ export async function handleMatchPost(request: Request, deps: MatchRouteDeps): P
   const clock = deps.clock ?? { now: () => Date.now() };
   const work = matchCv(
     { sql, env: deps.env, clock, client, search, onStep: (e) => send(stepLine(e)), ...(deps.onError ? { onError: deps.onError } : {}), ...(deps.timeouts ? { timeouts: deps.timeouts } : {}) },
-    { cv, filters, ip },
+    { cv, filters, ip, ...(place ? { place } : {}) },
   )
     .then((outcome) => {
       let last: MatchLine;
