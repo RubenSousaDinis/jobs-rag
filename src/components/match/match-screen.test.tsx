@@ -213,7 +213,7 @@ describe("privacy (decision 5)", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/api/match");
     expect(init.method).toBe("POST");
-    expect(JSON.parse(init.body as string)).toEqual({ cv: CV });
+    expect(JSON.parse(init.body as string)).toEqual({ cv: CV, place: { from: "cv" } });
     expect(init.cache).toBe("no-store");
     const anywhere = (calls: unknown[][]) => JSON.stringify(calls).includes(MARKER);
     expect(anywhere(setItem.mock.calls)).toBe(false);
@@ -242,7 +242,7 @@ describe("privacy (decision 5)", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/api/match");
     expect(JSON.parse(init.body as string)).toMatchObject({ cv: CV, filters: { countries: ["PT"], regions: [] } });
-    expect(Object.keys(JSON.parse(init.body as string))).toEqual(["cv", "filters"]);
+    expect(Object.keys(JSON.parse(init.body as string))).toEqual(["cv", "place", "filters"]);
     expect(screen.getByText(/^Matched inside: Country Portugal$/)).toBeTruthy();
   });
 
@@ -684,7 +684,7 @@ describe("the jobs without reasons (3.15)", () => {
     answerWith("result");
     fireEvent.click(screen.getByRole("button", { name: "Match again" }));
     await waitFor(() => expect(h1().textContent).toBe("4 of 8 jobs fit your CV"));
-    expect(JSON.parse((fetchMock.mock.calls[1]![1] as RequestInit).body as string)).toEqual({ cv: CV });
+    expect(JSON.parse((fetchMock.mock.calls[1]![1] as RequestInit).body as string)).toEqual({ cv: CV, place: { from: "cv" } });
   });
 });
 
@@ -724,5 +724,243 @@ describe("the example match (PR 10j, PRD 006)", () => {
   it("a used-up refusal on arrival links to the example too", () => {
     show({ initialLeft: 0, initialRefusal: { reason: "rate_limited", action: "cv_match", scope: "ip", retryAt: "2026-12-14T00:00:00.000Z" } });
     expect(exampleLinks(banner())).toHaveLength(1);
+  });
+});
+
+describe("PR 10r (PRD 009): where the visitor can work from", () => {
+  const group = () => screen.getByRole("group", { name: "Where you can work from" });
+  const radio = (name: string) => within(group()).getByRole("radio", { name }) as HTMLInputElement;
+  const country = () => within(group()).getByRole("combobox", { name: "Country" }) as HTMLInputElement;
+  const sent = (call = 0) => JSON.parse((fetchMock.mock.calls[call]![1] as RequestInit).body as string) as { place?: unknown };
+  const placeText = () => document.querySelector(".place-used")?.textContent ?? null;
+  const settled = () => waitFor(() => expect(h1().textContent).not.toBe("Matching your CV"), { timeout: 5_000 });
+  const LEFT = "3 a day per address · 2 left today";
+  const left = () => document.getElementById("left")!.textContent;
+
+  it("starts on the CV, and sends that", async () => {
+    answerWith("place-cv");
+    show();
+    expect(radio("Read it from my CV").checked).toBe(true);
+    paste();
+    submit();
+    await settled();
+    expect(sent()).toEqual({ cv: CV, place: { from: "cv" } });
+  });
+
+  it("“Anywhere” is sent, and changing the choice sends nothing and leaves the count alone", async () => {
+    const user = userEvent.setup();
+    answerWith("place-anywhere");
+    show();
+    paste();
+    await user.click(radio("A country"));
+    await user.click(radio("Anywhere, I’d relocate"));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(left()).toBe(LEFT);
+    submit();
+    await settled();
+    expect(sent()).toEqual({ cv: CV, place: { from: "anywhere" } });
+    expect(placeText()).toContain("Jobs in any country, because you chose “Anywhere, I’d relocate”.");
+  });
+
+  it("a country by keyboard alone: type, arrow, Enter picks it and starts nothing", async () => {
+    const user = userEvent.setup();
+    answerWith("place-choice");
+    show();
+    paste();
+    radio("Read it from my CV").focus();
+    await user.keyboard("{ArrowDown}");
+    expect(radio("A country").checked).toBe(true);
+    await user.tab();
+    expect(document.activeElement).toBe(country());
+    await user.keyboard("port");
+    expect(within(group()).getAllByRole("option").map((o) => o.textContent)).toEqual(["Portugal"]);
+    const active = () => document.getElementById(country().getAttribute("aria-activedescendant") ?? "")?.textContent;
+    expect(active()).toBe("Portugal");
+    await user.keyboard("{Enter}");
+    expect(country().value).toBe("Portugal");
+    expect(country().getAttribute("aria-expanded")).toBe("false");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(left()).toBe(LEFT);
+    submit();
+    await settled();
+    expect(sent()).toEqual({ cv: CV, place: { from: "country", country: "PT" } });
+    expect(placeText()).toContain("Portugal is the country you picked.");
+  });
+
+  it("finds a country by accent, by a later word and by the names people use", async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(radio("A country"));
+    const options = () => within(group()).queryAllByRole("option").map((o) => o.textContent);
+    expect(options().length).toBe(0);
+    await user.click(country());
+    expect(options().length).toBeGreaterThan(200);
+    for (const [typed, first] of [["cote", "Côte d’Ivoire"], ["kingdom", "United Kingdom"], ["UK", "United Kingdom"], ["usa", "United States"]] as const) {
+      await user.clear(country());
+      await user.type(country(), typed);
+      expect(options()[0], typed).toBe(first);
+    }
+    await user.clear(country());
+    await user.type(country(), "zzz");
+    expect(options()).toEqual([]);
+    expect(group().textContent).toContain("No country has that name.");
+  });
+
+  it("Escape closes the list; a name typed whole counts as picked, half a name doesn't", async () => {
+    const user = userEvent.setup();
+    answerWith("place-choice");
+    show();
+    paste();
+    await user.click(radio("A country"));
+    await user.type(country(), "Po");
+    await user.keyboard("{Escape}");
+    expect(country().getAttribute("aria-expanded")).toBe("false");
+    submit();
+    await focusLandsOn(country);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(country().getAttribute("aria-invalid")).toBe("true");
+    expect(group().textContent).toContain("Pick a country from the list, or choose another option.");
+    await user.type(country(), "land");
+    expect(country().getAttribute("aria-invalid")).toBeNull();
+    submit();
+    await settled();
+    expect(sent()).toEqual({ cv: CV, place: { from: "country", country: "PL" } });
+  });
+
+  it("a picked country whose name is then edited is no longer picked", async () => {
+    const user = userEvent.setup();
+    show();
+    paste();
+    await user.click(radio("A country"));
+    await user.type(country(), "Portugal{Enter}");
+    await user.type(country(), "{Backspace}{Backspace}{Escape}");
+    submit();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("country and region filters win: said by the control while they are on, and in the line", async () => {
+    show();
+    expect(group().textContent).not.toContain("wins over");
+    cleanup();
+    show({ initialFilters: { ...EMPTY_FILTERS, seniority: ["senior"] } });
+    expect(group().textContent).not.toContain("wins over");
+    cleanup();
+    await run("place-filters", { initialFilters: { ...EMPTY_FILTERS, countries: ["PT"], regions: ["EU"] } });
+    expect(placeText()).toContain("Jobs inside the country and region filters set by hand: Portugal, the European Union. Those filters win over “Where you can work from”.");
+    cleanup();
+    show({ initialFilters: { ...EMPTY_FILTERS, regions: ["EU"] } });
+    expect(group().textContent).toContain("A country or region filter is on, below. It wins over this choice.");
+    const note = [...group().querySelectorAll("p")].find((p) => p.textContent!.includes("wins over"))!;
+    expect(group().getAttribute("aria-describedby")).toBe(note.id);
+  });
+
+  it("the CV's country: the line says so, and says ads without a place are in only when confirmed", async () => {
+    await run("place-cv");
+    expect(placeText()).toContain("Portugal was read from your CV.");
+    expect(placeText()).toContain("Remote jobs whose ads give no country this site can read are included too.");
+    expect(screen.getByText("The ad’s location doesn’t say which countries.")).toBeTruthy();
+    cleanup();
+    await run("place-unconfirmed");
+    expect(placeText()).toContain("Portugal was read from your CV.");
+    expect(main().textContent).not.toMatch(/no country this site|doesn’t say which countries/);
+  });
+
+  it("changing the place from a result goes back to the control and starts no match", async () => {
+    await run("place-cv");
+    fireEvent.click(screen.getByRole("button", { name: "Change where you can work from" }));
+    await focusLandsOn(() => radio("Read it from my CV"));
+    expect(box().value).toBe(CV);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("no country in the CV: the line says so, and “Pick a country” opens the field, starting no match", async () => {
+    await run("place-no-country");
+    expect(placeText()).toContain("Your CV doesn’t say clearly where you live, so these jobs can be anywhere. Pick a country to narrow them.");
+    fireEvent.click(screen.getByRole("button", { name: "Pick a country" }));
+    await focusLandsOn(country);
+    expect(radio("A country").checked).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("no jobs, not counted: says so; “Look anywhere instead” sets the control and starts no match", async () => {
+    await run("place-no-jobs");
+    expect(banner().textContent).toContain("No open job close to your CV lists Portugal or a wider area that includes it.");
+    expect(banner().textContent).toContain("but this did not use one of your matches.");
+    fireEvent.click(within(banner()).getByRole("button", { name: "Look anywhere instead" }));
+    await focusLandsOn(() => radio("Anywhere, I’d relocate"));
+    expect(radio("Anywhere, I’d relocate").checked).toBe(true);
+    expect(main().querySelector('[role="status"]')!.textContent).toContain("Nothing is sent until you press Match my CV.");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    submit();
+    await settled();
+    expect(sent(1).place).toEqual({ from: "anywhere" });
+  });
+
+  it("no jobs, counted: never says it was free", async () => {
+    await run("place-no-jobs-counted");
+    expect(banner().textContent).toContain("so this attempt counted as one of today’s 3.");
+    expect(main().textContent).not.toContain("did not use one of your matches");
+    fireEvent.click(within(banner()).getByRole("button", { name: "Pick a country" }));
+    await focusLandsOn(country);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("no jobs inside a country filter: the filter is what to switch off, as “Anywhere” would change nothing", async () => {
+    await run("place-no-jobs-filters", { initialFilters: { ...EMPTY_FILTERS, countries: ["PT"] } });
+    expect(within(banner()).getByRole("button", { name: "Switch off “Portugal”" })).toBeTruthy();
+    expect(within(banner()).queryByRole("button", { name: "Look anywhere instead" })).toBeNull();
+  });
+
+  it("a failed search that counted says it counted", async () => {
+    await run("search-down-counted");
+    expect(banner().textContent).toContain("so this attempt counted as one of today’s 3.");
+    expect(main().textContent).not.toContain("did not use one of your matches");
+  });
+
+  it("a long list: the visitor's country first, the rest behind a button, and the main location's city", async () => {
+    await run("place-cv");
+    const card = document.getElementById("job-ql-ledger")!;
+    expect(card.querySelector(".facts")!.textContent).toBe("QuarrylanePortugal · Lithuania · Austria and 24 more Remote");
+    expect(card.textContent).toContain("Main location in the ad: Vilnius, Lithuania.");
+    const more = within(card).getByRole("button", { name: "Show all 27 places" });
+    expect(card.textContent).not.toContain("Sweden");
+    fireEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(card.textContent).toContain("Sweden");
+    fireEvent.click(more);
+    expect(card.textContent).not.toContain("Sweden");
+  });
+
+  it("jobs that don't fit, and jobs without reasons, say where they are too", async () => {
+    await run("place-cv");
+    expect(document.getElementById("job-nw-mobile")!.textContent).toContain("Remote - EMEA");
+    cleanup();
+    await run("place-failed");
+    expect(placeText()).toContain("Portugal was read from your CV.");
+    expect(document.querySelector(".results .card")!.textContent).toContain("Portugal · Lithuania · Austria and 24 more");
+  });
+
+  it("nothing says a job is open to the visitor", async () => {
+    for (const s of ["place-cv", "place-choice", "place-few", "place-no-jobs", "place-no-country"] as const) {
+      await run(s);
+      expect(main().textContent, s).not.toMatch(/open to (?:you|people)|takes people/i);
+      cleanup();
+    }
+  });
+
+  it("an outcome without a place renders as before: no line, the ad's location alone", async () => {
+    await run("result");
+    expect(placeText()).toBeNull();
+    expect(document.getElementById("job-ql-ledger")!.querySelector(".facts")!.textContent).toContain("Remote - European Union");
+    expect(document.getElementById("job-nw-mobile")!.textContent).not.toContain("London");
+  });
+
+  it("the copied text says which place was used", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    await run("place-cv");
+    fireEvent.click(screen.getAllByRole("button", { name: "Copy the result as text" })[0]!);
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    expect((writeText.mock.calls[0] as unknown as [string])[0]).toContain("Portugal was read from your CV.");
   });
 });

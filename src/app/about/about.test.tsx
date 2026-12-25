@@ -253,7 +253,7 @@ describe("who else receives it: each receiver's sentence, whole (CTO review, PR 
   // Where a visitor's words go besides this site. Typed from handoff 6.3; the first two are the
   // sentences the spec itself had wrong until PR 12's review (decision 2).
   const SENT = [
-    ["Anthropic", "Your CV, when you ask for a match: its models read it twice. Your search sentence, when a model reads it into filters."],
+    ["Anthropic", "Your CV, when you ask for a match: its models read it twice. With it goes the place the match uses: the country read from your CV, the one you picked, or your country and region filters. Your search sentence, when a model reads it into filters."],
     ["Voyage AI", "The three search phrases drafted from your CV, and your search sentence, to search by meaning."],
     [
       "This site’s own search server",

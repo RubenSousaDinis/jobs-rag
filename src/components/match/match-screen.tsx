@@ -16,6 +16,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_CV_CHARS } from "@/lib/llm/match/redact";
+import { hasPlaceFilters, noJobsInPlaceNotice, placeSentence, PLACE_WORDS, type UsedPlace } from "@/lib/llm/match/place-words";
 import type { WireOutcome, WireOutcomeLine } from "@/lib/llm/match/wire";
 import {
   answerFailedNotice,
@@ -49,7 +50,8 @@ import { ArrowOn, ArrowOut } from "../icons";
 import { FilterChips } from "../filter-chips";
 import { LocalFiltersProvider, useSearchState } from "../search-state";
 import { CvFileRow, CvReading, CvSource, useCvPdf, useScrollBoxTop, type CvPdf } from "./cv-file";
-import { MatchFailed, MatchResult, Notice } from "./match-result";
+import { MatchFailed, MatchResult, Notice, type PlaceUsed } from "./match-result";
+import { COUNTRY_INPUT_ID, DEFAULT_PLACE, PLACE_GROUP_ID, PlaceControl, placeRequest, type PlaceChoice } from "./place-control";
 
 type Refusal = Extract<WireOutcome, { status: "refused" }>["refusal"];
 export type LimiterRefusal = Exclude<Refusal, { reason: "cv_empty" | "cv_too_long" }>;
@@ -106,7 +108,7 @@ function formNotice(src: FormNoticeSource, left: number | null, now: Date | null
     case "outcome": {
       const o = src.outcome;
       const ctx = { counted: src.counted, left, now };
-      if (o.status === "no_jobs") return noJobsNotice(src.filtered, o.searchMode.used === "words_only", o.removed, ctx);
+      if (o.status === "no_jobs") return noJobsInPlaceNotice(o.place, src.filtered, o.searchMode.used === "words_only", o.removed, ctx) ?? noJobsNotice(src.filtered, o.searchMode.used === "words_only", o.removed, ctx);
       if (o.step === "search") return searchNotice(o.failure.reason, o.removed, ctx);
       if (o.step === "internal") return internalNotice(src.counted);
       // A failure this page has no words for: the outcome's own message (decision 1).
@@ -114,6 +116,9 @@ function formNotice(src: FormNoticeSource, left: number | null, now: Date | null
     }
   }
 }
+
+/** Where focus can be sent: a new screen's heading, its notice, the CV box, or the place control. */
+type FocusTarget = "h1" | "banner" | "cv" | "place" | "country";
 
 /** The browser's clock, after the first render only: the server's render has none (no "in 9 h"). */
 function useNow(tickMs: number | null): Date | null {
@@ -135,6 +140,8 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<AddressFilters>(initialFilters);
   const [offChips, setOffChips] = useState<readonly Chip[]>([]);
+  const [place, setPlace] = useState<PlaceChoice>(DEFAULT_PLACE);
+  const [placeError, setPlaceError] = useState(false);
   const [left, setLeft] = useState<number | null>(initialLeft);
   const [blocked, setBlocked] = useState(initialRefusal !== null && refusalNotice(initialRefusal, { counted: false, left: null, now: null }).refuses === true);
   const [view, setView] = useState<View>({ kind: "form", notice: initialRefusal ? { type: "refusal", refusal: initialRefusal, counted: false } : null });
@@ -150,8 +157,8 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
   // Where focus goes once the next screen is on the page. State, not a ref: it commits in the same
   // render as the screen it belongs to, so an effect flushed before that render can't consume it.
   // A fresh object each time, so the same target asked twice (a refused button) moves focus again.
-  const [focusReq, setFocusReq] = useState<{ to: "h1" | "banner" | "cv" } | null>(null);
-  const setFocus = (to: "h1" | "banner" | "cv" | null) => setFocusReq(to ? { to } : null);
+  const [focusReq, setFocusReq] = useState<{ to: FocusTarget } | null>(null);
+  const setFocus = (to: FocusTarget | null) => setFocusReq(to ? { to } : null);
 
   // Focus moves with the screen (handoff section 8): the h1 of a new screen, or the notice.
   // A layout effect, not a passive one (PR 10e): the commit that swaps the screen removes the element
@@ -163,6 +170,8 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
     if (!focusReq) return;
     if (focusReq.to === "h1") h1.current?.focus();
     else if (focusReq.to === "cv") box.current?.focus();
+    else if (focusReq.to === "place") document.querySelector<HTMLElement>(`#${PLACE_GROUP_ID} input:checked`)?.focus();
+    else if (focusReq.to === "country") document.getElementById(COUNTRY_INPUT_ID)?.focus();
     else document.getElementById("banner")?.focus();
   }, [focusReq]);
 
@@ -256,6 +265,13 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
       setFocus("banner");
       return;
     }
+    const where = placeRequest(place);
+    if (where === null) {
+      setPlaceError(true);
+      setView((v) => (v.kind === "form" ? v : { kind: "form", notice: null }));
+      setFocus("country");
+      return;
+    }
     const id = ++run.current;
     abort.current?.abort();
     const controller = new AbortController();
@@ -265,7 +281,7 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
     setView({ kind: "wait", startedAt: Date.now(), steps: freshSteps() });
     setFocus("h1");
     const stale = () => id !== run.current;
-    const body = JSON.stringify(hasFilters(sentFilters) ? { cv, filters: requestFilters(sentFilters) } : { cv });
+    const body = JSON.stringify({ cv, place: where, ...(hasFilters(sentFilters) ? { filters: requestFilters(sentFilters) } : {}) });
     try {
       const res = await fetch(testState ? `${MATCH_URL}?state=${encodeURIComponent(testState)}` : MATCH_URL, {
         method: "POST",
@@ -326,8 +342,31 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
 
   const back = () => showForm(null, "h1");
 
+  // Each of these only changes the form. A match uses one of the visitor's three a day, so none of
+  // them may start one (PRD 009): the visitor does, with Match my CV.
+  const changePlace = (next: PlaceChoice) => {
+    setPlace(next);
+    setPlaceError(false);
+  };
+  const toPlace = () => {
+    showForm(null, null);
+    setFocus("place");
+  };
+  const pickCountry = () => {
+    changePlace({ ...place, from: "country" });
+    setView((v) => (v.kind === "form" ? v : { kind: "form", notice: null }));
+    setFocus("country");
+  };
+  const lookAnywhere = () => {
+    changePlace({ ...place, from: "anywhere" });
+    setFocus("place");
+    setLive(PLACE_WORDS.liveAnywhere);
+  };
+  const placeUsed = (used: UsedPlace | undefined): PlaceUsed | null =>
+    used ? { used, sentence: placeSentence(used), change: used.from === "no_country" ? { label: PLACE_WORDS.pick, onClick: pickCountry } : { label: PLACE_WORDS.change, onClick: toPlace } } : null;
+
   const copy = async (m: Matched) => {
-    const text = resultAsText(m, resultHeading(m.jobs.length, layout(m)));
+    const text = resultAsText(m, resultHeading(m.jobs.length, layout(m)), m.place ? placeSentence(m.place) : null);
     try {
       await navigator.clipboard.writeText(text);
       setLive("Copied.");
@@ -342,6 +381,8 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
       offChips={offChips}
       onChange={(f, off) => {
         setFilters(f);
+        // The control's note is above the filters, so a change there is said, not only shown.
+        if (hasPlaceFilters(f) && !hasPlaceFilters(filters)) setLive(`${PLACE_WORDS.legend}: ${PLACE_WORDS.filtersWin}`);
         setOffChips(off);
       }}
     >
@@ -359,6 +400,8 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
             notice={view.notice ? formNotice(view.notice, left, now) : null}
             noticeRole={view.notice?.type === "cancelled" ? "status" : "alert"}
             switchOff={view.notice?.type === "outcome" && view.notice.outcome.status === "no_jobs" && view.notice.filtered ? chipsOf(filters) : []}
+            place={{ value: place, onChange: changePlace, overridden: hasPlaceFilters(filters), error: placeError, say: setLive }}
+            noJobsPlace={view.notice?.type === "outcome" && view.notice.outcome.status === "no_jobs" && (view.notice.outcome.place?.from === "cv" || view.notice.outcome.place?.from === "choice") ? { onAnywhere: lookAnywhere, onCountry: pickCountry } : null}
             exampleKind={exampleKind}
             exampleInNotice={usedUp(view.notice)}
             h1={h1}
@@ -375,6 +418,7 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
         ) : view.line.outcome.answer.ok ? (
           <MatchResult
             m={view.line.outcome}
+            place={placeUsed(view.line.outcome.place)}
             answerMs={view.line.timings?.answerMs}
             notices={{
               notSaved: notSavedNotice(left, view.line.outcome.removed),
@@ -389,20 +433,20 @@ export function MatchScreen({ initialFilters, initialLeft, initialRefusal, corpu
             now={now ?? new Date()}
           />
         ) : (
-          <Failed m={view.line.outcome} counted={view.line.counted} left={left} now={now} searched={corpusJobs} h1={h1} onAgain={() => (left === 0 ? setFocus("banner") : void start())} onBack={back} />
+          <Failed m={view.line.outcome} place={placeUsed(view.line.outcome.place)} counted={view.line.counted} left={left} now={now} searched={corpusJobs} h1={h1} onAgain={() => (left === 0 ? setFocus("banner") : void start())} onBack={back} />
         )}
       </main>
     </LocalFiltersProvider>
   );
 }
 
-function Failed({ m, counted, left, now, searched, h1, onAgain, onBack }: { m: Matched; counted: boolean; left: number | null; now: Date | null; searched: number | null; h1: React.Ref<HTMLHeadingElement>; onAgain(): void; onBack(): void }) {
+function Failed({ m, place, counted, left, now, searched, h1, onAgain, onBack }: { m: Matched; place: PlaceUsed | null; counted: boolean; left: number | null; now: Date | null; searched: number | null; h1: React.Ref<HTMLHeadingElement>; onAgain(): void; onBack(): void }) {
   const answer = m.answer as Extract<Matched["answer"], { ok: false }>;
   const known = answerFailedNotice(answer.failure, m.jobs.length, m.removed, m.spend, { counted, left, now });
   const notice = known ?? { heading: "Couldn’t write the reasons this time.", sentence: answer.message, why: [], action: null as null };
   // No match left: the button stays, refused, and says why beside it (as the form's button does).
   const againLine = left === 0 ? leftLine(0) : matchAgainLine(left);
-  return <MatchFailed m={m} notice={notice} againLine={againLine} againRefused={left === 0} searched={searched} headingRef={h1} onAgain={onAgain} onBack={onBack} now={now ?? new Date()} />;
+  return <MatchFailed m={m} place={place} notice={notice} againLine={againLine} againRefused={left === 0} searched={searched} headingRef={h1} onAgain={onAgain} onBack={onBack} now={now ?? new Date()} />;
 }
 
 interface FormProps {
@@ -414,6 +458,9 @@ interface FormProps {
   noticeRole: "alert" | "status";
   /** State 10: one "Switch off" button per chip that is on. */
   switchOff: Chip[];
+  place: React.ComponentProps<typeof PlaceControl>;
+  /** No jobs in the control's place: the two ways on. Neither starts a match. */
+  noJobsPlace: { onAnywhere(): void; onCountry(): void } | null;
   exampleKind: ExampleKind;
   /** The notice is a "used up" refusal: it carries the link to the example too. */
   exampleInNotice: boolean;
@@ -427,7 +474,7 @@ interface FormProps {
   onStillReading(file: string): void;
 }
 
-function Form({ cv, error, left, blocked, notice, noticeRole, switchOff, exampleKind, exampleInNotice, h1, box, pdf, onCv, onSubmit, onRetry, onRefused, onStillReading }: FormProps) {
+function Form({ cv, error, left, blocked, notice, noticeRole, switchOff, place, noJobsPlace, exampleKind, exampleInNotice, h1, box, pdf, onCv, onSubmit, onRetry, onRefused, onStillReading }: FormProps) {
   const counted = cvCount(cv.length);
   // While a PDF is read the button is refused as when matching is closed; pressing it says why.
   const refused = blocked || pdf.reading !== null;
@@ -449,6 +496,16 @@ function Form({ cv, error, left, blocked, notice, noticeRole, switchOff, example
         </noscript>
         {notice ? (
           <Notice n={notice} role={noticeRole} id="banner">
+            {noJobsPlace ? (
+              <div className="ways">
+                <button className="btn btn-line" type="button" onClick={noJobsPlace.onAnywhere}>
+                  {PLACE_WORDS.lookAnywhere}
+                </button>
+                <button className="btn btn-line" type="button" onClick={noJobsPlace.onCountry}>
+                  {PLACE_WORDS.pick}
+                </button>
+              </div>
+            ) : null}
             {switchOff.length ? <SwitchOffButtons chips={switchOff} /> : null}
             {notice.action === "try_again" ? (
               <button className="link" type="button" onClick={onRetry}>
@@ -494,6 +551,7 @@ function Form({ cv, error, left, blocked, notice, noticeRole, switchOff, example
             {error}
           </p>
           <CvFileRow pdf={pdf} />
+          <PlaceControl {...place} />
           <div className="cv-filters">
             <h2>
               {FORM_WORDS.filtersHeading} <span>{FORM_WORDS.filtersOptional}</span>

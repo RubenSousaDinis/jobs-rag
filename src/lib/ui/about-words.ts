@@ -79,7 +79,7 @@ export const KEPT_ROWS: readonly KeptRow[] = [
  *  of PR 12, decision 2: the search sentence goes to both providers). Agrees with the match page's
  *  "Where it goes." (words.ts). The retention slot of each provider is rendered after its `gets`. */
 export const RECEIVERS = [
-  { name: "Anthropic", gets: "Your CV, when you ask for a match: its models read it twice. Your search sentence, when a model reads it into filters." },
+  { name: "Anthropic", gets: "Your CV, when you ask for a match: its models read it twice. With it goes the place the match uses: the country read from your CV, the one you picked, or your country and region filters. Your search sentence, when a model reads it into filters." },
   { name: "Voyage AI", gets: "The three search phrases drafted from your CV, and your search sentence, to search by meaning." },
   {
     name: "This site’s own search server",

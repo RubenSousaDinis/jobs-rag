@@ -9,6 +9,7 @@
 
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { MatchNotice, Removed } from "@/lib/llm/match/words";
+import { PLACE_WORDS } from "@/lib/llm/match/place-words";
 import { removedLong } from "@/lib/llm/match/words";
 import { excerpt } from "@/lib/ui/excerpt";
 import { ageText, count, daysSince, euroLine, ordinal, safeHref } from "@/lib/ui/format";
@@ -19,6 +20,7 @@ import {
   droppedLine,
   jobView,
   layout,
+  placesView,
   resultHeading,
   resultLead,
   resultNote,
@@ -29,8 +31,10 @@ import {
   type LineView,
   type Matched,
   type MatchedJob,
+  type PlacesView,
   type Source,
   type SpanView,
+  type UsedPlace,
 } from "@/lib/ui/match-view";
 import { ArrowOut } from "../icons";
 import { Marked } from "./marked";
@@ -75,8 +79,56 @@ function Acts({ job, live = true }: { job: MatchedJob["job"]; live?: boolean }) 
   );
 }
 
+/** The place a match used, as the page says it (PR 10r). */
+export interface PlaceUsed {
+  used: UsedPlace;
+  sentence: string;
+  /** Back to the form's control. It starts no match. Null on the example, which has no form. */
+  change: { label: string; onClick(): void } | null;
+}
+
+/** The line above the results: which place was used, why, and how to change it (PRD 009). */
+function PlaceLine({ place }: { place: PlaceUsed | null }) {
+  if (!place) return null;
+  return (
+    <div className="place-used">
+      <p>{place.sentence}</p>
+      {place.change ? (
+        <button className="link" type="button" onClick={place.change.onClick}>
+          {place.change.label}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+const shortPlaces = (v: PlacesView) => `${v.shown.join(" · ")}${v.more ? ` and ${v.more} more` : ""}`;
+
+/** Under a job's places: its main location's text, the whole list, or that the ad names none. */
+function MorePlaces({ v, id }: { v: PlacesView; id: string }) {
+  const [open, setOpen] = useState(false);
+  if (!v.main && !v.more && !v.unplaced) return null;
+  return (
+    <div className="places">
+      {v.unplaced ? <p>{PLACE_WORDS.unplaced}</p> : null}
+      {v.main ? <p>{`${PLACE_WORDS.main} ${v.main}.`}</p> : null}
+      {v.more ? (
+        <>
+          <button className="link" type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+            {open ? "Show fewer places" : `Show all ${v.all.length} places`}
+          </button>
+          <p id={id} hidden={!open}>
+            {open ? v.all.join(" · ") : null}
+          </p>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 /** PR 7's two facts lines (company · location · workplace; pay · age), from the card. */
-export function Facts({ job, now }: { job: MatchedJob["job"]; now: Date }) {
+export function Facts({ job, now, place }: { job: MatchedJob["job"]; now: Date; place: UsedPlace | undefined }) {
+  const places = placesView(job, place);
   const euro = euroLine(job.salary);
   const age = job.publishedAt ? ageText(daysSince(job.publishedAt, now)) : null;
   const copies = job.copies.length > 1 ? job.copies.length : 0;
@@ -85,7 +137,7 @@ export function Facts({ job, now }: { job: MatchedJob["job"]; now: Date }) {
       <p className="facts">
         <b>{job.company.name}</b>
         <span className="sep" />
-        {copies ? `${count(copies)} locations` : job.location}{" "}
+        {places ? shortPlaces(places) : copies ? `${count(copies)} locations` : job.location}{" "}
         {job.workplace ? <span className="tag">{WORKPLACE_LABELS[job.workplace]}</span> : <span className="tag tag-none">Workplace not stated</span>}
       </p>
       <p className="facts">
@@ -104,6 +156,7 @@ export function Facts({ job, now }: { job: MatchedJob["job"]; now: Date }) {
           </>
         ) : null}
       </p>
+      {places ? <MorePlaces v={places} id={`places-${domId(job.jobId)}`} /> : null}
     </>
   );
 }
@@ -213,7 +266,7 @@ const allIds = (v: JobView, uid: string) =>
   ).flatMap(([k, ls]) => ls.flatMap((l, i) => l.sources.filter((s) => s.text).map((s) => `${uid}-${k}${i}-${s.n}`)));
 
 /** A job with a verdict, or with a section that did not parse (3.11). */
-function FitCard({ v, index, cutHere, selected, onSelect, onKey, now, live }: { v: JobView; index: number; cutHere: boolean; selected: boolean; onSelect(): void; onKey(e: KeyboardEvent<HTMLLIElement>, toggleAll: () => void): void; now: Date; live: boolean }) {
+function FitCard({ v, index, cutHere, selected, onSelect, onKey, now, live, place }: { v: JobView; index: number; cutHere: boolean; selected: boolean; onSelect(): void; onKey(e: KeyboardEvent<HTMLLIElement>, toggleAll: () => void): void; now: Date; live: boolean; place: UsedPlace | undefined }) {
   const j = v.job.job;
   const uid = domId(j.jobId);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -248,7 +301,7 @@ function FitCard({ v, index, cutHere, selected, onSelect, onKey, now, live }: { 
           <span className={`verdict ${v.verdict ? `verdict-${v.verdict}` : "verdict-none"}`}>{label}</span>
         </p>
         <h2 className="title">{j.title}</h2>
-        <Facts job={j} now={now} />
+        <Facts job={j} now={now} place={place} />
       </div>
       <aside className="note machine" aria-label="What the model read of this ad">
         <p>{v.given}</p>
@@ -320,7 +373,8 @@ function FitCard({ v, index, cutHere, selected, onSelect, onKey, now, live }: { 
 }
 
 /** A row under the cards: not a fit (its lines), or no section (one machine line). 3.13. */
-function RestRow({ v, unreached, live }: { v: JobView; unreached: boolean | null; live: boolean }) {
+function RestRow({ v, unreached, live, place }: { v: JobView; unreached: boolean | null; live: boolean; place: UsedPlace | undefined }) {
+  const places = placesView(v.job.job, place);
   const j = v.job.job;
   const uid = domId(j.jobId);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -347,6 +401,12 @@ function RestRow({ v, unreached, live }: { v: JobView; unreached: boolean | null
         </p>
         {safe ? <OutLink href={safe} label="View ad" title={j.title} /> : null}
       </div>
+      {places ? (
+        <>
+          <p className="facts">{shortPlaces(places)}</p>
+          <MorePlaces v={places} id={`places-${uid}`} />
+        </>
+      ) : null}
       {unreached === null ? (
         lines.map((l, i) => <Item key={i} v={l} uid={`${uid}-n${i}`} open={open} toggle={toggle} />)
       ) : (
@@ -443,6 +503,8 @@ export interface ResultExample {
 
 export interface ResultProps {
   m: Matched;
+  /** Null for an outcome without a place (before PR 10q): the page is then as it was. */
+  place: PlaceUsed | null;
   answerMs: number | undefined;
   notices: { notSaved: MatchNotice; cutOff: MatchNotice | null; wordsOnly: MatchNotice | null };
   example?: ResultExample;
@@ -456,7 +518,7 @@ export interface ResultProps {
 }
 
 /** The result: answer.ok (3.10 to 3.14). */
-export function MatchResult({ m, answerMs, notices, example, matchedInside, searched, headingRef, onCopy, onBack, now }: ResultProps) {
+export function MatchResult({ m, place, answerMs, notices, example, matchedInside, searched, headingRef, onCopy, onBack, now }: ResultProps) {
   const l = layout(m);
   const n = m.jobs.length;
   const views = l.cards.map((j) => jobView(j, m.jobs));
@@ -491,8 +553,9 @@ export function MatchResult({ m, answerMs, notices, example, matchedInside, sear
             {heading}
           </h1>
           <p className="lead">
-            {resultLead(n, matchedInside !== null, example?.cv)} Each reason carries a number: open it to read the passage it rests on. A line marked <span className="tag tag-none">uncited</span> has no passage behind it.
+            {resultLead(n, matchedInside !== null, example?.cv, place?.used.from === "cv" || place?.used.from === "choice")} Each reason carries a number: open it to read the passage it rests on. A line marked <span className="tag tag-none">uncited</span> has no passage behind it.
           </p>
+          <PlaceLine place={place} />
           {matchedInside ? <p className="unfiltered">{matchedInside}</p> : null}
           <Notice n={notices.notSaved} role="note">
             <button className="link" type="button" onClick={onCopy}>
@@ -531,6 +594,7 @@ export function MatchResult({ m, answerMs, notices, example, matchedInside, sear
               onKey={(e, toggleAll) => onKey(e, toggleAll, i)}
               now={now}
               live={live}
+              place={m.place}
             />
           ))}
         </ol>
@@ -543,7 +607,7 @@ export function MatchResult({ m, answerMs, notices, example, matchedInside, sear
           <p>One line each, as the model wrote it.</p>
           <ul>
             {notFits.map((v) => (
-              <RestRow key={v.job.job.jobId} v={v} unreached={null} live={live} />
+              <RestRow key={v.job.job.jobId} v={v} unreached={null} live={live} place={m.place} />
             ))}
           </ul>
         </section>
@@ -560,7 +624,7 @@ export function MatchResult({ m, answerMs, notices, example, matchedInside, sear
           </p>
           <ul>
             {noSection.map(({ v, unreached }) => (
-              <RestRow key={v.job.job.jobId} v={v} unreached={unreached} live={live} />
+              <RestRow key={v.job.job.jobId} v={v} unreached={unreached} live={live} place={m.place} />
             ))}
           </ul>
         </section>
@@ -624,6 +688,7 @@ export function MatchResult({ m, answerMs, notices, example, matchedInside, sear
 
 export interface FailedProps {
   m: Matched;
+  place: PlaceUsed | null;
   notice: MatchNotice | { heading: string; sentence: string; why: string[]; action: null };
   /** Beside "Match again"; null when the notice offers no new match. */
   againLine: string | null;
@@ -637,7 +702,7 @@ export interface FailedProps {
 }
 
 /** The jobs without reasons: answer.ok === false (3.15). PR 7's card, with no verdict. */
-export function MatchFailed({ m, notice, againLine, againRefused, searched, headingRef, onAgain, onBack, now }: FailedProps) {
+export function MatchFailed({ m, place, notice, againLine, againRefused, searched, headingRef, onAgain, onBack, now }: FailedProps) {
   const n = m.jobs.length;
   const mode = m.searchMode.used === "words_only" ? "words only" : "hybrid";
   const after = "after" in notice ? notice.after : undefined;
@@ -648,6 +713,7 @@ export function MatchFailed({ m, notice, againLine, againRefused, searched, head
           <h1 className="page-h" tabIndex={-1} ref={headingRef}>
             {n === 1 ? "1 job close to your CV, without reasons" : `${n} jobs close to your CV, without reasons`}
           </h1>
+          <PlaceLine place={place} />
           <Notice n={notice} role="alert" id="banner">
             {after ? <p className="why">{after}</p> : null}
             {notice.action === "match_again" && againLine ? (
@@ -680,7 +746,7 @@ export function MatchFailed({ m, notice, againLine, againRefused, searched, head
               </span>
               <div className="body">
                 <h2 className="title">{j.title}</h2>
-                <Facts job={j} now={now} />
+                <Facts job={j} now={now} place={m.place} />
                 {first && quote ? (
                   <blockquote className="quote">
                     <p>{quote}</p>

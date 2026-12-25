@@ -76,6 +76,7 @@ export const FORM_WORDS = {
   privacy: [
     ["A PDF stays on this device.", "This browser takes the text out of it and puts it in the box above. The file is never sent: only the text in the box is, when you press Match my CV."],
     ["Where it goes.", "To Anthropic, whose models read it twice. Three search phrases drafted from it go to Voyage AI."],
+    ["Where you can work from.", "The country you live in is read from the CV and used to filter the search, unless you pick a country, choose “Anywhere, I’d relocate” or set a country or region filter: then that is used instead. The place used goes to Anthropic too, and a country or region also goes to this site’s own search server, with the three phrases."],
     ["What is removed first.", "E-mail addresses, phone numbers and links, and the result says how many of each. Not your name or street address: delete those yourself if you prefer."],
     ["What is stored: nothing of the CV.", "Not its text, not the result. Only counters (tokens, cost, time) and a scramble of your network address that changes daily, for the limit. The result lives in this tab: a reload loses it."],
   ] as const,

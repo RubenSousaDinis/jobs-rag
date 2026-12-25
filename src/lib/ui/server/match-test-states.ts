@@ -59,6 +59,19 @@ export const MATCH_STATES = [
   "worst",
   // PRD 005: reasons as CV / Job pairs, and citations of a sentence marked in their passage
   "pairs",
+  // PRD 009 (PR 10r): the place a match used, one state per origin, and what the search left
+  "place-cv",
+  "place-unconfirmed",
+  "place-choice",
+  "place-filters",
+  "place-anywhere",
+  "place-no-country",
+  "place-few",
+  "place-no-jobs",
+  "place-no-jobs-counted",
+  "place-no-jobs-filters",
+  "place-failed",
+  "search-down-counted",
   // the wait over 20 s (state 23), and a line that does not parse (state 30 without an outcome)
   "slow",
   "garbled",
@@ -385,6 +398,34 @@ function pairJobs(now: Date): Job[] {
   ];
 }
 
+/**
+ * PRD 009: the same jobs with their location tags, as a search for Portugal returns them. The first ad
+ * lists 27 countries and is based in Vilnius, with Portugal 20th; the second is local; the third says
+ * "Remote" and nothing else (`unplaced`); one was posted for three locations.
+ */
+const MANY_COUNTRIES = "LT AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LU MT PT NL PL RO SK SI ES SE".split(" ");
+function placedJobs(now: Date, unplaced: boolean): Job[] {
+  const tags: { location: string; countries: string[]; regions: string[]; workplace?: "remote"; copies?: string[] }[] = [
+    { location: "Vilnius, Lithuania", countries: MANY_COUNTRIES, regions: [] },
+    { location: "Lisbon, Portugal", countries: ["PT"], regions: [] },
+    unplaced ? { location: "Remote", countries: [], regions: [], workplace: "remote" } : { location: "Remote - Worldwide", countries: [], regions: ["Worldwide"], workplace: "remote" },
+    { location: "Porto", countries: ["PT", "ES"], regions: [] },
+    { location: "Porto, Portugal", countries: ["PT"], regions: [], copies: ["Lisbon, Portugal", "Braga, Portugal"] },
+    { location: "Remote - EMEA", countries: [], regions: ["EMEA"] },
+    { location: "Madrid, Spain", countries: ["ES"], regions: ["Europe"] },
+    { location: "Remote - Europe", countries: [], regions: ["Europe"] },
+  ];
+  return ordinaryJobs(now).map((j, i) => {
+    const { copies = [], ...t } = tags[i]!;
+    const first = { ...j.job.copies[0]!, location: t.location };
+    const facts = `${j.job.title} is a job at ${j.job.company.name}. The location is ${t.location}.`;
+    // The ordinary reasons talk about the seeds' own places; one line about the job is enough here.
+    const reason = line(["Python and PostgreSQL in production for years.", []]);
+    const assessment = j.assessment?.parsed && j.assessment.verdict !== "no_fit" ? fit(j.assessment.verdict, [reason]) : j.assessment;
+    return { ...j, facts, assessment, job: { ...j.job, ...t, copies: [first, ...copies.map((location, k) => ({ ...first, jobId: `${j.job.jobId}-${k + 2}`, location }))] } };
+  });
+}
+
 /** The worst case: 8 jobs × 4 reasons × 2 gaps, markup in every string, one odd value per job. */
 function worstJobs(now: Date): Job[] {
   const longTitle = `Senior Software Engineer, Payments Platform and Ledger Reconciliation Infrastructure (Backend, Python, PostgreSQL) ${H}`.slice(0, 140);
@@ -504,14 +545,54 @@ export function matchTestLines(state: MatchTestState, now: Date): TimedLine[] {
     });
   const profileFails = (failure: Extract<WireOutcome, { step: "profile" }>["failure"], ms: number, calls: ReturnType<typeof call>[] = []) =>
     plan({ profileMs: ms, failedAt: "profile" }, { status: "failed", step: "profile", failure, message: "Your CV could not be read this time.", removed: removedSome, spend: { calls, totalUsd: total("0", ...calls.map((c) => c.costUsd)) } }, failure.reason === "timeout" || failure.reason === "api_error" ? givenBack : counted);
-  const searchFails = (reason: "unavailable" | "invalid_input") =>
+  // With a place in force the give-back is capped, so an unavailable search can count too (PR 10q).
+  const searchFails = (reason: "unavailable" | "invalid_input", place?: NonNullable<Wire["place"]>) =>
     plan(
       { profileMs: 1_100, searchMs: reason === "unavailable" ? 10_000 : 300, failedAt: "search" },
-      { status: "failed", step: "search", failure: { reason }, message: "The match could not run: search is unavailable.", removed: removedSome, spend: { calls: [PROFILE_CALL], totalUsd: total(PROFILE_CALL.costUsd) } },
-      reason === "unavailable" ? givenBack : counted,
+      { status: "failed", step: "search", failure: { reason }, message: "The match could not run: search is unavailable.", removed: removedSome, ...(place ? { place } : {}), spend: { calls: [PROFILE_CALL], totalUsd: total(PROFILE_CALL.costUsd) } },
+      reason === "unavailable" && !place ? givenBack : counted,
+    );
+
+  const placed = (place: NonNullable<Wire["place"]>, jobs = placedJobs(now, "unplacedIncluded" in place && place.unplacedIncluded)) => answered(jobs, {}, { place });
+  const noJobsAt = (place: NonNullable<Wire["place"]>, extra: typeof counted | typeof givenBack) =>
+    plan(
+      { profileMs: 1_100, searchMs: 600 },
+      { status: "no_jobs", message: "No open job matched your CV.", removed: removedSome, searchMode: { used: "hybrid" }, place, spend: { calls: [PROFILE_CALL], totalUsd: total(PROFILE_CALL.costUsd) } },
+      extra,
     );
 
   switch (state) {
+    case "place-cv":
+      return placed({ from: "cv", country: "PT", unplacedIncluded: true });
+    case "place-unconfirmed":
+      // Today's live search server: older than PR 5ag, so it says nothing of ads without a place.
+      return placed({ from: "cv", country: "PT", unplacedIncluded: false });
+    case "place-choice":
+      return placed({ from: "choice", country: "PT", unplacedIncluded: true });
+    case "place-filters":
+      return placed({ from: "filters", countries: ["PT"], regions: ["EU"], unplacedIncluded: true });
+    case "place-anywhere":
+      return placed({ from: "anywhere" });
+    case "place-no-country":
+      return placed({ from: "no_country" });
+    case "place-few":
+      return placed({ from: "cv", country: "PT", unplacedIncluded: true }, placedJobs(now, true).slice(0, 3));
+    case "place-no-jobs":
+      // The place alone is why, so the slot was given back.
+      return noJobsAt({ from: "cv", country: "PT", unplacedIncluded: true }, givenBack);
+    case "place-no-jobs-counted":
+      // The day's cap on that was reached, or another filter was on (match.ts header).
+      return noJobsAt({ from: "choice", country: "PT", unplacedIncluded: true }, counted);
+    case "place-no-jobs-filters":
+      return noJobsAt({ from: "filters", countries: ["PT"], regions: [], unplacedIncluded: true }, counted);
+    case "place-failed": {
+      const [last, ...rest] = answerFails({ reason: "timeout" }, 3_000).reverse() as [TimedLine, ...TimedLine[]];
+      if (last.line.type !== "outcome" || last.line.outcome.status !== "matched") throw new Error("not matched");
+      const jobs = placedJobs(now, true).map((j) => ({ ...j, assessment: null }));
+      return [...rest.reverse(), { ...last, line: { ...last.line, outcome: { ...last.line.outcome, jobs, place: { from: "cv", country: "PT", unplacedIncluded: true } } } }];
+    }
+    case "search-down-counted":
+      return searchFails("unavailable", { from: "cv", country: "PT", unplacedIncluded: false });
     case "cv-empty":
       return refused({ reason: "cv_empty" });
     case "cv-too-long":
