@@ -106,6 +106,7 @@ describe("mapToFilters", () => {
     expect(m.filters).toEqual({
       workplace: ["remote"],
       includeUnknownWorkplace: false,
+      includeUnknownLocation: false,
       countries: ["PT"],
       regions: ["EU"],
       functions: ["engineering"],

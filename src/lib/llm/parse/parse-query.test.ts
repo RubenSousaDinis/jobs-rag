@@ -213,6 +213,7 @@ function expectFallback(r: Awaited<ReturnType<typeof parseQuery>>, query: string
   expect(r.filters).toEqual({
     workplace: [],
     includeUnknownWorkplace: false,
+    includeUnknownLocation: false,
     countries: [],
     regions: [],
     functions: [],
