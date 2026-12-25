@@ -4,6 +4,9 @@
 // loading.js, because React streams a Suspense boundary's content behind a script, and a page
 // loaded without JavaScript would then show the loading state for ever. The loading state is the
 // client's pending navigation instead (search-state.tsx).
+//
+// For the same reason the retry of a search the service didn't answer (PR 7j) is not awaited here:
+// this response is the first failure, whole, with Try again, and the browser then asks once more.
 
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -42,7 +45,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   // client (no key and not replay, PR 9b) nothing is read and the page is PR 7's.
   const reading = await readSentence(address, byHand, { env: process.env, ip, now, testState });
   const searchedAs = searchQueryFor(address.q, reading);
-  const run = await runSearch({ q: searchedAs, filters: searchFiltersFor(address, reading) }, { env: process.env, ip, now, testState });
+  const run = await runSearch({ q: searchedAs, filters: searchFiltersFor(address, reading) }, { env: process.env, ip, now, testState, readingFailed: reading?.result.ok === false });
   const checkedAt = (await corpus)?.lastCrawlAt ?? null;
   const reads = readsSentences(process.env);
   // "Try again" and the current address: `f=` stays when it was there (by hand); a reading has none.
