@@ -27,7 +27,8 @@
 // them; a follow-up makes them required once the app that reads them is out. Added in PR 5d, on the
 // same terms: `terms.retried`. Added in PR 5e, on the same terms: `corpus`, `counts.jobsNoSalary`,
 // `chunks` and `typed` on each term, `publishedAt` and `applyUrl` on each copy. Added in PR 5m, on
-// the same terms: `closeness`. Added in PR 5q, on the same terms: `staleRule`.
+// the same terms: `closeness`. Added in PR 5q, on the same terms: `staleRule`. Added in PR 5ag:
+// `filters.includeUnknownLocation`, with a default instead (see there).
 
 import { z } from "zod";
 import { EMPLOYMENT_TYPES, FUNCTIONS, REGIONS, SENIORITIES, WORKPLACES } from "../normalise/enums";
@@ -41,6 +42,8 @@ export const filtersSchema = z.object({
   includeUnknownWorkplace: z.boolean(),
   countries: z.array(z.string().regex(/^[A-Z]{2}$/)),
   regions: z.array(z.enum(REGIONS)),
+  /** A service older than PR 5ag doesn't send it, and didn't apply it: false is what happened. */
+  includeUnknownLocation: z.boolean().default(false),
   functions: z.array(z.enum(FUNCTIONS)),
   seniority: z.array(z.enum(SENIORITIES)),
   employmentTypes: z.array(z.enum(EMPLOYMENT_TYPES)),

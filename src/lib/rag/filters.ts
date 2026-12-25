@@ -11,7 +11,8 @@
 // Semantics (spec §7):
 //   - workplace: `remote` does not match a null workplace; `includeUnknownWorkplace` adds them.
 //   - location: a region also matches its member countries and its sub-regions; a job tagged
-//     Worldwide passes every location filter (regions.ts).
+//     Worldwide passes every location filter (regions.ts). `includeUnknownLocation` (PR 5ag) adds the
+//     remote jobs that name no place at all (no region and no country tag): "Remote" and nothing else.
 //   - salary floor (EUR a year): passes when `salary_max_eur >= floor`; jobs with no published
 //     salary are out unless `includeNoSalary`.
 //   - posted within N days: `published_at >= now - N days`; a job with no date is out.
@@ -56,6 +57,7 @@ export const searchFiltersSchema = z
     includeUnknownWorkplace: z.boolean().default(false),
     countries: list,
     regions: list,
+    includeUnknownLocation: z.boolean().default(false),
     functions: list,
     seniority: list,
     employmentTypes: list,
@@ -69,6 +71,7 @@ export const searchFiltersSchema = z
     includeUnknownWorkplace: false,
     countries: [],
     regions: [],
+    includeUnknownLocation: false,
     functions: [],
     seniority: [],
     employmentTypes: [],
@@ -100,6 +103,8 @@ export interface Filters {
   includeUnknownWorkplace: boolean;
   countries: string[];
   regions: Region[];
+  /** With a location filter, also pass remote jobs with no region and no country tag. Alone, nothing. */
+  includeUnknownLocation: boolean;
   functions: JobFunction[];
   seniority: Seniority[];
   employmentTypes: EmploymentType[];
@@ -192,6 +197,7 @@ export function parseSearchRequest(input: unknown): ParsedRequest {
     includeUnknownWorkplace: f.includeUnknownWorkplace,
     countries,
     regions: keep("regions", f.regions, inList(REGIONS), dropped),
+    includeUnknownLocation: f.includeUnknownLocation,
     functions: keep("functions", f.functions, inList(FUNCTIONS), dropped),
     seniority: keep("seniority", f.seniority, inList(SENIORITIES), dropped),
     employmentTypes: keep("employmentTypes", f.employmentTypes, inList(EMPLOYMENT_TYPES), dropped),
@@ -247,7 +253,14 @@ export function filterConditions(sql: Sql, f: Filters, alias: "c" | "j", table: 
 
   const location = expandLocationFilter(f.countries, f.regions);
   if (location) {
-    out.push(sql`(${a}.regions && ${location.regions}::text[] or ${a}.countries && ${location.countries}::text[])`);
+    // Two texts, not one with a boolean parameter: with the flag off the planner sees exactly the
+    // condition it always has. `= '{}'` can use the GIN indexes (they hold empty arrays), so the
+    // third branch can join the same BitmapOr; `cardinality(...) = 0` could not.
+    out.push(
+      f.includeUnknownLocation
+        ? sql`(${a}.regions && ${location.regions}::text[] or ${a}.countries && ${location.countries}::text[] or (${a}.workplace = 'remote' and ${a}.regions = '{}'::text[] and ${a}.countries = '{}'::text[]))`
+        : sql`(${a}.regions && ${location.regions}::text[] or ${a}.countries && ${location.countries}::text[])`,
+    );
   }
 
   if (f.functions.length > 0) out.push(sql`${a}.function = any(${f.functions}::text[])`);

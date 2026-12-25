@@ -470,6 +470,52 @@ describe("filters: the SQL and the TypeScript normalisers agree", () => {
     expect((await sqlAnswerSets({ workplace: ["remote"], includeUnknownWorkplace: true })).jobs).toHaveLength(remote + unknown);
   });
 
+  it("includeUnknownLocation adds the remote jobs that name no place, and only those (PR 5ag)", async () => {
+    const placeless = (j: (typeof corpus)[number]) => j.normalised.row.regions.length === 0 && j.normalised.row.countries.length === 0;
+    const added = corpus.filter((j) => placeless(j) && j.normalised.row.workplace === "remote").map((j) => j.ref);
+    expect(added.length).toBeGreaterThan(0);
+
+    const plain = (await sqlAnswerSets({ countries: ["PT"] })).jobs;
+    const both = [...plain, ...added].sort();
+    expect(await sqlAnswerSets({ countries: ["PT"], includeUnknownLocation: true })).toEqual({ chunks: both, jobs: both });
+    // With another filter it is still and-ed: the `or` is inside the location condition's brackets.
+    const hybrid = await sqlAnswerSets({ countries: ["PT"], includeUnknownLocation: true, workplace: ["hybrid"] });
+    expect(hybrid).toEqual(await sqlAnswerSets({ countries: ["PT"], workplace: ["hybrid"] }));
+    // Without a location filter it changes nothing.
+    expect(await sqlAnswerSets({ includeUnknownLocation: true })).toEqual(await sqlAnswerSets({}));
+  });
+
+  // The fixture corpus has no place-less job that isn't remote, nor one with only one of the two tags
+  // that fails the filter: rows written here, through the same SQL.
+  it.each([
+    ["remote, no tags", "remote", [], [], true],
+    ["on-site, no tags", "onsite", [], [], false],
+    ["hybrid, no tags", "hybrid", [], [], false],
+    ["workplace not said, no tags", null, [], [], false],
+    ["remote, another country", "remote", ["US"], [], false],
+    ["remote, another region", "remote", [], ["APAC"], false],
+    ["on-site, in the country", "onsite", ["PT"], [], true],
+    ["remote, a region holding the country", "remote", [], ["EU"], true],
+  ] as const)("includeUnknownLocation for a PT filter: %s", async (_label, workplace, countries, regions, passes) => {
+    const { request } = parseSearchRequest({ query: "x", filters: { countries: ["PT"], includeUnknownLocation: true } });
+    const rows = await db.sql`
+      select 1 from (select ${workplace}::text as workplace, ${[...countries]}::text[] as countries, ${[...regions]}::text[] as regions) c
+      where true ${andFilters(db.sql, request.filters, "c", "chunks", now())}`;
+    expect(rows.length === 1).toBe(passes);
+  });
+
+  it("with includeUnknownLocation off, the location filter's SQL is the text it was before PR 5ag", async () => {
+    const text = async (filters: object) => {
+      const { request } = parseSearchRequest({ query: "x", filters });
+      return (await db.sql`select 1 from chunks c where true ${andFilters(db.sql, request.filters, "c", "chunks", now())}`.describe()).string;
+    };
+    const before = `select 1 from chunks c where true and ("c".regions && $1::text[] or "c".countries && $2::text[])`;
+    expect(await text({ countries: ["PT"] })).toBe(before);
+    expect(await text({ countries: ["PT"], includeUnknownLocation: false })).toBe(before);
+    expect(await text({ countries: ["PT"], includeUnknownLocation: true })).not.toBe(before);
+    expect(await text({ includeUnknownLocation: true })).toBe("select 1 from chunks c where true ");
+  });
+
   it("employment type and company, read from jobs, match the TypeScript rows", async () => {
     const contract = corpus.filter((j) => j.normalised.row.employmentType === "Contract").map((j) => j.ref).sort();
     expect(contract.length).toBeGreaterThan(0);
