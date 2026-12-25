@@ -851,20 +851,19 @@ describe("POST /v1/residence (PR 5ag)", () => {
     expect(logs.map((l) => l.replace(/\d+ms$/, "Nms"))).toEqual(["POST /v1/residence 200 Nms", "POST /v1/residence 400 Nms"]);
   });
 
-  it("takes a search slot, answers 503 at the deadline, and a stop waits for it", async () => {
+  it("takes a search slot, answers 503 at the deadline, and its SQL ends too", async () => {
     const small = await start({ maxInFlight: 1, requestTimeoutMs: 1_000 }, `${APPLICATION_NAME}-residence`);
     const lock = lockJobs();
     await lock.ready;
     try {
       const waiting = postResidence(small.port, { jobIds: [ADS.open] }, secret);
       await until(async () => (await serviceQueries(`${APPLICATION_NAME}-residence`)).some((q) => q.wait === "Lock"), 3_000, "the read waiting");
-      expect(small.service.inFlight()).toBe(1);
       const refused = await postSearch(small.port, { query: "OCaml", mode: "text" }, secret);
       expect([refused.status, refused.headers["retry-after"]]).toEqual([503, "1"]);
       const late = await within(waiting, 3_000, "the deadline's answer");
       expect([late.status, late.body]).toEqual([503, '{"error":"unavailable"}']);
       // statement_timeout ends the SQL too, with the lock still held.
-      await until(async () => small.service.inFlight() === 0, 3_000, "the slot freed");
+      await until(async () => (await serviceQueries(`${APPLICATION_NAME}-residence`)).length === 0, 3_000, "the SQL ended");
     } finally {
       await lock.release();
     }

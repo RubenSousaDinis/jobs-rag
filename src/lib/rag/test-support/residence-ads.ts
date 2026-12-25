@@ -22,7 +22,7 @@ export const STRICT_TEXT = "What you need:\n\n- Five years of sailing\n- You mus
 export const OPEN_TEXT = "Remote   within the EU.\n\n*We’d love to hear from you*  ";
 
 export async function addResidenceAds(sql: Sql): Promise<void> {
-  await sql`insert into companies (slug, name) values (${RESIDENCE_COMPANY}, 'Residence Test')`;
+  await sql`insert into companies (slug, name, source) values (${RESIDENCE_COMPANY}, 'Residence Test', 'seed')`;
   const ads: [string, [number, string, string][]][] = [
     [RESIDENCE_JOBS.strict, [[0, "Facts", "Sailor is a job at Residence Test. The location is Remote."], [1, "About", "Open to candidates in Europe."], [2, "Requirements › Must have", STRICT_TEXT]]],
     [RESIDENCE_JOBS.open, [[1, "About", OPEN_TEXT]]],
