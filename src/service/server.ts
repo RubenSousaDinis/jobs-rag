@@ -1,6 +1,8 @@
 // The search service: `search()` behind HTTP, next to the corpus database. PR 5b; spec §14.
 //
 //   POST /v1/search   bearer secret → JSON search request → SearchResult JSON
+//   POST /v1/residence   bearer secret, { jobIds: 1 to 8 } → { passages } (PR 5ag): per job, the ad's
+//                     passage that says where the person must live or may work from
 //   GET  /v1/corpus   bearer secret → { jobs, companies, chunks, lastCrawlAt } (PR 5e, for the home page)
 //   GET  /v1/health   no secret → { database } and nothing else; with the health secret (its own,
 //                     never the search secret; PR 11b) → { database, lastCrawl } for the alarm
@@ -12,7 +14,7 @@
 // bounded before it costs anything, in this order:
 //   route (404) → method (405) → bearer secret (401) → Content-Type (415) → declared length (413)
 //   → a free slot among `maxInFlight` (503 + Retry-After) → body read, capped (413) → JSON (400)
-//   → search(), inside a deadline (503).
+//   → search(), inside a deadline (503). Both POST routes share all of it, slots included.
 // Health needs no secret, so it must cost nothing per request (PR 5b review): it answers from a
 // value refreshed at most every `healthRefreshMs`, one refresh at a time, each with its own short
 // time limit, and never takes a search slot. A flood of health requests makes one query per interval.
@@ -44,6 +46,7 @@ import { RUN_KIND_SQL } from "../lib/crawl/store";
 import { readCorpus } from "../lib/rag/corpus";
 import { SearchInputError } from "../lib/rag/filters";
 import type { QueryEmbedder } from "../lib/rag/query-cache";
+import { readResidencePassages } from "../lib/rag/residence-passages";
 import { search } from "../lib/rag/search";
 import type { Corpus } from "../lib/rag/search-schema";
 import { formatStageLine, StageClock } from "../lib/rag/stage-clock";
@@ -172,7 +175,7 @@ interface Reply {
 }
 
 const UNAVAILABLE = { error: "unavailable" } as const;
-const ROUTES = new Set(["/v1/search", "/v1/health", "/v1/corpus"]);
+const ROUTES = new Set(["/v1/search", "/v1/residence", "/v1/health", "/v1/corpus"]);
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
 
 /** `application/json`, with or without parameters (`; charset=utf-8`). */
@@ -290,17 +293,38 @@ export function createSearchService(deps: ServiceDeps): SearchService {
     return Promise.race([running, deadline]);
   }
 
-  async function searchRoute(req: http.IncomingMessage, signal: AbortSignal): Promise<Reply> {
+  /** The body as JSON, capped, or the reply that says why not. */
+  async function readJson(req: http.IncomingMessage, signal: AbortSignal): Promise<{ ok: true; input: unknown } | { ok: false; reply: Reply }> {
     const read = await readBody(req, limits.maxBodyBytes, signal);
-    if (read.kind === "too_large") return { status: 413, body: { error: "too_large" }, close: true };
-    if (read.kind === "gone") return { status: 503, body: UNAVAILABLE, close: true };
-    let input: unknown;
+    if (read.kind === "too_large") return { ok: false, reply: { status: 413, body: { error: "too_large" }, close: true } };
+    if (read.kind === "gone") return { ok: false, reply: { status: 503, body: UNAVAILABLE, close: true } };
     try {
-      input = JSON.parse(read.body.toString("utf8"));
+      return { ok: true, input: JSON.parse(read.body.toString("utf8")) };
     } catch {
       // A fixed message: JSON.parse's own quotes the body.
-      return { status: 400, body: { error: "invalid_request", issues: [{ path: [], message: "the body is not valid JSON" }] } };
+      return { ok: false, reply: { status: 400, body: { error: "invalid_request", issues: [{ path: [], message: "the body is not valid JSON" }] } } };
     }
+  }
+
+  const invalidRequest = (err: SearchInputError): Reply => ({
+    status: 400,
+    body: { error: "invalid_request", issues: err.issues.map((i) => ({ path: i.path, message: i.message })) },
+  });
+
+  async function residenceRoute(req: http.IncomingMessage, signal: AbortSignal): Promise<Reply> {
+    const read = await readJson(req, signal);
+    if (!read.ok) return read.reply;
+    try {
+      return { status: 200, body: { passages: await readResidencePassages(deps.sql, read.input, signal) } };
+    } catch (err) {
+      if (err instanceof SearchInputError) return invalidRequest(err);
+      return { status: 503, body: UNAVAILABLE, errorKind: errorKind(err) };
+    }
+  }
+
+  async function searchRoute(req: http.IncomingMessage, signal: AbortSignal): Promise<Reply> {
+    const read = await readJson(req, signal);
+    if (!read.ok) return read.reply;
     // One line per search with each stage's milliseconds (PR 5i). At the deadline the caller is
     // answered and the result will be discarded, so the line is written then, from what the clock
     // has seen so far, naming the stages still running.
@@ -309,14 +333,11 @@ export function createSearchService(deps: ServiceDeps): SearchService {
     const onDeadline = () => stageLine("deadline");
     signal.addEventListener("abort", onDeadline, { once: true });
     try {
-      const result = await search({ sql: deps.sql, embedder: deps.embedder, signal, clock }, input);
+      const result = await search({ sql: deps.sql, embedder: deps.embedder, signal, clock }, read.input);
       if (!signal.aborted) stageLine("ok");
       return { status: 200, body: result };
     } catch (err) {
-      if (err instanceof SearchInputError) {
-        const issues = err.issues.map((i) => ({ path: i.path, message: i.message }));
-        return { status: 400, body: { error: "invalid_request", issues } };
-      }
+      if (err instanceof SearchInputError) return invalidRequest(err);
       if (!signal.aborted) stageLine("error");
       return { status: 503, body: UNAVAILABLE, errorKind: errorKind(err) };
     } finally {
@@ -450,7 +471,8 @@ export function createSearchService(deps: ServiceDeps): SearchService {
       }
       return reply((await corpusRoute()).reply);
     }
-    if (path !== "/v1/search") return reply({ status: 404, body: { error: "not_found" }, close: true });
+    const postRoute = path === "/v1/search" ? searchRoute : path === "/v1/residence" ? residenceRoute : null;
+    if (!postRoute) return reply({ status: 404, body: { error: "not_found" }, close: true });
     if (req.method !== "POST") return reply({ status: 405, body: { error: "method_not_allowed" }, headers: { allow: "POST" }, close: true });
 
     // Before anything that reads the body or touches the database.
@@ -462,7 +484,7 @@ export function createSearchService(deps: ServiceDeps): SearchService {
     if (declared !== undefined && !(Number(declared) <= limits.maxBodyBytes)) {
       return reply({ status: 413, body: { error: "too_large" }, close: true });
     }
-    return reply(await inSlot((signal) => searchRoute(req, signal), { status: 503, body: UNAVAILABLE, close: true }));
+    return reply(await inSlot((signal) => postRoute(req, signal), { status: 503, body: UNAVAILABLE, close: true }));
   }
 
   return {

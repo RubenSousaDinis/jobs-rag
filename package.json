@@ -39,6 +39,7 @@
     "text:sql": "tsx scripts/text-sql.ts",
     "toast:bench": "tsx scripts/toast-bench.ts",
     "eval:dims": "tsx scripts/eval-dims.ts",
+    "residence:report": "tsx scripts/residence-report.ts",
     "service": "node --env-file-if-exists=.env.local --import tsx scripts/service.ts",
     "dev:setup": "tsx --env-file-if-exists=.env.local scripts/dev-setup.ts",
     "measure:chunks": "tsx scripts/measure-chunks.ts",

@@ -26,13 +26,20 @@ export interface PageOptions {
    * the same as this version's (eval/labels.ts, CARRY_OVER_GOLD_VERSIONS). The current key wins.
    */
   carryOver?: readonly string[];
+  /**
+   * Gives the round its own localStorage key (PR 6e). Such a page reads no other round's grades,
+   * `carryOver` included, and never writes over them; in its export the committed file wins for
+   * every card that is not on the page.
+   */
+  store?: string;
 }
 
 /** What the page embeds: the pool without `foundBy` (where a job came from is not shown). */
 export function pageData(pool: Pool, existing: LabelsFile, page: PageOptions = {}) {
   return {
     round: page.round ?? null,
-    carryOver: [...(page.carryOver ?? [])],
+    carryOver: page.store ? [] : [...(page.carryOver ?? [])],
+    store: page.store ?? null,
     goldVersion: pool.goldVersion,
     capturedOn: pool.capturedOn,
     queries: pool.queries.map((q) => ({
@@ -69,7 +76,8 @@ header { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:
 .intent { color:var(--muted); font-size:14px; max-width:80ch; }
 .filters { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color:var(--muted); }
 main { display:grid; grid-template-columns: 260px 1fr; gap:20px; padding:16px 20px 80px; }
-@media (max-width: 800px) { main { grid-template-columns: 1fr; } nav { order:2; } }
+/* Narrow: titles shrink instead of widening the page, and the header scrolls away, or a CV query would cover most of a phone. */
+@media (max-width: 800px) { main { grid-template-columns: minmax(0, 1fr); } nav { order:2; } header { position:static; } }
 nav ol { list-style:none; margin:0; padding:0; font-size:13px; }
 nav li { padding:4px 8px; border-radius:6px; cursor:pointer; display:flex; gap:8px; align-items:baseline; }
 nav li.on { background:var(--card); outline:1px solid var(--line); }
@@ -116,7 +124,7 @@ a { color:var(--accent); }
 <script>
 "use strict";
 const D = JSON.parse(document.getElementById("data").textContent);
-const KEY = "jobs-rag-labels:" + D.goldVersion;
+const KEY = "jobs-rag-labels:" + D.goldVersion + (D.store ? ":" + D.store : "");
 const STOP = new Set("a an and are as at be by for from in into is it of on or the their them they this to with who what want i my me our we you your all day every other".split(" "));
 
 // grades: "Q job" -> 0|1|2, for the candidate's own id. Existing labels match any copy.
@@ -260,9 +268,11 @@ function exportLabels() {
   }
   // Grades for jobs not in this pool (given on another pool's page, or carried over) and labels from
   // the committed file are kept, never dropped: a slim page's export must not lose the full page's work.
+  // A round with its own store only adds to the committed file, so there the committed grade wins.
   const kept = new Set();
+  const committed = new Set(D.store ? D.existing.map((l) => l.q + " " + l.job) : []);
   for (const [k, g] of grades) {
-    if (inPool.has(k)) continue;
+    if (inPool.has(k) || committed.has(k)) continue;
     const [q, job] = k.split(" ");
     if (q && job) { labels.push({ q, job, grade: g }); kept.add(k); }
   }

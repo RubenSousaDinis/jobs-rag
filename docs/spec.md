@@ -321,6 +321,9 @@ query ─┬─ Haiku: filters + keywords ──┐
 
 - Salary floor: passes when `salary_max_eur ≥ floor`. Jobs with no published salary (57% **(M)**)
   are excluded when a floor is set, with a chip toggle "include jobs with no salary".
+- `includeUnknownLocation` (PR 5ag, off by default): with a country or region filter, also keep remote
+  jobs with no country and no region tag: "Remote", but also a city the rules don't know ("Remote -
+  Boise"). Alone it narrows nothing.
 - Country/region: passes when any country or region tag matches. `Worldwide` matches every region,
   and a job tagged `Worldwide` passes every location filter. **A country filter also matches the
   region tags that contain it** (CTO, 2026-12-12, PR 5 review): a job tagged `EU`, `Europe` or `EMEA`
@@ -626,7 +629,8 @@ browser ─ Vercel: pages, rate limits, both LLM steps
   stays in the corpus database; a parse row has its own key, so the two never share a row.
 - **Search service:** a small Node HTTP server from this repository, running next to the corpus
   database. It wraps `search()` (§7), so query embedding and the query cache happen there and it
-  holds the Voyage key. Routes: `POST /v1/search` (bearer secret), `GET /v1/corpus` (bearer
+  holds the Voyage key. Routes: `POST /v1/search` and `POST /v1/residence` (bearer secret), where `residence` takes 1 to 8 job ids and gives, per
+  job, the ad's passage that says where the person must live or may work from (PR 5ag), `GET /v1/corpus` (bearer
   secret; `{ jobs, companies, chunks, lastCrawlAt }` for the home page, cached in the service and
   refreshed at most once a minute, PR 5e) and `GET /v1/health` (cached, refreshed at most every 5 s;
   one query per interval whoever asks). With no secret it answers `{ database }` only. With

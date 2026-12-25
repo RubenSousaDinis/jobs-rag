@@ -28,6 +28,9 @@ export interface Label {
   grade: Grade;
 }
 
+/** What a grade is for: one question and one job. Every set of graded cards is keyed by this. */
+export const labelKey = (q: string, job: string) => `${q} ${job}`;
+
 export interface LabelsFile {
   version: 1;
   /** goldRealVersion() of the gold file the labels were made for. */
@@ -71,7 +74,7 @@ export function parseLabels(text: string, gold: readonly RealGoldQuery[]): Label
   const seen = new Set<string>();
   for (const l of parsed.data.labels) {
     if (!ids.has(l.q)) throw new Error(`labels name a query not in the gold set: ${l.q}`);
-    const key = `${l.q} ${l.job}`;
+    const key = labelKey(l.q, l.job);
     if (seen.has(key)) throw new Error(`labels grade ${l.q} / ${l.job} twice`);
     seen.add(key);
   }
@@ -87,6 +90,27 @@ export function encodeLabels(f: LabelsFile): string {
   const sorted = [...f.labels].sort((a, b) => a.q.localeCompare(b.q) || a.job.localeCompare(b.job));
   const lines = sorted.map((l) => `    ${JSON.stringify({ q: l.q, job: l.job, grade: l.grade })}`);
   return `{\n  "version": 1,\n  "goldVersion": ${JSON.stringify(f.goldVersion)},\n  "labels": [${lines.length ? `\n${lines.join(",\n")}\n  ` : ""}]\n}\n`;
+}
+
+export interface LabelsChange {
+  /** Old grades that are in the new file as they were. */
+  kept: number;
+  added: Label[];
+  /** Old labels the new file doesn't have. */
+  lost: Label[];
+  /** Labels in both files with another grade, as the new file has them. */
+  changed: Label[];
+}
+
+/** What replacing `before` with `after` does to the grades: a new round's export may only add (PR 6e). */
+export function labelsChange(before: LabelsFile, after: LabelsFile): LabelsChange {
+  if (after.goldVersion !== before.goldVersion) throw new Error(`the file's grades are for gold version ${after.goldVersion}, the committed ones for ${before.goldVersion}`);
+  const key = (l: Label) => labelKey(l.q, l.job);
+  const old = new Map(before.labels.map((l) => [key(l), l]));
+  const now = new Set(after.labels.map(key));
+  const changed = after.labels.filter((l) => old.has(key(l)) && old.get(key(l))!.grade !== l.grade);
+  const lost = before.labels.filter((l) => !now.has(key(l)));
+  return { kept: before.labels.length - lost.length - changed.length, added: after.labels.filter((l) => !old.has(key(l))), lost, changed };
 }
 
 export type LabelState =

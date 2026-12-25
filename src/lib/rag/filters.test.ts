@@ -59,3 +59,14 @@ describe("parseSearchRequest", () => {
     expect(() => parseSearchRequest(input)).toThrow();
   });
 });
+
+describe("includeUnknownLocation (PR 5ag)", () => {
+  it("is off by default, is a boolean, and narrows nothing alone", () => {
+    expect(parseSearchRequest({ query: "x" }).request.filters.includeUnknownLocation).toBe(false);
+    expect(parseSearchRequest({ query: "x", filters: { countries: ["PT"] } }).request.filters.includeUnknownLocation).toBe(false);
+    const on = parseSearchRequest({ query: "x", filters: { includeUnknownLocation: true } }).request.filters;
+    expect(on.includeUnknownLocation).toBe(true);
+    expect(hasFilters(on)).toBe(false);
+    expect(() => parseSearchRequest({ query: "x", filters: { includeUnknownLocation: "yes" } })).toThrow();
+  });
+});

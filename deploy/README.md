@@ -21,7 +21,7 @@ untracked `deploy/self-hosted/.env` on the machine.
 |---|---|---|
 | `IP_HASH_SECRET` | 32+ random characters (`openssl rand -hex 32`) | **Set first.** Without it the limiter fails closed and every search shows as paused (words only) |
 | `APP_DATABASE_URL` | the app database's connection string | The app database only. `DATABASE_URL` is **not** set on Vercel: the app never holds the corpus database's URL |
-| `SEARCH_SERVICE_URL` | `https://<service-hostname>` | The base; the app adds `/v1/search` and `/v1/corpus`. A path prefix is kept |
+| `SEARCH_SERVICE_URL` | `https://<service-hostname>` | The base; the app adds `/v1/search`, `/v1/residence` and `/v1/corpus`. A path prefix is kept |
 | `SEARCH_SERVICE_SECRET` | the same value as on the machine | 32+ characters |
 | `PAGE_LOADS` | `on` to count page loads (`pnpm visits`); unset before | Unset (or anything but `on`): nothing is counted and no connection is opened for it. Set it after section 4's migration of the app database and a look at its compute hours: every counted load wakes that database. A change takes a redeploy |
 | the model key | later (PRs 9b, 10b) | Until then the match says "not set up" and no sentence is read |
