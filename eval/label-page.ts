@@ -76,7 +76,8 @@ header { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:
 .intent { color:var(--muted); font-size:14px; max-width:80ch; }
 .filters { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color:var(--muted); }
 main { display:grid; grid-template-columns: 260px 1fr; gap:20px; padding:16px 20px 80px; }
-@media (max-width: 800px) { main { grid-template-columns: 1fr; } nav { order:2; } }
+/* Narrow: titles shrink instead of widening the page, and the header scrolls away, or a CV query would cover most of a phone. */
+@media (max-width: 800px) { main { grid-template-columns: minmax(0, 1fr); } nav { order:2; } header { position:static; } }
 nav ol { list-style:none; margin:0; padding:0; font-size:13px; }
 nav li { padding:4px 8px; border-radius:6px; cursor:pointer; display:flex; gap:8px; align-items:baseline; }
 nav li.on { background:var(--card); outline:1px solid var(--line); }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The pool and the labelling page. PR 6b. Synthetic cards: no real ad text in tests (spec §20).
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JobCard } from "../src/lib/rag/search";
 import { labelPageHtml, pageData, scriptJson } from "./label-page";
 import { GOLD_REAL } from "./gold-real";
@@ -143,7 +143,21 @@ describe("the labelling page", () => {
     ],
   };
 
-  beforeEach(() => localStorage.clear());
+  // Each opened page listens on the one jsdom document: without this, a key also reaches the pages
+  // earlier tests opened, and they write their own grades.
+  const listeners: [string, EventListenerOrEventListenerObject][] = [];
+  beforeEach(() => {
+    localStorage.clear();
+    const add = document.addEventListener.bind(document);
+    vi.spyOn(document, "addEventListener").mockImplementation((type: string, fn: EventListenerOrEventListenerObject) => {
+      listeners.push([type, fn]);
+      add(type, fn);
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    for (const [type, fn] of listeners.splice(0)) document.removeEventListener(type, fn);
+  });
 
   function open(existing: { q: string; job: string; grade: 0 | 1 | 2 }[] = [], page: Parameters<typeof labelPageHtml>[2] = {}) {
     const html = labelPageHtml(pool, { version: 1, goldVersion: "v1", labels: existing }, page);

@@ -275,7 +275,7 @@ async function snapshotMain(args: Args) {
         console.log(
           `${m} pooled · right in the top ${POOLED_TOP} ${pct(p.rightInTop)} (${p.right} of ${p.shown} cards shown) · hit@${POOLED_TOP} ${pct(p.hitAtTop)} · MRR ${p.mrr.toFixed(3)} · ${p.questions} questions · ${dimsLabel}`,
         );
-        console.log(`unjudged in the top ${POOLED_TOP}: ${u5.unjudged} of ${u5.cards} cards (scored as not right: the labels are hybrid's top ${POOLED_TOP} at 512, before PR 1g)`);
+        console.log(`unjudged in the top ${POOLED_TOP}: ${u5.unjudged} of ${u5.cards} cards (scored as not right${u5.unjudged ? "; pnpm eval:pool --ungraded makes the page that asks for them" : ""})`);
         // The bound the pool's bias allows: every unjudged card in the top 5 counted as right.
         const b = pooledMetrics(withUnjudged(savedQueries(run), u5.byQuery), POOLED_TOP);
         console.log(`if every unjudged card in the top ${POOLED_TOP} were right: right in the top ${POOLED_TOP} ${pct(b.ceiling!)} (an upper bound, not a measurement)`);
