@@ -1,7 +1,40 @@
 {
   "version": 1,
   "recordings": {
-    "98ea30123e8e1a69421c9afa42fad5d6eed97bca678b056ae7b9c4dafb0640d0": {
+    "4406c05de787c7dbdb7362d55074932551d359b0febd64b657773e371a0765e0": {
+      "label": "profile: fixtures/cv/backend-payments.txt",
+      "response": {
+        "model": "claude-haiku-5-5",
+        "stop_reason": "end_turn",
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"titles\":[\"Senior backend engineer\",\"Backend engineer\",\"Junior developer\"],\"seniority\":\"senior\",\"skills\":[\"Python\",\"Go\",\"PostgreSQL\",\"Redis\",\"Kafka\",\"Docker\",\"Kubernetes\",\"Terraform\",\"AWS\",\"Django\",\"FastAPI\",\"TypeScript\",\"PHP\"],\"domains\":[\"invoicing\",\"payments\",\"accounting software for sole traders\",\"small business lending\",\"open banking\",\"bank reconciliation\",\"web development for local councils and charities\"],\"years\":7,\"languages\":[\"English\",\"Spanish\"],\"country\":\"GB\",\"search_queries\":[\"Senior backend engineer with Python, Go and PostgreSQL experience building payments and invoicing services\",\"Backend engineer for fintech payments, open banking and bank reconciliation systems in small business software\",\"Staff backend engineer role leading event-driven services, ledger design and payments infrastructure\"]}"
+          }
+        ],
+        "usage": {
+          "input_tokens": 2095,
+          "output_tokens": 286,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard",
+          "inference_geo": "global",
+          "speed": "standard"
+        },
+        "type": "message",
+        "role": "assistant",
+        "stop_sequence": null,
+        "stop_details": null
+      }
+    },
+    "82ba0d3d771c0243a3f84ab352aa9578e974f4d1e2e9b393881c594ea8efcb70": {
       "label": "answer: fixtures/cv/backend-payments.txt",
       "response": {
         "model": "claude-opus-5-5",
@@ -9,140 +42,7 @@
         "content": [
           {
             "type": "text",
-            "text": "### job:7b1ab3a2-ab6c-4740-882f-6d988d6a6852\nVerdict: strong\nReasons:\n- CV: 7 years as a backend engineer, mostly Python with Django services in production. Job: "
-          },
-          {
-            "type": "text",
-            "citations": [
-              {
-                "type": "search_result_location",
-                "cited_text": "Six or more years of backend engineering, mostly in Python, with real production experience of Django",
-                "source": "job:7b1ab3a2-ab6c-4740-882f-6d988d6a6852",
-                "title": "Quarrylane — Senior Backend Engineer, Ledger",
-                "search_result_index": 0,
-                "start_block_index": 1,
-                "end_block_index": 2
-              }
-            ],
-            "text": "Six or more years of backend engineering, mostly in Python, with real production experience of Django"
-          },
-          {
-            "type": "text",
-            "text": "\n- CV: Owned the ledger's PostgreSQL schema with double-entry tables. Job: "
-          },
-          {
-            "type": "text",
-            "citations": [
-              {
-                "type": "search_result_location",
-                "cited_text": "To have built or run something where being wrong cost money: a billing system, a payments flow, a ledger, a wallet, an exchange.",
-                "source": "job:7b1ab3a2-ab6c-4740-882f-6d988d6a6852",
-                "title": "Quarrylane — Senior Backend Engineer, Ledger",
-                "search_result_index": 0,
-                "start_block_index": 2,
-                "end_block_index": 3
-              }
-            ],
-            "text": "To have built or run something where being wrong cost money: a billing system, a payments flow, a ledger, a wallet, an exchange."
-          },
-          {
-            "type": "text",
-            "text": " and "
-          },
-          {
-            "type": "text",
-            "citations": [
-              {
-                "type": "search_result_location",
-                "cited_text": "A working understanding of double-entry bookkeeping.",
-                "source": "job:7b1ab3a2-ab6c-4740-882f-6d988d6a6852",
-                "title": "Quarrylane — Senior Backend Engineer, Ledger",
-                "search_result_index": 0,
-                "start_block_index": 4,
-                "end_block_index": 5
-              }
-            ],
-            "text": "A working understanding of double-entry bookkeeping."
-          },
-          {
-            "type": "text",
-            "text": "\n- CV: Idempotent writes and a migration that split a 400 GB table without downtime. Job: "
-          },
-          {
-            "type": "text",
-            "citations": [
-              {
-                "type": "search_result_location",
-                "cited_text": "Habits that make correctness cheap: idempotency keys, property-based tests, migrations that can be rolled back",
-                "source": "job:7b1ab3a2-ab6c-4740-882f-6d988d6a6852",
-                "title": "Quarrylane — Senior Backend Engineer, Ledger",
-                "search_result_index": 0,
-                "start_block_index": 7,
-                "end_block_index": 8
-              }
-            ],
-            "text": "Habits that make correctness cheap: idempotency keys, property-based tests, migrations that can be rolled back"
-          },
-          {
-            "type": "text",
-            "text": "\n- CV: Native English, wrote most of the team's runbooks. Job: "
-          },
-          {
-            "type": "text",
-            "citations": [
-              {
-                "type": "search_result_location",
-                "cited_text": "Clear written English.",
-                "source": "job:7b1ab3a2-ab6c-4740-882f-6d988d6a6852",
-                "title": "Quarrylane — Senior Backend Engineer, Ledger",
-                "search_result_index": 0,
-                "start_block_index": 8,
-                "end_block_index": 9
-              }
-            ],
-            "text": "Clear written English."
-          },
-          {
-            "type": "text",
-            "text": "\nGaps:\n- "
-          },
-          {
-            "type": "text",
-            "citations": [
-              {
-                "type": "search_result_location",
-                "cited_text": "Strong PostgreSQL: transactions, isolation levels, locking, and how to read a query plan without guessing",
-                "source": "job:7b1ab3a2-ab6c-4740-882f-6d988d6a6852",
-                "title": "Quarrylane — Senior Backend Engineer, Ledger",
-                "search_result_index": 0,
-                "start_block_index": 6,
-                "end_block_index": 7
-              }
-            ],
-            "text": "Strong PostgreSQL: transactions, isolation levels, locking, and how to read a query plan without guessing"
-          },
-          {
-            "type": "text",
-            "text": " (the CV shows schema ownership but not these specifics)\nLocation: "
-          },
-          {
-            "type": "text",
-            "citations": [
-              {
-                "type": "search_result_location",
-                "cited_text": "Senior Backend Engineer, Ledger is a job at Quarrylane. The location is Remote - European Union. The job is remote. The salary is €105,000 to €130,000 a year. The published compensation is €105K – €130K • Offers Equity. The employment type is full-time.",
-                "source": "job:7b1ab3a2-ab6c-4740-882f-6d988d6a6852",
-                "title": "Quarrylane — Senior Backend Engineer, Ledger",
-                "search_result_index": 0,
-                "start_block_index": 0,
-                "end_block_index": 1
-              }
-            ],
-            "text": "The location is Remote - European Union."
-          },
-          {
-            "type": "text",
-            "text": " The CV says the person is based in London.\n\n### job:324c4da2-167c-4c17-96cb-8050109fd05a\nVerdict: strong\nReasons:\n- CV: Django services in production at a lending start-up, plus Python work since 2018. Job: "
+            "text": "### job:324c4da2-167c-4c17-96cb-8050109fd05a\nVerdict: strong\nReasons:\n- CV: Django services for loan applications and repayments, 7 years as a backend engineer. Job: "
           },
           {
             "type": "text",
@@ -152,7 +52,7 @@
                 "cited_text": "Three or more years building backend systems in Python, with Django in production",
                 "source": "job:324c4da2-167c-4c17-96cb-8050109fd05a",
                 "title": "Quarrylane — Backend Engineer, Bank Feeds",
-                "search_result_index": 1,
+                "search_result_index": 0,
                 "start_block_index": 14,
                 "end_block_index": 15
               }
@@ -171,7 +71,7 @@
                 "cited_text": "Experience integrating with flaky third-party APIs, and opinions about retries, backoff and idempotency",
                 "source": "job:324c4da2-167c-4c17-96cb-8050109fd05a",
                 "title": "Quarrylane — Backend Engineer, Bank Feeds",
-                "search_result_index": 1,
+                "search_result_index": 0,
                 "start_block_index": 15,
                 "end_block_index": 16
               }
@@ -180,26 +80,7 @@
           },
           {
             "type": "text",
-            "text": "\n- CV: Moved bank feed imports to webhooks, cutting reconciliation errors by about two thirds. Job: "
-          },
-          {
-            "type": "text",
-            "citations": [
-              {
-                "type": "search_result_location",
-                "cited_text": "Build and maintain connectors to banks' open banking APIs, including the ones that rate-limit you for asking politely",
-                "source": "job:324c4da2-167c-4c17-96cb-8050109fd05a",
-                "title": "Quarrylane — Backend Engineer, Bank Feeds",
-                "search_result_index": 1,
-                "start_block_index": 18,
-                "end_block_index": 19
-              }
-            ],
-            "text": "Build and maintain connectors to banks' open banking APIs"
-          },
-          {
-            "type": "text",
-            "text": "\n- CV: Owned the ledger's PostgreSQL schema. Job: "
+            "text": "\n- CV: Owned the ledger's PostgreSQL schema with idempotent writes. Job: "
           },
           {
             "type": "text",
@@ -209,7 +90,7 @@
                 "cited_text": "Comfort with PostgreSQL and with messy data that arrives late, twice, or in the wrong currency",
                 "source": "job:324c4da2-167c-4c17-96cb-8050109fd05a",
                 "title": "Quarrylane — Backend Engineer, Bank Feeds",
-                "search_result_index": 1,
+                "search_result_index": 0,
                 "start_block_index": 16,
                 "end_block_index": 17
               }
@@ -218,98 +99,117 @@
           },
           {
             "type": "text",
-            "text": "\n\n### job:e3328e6f-911c-4ae1-882a-3036cb37439e\nVerdict: no fit\nThe CV says the person is based in London, but the ad requires that "
+            "text": "\n- CV: Moved bank feed imports from nightly batches to webhooks; reconciliation errors went down by about two thirds. Job: "
           },
           {
             "type": "text",
             "citations": [
               {
                 "type": "search_result_location",
-                "cited_text": "You live in the United States; the role is remote, with team gatherings in Denver twice a year",
-                "source": "job:e3328e6f-911c-4ae1-882a-3036cb37439e",
-                "title": "Brindlewood — Integrations Engineer, EHR",
-                "search_result_index": 2,
-                "start_block_index": 11,
-                "end_block_index": 12
-              }
-            ],
-            "text": "You live in the United States"
-          },
-          {
-            "type": "text",
-            "text": ".\n\n### job:d155bb3b-b571-447a-b2c9-ac75b964c10d\nVerdict: possible\nReasons:\n- CV: 7 years of backend work, with Kubernetes listed in skills. Job: "
-          },
-          {
-            "type": "text",
-            "citations": [
-              {
-                "type": "search_result_location",
-                "cited_text": "At least six years building and running production systems, of which several on Kubernetes",
-                "source": "job:d155bb3b-b571-447a-b2c9-ac75b964c10d",
-                "title": "Kelpline — Senior Platform Engineer",
-                "search_result_index": 3,
-                "start_block_index": 15,
-                "end_block_index": 16
-              }
-            ],
-            "text": "At least six years building and running production systems, of which several on Kubernetes"
-          },
-          {
-            "type": "text",
-            "text": "\n- CV: Go and Python, including an event-driven service built in Go. Job: "
-          },
-          {
-            "type": "text",
-            "citations": [
-              {
-                "type": "search_result_location",
-                "cited_text": "Fluency in Go or another typed systems language; you can read Python, because the data team writes it",
-                "source": "job:d155bb3b-b571-447a-b2c9-ac75b964c10d",
-                "title": "Kelpline — Senior Platform Engineer",
-                "search_result_index": 3,
-                "start_block_index": 16,
-                "end_block_index": 17
-              }
-            ],
-            "text": "Fluency in Go or another typed systems language; you can read Python, because the data team writes it"
-          },
-          {
-            "type": "text",
-            "text": "\n- CV: Owned a large PostgreSQL schema and split a 400 GB table without downtime. Job: "
-          },
-          {
-            "type": "text",
-            "citations": [
-              {
-                "type": "search_result_location",
-                "cited_text": "You have operated PostgreSQL under load and know what VACUUM does and when it does not",
-                "source": "job:d155bb3b-b571-447a-b2c9-ac75b964c10d",
-                "title": "Kelpline — Senior Platform Engineer",
-                "search_result_index": 3,
+                "cited_text": "Build and maintain connectors to banks' open banking APIs, including the ones that rate-limit you for asking politely",
+                "source": "job:324c4da2-167c-4c17-96cb-8050109fd05a",
+                "title": "Quarrylane — Backend Engineer, Bank Feeds",
+                "search_result_index": 0,
                 "start_block_index": 18,
                 "end_block_index": 19
               }
             ],
-            "text": "You have operated PostgreSQL under load and know what VACUUM does and when it does not"
+            "text": "Build and maintain connectors to banks' open banking APIs"
           },
           {
             "type": "text",
-            "text": "\nGaps:\n- "
+            "text": "\n\n### job:53ddcdcc-797f-4901-89c2-a8e6ca87d8c9\nVerdict: no fit\nThe CV is a backend engineering career with no compliance experience, and the role needs "
           },
           {
             "type": "text",
             "citations": [
               {
                 "type": "search_result_location",
-                "cited_text": "Experience with event streaming at volume: partitioning, consumer lag, exactly-once claims and why to distrust them",
-                "source": "job:d155bb3b-b571-447a-b2c9-ac75b964c10d",
-                "title": "Kelpline — Senior Platform Engineer",
-                "search_result_index": 3,
-                "start_block_index": 17,
-                "end_block_index": 18
+                "cited_text": "Three or more years in compliance at an FCA-authorised payment institution, e-money institution or bank",
+                "source": "job:53ddcdcc-797f-4901-89c2-a8e6ca87d8c9",
+                "title": "Quarrylane — Compliance Officer (Payments)",
+                "search_result_index": 1,
+                "start_block_index": 14,
+                "end_block_index": 15
               }
             ],
-            "text": "Experience with event streaming at volume: partitioning, consumer lag, exactly-once claims and why to distrust them"
+            "text": "Three or more years in compliance at an FCA-authorised payment institution, e-money institution or bank"
+          },
+          {
+            "type": "text",
+            "text": ".\n\n### job:6d9a3c76-bf9d-4752-83b7-3a32d52fc8da\nVerdict: possible\nReasons:\n- CV: Owned the ledger's PostgreSQL schema, including a migration that split one 400 GB table without downtime. Job: "
+          },
+          {
+            "type": "text",
+            "citations": [
+              {
+                "type": "search_result_location",
+                "cited_text": "The backend is a Ruby on Rails application on PostgreSQL, with a case engine that interprets branching clinical scenarios, a marking service that scores student decisions against clinician-authored rubrics, and integrations with the virtual learning environments universities use.",
+                "source": "job:6d9a3c76-bf9d-4752-83b7-3a32d52fc8da",
+                "title": "Quillon — Senior Backend Engineer",
+                "search_result_index": 2,
+                "start_block_index": 2,
+                "end_block_index": 3
+              }
+            ],
+            "text": "The backend is a Ruby on Rails application on PostgreSQL"
+          },
+          {
+            "type": "text",
+            "text": "\n- CV: Rebuilt invoice reminders as an event-driven service; uses queues for anything that talks to a bank. Job: "
+          },
+          {
+            "type": "text",
+            "citations": [
+              {
+                "type": "search_result_location",
+                "cited_text": "Moving the marking service onto a job queue that copes with bursts of thousands of submissions without delaying feedback",
+                "source": "job:6d9a3c76-bf9d-4752-83b7-3a32d52fc8da",
+                "title": "Quillon — Senior Backend Engineer",
+                "search_result_index": 2,
+                "start_block_index": 8,
+                "end_block_index": 9
+              }
+            ],
+            "text": "Moving the marking service onto a job queue that copes with bursts of thousands of submissions without delaying feedback"
+          },
+          {
+            "type": "text",
+            "text": "\n- CV: On call one week in six; wrote most of the runbooks the team uses. Job: "
+          },
+          {
+            "type": "text",
+            "citations": [
+              {
+                "type": "search_result_location",
+                "cited_text": "Improving observability, including clearer alerting and runbooks, so that the engineer on call (there are rarely more than two pages a month) can understand a problem quickly",
+                "source": "job:6d9a3c76-bf9d-4752-83b7-3a32d52fc8da",
+                "title": "Quillon — Senior Backend Engineer",
+                "search_result_index": 2,
+                "start_block_index": 10,
+                "end_block_index": 11
+              }
+            ],
+            "text": "Improving observability, including clearer alerting and runbooks"
+          },
+          {
+            "type": "text",
+            "text": "\nGaps:\n- Ruby on Rails is not in the CV: "
+          },
+          {
+            "type": "text",
+            "citations": [
+              {
+                "type": "search_result_location",
+                "cited_text": "The backend is a Ruby on Rails application on PostgreSQL, with a case engine that interprets branching clinical scenarios, a marking service that scores student decisions against clinician-authored rubrics, and integrations with the virtual learning environments universities use.",
+                "source": "job:6d9a3c76-bf9d-4752-83b7-3a32d52fc8da",
+                "title": "Quillon — Senior Backend Engineer",
+                "search_result_index": 2,
+                "start_block_index": 2,
+                "end_block_index": 3
+              }
+            ],
+            "text": "The backend is a Ruby on Rails application on PostgreSQL"
           },
           {
             "type": "text",
@@ -320,129 +220,91 @@
             "citations": [
               {
                 "type": "search_result_location",
-                "cited_text": "Interest in embedded or edge systems.",
-                "source": "job:d155bb3b-b571-447a-b2c9-ac75b964c10d",
-                "title": "Kelpline — Senior Platform Engineer",
-                "search_result_index": 3,
-                "start_block_index": 20,
-                "end_block_index": 21
+                "cited_text": "Strengthening our LTI 1.3 integration, so that grades flow back to university systems reliably and lecturers stop emailing us spreadsheets",
+                "source": "job:6d9a3c76-bf9d-4752-83b7-3a32d52fc8da",
+                "title": "Quillon — Senior Backend Engineer",
+                "search_result_index": 2,
+                "start_block_index": 9,
+                "end_block_index": 10
               }
             ],
-            "text": "Interest in embedded or edge systems."
+            "text": "Strengthening our LTI 1.3 integration"
           },
           {
             "type": "text",
-            "text": "\nLocation: "
+            "text": "\n\n### job:966946d3-f7d1-43e7-972f-996e3a116d07\nVerdict: no fit\nThe CV shows backend engineering, not product design, and this is a design role: "
           },
           {
             "type": "text",
             "citations": [
               {
                 "type": "search_result_location",
-                "cited_text": "Senior Platform Engineer is a job at Kelpline. The location is Remote - European Union. The job is remote. The salary is €115,000 to €140,000 a year. The published compensation is €115K – €140K. The employment type is full-time.",
-                "source": "job:d155bb3b-b571-447a-b2c9-ac75b964c10d",
-                "title": "Kelpline — Senior Platform Engineer",
+                "cited_text": "You'd be our second product designer, alongside Elif, who's been carrying all of design since 2024 and would like a peer to disagree with.",
+                "source": "job:966946d3-f7d1-43e7-972f-996e3a116d07",
+                "title": "Paperlantern — Product Designer",
                 "search_result_index": 3,
-                "start_block_index": 0,
-                "end_block_index": 1
+                "start_block_index": 5,
+                "end_block_index": 6
               }
             ],
-            "text": "The location is Remote - European Union."
+            "text": "You'd be our second product designer"
           },
           {
             "type": "text",
-            "text": " The CV says the person is based in London.\n\n### job:850f821c-de26-4b56-90e1-e2f3652baa01\nVerdict: no fit\nThis is an on-site field adjusting role ("
+            "text": ".\n\n### job:68d62d55-cb4b-4f38-aea4-582eb8835614\nVerdict: possible\nReasons:\n- CV: Writes Go, including an event-driven service built in it. Job: "
           },
           {
             "type": "text",
             "citations": [
               {
                 "type": "search_result_location",
-                "cited_text": "Much of the job is traditional field adjusting.",
-                "source": "job:850f821c-de26-4b56-90e1-e2f3652baa01",
-                "title": "Saltmarsh — Claims Field Specialist",
+                "cited_text": "You write Go, or another language well enough to change an operator without fear",
+                "source": "job:68d62d55-cb4b-4f38-aea4-582eb8835614",
+                "title": "Paperlantern — Site Reliability Engineer, Cloud",
+                "search_result_index": 4,
+                "start_block_index": 4,
+                "end_block_index": 5
+              }
+            ],
+            "text": "You write Go, or another language well enough to change an operator without fear"
+          },
+          {
+            "type": "text",
+            "text": "\n- CV: Skills include Kubernetes, Terraform and PostgreSQL. Job: "
+          },
+          {
+            "type": "text",
+            "citations": [
+              {
+                "type": "search_result_location",
+                "cited_text": "Kubernetes, our Go operator, Terraform, PostgreSQL for metadata, Prometheus and Grafana, OpenTelemetry tracing end to end, and a growing pile of runbooks we'd love someone to delete by automating.",
+                "source": "job:68d62d55-cb4b-4f38-aea4-582eb8835614",
+                "title": "Paperlantern — Site Reliability Engineer, Cloud",
                 "search_result_index": 4,
                 "start_block_index": 1,
                 "end_block_index": 2
               }
             ],
-            "text": "Much of the job is traditional field adjusting."
+            "text": "Kubernetes, our Go operator, Terraform, PostgreSQL for metadata"
           },
           {
             "type": "text",
-            "text": "), unrelated to the person's backend engineering experience.\n\n### job:0782bab5-d15c-4832-8f41-c79909a42f56\nVerdict: no fit\nThe role is compiler work in OCaml ("
-          },
-          {
-            "type": "text",
-            "citations": [
-              {
-                "type": "search_result_location",
-                "cited_text": "The compiler is written in OCaml.",
-                "source": "job:0782bab5-d15c-4832-8f41-c79909a42f56",
-                "title": "Paperlantern — Compiler Engineer, Workflow DSL",
-                "search_result_index": 5,
-                "start_block_index": 9,
-                "end_block_index": 10
-              }
-            ],
-            "text": "The compiler is written in OCaml."
-          },
-          {
-            "type": "text",
-            "text": "), and the CV shows no compiler or OCaml experience.\n\n### job:f6266a28-8fb6-4ee6-9992-22ab60d98e45\nVerdict: stretch\nReasons:\n- CV: Experience with PostgreSQL, Kafka, queues, Docker and Kubernetes. Job: "
+            "text": "\n- CV: On call one week in six; wrote most of the runbooks the team uses. Job: "
           },
           {
             "type": "text",
             "citations": [
               {
                 "type": "search_result_location",
-                "cited_text": "Solid experience with PostgreSQL, message queues or event streams, and containerised deployments",
-                "source": "job:f6266a28-8fb6-4ee6-9992-22ab60d98e45",
-                "title": "Pebblestack — Senior Backend Engineer (Kotlin)",
-                "search_result_index": 6,
-                "start_block_index": 2,
-                "end_block_index": 3
-              }
-            ],
-            "text": "Solid experience with PostgreSQL, message queues or event streams, and containerised deployments"
-          },
-          {
-            "type": "text",
-            "text": "\n- CV: Introduced contract tests, wrote runbooks and was on call. Job: "
-          },
-          {
-            "type": "text",
-            "citations": [
-              {
-                "type": "search_result_location",
-                "cited_text": "A track record of building reliable systems with good tests, observability and clear failure modes",
-                "source": "job:f6266a28-8fb6-4ee6-9992-22ab60d98e45",
-                "title": "Pebblestack — Senior Backend Engineer (Kotlin)",
-                "search_result_index": 6,
-                "start_block_index": 3,
-                "end_block_index": 4
-              }
-            ],
-            "text": "A track record of building reliable systems with good tests, observability and clear failure modes"
-          },
-          {
-            "type": "text",
-            "text": "\n- CV: Native English. Job: "
-          },
-          {
-            "type": "text",
-            "citations": [
-              {
-                "type": "search_result_location",
-                "cited_text": "Good English; our engineering team works in English across three cities",
-                "source": "job:f6266a28-8fb6-4ee6-9992-22ab60d98e45",
-                "title": "Pebblestack — Senior Backend Engineer (Kotlin)",
-                "search_result_index": 6,
+                "cited_text": "Calm under incident, and good at writing up what happened afterwards",
+                "source": "job:68d62d55-cb4b-4f38-aea4-582eb8835614",
+                "title": "Paperlantern — Site Reliability Engineer, Cloud",
+                "search_result_index": 4,
                 "start_block_index": 5,
                 "end_block_index": 6
               }
             ],
-            "text": "Good English; our engineering team works in English across three cities"
+            "text": "Calm under incident, and good at writing up what happened afterwards"
           },
           {
             "type": "text",
@@ -453,15 +315,15 @@
             "citations": [
               {
                 "type": "search_result_location",
-                "cited_text": "Five or more years of backend development, with at least two in Kotlin or extensive Java experience and enthusiasm for Kotlin",
-                "source": "job:f6266a28-8fb6-4ee6-9992-22ab60d98e45",
-                "title": "Pebblestack — Senior Backend Engineer (Kotlin)",
-                "search_result_index": 6,
-                "start_block_index": 1,
-                "end_block_index": 2
+                "cited_text": "Strong Kubernetes, including the parts that go wrong at scale: etcd pressure, noisy neighbours, node pool churn",
+                "source": "job:68d62d55-cb4b-4f38-aea4-582eb8835614",
+                "title": "Paperlantern — Site Reliability Engineer, Cloud",
+                "search_result_index": 4,
+                "start_block_index": 3,
+                "end_block_index": 4
               }
             ],
-            "text": "Five or more years of backend development, with at least two in Kotlin or extensive Java experience and enthusiasm for Kotlin"
+            "text": "Strong Kubernetes, including the parts that go wrong at scale: etcd pressure, noisy neighbours, node pool churn"
           },
           {
             "type": "text",
@@ -472,62 +334,81 @@
             "citations": [
               {
                 "type": "search_result_location",
-                "cited_text": "Experience working with large data volumes in batch or streaming workloads",
-                "source": "job:f6266a28-8fb6-4ee6-9992-22ab60d98e45",
-                "title": "Pebblestack — Senior Backend Engineer (Kotlin)",
-                "search_result_index": 6,
-                "start_block_index": 4,
-                "end_block_index": 5
+                "cited_text": "Several years running production infrastructure where the customers were other engineers and could tell when something was off",
+                "source": "job:68d62d55-cb4b-4f38-aea4-582eb8835614",
+                "title": "Paperlantern — Site Reliability Engineer, Cloud",
+                "search_result_index": 4,
+                "start_block_index": 2,
+                "end_block_index": 3
               }
             ],
-            "text": "Experience working with large data volumes in batch or streaming workloads"
+            "text": "Several years running production infrastructure where the customers were other engineers"
           },
           {
             "type": "text",
-            "text": "\nLocation: "
+            "text": "\n\n### job:55dce8bd-538f-453a-afbb-34f195a72207\nVerdict: no fit\nThe CV shows no supervising of people in a warehouse or depot, which the role needs: "
           },
           {
             "type": "text",
             "citations": [
               {
                 "type": "search_result_location",
-                "cited_text": "Senior Backend Engineer (Kotlin) is a job at Pebblestack. The location is Berlin. The job is hybrid. The employment type is full-time.",
-                "source": "job:f6266a28-8fb6-4ee6-9992-22ab60d98e45",
-                "title": "Pebblestack — Senior Backend Engineer (Kotlin)",
-                "search_result_index": 6,
-                "start_block_index": 0,
-                "end_block_index": 1
+                "cited_text": "You've supervised people before, in a warehouse, a shop, a kitchen, a depot or somewhere like that",
+                "source": "job:55dce8bd-538f-453a-afbb-34f195a72207",
+                "title": "Trundlepike — Hub Shift Lead",
+                "search_result_index": 5,
+                "start_block_index": 1,
+                "end_block_index": 2
               }
             ],
-            "text": "The location is Berlin. The job is hybrid."
+            "text": "You've supervised people before, in a warehouse, a shop, a kitchen, a depot or somewhere like that"
           },
           {
             "type": "text",
-            "text": " The CV says the person is based in London.\n\n### job:563d6e4c-4730-4e3d-8f58-b9000faae1bc\nVerdict: no fit\nThe role requires "
+            "text": ".\n\n### job:93e8c2ae-6b12-435b-aa98-1eb993def744\nVerdict: no fit\nThe CV shows software engineering, not the operations background the role needs: "
           },
           {
             "type": "text",
             "citations": [
               {
                 "type": "search_result_location",
-                "cited_text": "A CPA designation and ten or more years of finance experience, including at least three in a senior leadership role",
-                "source": "job:563d6e4c-4730-4e3d-8f58-b9000faae1bc",
-                "title": "Cobaltfern — VP Finance",
+                "cited_text": "You've done scheduling, dispatch or service coordination somewhere: trades, field service, logistics, healthcare rotas",
+                "source": "job:93e8c2ae-6b12-435b-aa98-1eb993def744",
+                "title": "Windrow — Operations Planner",
+                "search_result_index": 6,
+                "start_block_index": 1,
+                "end_block_index": 2
+              }
+            ],
+            "text": "You've done scheduling, dispatch or service coordination somewhere"
+          },
+          {
+            "type": "text",
+            "text": ".\n\n### job:b91692b9-b461-40b4-9e17-944213d12970\nVerdict: no fit\nThe CV has no heating design background, which the role needs: "
+          },
+          {
+            "type": "text",
+            "citations": [
+              {
+                "type": "search_result_location",
+                "cited_text": "Experience designing domestic heat pump systems, or a strong background in domestic heating design moving across",
+                "source": "job:b91692b9-b461-40b4-9e17-944213d12970",
+                "title": "Windrow — Heat Pump System Designer",
                 "search_result_index": 7,
                 "start_block_index": 1,
                 "end_block_index": 2
               }
             ],
-            "text": "A CPA designation and ten or more years of finance experience"
+            "text": "Experience designing domestic heat pump systems, or a strong background in domestic heating design moving across"
           },
           {
             "type": "text",
-            "text": ", and the CV shows an engineering background, not finance."
+            "text": "."
           }
         ],
         "usage": {
-          "input_tokens": 9917,
-          "output_tokens": 2083,
+          "input_tokens": 11071,
+          "output_tokens": 1663,
           "cache_creation_input_tokens": 0,
           "cache_read_input_tokens": 0,
           "cache_creation": {
@@ -536,8 +417,8 @@
           },
           "iterations": [
             {
-              "input_tokens": 9917,
-              "output_tokens": 2083,
+              "input_tokens": 11071,
+              "output_tokens": 1663,
               "cache_read_input_tokens": 0,
               "cache_creation_input_tokens": 0,
               "cache_creation": {
@@ -548,39 +429,6 @@
               "model": null
             }
           ],
-          "output_tokens_details": {
-            "thinking_tokens": 0
-          },
-          "service_tier": "standard",
-          "inference_geo": "global",
-          "speed": "standard"
-        },
-        "type": "message",
-        "role": "assistant",
-        "stop_sequence": null,
-        "stop_details": null
-      }
-    },
-    "ee5d88a40e737cc6ffabdb056144df40b710d7f147eb525bc46affddc970bd12": {
-      "label": "profile: fixtures/cv/backend-payments.txt",
-      "response": {
-        "model": "claude-haiku-5-5",
-        "stop_reason": "end_turn",
-        "content": [
-          {
-            "type": "text",
-            "text": "{\"titles\":[\"Senior Backend Engineer\",\"Backend Engineer\",\"Junior Developer\"],\"seniority\":\"senior\",\"skills\":[\"Python\",\"Django\",\"FastAPI\",\"Go\",\"PostgreSQL\",\"Redis\",\"Kafka\",\"Docker\",\"Kubernetes\",\"Terraform\",\"AWS\",\"TypeScript\",\"PHP\"],\"domains\":[\"invoicing\",\"payments\",\"accounting software for sole traders\",\"small business lending\",\"open banking\",\"card refunds and chargebacks\",\"Direct Debit\",\"invoice finance\"],\"years\":7,\"languages\":[\"English\",\"Spanish\"],\"search_queries\":[\"Senior backend engineer with Python, Go and PostgreSQL experience building payments and invoicing services\",\"Backend engineer for fintech payments, bank feed reconciliation, open banking and Direct Debit in London\",\"Staff or lead backend engineer to design event-driven payment systems and ledger data platforms\"]}"
-          }
-        ],
-        "usage": {
-          "input_tokens": 1831,
-          "output_tokens": 295,
-          "cache_creation_input_tokens": 0,
-          "cache_read_input_tokens": 0,
-          "cache_creation": {
-            "ephemeral_5m_input_tokens": 0,
-            "ephemeral_1h_input_tokens": 0
-          },
           "output_tokens_details": {
             "thinking_tokens": 0
           },

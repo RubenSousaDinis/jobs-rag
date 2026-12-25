@@ -1,18 +1,21 @@
 // The home page's example reason (design 14 handoff 5.2, 5.3; tests 1 and 2 of section 11). PR 7c.
 //
 // No database: "today" comes through loadExample's injected reader, as a synthetic file built from
-// the committed fallback.
+// fixtures/match/example-before-10q.json: an example with the shape a row stored before PR 10q has (no
+// place), which must still be read, and with a possible fit that has a cited reason.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseExample, type ExampleFile } from "./example";
 import fallback from "./fallback.json";
+import storedBefore from "../../../../fixtures/match/example-before-10q.json";
 import { cachedHomeReason, cutPassage, HOME_FALLBACK_TTL_MS, HOME_REASON_TTL_MS, homeReason, PASSAGE_CHARS, pickReason, resetHomeReasonCache } from "./home-reason";
 
 const committed = parseExample(fallback)!;
+const before = parseExample(storedBefore)!;
 const NOW = new Date("2026-12-15T09:30:00.000Z");
-const today = (over: Partial<ExampleFile> = {}): ExampleFile => ({ ...committed, kind: "today", jobsAreReal: true, madeAt: "2026-12-15T06:00:00.000Z", ...over });
+const today = (over: Partial<ExampleFile> = {}): ExampleFile => ({ ...before, kind: "today", jobsAreReal: true, madeAt: "2026-12-15T06:00:00.000Z", ...over });
 type Outcome = Extract<ExampleFile["outcome"], { status: "matched" }>;
-const outcome = committed.outcome as Outcome;
+const outcome = before.outcome as Outcome;
 const withJobs = (jobs: Outcome["jobs"]): ExampleFile => today({ outcome: { ...outcome, jobs } });
 
 describe("pickReason on the committed fallback", () => {
@@ -30,7 +33,7 @@ describe("pickReason on the committed fallback", () => {
 
   it("the passage shown is the sentence's paragraph and the ones after it, up to PASSAGE_CHARS, cut at blank lines only", () => {
     expect(r!.passage).toBe(
-      "Six or more years of backend engineering, mostly in Python, with real production experience of Django\n\nTo have built or run something where being wrong cost money: a billing system, a payments flow, a ledger, a wallet, an exchange. Tell us what went wrong and what you changed",
+      "Three or more years building backend systems in Python, with Django in production\n\nExperience integrating with flaky third-party APIs, and opinions about retries, backoff and idempotency\n\nComfort with PostgreSQL and with messy data that arrives late, twice, or in the wrong currency",
     );
     expect(r!.cut).toEqual({ before: false, after: true });
   });
@@ -54,7 +57,7 @@ describe("pickReason on the committed fallback", () => {
   });
 
   it("comes from a citation of this job's own ad, without the site's facts sentence", () => {
-    const job = outcome.jobs.find((j) => j.job.jobId === r!.jobId)!;
+    const job = (committed.outcome as Outcome).jobs.find((j) => j.job.jobId === r!.jobId)!;
     const a = job.assessment;
     expect(a?.parsed === true && a.verdict).toBe("strong");
     const line = a?.parsed === true ? a.reasons.find((l) => l.pair?.cv.text === r!.cv) : undefined;
@@ -71,7 +74,7 @@ describe("pickReason on the committed fallback", () => {
 
 type Job = Outcome["jobs"][number];
 const byTitle = (t: string): Job => outcome.jobs.find((j) => j.job.title === t)!;
-// Three jobs of the committed fallback whose reasons all qualify (checked in the first test below).
+// Three jobs of that example whose reasons all qualify (checked in the first test below).
 const LEDGER = byTitle("Senior Backend Engineer, Ledger"); // strong
 const FEEDS = byTitle("Backend Engineer, Bank Feeds"); // strong
 const PLATFORM = byTitle("Senior Platform Engineer"); // possible

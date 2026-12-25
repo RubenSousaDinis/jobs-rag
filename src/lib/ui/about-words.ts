@@ -83,7 +83,7 @@ export const RECEIVERS = [
   { name: "Voyage AI", gets: "The three search phrases drafted from your CV, and your search sentence, to search by meaning." },
   {
     name: "This site’s own search server",
-    gets: "Your search sentence, and the three search phrases drafted from a CV. It never receives the CV, the profile or a network address, and it does not log what requests contain.",
+    gets: "Your search sentence, and the three search phrases drafted from a CV. When a match looks only for jobs open to where you live, also the country read from the CV, as a filter. It never receives the CV, the rest of the profile or a network address, and it does not log what requests contain.",
   },
 ] as const;
 

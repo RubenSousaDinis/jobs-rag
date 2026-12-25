@@ -27,7 +27,7 @@ import { blockedRequests } from "./llm-guard"; // first: removes VOYAGE_API_KEY,
 // call goes through matchCv, so through callClaude and the ledger of the database DATABASE_URL
 // names: one database for the whole measurement (`setup` makes it), never `jobsrag`. The ledger
 // caps every call's reservation at RUN_CAPS and at MAX_LEDGER_ROWS rows; BUDGET_CAPS is not
-// changed. The run's budget (PR 10o: $1.20, the CTO's approval) is RUN_BUDGET_USD: a match is
+// changed. The run's budget (PR 10q: $2.00, the CTO's approval) is RUN_BUDGET_USD: a match is
 // refused before any call when the ledger's total plus MATCH_MAX_USD would pass it. The ledger cap
 // can't be the budget itself, because one answer reserves its worst case (~$0.65), not its cost.
 // Search is words only (no embedder: no Voyage call), on the fixture corpus.
@@ -64,13 +64,13 @@ const USAGE = "usage: tsx scripts/match-measure.ts setup | models | run <cv> [--
  * A backstop: RUN_BUDGET_USD plus one answer's worst-case reservation (~$0.65), or the run's last
  * matches are refused while the budget still has room (PR 10o). The budget is RUN_BUDGET_USD.
  */
-const RUN_CAPS: BudgetCaps = { dayMicros: 1_850_000, monthMicros: 1_850_000 };
-/** The CTO's approval for PR 10o's run: $1.20 in all. PR 10m's was $1.50, PR 10h's $0.60. */
-const RUN_BUDGET_USD = 1.2;
+const RUN_CAPS: BudgetCaps = { dayMicros: 2_650_000, monthMicros: 2_650_000 };
+/** The CTO's cap for PR 10q: $2.00 in all, shared with match-place.ts. PR 10o's was $1.20, PR 10m's $1.50. */
+const RUN_BUDGET_USD = 1.95;
 /** What one match may cost before the run stops (10b's dearest was $0.087; the bar is $0.11). */
 const MATCH_MAX_USD = 0.12;
 /** 20 matches are two rows each; a few more for the 401 and failures. */
-const MAX_LEDGER_ROWS = 46;
+const MAX_LEDGER_ROWS = 100;
 /** Stop rule for the first answered match (the CTO's): over either, stop and report. */
 const FIRST_MATCH_MAX_USD = MATCH_MAX_USD;
 const FIRST_MATCH_MAX_MS = 40_000;
@@ -310,7 +310,8 @@ async function runMatch(cvName: string | null, opts: { record: boolean; key?: st
         caps: RUN_CAPS,
         onError: (e) => console.error(`match event: ${e.step} ${e.kind}`),
       },
-      { cv, ip },
+      // As the example match runs it (PR 10q). The place sets keep 10o's request, with none.
+      { cv, ip, ...(opts.place ? {} : { place: { from: "cv" } as const }) },
     );
     const totalMs = performance.now() - t0;
     console.log(`cv: ${cvName ?? "(inline)"} (${cv.length} chars)`);
