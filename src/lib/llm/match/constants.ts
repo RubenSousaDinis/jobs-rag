@@ -26,10 +26,10 @@ export const RESIDENCE_TIMEOUT_MS = 1_500;
 export const ANSWER_TIMEOUT_MS = 60_000;
 /**
  * The longest a match can take with every step at its limit: the profile, the three searches (run
- * together, each bounded by REMOTE_TIMEOUT_MS) and their one retry round, the residence passages, and the answer, plus
- * slack for the limit and ledger queries. The route's maxDuration is checked against it (route.test.ts).
+ * together, each bounded by REMOTE_TIMEOUT_MS) and their one retry round, and the answer, plus
+ * 5 s for the limit and ledger queries and the residence passages (RESIDENCE_TIMEOUT_MS of it). The route's maxDuration is checked against it (route.test.ts).
  */
-export const MATCH_WORST_CASE_MS = PROFILE_TIMEOUT_MS + 2 * REMOTE_TIMEOUT_MS + RESIDENCE_TIMEOUT_MS + ANSWER_TIMEOUT_MS + 5_000;
+export const MATCH_WORST_CASE_MS = PROFILE_TIMEOUT_MS + 2 * REMOTE_TIMEOUT_MS + ANSWER_TIMEOUT_MS + 5_000;
 
 /** The jobs a match reads at most (retrieve.ts): the result says "the 8 open jobs closest". */
 export const MATCH_JOBS = 8;

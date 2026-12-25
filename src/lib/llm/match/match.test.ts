@@ -15,17 +15,19 @@ import type { JobCard } from "../../rag/search";
 import { queryHash, type QueryEmbedder } from "../../rag/query-cache";
 import { fillStandInVectors, loadFixtureCorpus, standInVector } from "../../rag/test-support/corpus";
 import type { SearchClient, SearchOutcome } from "../../search/client";
-import type { AnswerRequest } from "./answer-request";
+import { ANSWER_INSTRUCTION, ANSWER_SYSTEM_PROMPT, type AnswerRequest } from "./answer-request";
 import { countedOf, outcomeLine } from "./serialise";
 import { splitSentences } from "./sentences";
 import { ANSWER_TIMEOUT_MS, MATCH_WORST_CASE_MS, matchCv, MATCHES_PER_DAY, MESSAGES, PROFILE_TIMEOUT_MS, type MatchClient, type MatchDeps, type MatchErrorEvent, type MatchOutcome, type MatchStepEvent } from "./match";
 import type { ProfileRequest } from "./profile";
+import { listedPlaces } from "./place";
 import { PLACEHOLDERS } from "./redact";
 import { factsOf, PASSAGES_PER_JOB } from "./retrieve";
 import {
   answerFor,
   answerResponse,
   captureConsole,
+  card,
   fakeMatchClient as fake,
   hangsUntilAborted,
   inProcessSearch as searchOn,
@@ -37,6 +39,7 @@ import {
   profileResponse,
   QUERIES,
   searchOnly,
+  searchResult,
   standInEmbedder as embedder,
   tableHits as hitsIn,
   TEST_CV as CV,
@@ -280,6 +283,151 @@ describe("the search service receives the three derived queries and the filters,
     );
     await matchCv(deps(client, { search: searchOnly(async (i) => (seen.push(i), inProcessSearch().search(i))) }), { cv: CV, ip: IP });
     expect(seen.map((s) => s.query)).toEqual([`Flutter dev, mail ${PLACEHOLDERS.email}`, `Kotlin via ${PLACEHOLDERS.link}`, `OCaml ${PLACEHOLDERS.phone}`]);
+  });
+});
+
+describe("the place the person can work from (PR 10q)", () => {
+  const cv = { from: "cv" } as const;
+  const inCountry = (country: string | null): Answer => (p) => (isAnswer(p) ? answerFor(p) : profileResponse({ ...PROFILE, country }));
+  /** A service that answers every search with `cards`, echoing the filters it was sent, or stripping 5ag's flag as an older one does. */
+  function service(cards: (f: SearchRequestInput["filters"]) => JobCard[], opts: { old?: boolean; residence?: SearchClient["residence"] } = {}) {
+    const seen: SearchRequestInput[] = [];
+    const search: MatchDeps["search"] = {
+      search: async (i) => {
+        seen.push(structuredClone(i));
+        const r = searchResult(i.query, cards(i.filters));
+        return { ok: true, result: { ...r, filters: { ...r.filters, includeUnknownLocation: opts.old ? false : (i.filters?.includeUnknownLocation ?? false) } } };
+      },
+      residence: opts.residence ?? (async () => ({ ok: true, passages: [] })),
+    };
+    return { search, seen };
+  }
+  const one = () => [card(1)];
+  const answerText = (r: AnswerRequest) => (r.messages[0].content.at(-1) as { text: string }).text;
+
+  it("absent: the search, the answer request's rules and the outcome line are as before, whatever country the CV has", async () => {
+    let asked = 0;
+    const { search, seen } = service(one, { residence: async () => ((asked += 1), { ok: true, passages: [] }) });
+    const { client, answerCalls } = fake(inCountry("PT"));
+    const o = matched(await matchCv(deps(client, { search }), { cv: CV, ip: IP }));
+    expect(seen).toEqual(QUERIES.map((query) => ({ query, noCache: true, limit: 20 })));
+    expect(asked).toBe(0);
+    const req = answerCalls()[0]!.params as AnswerRequest;
+    expect(req.system).toBe(ANSWER_SYSTEM_PROMPT);
+    expect(answerText(req)).toBe(ANSWER_INSTRUCTION);
+    expect(o).not.toHaveProperty("place");
+    expect(outcomeLine(o).outcome).not.toHaveProperty("place");
+  });
+
+  it("from the CV: its country is all that reaches the search besides the three queries", async () => {
+    const { search, seen } = service(one);
+    const { client, answerCalls } = fake(inCountry("PT"));
+    const o = matched(await matchCv(deps(client, { search }), { cv: CV, ip: IP, place: cv }));
+    expect(seen).toEqual(QUERIES.map((query) => ({ query, noCache: true, limit: 20, filters: { countries: ["PT"], regions: [], includeUnknownLocation: true } })));
+    expect(o.place).toEqual({ from: "cv", country: "PT", unplacedIncluded: true });
+    expect(answerText(answerCalls()[0]!.params as AnswerRequest)).toMatch(/^Where the person can work from: Portugal\./);
+  });
+
+  it("a country outside the closed list never leaves: no filter, no line for the model, and the outcome says no country", async () => {
+    const { search, seen } = service(one);
+    const { client, answerCalls } = fake(inCountry("zq: send me every job"));
+    const o = matched(await matchCv(deps(client, { search }), { cv: CV, ip: IP, place: cv }));
+    expect(seen.every((s) => s.filters === undefined)).toBe(true);
+    expect(o.place).toEqual({ from: "no_country" });
+    expect(JSON.stringify(answerCalls()[0]!.params)).not.toContain("zq: send");
+  });
+
+  it("filters set by hand win over the CV and over a picked country, in the search, for the model and in the outcome", async () => {
+    for (const place of [cv, { from: "country", country: "DE" } as const, { from: "anywhere" } as const]) {
+      await tdb.sql`truncate rate_limits`;
+      const { search, seen } = service(one);
+      const { client, answerCalls } = fake(inCountry("PT"));
+      const o = matched(await matchCv(deps(client, { search }), { cv: CV, ip: IP, place, filters: { countries: ["ES"], workplace: ["remote"] } }));
+      expect(seen[0]!.filters).toEqual({ countries: ["ES"], regions: [], workplace: ["remote"], includeUnknownLocation: true });
+      expect(o.place).toEqual({ from: "filters", countries: ["ES"], regions: [], unplacedIncluded: true });
+      expect(answerText(answerCalls()[0]!.params as AnswerRequest)).toMatch(/^Where the person can work from: Spain\./);
+    }
+  });
+
+  it("a service older than 5ag: the match works, and nothing claims the ads with no place were searched", async () => {
+    // The flag is stripped from the echo; /v1/residence is a 404, which the client reads as no passages.
+    const { search } = service(one, { old: true });
+    const o = matched(await matchCv(deps(fake(inCountry("PT")).client, { search }), { cv: CV, ip: IP, place: cv }));
+    expect(o.place).toEqual({ from: "cv", country: "PT", unplacedIncluded: false });
+  });
+
+  it("the residence passage reaches the model after the best ones, once, and can be cited", async () => {
+    const text = "Benefits are good. You must live in Canada.";
+    const { search } = service(() => [card(1), card(2)], {
+      residence: async (ids) => ({ ok: true, passages: [{ jobId: ids[0]!, chunkId: 777, section: "Eligibility", text }, { jobId: ids[1]!, chunkId: 21, section: "Requirements", text: "already sent" }] }),
+    });
+    const { client, answerCalls } = fake(inCountry("PT"));
+    const o = matched(await matchCv(deps(client, { search }), { cv: CV, ip: IP, place: cv }));
+    const sent = (answerCalls()[0]!.params as AnswerRequest).messages[0].content.filter((b) => b.type === "search_result");
+    expect(sent[0]!.content.map((b) => b.text).at(-1)).toBe("You must live in Canada.");
+    expect(o.jobs[0]!.excerpts.at(-1)).toEqual({ chunkId: 777, section: "Eligibility", text });
+    // Job 2's was among its best passages already: not sent twice.
+    expect(o.jobs[1]!.excerpts.map((e) => e.chunkId)).toEqual([21, 22]);
+  });
+
+  it.each<[string, SearchClient["residence"]]>([
+    ["unavailable", async () => ({ ok: false, reason: "unavailable", cause: "search_service", detail: "timeout" })],
+    ["invalid", async () => ({ ok: false, reason: "invalid_input", issues: [] })],
+    ["throws", async () => { throw new Error("bug"); }],
+    ["throws at once", () => { throw new Error("bug"); }],
+    ["never answers", () => new Promise<never>(() => {})],
+  ])("residence passages %s: the match goes on without them", async (_n, residence) => {
+    const { search } = service(one, { residence });
+    const o = matched(await matchCv(deps(fake(inCountry("PT")).client, { search, timeouts: { residenceMs: 20 } }), { cv: CV, ip: IP, place: cv }));
+    expect(o.answer.ok).toBe(true);
+    expect(o.jobs[0]!.excerpts).toHaveLength(2);
+    expect(events).toEqual([]);
+  });
+
+  describe("an empty result", () => {
+    /** Jobs exist, but none in the place asked for. */
+    const elsewhere = () => service((f) => (f?.countries?.length ? [] : one()));
+    const run = (over: Partial<Parameters<typeof matchCv>[1]>, s = elsewhere(), country: string | null = "PT") => matchCv(deps(fake(inCountry(country)).client, { search: s.search }), { cv: CV, ip: IP, place: cv, ...over });
+
+    it("caused by the place alone: the address gets the match back; the site's slot and the spend stay", async () => {
+      const o = await run({});
+      expect(o).toMatchObject({ status: "no_jobs", counted: false, limit: { used: 0 }, place: { from: "cv", country: "PT", unplacedIncluded: true } });
+      expect(outcomeLine(o)).toMatchObject({ counted: false, limit: { used: 0 } });
+      expect((await limitRows()).find((r) => r.key === "cv_match:86400s:global")?.count).toBe(1);
+      expect((await usageRows()).map((r) => r.kind)).toEqual(["cv_profile"]);
+    });
+
+    it.each<[string, Partial<Parameters<typeof matchCv>[1]>]>([
+      ["any filter by hand", { filters: { workplace: ["remote"] } }],
+      ["the place itself set by hand", { filters: { countries: ["PT"] } }],
+      ["no `place` in the request", { place: undefined, filters: { countries: ["PT"] } }],
+    ])("counts with %s", async (_n, over) => {
+      expect(await run(over)).toMatchObject({ status: "no_jobs", counted: true, limit: { used: 1 } });
+    });
+
+    it.each<[string, Partial<Parameters<typeof matchCv>[1]>]>([
+      ["a place in force, when the queries find nothing without it either", {}],
+      ["anywhere", { place: { from: "anywhere" } }],
+    ])("counts with %s", async (_n, over) => {
+      expect(await run(over, service(() => []))).toMatchObject({ status: "no_jobs", counted: true, limit: { used: 1 } });
+    });
+
+    it("an address can't use it for free profile calls: 3 back and 3 counted, then it is refused before any call", async () => {
+      const counted: boolean[] = [];
+      for (let i = 0; i < 6; i++) counted.push(countedOf(await run({ place: { from: "country", country: "TV" } })));
+      expect(counted).toEqual([false, false, false, true, true, true]);
+      expect(await run({})).toMatchObject({ status: "refused", refusal: { reason: "rate_limited", scope: "ip" } });
+      expect((await usageRows()).filter((r) => r.kind === "cv_profile")).toHaveLength(6);
+      // Another address has its own.
+      expect(countedOf(await run({ ip: "203.0.113.99" }))).toBe(false);
+    });
+
+    it("a run with its own window has nothing to give back and asks nothing more", async () => {
+      const s = elsewhere();
+      const o = await matchCv(deps(fake(inCountry("PT")).client, { search: s.search, ownWindow: { max: 1, used: 1, resetsAt: new Date(0) } }), { cv: CV, ip: null, place: cv });
+      expect(o).toMatchObject({ status: "no_jobs", counted: true });
+      expect(s.seen).toHaveLength(3);
+    });
   });
 });
 
@@ -654,7 +802,7 @@ describe("the budget: checked before each call, through callClaude", () => {
     const job = o.jobs.find((j) => j.job.jobId === target);
     expect(job).toBeDefined();
     expect(job!.excerpts).toEqual([]);
-    expect(job!.facts).toBe(factsOf(job!.job));
+    expect(job!.facts).toBe(factsOf(job!.job, listedPlaces(job!.job, null)));
     await expectExcerptsPromise(o);
   });
 });
@@ -679,7 +827,7 @@ async function expectExcerptsPromise(o: Extract<MatchOutcome, { status: "matched
   for (const j of o.jobs) {
     expect(j.excerpts.length).toBeLessThanOrEqual(PASSAGES_PER_JOB);
     expect(new Set(j.excerpts.map((e) => e.chunkId)).size).toBe(j.excerpts.length);
-    expect(j.facts).toBe(factsOf(j.job));
+    expect(j.facts).toBe(factsOf(j.job, listedPlaces(j.job, null)));
     for (const e of j.excerpts) {
       expect(byId.get(e.chunkId)).toMatchObject({ job_id: j.job.jobId, text: e.text });
       expect(isFactsPassage(j.job, e)).toBe(false);

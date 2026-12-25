@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import type { MatchedJob, MatchLimit, MatchOutcome, MatchSpend, MatchTimings } from "./match";
+import type { MatchedJob, MatchLimit, MatchOutcome, MatchSpend, MatchTimings, UsedPlace } from "./match";
 import { countedOf, outcomeLine, stepLine } from "./serialise";
 import { card, chunk } from "./test-support";
 import { matchLineSchema, outcomeLineSchema, stepEventSchema } from "./wire";
@@ -109,6 +109,7 @@ const VARIANTS: Record<VariantKey, Case[]> = {
   ],
   "failed:search": [
     { name: "unavailable", outcome: { status: "failed", step: "search", failure: { reason: "unavailable" }, message: "m", counted: false, removed, profile, searches: { asked: 3, answered: 0, retried: 3 }, spend, limit, timings }, counted: false },
+    { name: "unavailable, with a place", outcome: { status: "failed", step: "search", failure: { reason: "unavailable" }, message: "m", counted: false, removed, profile, searches: { asked: 3, answered: 0, retried: 3 }, place: { from: "cv", country: "PT", unplacedIncluded: false }, spend, limit, timings }, counted: false },
     { name: "invalid input", outcome: { status: "failed", step: "search", failure: { reason: "invalid_input" }, message: "m", counted: true, removed, profile, searches: { asked: 3, answered: 0, retried: 0 }, spend, limit, timings }, counted: true },
   ],
   "failed:internal": [
@@ -116,8 +117,9 @@ const VARIANTS: Record<VariantKey, Case[]> = {
     { name: "after the slot", outcome: { status: "failed", step: "internal", message: "m", counted: true, limit }, counted: true },
   ],
   no_jobs: [
-    { name: "hybrid", outcome: { status: "no_jobs", message: "m", removed, profile, searchMode: { used: "hybrid" }, searches, spend, limit, timings }, counted: true },
-    { name: "words only", outcome: { status: "no_jobs", message: "m", removed, profile, searchMode: { used: "words_only", reason: "no-embedder" }, searches, spend, limit, timings }, counted: true },
+    { name: "hybrid", outcome: { status: "no_jobs", message: "m", counted: true, removed, profile, searchMode: { used: "hybrid" }, searches, spend, limit, timings }, counted: true },
+    { name: "the place alone, given back", outcome: { status: "no_jobs", message: "m", counted: false, removed, profile, searchMode: { used: "hybrid" }, searches, place: { from: "choice", country: "PT", unplacedIncluded: true }, spend, limit, timings }, counted: false },
+    { name: "words only", outcome: { status: "no_jobs", message: "m", counted: true, removed, profile, searchMode: { used: "words_only", reason: "no-embedder" }, searches, spend, limit, timings }, counted: true },
   ],
   matched: [
     {
@@ -152,6 +154,20 @@ const VARIANTS: Record<VariantKey, Case[]> = {
     })),
   ],
 };
+
+const PLACES: UsedPlace[] = [
+  { from: "filters", countries: ["DE"], regions: ["EU"], unplacedIncluded: false },
+  { from: "cv", country: "GB", unplacedIncluded: true },
+  { from: "anywhere" },
+  { from: "no_country" },
+];
+VARIANTS.matched.push(
+  ...PLACES.map((place): Case => ({
+    name: `place from ${place.from}`,
+    outcome: { status: "matched", jobs, answer: { ok: false, failure: { reason: "timeout" }, message: "m" }, removed, profile, profileDropped: [], searchMode: { used: "hybrid" }, searches, place, spend, limit, timings },
+    counted: true,
+  })),
+);
 
 const cases = Object.entries(VARIANTS).flatMap(([key, list]) => list.map((c) => [`${key} · ${c.name}`, c] as const));
 
