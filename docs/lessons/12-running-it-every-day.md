@@ -1,124 +1,126 @@
 > **Draft.** Not yet edited by Rúben. Remove this line when the edit pass is done.
 
-> **Incomplete (PR 11b). The run on the machine is 11c.** Built and tested locally against fixtures
-> and a fake clock; the schedule has not run on the machine yet, and GitHub has not fired the alarm
-> yet. Every place marked **[11c]** waits for that run. Untagged until then.
-
 # 12. Running it every day: a schedule, a lock, and an alarm that can't leak
 
-> Code on [`main`](../../../../tree/main), until this lesson is complete and gets its tag.
+> Code at tag [`lesson-12`](../../../../tree/lesson-12). Later fixes don't reach this tag; see `main`
+> for the current code.
 
 ## The concept
 
-A search index is only as good as its last crawl. Running the crawl by hand works until the day
-nobody does. Running it on a schedule raises three questions, and this lesson answers each one.
+A search index is only as good as its last crawl, so the crawl has to run every day without a person.
+That raises three questions:
 
-First, **what if two runs meet?** A crawl and a long `pnpm embed` must never write at the same time.
-A Postgres advisory lock settles it: the second one waits, retries, and gives up politely.
-
-Second, **what if the run is stopped halfway?** Docker stops a container with SIGTERM. The process
-that gets the signal must be the one that holds the lock, or the lock outlives the stop.
-
-Third, **who notices when it silently stops?** Not the crawler: a crawler that never starts can't
-report that it never started. Something outside has to look, on its own schedule, and complain.
+- **What if two runs meet?** A crawl and a long `pnpm embed` must not write at the same time. Both take
+  one **advisory lock**, a named lock that Postgres keeps for a session. If it is taken, the daily
+  crawl waits and tries again.
+- **What if a run is stopped halfway?** Docker stops a container with a signal, SIGTERM. The process
+  that gets it must be the one that holds the lock.
+- **Who notices when it stops?** Not the crawler: one that never starts can't report that. Something
+  outside has to look, on its own schedule.
 
 ## What was built
 
-PR 11b:
+- [`daily.ts`](../../../../blob/lesson-12/src/lib/schedule/daily.ts): the schedule as pure functions, tested with a fake
+  clock. Crawl at 03:17 UTC. At start, crawl at once if the last crawl started over 24 h ago. If a
+  crawl can't start, try every 15 minutes for up to 6 hours, then skip the day.
+- [`crawl-daily.ts`](../../../../blob/lesson-12/scripts/crawl-daily.ts): runs it. It refuses to start without a daily token cap.
+- [`compose.yaml`](../../../../blob/lesson-12/deploy/self-hosted/compose.yaml): the `crawler` service, off until its profile
+  is turned on.
+- [`server.ts`](../../../../blob/lesson-12/src/service/server.ts): `/v1/health` tells anyone if the database answers. The last
+  crawl's status and age need a second secret.
+- [`scripts/alarm/`](../../../../blob/lesson-12/scripts/alarm/crawl-alarm.mjs) and
+  [`crawl-alarm.yml`](../../../../blob/lesson-12/.github/workflows/crawl-alarm.yml): the alarm, twice a day on GitHub.
+- PRs: 11b built it, and 11g finished this lesson with the real runs. Later parts have their own
+  lessons: [1i](1i-who-gets-the-signal.md), [11d](11d-alarm-force.md), [11e](11e-search-probe.md).
 
-- [`src/lib/schedule/daily.ts`](../../src/lib/schedule/daily.ts): the schedule as pure functions.
-  `nextRunAt` (03:17 UTC, strictly after now), `shouldCatchUp` (last crawl more than 24 h ago),
-  `runDay` (retry every 15 min for up to 6 h, then one log line and skip the day). Tested with a
-  fake clock: 19 tests, no waiting.
-- [`scripts/crawl-daily.ts`](../../scripts/crawl-daily.ts): the thin shell. It refuses to start
-  without `CRAWL_DAILY_MAX_TOKENS`, before it connects to anything, and runs the crawl in its own
-  process.
-- [`src/service/server.ts`](../../src/service/server.ts): `/v1/health` answers `{database}` to
-  anyone and the crawl details only to a second secret.
-- [`scripts/alarm/`](../../scripts/alarm/) and
-  [`.github/workflows/crawl-alarm.yml`](../../.github/workflows/crawl-alarm.yml): the alarm, twice a
-  day, in plain JavaScript with no dependencies.
-- [`deploy/self-hosted/compose.yaml`](../../deploy/self-hosted/compose.yaml): the `crawler` service,
-  off until its profile is turned on.
+**The signal goes where the lock is.** The crawl runs inside the scheduler's process, not in a child.
+On SIGTERM that process logs one line and exits. Its database session ends, and the lock goes with it.
 
-### The signal goes where the lock is
-
-The obvious design is a scheduler that spawns `pnpm crawl` once a day. Then the container's process
-tree is tini, then tsx, then the scheduler, then a child running the crawl. A SIGTERM has to travel
-the whole chain, and any link that doesn't forward it leaves the crawl running, holding the lock,
-after Docker thinks it stopped it.
-
-So the crawl runs inside the scheduler's process. Its handler logs one line and exits. The database
-ends the session, and a session-level advisory lock goes with it.
-
-At first the container started it with the `tsx` command, which forks. We relied on tsx to relay
-SIGTERM to its child. It does, but it also kills a child that hasn't reacted after about 30 ms more, so
-the handler wasn't certain to run. Since PR 1i the container runs `node --import tsx`: tini, then the
-scheduler, with nothing in between ([lesson 1i](1i-who-gets-the-signal.md)).
-
-A test proves it end to end: start the container's command, let the crawl hang in its embed call, send
-SIGTERM, then take the lock from another connection. In PR 11b, removing the handler's
-`process.exit(143)` made it fail: the lock was still held when the test gave up waiting.
-
-### Crawl rows and embed rows
-
-`crawl_runs` holds both crawls and `pnpm embed` runs. "When did the last crawl run?" must not be
-answered by an embed run, or a week of failed crawls hides behind one manual embed. Every reader
-(health, the home page's `lastCrawlAt`, catch-up) filters on the same expression, `RUN_KIND_SQL`,
-which also reads rows written before the `kind` column existed.
-
-### An alarm that can't leak
-
-The alarm runs on GitHub's machines, in a repository that will be public. Its logs are public. So:
-
-- It downloads nothing at run time: Node's built-ins and the runner's own Node. The one action,
-  `checkout`, is pinned by commit SHA, and the job can only read the repository.
-- It holds a secret that opens the health details and nothing else. The search secret never
-  reaches CI.
-- The URL and the secret never reach any output. Errors are rewritten into a fixed vocabulary
-  ("no answer: the request timed out", "no answer: network error (ECONNREFUSED)") instead of
-  passing on the error message, which can contain the host name. A test runs every failure path
-  with marker values and checks that no marker appears in stdout, stderr or the step summary.
-
-It fails when the last crawl is more than 36 h old, ended `failed` or `aborted`, reached the token
-ceiling, or nothing answers. A failed workflow is what makes GitHub send the e-mail.
+**The alarm can't leak.** Its logs are public. So it never prints the service's address or the secret,
+and it replaces error messages, which can hold a host name, with fixed phrases. Its secret opens health
+details, not search. It fails when the last crawl is over 36 h old, ended `failed` or `aborted`, or
+reached the token ceiling, and when health gives no good answer. GitHub can then e-mail the owner.
 
 ## What was measured
 
-| What | Value | Measured / estimated | Command |
-|---|---|---|---|
-| Alarm cost | ~60 billed minutes a month of 2,000 free (2 runs a day, each billed as 1 minute) | Estimated | — |
-| Health queries under a flood of public and authorised requests | 1 per 5-second interval | Measured | `pnpm vitest run src/service/health.test.ts` |
-| Lock after SIGTERM to the wrapper | free | Measured | `pnpm vitest run src/lib/schedule/crawl-daily.test.ts` |
-| Same, without `process.exit(143)` | still held: the test fails | Measured (mutation) | same |
-| A real daily run: time, requests, tokens | **[11c]** | | |
-| The crawler container's memory | **[11c]** | | |
+### Three good days
 
-> **2026-12-22, PR 1i:** the container no longer has the wrapper. The command in the two SIGTERM rows
-> now stops `node --import tsx` instead, so it doesn't reproduce them; the test at commit `56888c3`
-> still does.
-> With the new command the lock is free too, and the handler's line is there as well.
+Each crawl started at 03:17 UTC and read 3,568 boards. All measured, from the server's crawl log.
+
+| Day | Took | Jobs added / changed / removed | Voyage tokens |
+|---|---|---|---|
+| 12-23 | 4 h 06 min | 1,006 / ~2,491 / 1,251 | 1,610,866 |
+| 12-24 | 3 h 00 min | 788 / ~1,342 / 909 | 1,071,814 |
+| 12-25 | 1 h 41 min | 182 / ~248 / 204 | 268,273 |
+
+The changed counts are approximate. We didn't measure why the days differ so much. These crawls ran
+before the [check for boards without a page](11f-boards-without-a-page.md), estimated to add about 15
+minutes. The crawler's memory wasn't measured on these days.
+
+### The days before
+
+| Day | What stopped it | What noticed | What changed |
+|---|---|---|---|
+| 12-19 | The database restarted under the crawl | Not recorded | Nothing recorded. A new crawl began 15 min later |
+| 12-20 | Docker restarted at ~02:10, and that crawl died. The containers stayed down, so 03:17 was missed | The search alarm, red from 05:13. Nobody read it for 14 h | Our build runs now check that alarm when they start. We wrote a [watchdog](5u-a-watchdog-that-only-starts.md) |
+| 12-21 | Docker had stopped again the night before, during an image build on the server. 03:17 was missed | The person deploying | A crawl ended well at 22:17. Later, builds [moved off the server](1j-build-where-you-can-afford-it.md) |
+| 12-22 | Docker restarted at 04:01. The crawl died at board 700 | No alarm: the repository had moved, and its secrets hadn't | The secrets were added that night |
+
+We never proved why Docker restarted. The watchdog isn't working yet either: on 12-25 its scheduled
+task still had no permission to reach Docker.
+
+### From about 4,000 jobs to 57,536
+
+Our pilot had 4,190 jobs in 33,604 chunks. This is the full size, against the
+[estimates](../spec.md#13-measurements) made from 50 boards:
+
+| | Estimated | Measured (factory log, issue #41) |
+|---|---|---|
+| Jobs | 48,000–67,000 | 57,536 |
+| Chunks | 205,000–285,000 | 486,137 |
+| Tokens for the first index | 65–95 M | 62.5 M, pilot included |
+| Jobs new or changed a day | 500–750 | ~3,497, ~2,130, ~430 |
+| Tokens a day | 0.7–1 M | 1.61 M, 1.07 M, 0.27 M |
+
+The jobs estimate held. Chunks came to 1.7 times the highest estimate, and only the third day stayed
+under the daily ones. The first full crawl, run by hand without embedding, took 2,627 s and its container
+peaked at about 213 MB of memory. Once all the chunks had vectors, every search on the deployed app
+failed: we had tuned the queries on the pilot, on a laptop, and they were too slow on the server's disks.
+Lessons [1d](1d-warm-indexes.md) to [1g](1g-embedding-256.md) are part of the repair.
+
+### The lock
+
+A test sends SIGTERM during a busy crawl and then takes the lock from another connection. It passes as
+built. Without the handler's `process.exit(143)`, the process stays alive and the test fails. Both
+measured, on a local Postgres: `pnpm vitest run src/lib/schedule/crawl-daily.test.ts`.
 
 ## Pitfalls
 
-- A process tree is easy to get wrong in your head. We checked that tsx relays SIGTERM with a
-  scratch script before building on it. The check was true and not enough: it never tried a busy
-  child, which tsx kills ([lesson 1i](1i-who-gets-the-signal.md)).
-- `${VAR:?}` in a compose file fails `docker compose config` for every service, including the ones
-  that don't need the variable. The check that the token cap is set lives in the script instead.
-- An HTTP error object can carry the URL in its message. Printing `err.message` in a public log
-  would have published the service's address.
+- **An alarm needs a reader.** Red for 14 hours is the same as silent.
+- **A twice-daily alarm isn't punctual.** The workflow asks for 07:41 and 19:41 UTC. On 12-23 and 12-24
+  GitHub started it 4 to 7.5 hours late (`gh run list --workflow crawl-alarm.yml`).
+- **A killed crawl can't say it died.** Its row says `running` until the next crawl marks it `failed`.
+- **An embed run is not a crawl.** Both write to `crawl_runs`. Without a filter on the kind, one manual
+  embed hides a week of failed crawls.
+- **Test at full size, on the real disks, before going live.**
 
 ## Try it
 
-Run the schedule against fixtures, with no network and no keys:
+Replay 12-22 with the real schedule and the real alarm rule. No keys, no database:
 
 ```sh
-# No VOYAGE_API_KEY: nothing is embedded and nothing is sent anywhere.
-env -u VOYAGE_API_KEY DATABASE_URL=postgres://… CRAWL_DAILY_MAX_TOKENS=1000 \
-  pnpm tsx scripts/crawl-daily.ts --once --fixtures fixtures/synthetic
+pnpm exec tsx -e '
+import { nextRunAt, shouldCatchUp } from "./src/lib/schedule/daily.ts";
+import { judgeHealth } from "./scripts/alarm/judge.mjs";
+const started = new Date("2026-12-22T03:17:00Z");   // the scheduled start of the crawl that died
+const restarted = new Date("2026-12-22T09:53:00Z"); // a person started the containers again
+console.log("catch up:", shouldCatchUp(started, restarted));
+console.log("next crawl:", nextRunAt(restarted).toISOString());
+const lastCrawl = { status: "running", ageHours: 16.4, ceilingReached: false }; // at 19:41
+console.log("alarm:", judgeHealth(200, { database: "ok", lastCrawl }, 36));
+'
 ```
 
-Then run it again while another session holds the crawl lock
-(`select pg_advisory_lock(1785684595)`). It should say it could not crawl and exit 1, writing no
-row. That is the retry path, one step at a time.
+No catch-up, no crawl until the next day, and an alarm that would have said ok. The catch-up rule asks when the last
+crawl *started*, not whether it finished. Write a rule that would have crawled again on 12-22. Then
+ask what it does, and what it spends, when every crawl dies at board 700.

@@ -787,7 +787,7 @@ One lesson per concept, each tied to the PR that built it: `docs/lessons/NN-topi
 | 09 | A public LLM endpoint: rate limits, budgets, what to do when the money runs out | 8 | Yes |
 | 10 | Query understanding: plain words → filters with structured output | 9 | Replay |
 | 11 | Grounded answers: citations from `search_result` blocks, refusals, fallbacks | 10 | Replay |
-| 12 | Running it every day: a schedule, a lock, and an alarm that can't leak (the full-size part, from 5,000 to 60,000 jobs, is not written) | 11b | Yes |
+| 12 | Running it every day: a schedule, a lock, and an alarm that can't leak | 11b, 11g | Yes |
 | 13 | Measuring answers: does each citation support its claim? | 14 ✂ | Replay |
 | A | Appendix: what lost in the earlier project (rerank, contextual retrieval) | — | Read-only |
 
